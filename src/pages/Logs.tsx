@@ -49,7 +49,6 @@ export function Logs() {
   const [page, setPage] = useState(0);
 
   useEffect(() => {
-    void connKey;
     setQueue(ALL);
     setPage(0);
   }, [connKey]);

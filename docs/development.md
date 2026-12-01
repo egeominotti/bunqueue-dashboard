@@ -5,7 +5,7 @@ description: "Set up, run, build, and test the bunqueue dashboard locally: the o
 
 # Development
 
-This repository uses Bun **1.4.4** everywhere. `.bun-version` is the canonical
+This repository uses Bun **1.4.5** everywhere. `.bun-version` is the canonical
 pin consumed by local version managers and every GitHub Actions workflow;
 `bun run version:check` rejects drift in the runtime, package metadata, Docker
 base image, type definitions, CI, or publish job.
@@ -54,7 +54,7 @@ before publishing. It executes, in order:
 - `bun run size`: initial-load and total JavaScript bundle budgets.
 - `bun run docs:build`: the VitePress production build, including dead-link checks.
 - `bun run test:coverage`: the complete Bun test suite plus aggregate coverage floors.
-- `bun run test:e2e`: disposable Bunqueue 2.9.20 TLS, SQLite migration, Flow/Workflow/Queue contracts
+- `bun run test:e2e`: disposable Bunqueue 2.9.23 TLS, SQLite migration, Flow/Workflow/Queue contracts
   plus three authenticated brokers and agents sharing PostgreSQL 18.6 (Docker required).
 - `bun run test:package`: packs, installs, starts, and probes the published binary
   from a clean temporary consumer.
@@ -62,7 +62,7 @@ before publishing. It executes, in order:
 
 CI also runs `bun run test:e2e:browser` as a separate blocking matrix on Chromium, Firefox, and
 WebKit. The suite uses the production bundle, a non-root `BASE_PATH`, an authenticated disposable
-Bunqueue 2.9.20 process, and a temporary database. It verifies the token gate, full sidebar
+Bunqueue 2.9.23 process, and a temporary database. It verifies the token gate, full sidebar
 navigation, SSE reconnection after an actual upstream restart, confirmed Cron mutations, and
 automated WCAG A/AA rules. Operational browser tests also submit and inspect jobs, import bulk
 jobs, reconcile a 40-job benchmark, execute SQLite queries, operate webhook entries, inspect

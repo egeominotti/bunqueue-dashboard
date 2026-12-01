@@ -30,8 +30,6 @@ export function useDatabaseExport({ data, filter, page, selected, sort }: Databa
   // collector is target-pinned as a second line of defense, but downloading A's
   // result after the operator has switched to B would still leak stale context.
   useEffect(() => {
-    void exportConnectionIdentity;
-    void selected;
     exportAbortRef.current?.abort();
     exportAbortRef.current = null;
     exportLockRef.current = false;

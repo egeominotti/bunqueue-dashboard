@@ -69,6 +69,32 @@ export function useInspectorState(initialCustomId: string | null, initialId: str
     };
   }, []);
 
+  const consumeEmptyUrlPending = (locationKey: string) => {
+    internalEmptyUrlPending.current = false;
+    preservedEmptyLocationKey.current = locationKey;
+  };
+
+  const clearPreservedEmptyLocation = () => {
+    preservedEmptyLocationKey.current = null;
+  };
+
+  const clearRouteIdentity = () => {
+    lookupGen.current += 1;
+    lookupAbort.current?.abort();
+    lookupAbort.current = null;
+    lookupIdentity.current = null;
+    actionGen.current += 1;
+    jobTarget.current = null;
+    setJob(null);
+    setResult(EMPTY_RESULT);
+    setResultError(null);
+    setNotFound(false);
+    setMsg(null);
+    setLoading(false);
+    setLookupBy('id');
+    setIdInput('');
+  };
+
   return {
     idInput,
     setIdInput,
@@ -98,6 +124,9 @@ export function useInspectorState(initialCustomId: string | null, initialId: str
     actionGen,
     actionBusy,
     actionLockOwner,
+    consumeEmptyUrlPending,
+    clearPreservedEmptyLocation,
+    clearRouteIdentity,
   };
 }
 

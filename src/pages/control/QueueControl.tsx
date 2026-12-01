@@ -39,7 +39,6 @@ export function QueueControl() {
   const actionGuard = useServerActionGuard(`queue-control:${queue}`);
   // Reset selected queue on server switch so server A's queue name cannot be polled on server B.
   useEffect(() => {
-    void connKey;
     setQueue('');
   }, [connKey]);
   // scopeKey is the queue and connection lifecycle boundary.

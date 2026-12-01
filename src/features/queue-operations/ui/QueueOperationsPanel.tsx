@@ -120,8 +120,6 @@ export function QueueOperationsPanel({
   }, [queue, repository]);
 
   useEffect(() => {
-    void actionGuard.scopeKey;
-    void refreshKey;
     void loadLimits();
   }, [loadLimits, actionGuard.scopeKey, refreshKey]);
 

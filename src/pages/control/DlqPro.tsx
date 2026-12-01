@@ -115,7 +115,6 @@ export function DlqPro() {
 
   const urlQueue = params.get('queue');
   useEffect(() => {
-    void connKey;
     autoPicked.current = false;
     appliedUrlQueue.current = null;
     setQueue('');

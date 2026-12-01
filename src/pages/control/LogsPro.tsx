@@ -38,7 +38,6 @@ export function LogsPro() {
   const streamTarget = `${connKey}\u0000${queue}`;
 
   useEffect(() => {
-    void connKey;
     setQueue(ALL);
   }, [connKey]);
 

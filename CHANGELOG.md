@@ -15,6 +15,20 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-01
+
+### Changed
+
+- Pin Bun `1.4.5` across runtime, CI, Docker, types, and packaging (previously `1.4.4`).
+- Update `bunqueue` to `2.9.23` and refresh application and development dependencies (Playwright `1.65.2`, Vite `8.4.0`, Oxlint `1.96.0`, AI SDK `7.0.187` and providers, React Router `7.18.7`, Zustand `5.1.0`, Mermaid `12.4.1`, Tailwind CSS `4.3.5`, msgpackr `2.1.4`), plus transitive overrides for `cross-spawn` and `ws` so `bun audit --audit-level=high` reports zero vulnerabilities.
+
+### Fixed
+
+- **Agent & standalone proxy security and reliability:** isolate leading-dash backup restore keys behind `--`; prevent `handle.shutdown()` deadlocks when a backup is active; harden `hostnameOf()`, `isLoopbackHost()`, and `resolveAllowedHosts()` against crafted authorities and wildcard `0.0.0.0`; compare agent tokens in constant time (`timingSafeEqual`); gate `/backup/*` routes under external mode (`BUNQUEUE_MANAGED=0`); fix UTF-8 byte-length truncation and dynamic buffer growth in CSV export; break the `agent/workflow/runtime.ts <-> runtimeConfig.ts` circular import; handle worker `close`/`messageerror` and clean CORS/CSS caching in `serveHandler`.
+- **Core clients, hooks & shell:** guard cron expression parsing against prototype lookups; avoid unnecessary queue/DLQ fetches in `useAlertEngine`; dispatch `auth:required` on HTTP 401 in `api.ts` and `sse.ts` and propagate `AbortSignal` across read endpoints; pin credentials and stop infinite retries on 401/invalid queues in `useActivityStream`; preserve polled data across `refreshMs` updates in `usePolledData`; fix `AuthGate` focus trapping, `CommandPalette` state resets, and `StatusBadge`/`toCsv`/`format`/`flowLayout` edge cases.
+- **Feature modules & control pages:** fix healthy `/workflows` overview rendering and deduplication; optimize `FlowCanvas`, `flowTraversal`, and `FlowTreeReader`, and preserve commas in `FlowParentResults`; fix `Fleet` abort propagation and concurrency bounds; stop over-paginating single-queue discovery scans and keep browser history working when loading saved views; preserve `QueueOperations` limits on refresh errors and format `-2`/`-1` TTLs; race `backupRunnerCoordinator` waiters against `AbortSignal`; use iterative DFS in `bulkDependencyError`; pin targets in `loadAllQueuePages`; reset stale queue/table state across connection switches in `QueueControl`, `DlqPro`, `DlqControl`, `Database`, `Dlq`, `Jobs`, `Logs`, and `LogsPro`; preserve duplicate SQL column names on JSON export; keep failed jobs selected during bulk promote.
+- **Benchmark, Server Control, Diagnostics, Settings, Copilot & Demo mode:** preserve `ownJobIds` on transient mid-run heartbeat failures, add an RFC 4122 UUID v4 fallback for plain-HTTP origins, and surface a `preflight` phase; keep `EnvVarsEditor` mounted across identical 3 s config polls and make `UptimeTicker` hidden-tab-aware; guard degraded `/ready` payloads missing `storage`; handle non-JSON HTTP error bodies in Settings health checks; avoid marking executed Copilot mutations as declined on late turn aborts, trim model IDs, and exclude error bubbles from chat history; bring Demo mode routes (`/agent` prefix, SSE queue filter & cancel, `/workflows/runtime/initialize`, `/jobs/:id/children`, `getParentResult`, pagination, read-only `queueOperations`, `storageMode`, and `/dashboard` workers) in line with production contracts.
+
 ## [1.1.0] - 2026-10-27
 
 ### Added
@@ -1658,7 +1672,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.0.5...v1.1.0
 [1.0.5]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.0.3...v1.0.4

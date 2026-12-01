@@ -17,7 +17,6 @@ export function JobChildren({ jobId }: { jobId: string }) {
   const genRef = useRef(0);
 
   useEffect(() => {
-    void connKey;
     genRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;

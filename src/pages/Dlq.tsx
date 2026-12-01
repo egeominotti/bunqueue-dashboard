@@ -49,7 +49,6 @@ export function Dlq() {
   const [page, setPage] = useState(0);
 
   useEffect(() => {
-    void connKey;
     setQueue('');
     setPage(0);
   }, [connKey]);

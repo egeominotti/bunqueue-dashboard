@@ -121,7 +121,7 @@ jobs:
     # slow. The official Playwright image ships them with the matching browsers.
     # Its tag must equal @playwright/test (enforced by scripts/check-playwright-image.ts).
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --user 1001 --ipc=host
     strategy:
       fail-fast: false

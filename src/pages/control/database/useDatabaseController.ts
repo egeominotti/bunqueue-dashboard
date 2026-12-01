@@ -31,7 +31,6 @@ export function useDatabaseController() {
   const editorRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    void connectionIdentity;
     setTable('');
     setPage(0);
     setSort(null);

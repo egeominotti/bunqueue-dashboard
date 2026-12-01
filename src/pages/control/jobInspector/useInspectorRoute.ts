@@ -33,15 +33,14 @@ export function useInspectorRoute({
     // terminal feedback to that exact history entry instead of refetching it.
     if (state.internalEmptyUrlPending.current) {
       if (!idParam && !customParam) {
-        state.internalEmptyUrlPending.current = false;
-        state.preservedEmptyLocationKey.current = locationKey;
+        state.consumeEmptyUrlPending(locationKey);
       }
       return;
     }
     if (!idParam && !customParam && state.preservedEmptyLocationKey.current === locationKey) {
       return;
     }
-    state.preservedEmptyLocationKey.current = null;
+    state.clearPreservedEmptyLocation();
 
     if (customParam) {
       if (state.job?.customId === customParam && jobBelongsToCurrentTarget) {
@@ -67,20 +66,7 @@ export function useInspectorRoute({
       }
     } else if (!idParam && !customParam) {
       // Removing the URL identity cancels all continuations and data ownership.
-      state.lookupGen.current += 1;
-      state.lookupAbort.current?.abort();
-      state.lookupAbort.current = null;
-      state.lookupIdentity.current = null;
-      state.actionGen.current += 1;
-      state.jobTarget.current = null;
-      state.setJob(null);
-      state.setResult({ fetched: false, value: undefined });
-      state.setResultError(null);
-      state.setNotFound(false);
-      state.setMsg(null);
-      state.setLoading(false);
-      state.setLookupBy('id');
-      state.setIdInput('');
+      state.clearRouteIdentity();
     }
   }, [
     idParam,

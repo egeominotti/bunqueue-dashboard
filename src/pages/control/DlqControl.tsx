@@ -32,7 +32,6 @@ export function DlqControl() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    void connKey;
     setQueue('');
     setPage(0);
     setReason('all');

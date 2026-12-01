@@ -48,10 +48,7 @@ export function BackupOperationsPanel({
   useLayoutEffect(() => {
     scopeRef.current = currentScope;
   }, [currentScope]);
-  const coordinator = useMemo(() => {
-    void agentBaseUrl;
-    return createBackupRunnerCoordinator();
-  }, [agentBaseUrl]);
+  const coordinator = useMemo(() => createBackupRunnerCoordinator(), [agentBaseUrl]);
   const snapshot = usePolledData(
     (signal) => loadBackupSnapshot(captureBackupRepository(repository), coordinator, signal),
     [repository, coordinator],

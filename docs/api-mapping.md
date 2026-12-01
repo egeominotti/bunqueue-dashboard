@@ -5,7 +5,7 @@ description: "Every bunqueue HTTP endpoint the dashboard drives, with verified r
 
 # API mapping & shape gotchas
 
-The bundled client and default server target **2.9.20**. Its PostgreSQL schema is
+The bundled client and default server target **2.9.23**. Its PostgreSQL schema is
 **21** (SQLite remains **37**), and default MCP discovery exposes **79 tools**.
 The historical endpoint notes below remain the baseline; current runtime tests
 probe the real server version and exercise the installed, pinned package.
@@ -76,7 +76,7 @@ adapter over the official SQLite store with a persistent official `Engine`:
 The adapter uses the same structured-clone MessagePack codec as Bunqueue
 2.9.3 and opens the configured `dataPath` read-only. The published 2.9.2 npm
 package migrates from SQLite schema 35 and PostgreSQL schema 19; the current
-2.9.20 target uses schema 37 and 21 respectively. Mutations never edit
+2.9.23 target uses schema 37 and 21 respectively. Mutations never edit
 SQLite: they execute on the live Engine loaded from an absolute application
 module. Target pinning, stopped-server checks, bounded payloads, terminal-only
 maintenance, serialization, and the agent auth/origin/host gates protect that
@@ -111,7 +111,7 @@ object as the message) after strict JSON, prototype, depth, value-count, and
 
 The Bunqueue HTTP server can write rate and concurrency policies but does not
 expose the matching read contracts. Queue Control therefore uses a pinned local
-agent bridge over the pinned official Bunqueue 2.9.20 `Queue` client:
+agent bridge over the pinned official Bunqueue 2.9.23 `Queue` client:
 
 | Agent endpoint | Official Queue contracts |
 | --- | --- |

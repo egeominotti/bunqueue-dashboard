@@ -20,7 +20,7 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/bunqueue-dashboard"><img src="https://img.shields.io/npm/v/bunqueue-dashboard?color=db2777" alt="npm version" /></a>
   <a href="https://github.com/egeominotti/bunqueue-dashboard/actions/workflows/ci.yml"><img src="https://github.com/egeominotti/bunqueue-dashboard/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://bun.com/"><img src="https://img.shields.io/badge/Bun-1.4.4-14151a?logo=bun&logoColor=white" alt="Bun 1.4.4" /></a>
+  <a href="https://bun.com/"><img src="https://img.shields.io/badge/Bun-1.4.5-14151a?logo=bun&logoColor=white" alt="Bun 1.4.5" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
 </p>
 
@@ -28,12 +28,12 @@ Monitor and operate [Bunqueue](https://bunqueue.dev/) from your browser: find jo
 inspect failures, manage schedules, follow durable workflows and control the server
 process. Connect to one broker or keep several broker/agent profiles in Settings.
 
-The dashboard targets **Bunqueue 2.9.20**. The live demo uses sample data; the
+The dashboard targets **Bunqueue 2.9.23**. The live demo uses sample data; the
 published package connects to your own server.
 
 ## Quick start
 
-Install [Bun 1.4.4](https://bun.com/docs/installation), then run:
+Install [Bun 1.4.5](https://bun.com/docs/installation), then run:
 
 ```bash
 bunx bunqueue-dashboard
@@ -42,7 +42,7 @@ bunx bunqueue-dashboard
 Open **[http://127.0.0.1:8080](http://127.0.0.1:8080)**.
 
 - To start a local Bunqueue server, open **Server** and select **Start**. The
-  default command runs the compatible Bunqueue 2.9.20 release.
+  default command runs the compatible Bunqueue 2.9.23 release.
 - To connect an existing server, configure its API URL and token in **Settings**.
   For a broker managed by another supervisor, use the command below.
 
@@ -109,7 +109,7 @@ for SDK, workflow, database and backup operations. See
 
 | Option | What it runs | Requirements |
 | --- | --- | --- |
-| `bunx bunqueue-dashboard` | UI, API proxy and control agent | Bun 1.4.4 |
+| `bunx bunqueue-dashboard` | UI, API proxy and control agent | Bun 1.4.5 |
 | [Standalone executable](https://github.com/egeominotti/bunqueue-dashboard/releases/latest) | UI, API proxy and control agent in one binary | Linux or macOS x64/arm64, or Windows x64 |
 | [Docker image](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/docker) | Static UI served by Caddy | An existing Bunqueue API and any paired agents |
 | [Static hosting](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/platforms) | Built `dist/` directory | A reachable API or a configured same-origin proxy |
