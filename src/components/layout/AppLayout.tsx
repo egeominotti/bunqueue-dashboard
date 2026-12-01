@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { AlertEngine } from '@/components/AlertEngine';
 import { AuthGate } from '@/components/AuthGate';
@@ -16,18 +16,16 @@ import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 
 export function AppLayout() {
-  // Mobile nav drawer state. On lg+ the sidebar is always visible and this is
-  // ignored; below lg it slides the sidebar in as an overlay.
-  const [navOpen, setNavOpen] = useState(false);
-  const { pathname, key: locationKey } = useLocation();
+  // Mobile nav drawer state is owned directly by globalModalStore so a higher-
+  // priority modal immediately hides it with no duplicate local state.
+  const { key: locationKey } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   const navOpenerRef = useRef<HTMLButtonElement | null>(null);
   const activeModal = useGlobalModalStore((state) => state.active);
   const requestModal = useGlobalModalStore((state) => state.request);
   const releaseModal = useGlobalModalStore((state) => state.release);
-  const navVisible = navOpen && activeModal === 'mobile-navigation';
+  const navVisible = activeModal === 'mobile-navigation';
   const closeNav = useCallback(() => {
-    setNavOpen(false);
     releaseModal('mobile-navigation');
   }, [releaseModal]);
 
@@ -36,9 +34,8 @@ export function AppLayout() {
   // to inherit the previous page's offset and open halfway down the content.
   useRouteScrollReset(mainRef, locationKey);
 
-  // Close the drawer whenever the route changes (tapping a nav item navigates).
-  // Close the mobile navigation whenever the route changes.
-  useEffect(() => closeNav(), [pathname, closeNav]);
+  // Close the mobile navigation whenever any navigation occurs (including same-route clicks).
+  useEffect(() => closeNav(), [locationKey, closeNav]);
 
   // Close the drawer if the viewport grows to lg (where the sidebar is a static
   // column). Without this, a resize/rotate while open would strand the two
@@ -71,7 +68,7 @@ export function AppLayout() {
       return nav
         ? Array.from(
             nav.querySelectorAll<HTMLElement>(
-              'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+              'a[href], button:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
             )
           )
         : [];
@@ -115,12 +112,6 @@ export function AppLayout() {
       if (mayRestoreModalFocus('mobile-navigation') && opener?.isConnected) opener.focus();
     };
   }, [navVisible]);
-
-  // A higher-priority owner immediately hides the navigation surface. Drop its
-  // local state as well so it cannot reappear when that owner closes.
-  useEffect(() => {
-    if (navOpen && activeModal !== 'mobile-navigation') setNavOpen(false);
-  }, [navOpen, activeModal]);
 
   // A higher-priority authentication/command dialog must not coexist with the
   // navigation modal. Closing here also removes its inert background before
@@ -178,7 +169,6 @@ export function AppLayout() {
             onMenu={(opener) => {
               if (requestModal('mobile-navigation')) {
                 navOpenerRef.current = opener;
-                setNavOpen(true);
               }
             }}
           />

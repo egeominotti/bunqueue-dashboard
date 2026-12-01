@@ -2,10 +2,14 @@ import type { DlqConfig, DlqEntryFull, DlqStatsFull, StallConfig } from '../bqTy
 import { queueHttpPathSegment } from '../upstreamPaths';
 import { BULK_TIMEOUT_MS, body, bulkBody, srv } from './transport';
 
+const withSignal = (signal?: AbortSignal): RequestInit | undefined =>
+  signal ? { signal } : undefined;
+
 export const queueApi = {
-  counts: (queue: string) =>
+  counts: (queue: string, signal?: AbortSignal) =>
     srv<{ ok: boolean; counts: Record<string, number> }>(
-      `/queues/${queueHttpPathSegment(queue)}/counts`
+      `/queues/${queueHttpPathSegment(queue)}/counts`,
+      withSignal(signal)
     ),
   pause: (queue: string) => srv(`/queues/${queueHttpPathSegment(queue)}/pause`, body('POST')),
   resume: (queue: string) => srv(`/queues/${queueHttpPathSegment(queue)}/resume`, body('POST')),
@@ -55,14 +59,18 @@ export const queueApi = {
     srv(`/queues/${queueHttpPathSegment(queue)}/concurrency`, body('PUT', { concurrency })),
   clearConcurrency: (queue: string) =>
     srv(`/queues/${queueHttpPathSegment(queue)}/concurrency`, { method: 'DELETE' }),
-  getStallConfig: (queue: string) =>
+  getStallConfig: (queue: string, signal?: AbortSignal) =>
     srv<{ ok: boolean; config: StallConfig }>(
-      `/queues/${queueHttpPathSegment(queue)}/stall-config`
+      `/queues/${queueHttpPathSegment(queue)}/stall-config`,
+      withSignal(signal)
     ),
   setStallConfig: (queue: string, config: Partial<StallConfig>) =>
     srv(`/queues/${queueHttpPathSegment(queue)}/stall-config`, body('PUT', { config })),
-  getDlqConfig: (queue: string) =>
-    srv<{ ok: boolean; config: DlqConfig }>(`/queues/${queueHttpPathSegment(queue)}/dlq-config`),
+  getDlqConfig: (queue: string, signal?: AbortSignal) =>
+    srv<{ ok: boolean; config: DlqConfig }>(
+      `/queues/${queueHttpPathSegment(queue)}/dlq-config`,
+      withSignal(signal)
+    ),
   setDlqConfig: (queue: string, config: Partial<DlqConfig>) => {
     if (config.autoRetry === true) {
       throw new TypeError(
@@ -76,12 +84,16 @@ export const queueApi = {
     }
     return srv(`/queues/${queueHttpPathSegment(queue)}/dlq-config`, body('PUT', { config }));
   },
-  dlq: (queue: string, limit = 100, offset = 0) =>
+  dlq: (queue: string, limit = 100, offset = 0, signal?: AbortSignal) =>
     srv<{ ok: boolean; entries: DlqEntryFull[]; total: number }>(
-      `/queues/${queueHttpPathSegment(queue)}/dlq?limit=${limit}&offset=${offset}`
+      `/queues/${queueHttpPathSegment(queue)}/dlq?limit=${limit}&offset=${offset}`,
+      withSignal(signal)
     ),
-  dlqStats: (queue: string) =>
-    srv<{ ok: boolean; stats: DlqStatsFull }>(`/queues/${queueHttpPathSegment(queue)}/dlq/stats`),
+  dlqStats: (queue: string, signal?: AbortSignal) =>
+    srv<{ ok: boolean; stats: DlqStatsFull }>(
+      `/queues/${queueHttpPathSegment(queue)}/dlq/stats`,
+      withSignal(signal)
+    ),
   retryDlq: (_queue: string, _jobId?: string): never => {
     throw new TypeError(
       'DLQ retry is unavailable in Bunqueue v2.9.3 because the endpoint has no atomic job-generation, state, or flow-topology precondition.'

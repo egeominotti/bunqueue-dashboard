@@ -19,7 +19,7 @@ export async function executeBackupProcess(
       '--json',
       'backup',
       operation,
-      ...(operation === 'restore' ? [key as string, '--force'] : []),
+      ...(operation === 'restore' ? ['--force', '--', key as string] : []),
     ],
     { env: environment, stdout: 'pipe', stderr: 'pipe' }
   );

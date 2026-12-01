@@ -109,19 +109,25 @@ export function groupId(value: unknown): string {
   return value;
 }
 
+const EMPTY_GROUP: GroupState = {
+  jobs: 0,
+  active: 0,
+  consumedJobs: 0,
+  cooldownMs: 0,
+  rateLimit: null,
+  concurrency: null,
+  paused: false,
+  entries: [],
+};
+
+export function peekGroup(state: QueueState, id: string): GroupState {
+  return state.groups.get(id) ?? EMPTY_GROUP;
+}
+
 export function groupFor(state: QueueState, id: string): GroupState {
   const existing = state.groups.get(id);
   if (existing) return existing;
-  const group = {
-    jobs: 0,
-    active: 0,
-    consumedJobs: 0,
-    cooldownMs: 0,
-    rateLimit: null,
-    concurrency: null,
-    paused: false,
-    entries: [],
-  };
+  const group: GroupState = { ...EMPTY_GROUP, entries: [] };
   state.groups.set(id, group);
   return group;
 }

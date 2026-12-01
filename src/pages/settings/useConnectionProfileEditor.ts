@@ -54,6 +54,7 @@ export function useConnectionProfileEditor() {
     };
   }, []);
 
+  const prevProfileId = useRef(connection.activeProfileId);
   useEffect(() => {
     const profile = connection.profiles.find(
       (candidate) => candidate.id === connection.activeProfileId
@@ -66,7 +67,12 @@ export function useConnectionProfileEditor() {
     setUrlError(null);
     setAgentUrlError(null);
     invalidateTest();
+    if (prevProfileId.current !== connection.activeProfileId) {
+      prevProfileId.current = connection.activeProfileId;
+      clearSaveNotice();
+    }
   }, [
+    clearSaveNotice,
     connection.activeProfileId,
     connection.agentBaseUrl,
     connection.baseUrl,
@@ -191,6 +197,7 @@ export function useConnectionProfileEditor() {
       (candidate) => candidate.id === connection.activeProfileId
     );
     if (!profile || !window.confirm(`Remove connection profile "${profile.name}"?`)) return;
+    clearSaveNotice();
     connection.removeProfile(profile.id);
   };
 

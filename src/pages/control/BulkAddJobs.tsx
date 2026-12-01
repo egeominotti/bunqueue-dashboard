@@ -55,7 +55,7 @@ export function BulkAddJobs() {
     data: queues,
     error: queueDiscoveryError,
     refetch: refetchQueues,
-  } = usePolledData(() => bq.queues(), [], { intervalMs: 30000 });
+  } = usePolledData((signal) => bq.queues(500, 0, signal), [], { intervalMs: 30000 });
   const [values, setValues] = useState(INITIAL_VALUES);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<BulkResult>(null);
@@ -75,6 +75,7 @@ export function BulkAddJobs() {
   }, [actionGuard.scopeKey]);
 
   const parsed = useMemo(() => parseInput(values.text), [values.text]);
+  const { mode, priority, maxAttempts, backoff, timeout } = values;
   const importValidation = useMemo(() => {
     if (parsed.error) return { ok: false as const, msg: parsed.error };
     if (parsed.items.length > MAX_JOBS) {
@@ -83,10 +84,10 @@ export function BulkAddJobs() {
         msg: `Too many jobs (${parsed.items.length}). Limit is ${MAX_JOBS}.`,
       };
     }
-    const defaults = parseBulkDefaults(values);
+    const defaults = parseBulkDefaults({ priority, maxAttempts, backoff, timeout });
     if (!defaults.ok) return defaults;
-    return validateBulkItems(parsed.items, defaults.defaults, values.mode);
-  }, [parsed, values]);
+    return validateBulkItems(parsed.items, defaults.defaults, mode);
+  }, [parsed, mode, priority, maxAttempts, backoff, timeout]);
 
   const submit = async () => {
     setResult(null);

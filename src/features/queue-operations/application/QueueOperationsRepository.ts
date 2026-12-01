@@ -32,14 +32,15 @@ export interface QueueGroupJobSummary {
 }
 
 export interface QueueOperationsRepository {
-  limits(queue: string, maxJobs?: number): Promise<QueueLimitSnapshot>;
+  limits(queue: string, maxJobs?: number, signal?: AbortSignal): Promise<QueueLimitSnapshot>;
   group(
     queue: string,
     groupId: string,
     maxJobs?: number,
     maxCount?: number,
     start?: number,
-    end?: number
+    end?: number,
+    signal?: AbortSignal
   ): Promise<QueueGroupSnapshot>;
   pauseGroup(queue: string, groupId: string): Promise<boolean>;
   resumeGroup(queue: string, groupId: string): Promise<boolean>;
@@ -47,13 +48,18 @@ export interface QueueOperationsRepository {
   removeGroupRateLimit(queue: string, groupId: string): Promise<number>;
   setGroupConcurrency(queue: string, groupId: string, concurrency: number): Promise<void>;
   removeGroupConcurrency(queue: string, groupId: string): Promise<number>;
-  deduplicationJobId(queue: string, deduplicationId: string): Promise<string | null>;
+  deduplicationJobId(
+    queue: string,
+    deduplicationId: string,
+    signal?: AbortSignal
+  ): Promise<string | null>;
   removeDeduplicationKey(queue: string, deduplicationId: string): Promise<number>;
   metrics(
     queue: string,
     type: 'completed' | 'failed',
     start: number,
-    end: number
+    end: number,
+    signal?: AbortSignal
   ): Promise<QueueMetricsSnapshot>;
   trimEvents(queue: string, maxLength: number): Promise<number>;
 }

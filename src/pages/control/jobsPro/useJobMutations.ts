@@ -85,18 +85,18 @@ export function useJobMutations({
         })
       );
       if (!lease.isCurrent()) return;
-      const okCount = results.filter((result) => result.status === 'fulfilled').length;
+      const fulfilledIds = targets
+        .filter((_, index) => results[index]?.status === 'fulfilled')
+        .map((target) => target.id);
+      const okCount = fulfilledIds.length;
       const failCount = results.length - okCount;
       const text = `${label}: ${okCount} succeeded${failCount ? `, ${failCount} failed` : ''}`;
       setActionMsg({ ok: failCount === 0, text });
       if (failCount === 0) toast.success(text);
       else toast.error(text);
-      setSelected((current) =>
-        withoutActed(
-          current,
-          targets.map((target) => target.id)
-        )
-      );
+      if (fulfilledIds.length > 0) {
+        setSelected((current) => withoutActed(current, fulfilledIds));
+      }
       void refetch();
     } finally {
       if (lease.finish()) setBulkBusy(false);

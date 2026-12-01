@@ -153,16 +153,38 @@ export async function mutateFlowJob(
 export async function waitForFlowJob(
   config: ServerConfig,
   target: FlowJobTarget,
-  ttl: number
+  ttl: number,
+  signal?: AbortSignal
 ): Promise<unknown> {
   if (!Number.isSafeInteger(ttl) || ttl < 1 || ttl > 60_000) {
     throw new Error('Flow wait TTL must be an integer from 1 to 60000 ms');
   }
+  if (signal?.aborted) {
+    throw signal.reason instanceof Error ? signal.reason : new Error('Flow wait aborted');
+  }
   const { producer, job } = await loadJob(config, target, flowWaitTransportOptions(ttl));
+  const onAbort = () => {
+    void producer.close().catch(() => undefined);
+  };
+  signal?.addEventListener('abort', onAbort, { once: true });
   try {
-    return { value: await job.waitUntilFinished(undefined, ttl) };
+    if (signal?.aborted) {
+      onAbort();
+      throw signal.reason instanceof Error ? signal.reason : new Error('Flow wait aborted');
+    }
+    const value = await job.waitUntilFinished(undefined, ttl);
+    if (signal?.aborted) {
+      throw signal.reason instanceof Error ? signal.reason : new Error('Flow wait aborted');
+    }
+    return { value };
+  } catch (error) {
+    if (signal?.aborted) {
+      throw signal.reason instanceof Error ? signal.reason : new Error('Flow wait aborted');
+    }
+    throw error;
   } finally {
-    await producer.close();
+    signal?.removeEventListener('abort', onAbort);
+    await producer.close().catch(() => undefined);
   }
 }
 

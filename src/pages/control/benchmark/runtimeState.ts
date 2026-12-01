@@ -68,6 +68,17 @@ export const freshBenchmarkStats = (): BenchmarkStats => ({
   doneSeries: [],
 });
 
+const MAX_LATENCY_SAMPLES = 10_000;
+
+export function recordPushLatency(stats: BenchmarkStats, latencyMs: number, seen: number): void {
+  if (stats.pushLat.length < MAX_LATENCY_SAMPLES) {
+    stats.pushLat.push(latencyMs);
+    return;
+  }
+  const slot = Math.floor(Math.random() * seen);
+  if (slot < MAX_LATENCY_SAMPLES) stats.pushLat[slot] = latencyMs;
+}
+
 export function sampleLive(
   stats: BenchmarkStats,
   config: RunConfig | null,

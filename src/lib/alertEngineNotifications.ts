@@ -2,8 +2,10 @@ import { toast } from '@/components/dashboard/stores/toastStore';
 import type { Breach } from './alertEngineMetrics';
 
 const MAX_INLINE_TOASTS = 3;
+const formatBreachValue = (value: number): string =>
+  Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)));
 const breachBody = (breach: Breach): string =>
-  `${breach.queue || 'All queues'}: ${breach.metricLabel} ${breach.operator} ${breach.threshold} (now ${Math.round(breach.value)})`;
+  `${breach.queue || 'All queues'}: ${breach.metricLabel} ${breach.operator} ${breach.threshold} (now ${formatBreachValue(breach.value)})`;
 
 function desktopNotify(breach: Breach) {
   if (globalThis.Notification?.permission === 'granted') {

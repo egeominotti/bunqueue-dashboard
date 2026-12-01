@@ -12,7 +12,8 @@ export function GlobalSearch() {
   const [params, setParams] = useSearchParams();
   const query = queryFromSearch(params.toString());
   const { report, loading, reload } = useDiscovery(query);
-  const change = (next: typeof query) => setParams(queryToSearch(next));
+  const change = (next: typeof query) => setParams(queryToSearch(next), { replace: true });
+  const loadView = (next: typeof query) => setParams(queryToSearch(next));
   return (
     <div className="space-y-4">
       <PageHeader
@@ -21,7 +22,7 @@ export function GlobalSearch() {
         actions={<Button onClick={reload}>Scan again</Button>}
       />
       <DiscoveryFilters query={query} onChange={change} />
-      <SavedViews query={query} onLoad={change} />
+      <SavedViews query={query} onLoad={loadView} />
       {loading && <LoadingState label="Scanning configured profiles…" />}
       {report && <DiscoveryResults report={report} />}
     </div>

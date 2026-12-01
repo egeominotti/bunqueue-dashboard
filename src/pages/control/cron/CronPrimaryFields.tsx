@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import { Field, Input, SegmentedControl } from '@/components/ui/form';
 import { cn } from '@/lib/cn';
 import { nextCronRuns } from '@/lib/cronPreview';
@@ -12,10 +13,15 @@ export function CronPrimaryFields({
   values: CronFormValues;
   setValue: SetCronFormValue;
 }) {
-  const preview =
-    values.mode === 'cron' && values.schedule.trim()
-      ? nextCronRuns(values.schedule.trim(), 3, Date.now())
-      : null;
+  const [previewAnchorMs] = useState(() => Date.now());
+  const trimmedSchedule = values.schedule.trim();
+  const preview = useMemo(
+    () =>
+      values.mode === 'cron' && trimmedSchedule
+        ? nextCronRuns(trimmedSchedule, 3, previewAnchorMs)
+        : null,
+    [values.mode, trimmedSchedule, previewAnchorMs]
+  );
   const intervalPreview = everyPreview(values.every);
 
   return (

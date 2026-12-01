@@ -27,9 +27,12 @@ async function runReadWorker<T>(request: unknown, signal?: AbortSignal, timeoutM
   const deadline = performance.now() + limit;
   const ticket = admission.acquire(queue, deadline, signal);
   const release = typeof ticket === 'function' ? ticket : await ticket;
+  if (signal?.aborted) {
+    release();
+    throw signal.reason instanceof Error ? signal.reason : new Error('Database read aborted');
+  }
   let worker;
   try {
-    signal?.throwIfAborted();
     if (performance.now() >= deadline) throw new Error('Database read exceeded the time limit while waiting for capacity');
     worker = createQueryWorker();
   } catch (error) {

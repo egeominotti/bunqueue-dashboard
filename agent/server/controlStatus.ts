@@ -42,6 +42,8 @@ export async function statusWithHealth(
           healthy = health.ok === true;
           if (typeof health.version === 'string') version = health.version;
         }
+      } else {
+        await response.body?.cancel().catch(() => undefined);
       }
     } catch {
       // The managed process is not healthy yet.

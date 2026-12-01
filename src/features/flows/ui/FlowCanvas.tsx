@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Card } from '@/components/ui/Card';
 import { cn } from '@/lib/cn';
 import type { FlowLayout } from '@/lib/flowLayout';
@@ -20,13 +21,27 @@ export function FlowCanvas({
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
-  const positions = new Map(layout.nodes.map((node) => [node.id, node]));
+  const edgePaths = useMemo(() => {
+    const positions = new Map(layout.nodes.map((node) => [node.id, node]));
+    return graph.edges.flatMap((edge) => {
+      const from = positions.get(edge.from);
+      const to = positions.get(edge.to);
+      if (!from || !to) return [];
+      return [
+        {
+          key: JSON.stringify([edge.from, edge.to, edge.kind]),
+          kind: edge.kind,
+          d: pathBetween(from, to),
+        },
+      ];
+    });
+  }, [graph.edges, layout.nodes]);
   return (
     <Card padded={false} className="max-h-[70vh] overflow-auto overscroll-contain p-4">
       <h2 className="sr-only">Flow Graph</h2>
       <ul className="sr-only" aria-label="Flow relationships">
         {graph.edges.map((edge) => (
-          <li key={`accessible-${edge.from}-${edge.to}-${edge.kind}`}>
+          <li key={JSON.stringify(['a11y', edge.from, edge.to, edge.kind])}>
             {edge.kind === 'child'
               ? `${edge.from} has child ${edge.to}`
               : `${edge.to} depends on ${edge.from}`}
@@ -62,23 +77,18 @@ export function FlowCanvas({
               <path d="M0,0 L6,3 L0,6 Z" fill="currentColor" />
             </marker>
           </defs>
-          {graph.edges.map((edge) => {
-            const from = positions.get(edge.from);
-            const to = positions.get(edge.to);
-            if (!from || !to) return null;
-            return (
-              <path
-                key={`${edge.from}-${edge.to}-${edge.kind}`}
-                d={pathBetween(from, to)}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.5}
-                strokeDasharray={edge.kind === 'depends' ? '4 4' : undefined}
-                markerEnd={`url(#flow-arrow-${edge.kind === 'depends' ? 'dependency' : 'child'})`}
-                opacity={0.5}
-              />
-            );
-          })}
+          {edgePaths.map((edge) => (
+            <path
+              key={edge.key}
+              d={edge.d}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.5}
+              strokeDasharray={edge.kind === 'depends' ? '4 4' : undefined}
+              markerEnd={`url(#flow-arrow-${edge.kind === 'depends' ? 'dependency' : 'child'})`}
+              opacity={0.5}
+            />
+          ))}
         </svg>
         {layout.nodes.map((node) => {
           const job = graph.jobs.get(node.id);

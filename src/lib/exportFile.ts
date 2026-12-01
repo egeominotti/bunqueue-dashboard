@@ -86,7 +86,9 @@ export function toCsv(
       return seen;
     })();
   const header = cols.map(csvCell).join(',');
-  const body = rows.map((row) => cols.map((c) => csvCell(row[c])).join(',')).join('\n');
+  const body = rows
+    .map((row) => cols.map((c) => csvCell(Object.hasOwn(row, c) ? row[c] : undefined)).join(','))
+    .join('\n');
   // Test the record count, not the joined string: a single row whose cells all
   // serialize to '' produces an empty body that is NOT "no rows" — dropping it
   // would silently lose a record.

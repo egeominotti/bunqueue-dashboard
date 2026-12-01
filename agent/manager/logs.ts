@@ -13,7 +13,7 @@ export class ProcessLogs {
   private readers = new Map<number, Set<CancelablePipeReader>>();
 
   get(): LogLine[] {
-    return this.lines;
+    return this.lines.slice();
   }
 
   push(stream: LogLine['stream'], line: string): void {
@@ -55,12 +55,14 @@ export class ProcessLogs {
           if (!isCurrent()) return;
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
+          let start = 0;
           let newline: number;
-          while ((newline = buffer.indexOf('\n')) !== -1) {
-            const line = buffer.slice(0, newline);
-            buffer = buffer.slice(newline + 1);
+          while ((newline = buffer.indexOf('\n', start)) !== -1) {
+            const line = buffer.slice(start, newline);
+            start = newline + 1;
             if (line.trim() && isCurrent()) this.push(name, line);
           }
+          if (start > 0) buffer = buffer.slice(start);
           while (buffer.length > MAX_LINE) {
             if (!isCurrent()) return;
             this.push(name, buffer.slice(0, MAX_LINE));

@@ -65,8 +65,9 @@ async function request<T>(
     requestHeaders.set('Content-Type', 'application/json');
   }
   let res: Response;
+  const baseUrl = getBaseUrl();
   try {
-    res = await fetch(getBaseUrl() + path, {
+    res = await fetch(baseUrl + path, {
       ...init,
       headers: requestHeaders,
       signal,
@@ -85,10 +86,22 @@ async function request<T>(
   if (!res.ok && !acceptedStatuses.includes(res.status)) {
     let message = `HTTP ${res.status}`;
     try {
-      const body = (await res.json()) as { error?: string };
-      if (body?.error) message = body.error;
+      const body = (await res.json()) as { error?: unknown };
+      if (typeof body?.error === 'string' && body.error) message = body.error;
     } catch {
       /* non-JSON error body */
+    }
+    if (res.status === 401 && typeof window !== 'undefined') {
+      const EventCtor = window.CustomEvent ?? CustomEvent;
+      window.dispatchEvent(
+        new EventCtor('auth:required', {
+          detail: {
+            scope: 'server',
+            auth: requestHeaders.get('Authorization') ?? undefined,
+            target: baseUrl,
+          },
+        })
+      );
     }
     throw new ApiError(message, res.status);
   }
@@ -106,8 +119,8 @@ async function request<T>(
     }
     throw e;
   }
-  if (!text) return undefined as T;
   if (responseFormat === 'text') return text as T;
+  if (!text) return undefined as T;
   let data: T;
   try {
     data = JSON.parse(text) as T;
@@ -119,13 +132,16 @@ async function request<T>(
   // errors instead of resolving as success. `strict:false` opts out where `ok`
   // is a semantic status flag rather than a success flag (storage/health).
   if (strict && data && typeof data === 'object' && (data as { ok?: unknown }).ok === false) {
-    const err = (data as { error?: string }).error;
-    throw new ApiError(err ?? 'Operation failed', res.status);
+    const rawErr = (data as { error?: unknown }).error;
+    const err = typeof rawErr === 'string' && rawErr ? rawErr : 'Operation failed';
+    throw new ApiError(err, res.status);
   }
   return data;
 }
 
 const q = queueHttpPathSegment;
+const withSignal = (signal?: AbortSignal): RequestInit | undefined =>
+  signal ? { signal } : undefined;
 const post = (path: string, body?: unknown): Promise<unknown> =>
   request(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined });
 const put = (path: string, body?: unknown): Promise<unknown> =>
@@ -140,38 +156,52 @@ export interface JobsListParams {
 
 export const api = {
   // ---- Aggregated dashboard endpoints ----
-  overview: () => request<OverviewResponse>('/dashboard'),
-  queues: (limit = 200, offset = 0) =>
-    request<QueuesResponse>(`/dashboard/queues?limit=${limit}&offset=${offset}`),
-  queueDetail: (queue: string, includeJobs = true) =>
-    request<QueueDetailResponse>(`/dashboard/queues/${q(queue)}?includeJobs=${includeJobs}`),
+  overview: (signal?: AbortSignal) => request<OverviewResponse>('/dashboard', withSignal(signal)),
+  queues: (limit = 200, offset = 0, signal?: AbortSignal) =>
+    request<QueuesResponse>(
+      `/dashboard/queues?limit=${limit}&offset=${offset}`,
+      withSignal(signal)
+    ),
+  queueDetail: (queue: string, includeJobs = true, signal?: AbortSignal) =>
+    request<QueueDetailResponse>(
+      `/dashboard/queues/${q(queue)}?includeJobs=${includeJobs}`,
+      withSignal(signal)
+    ),
 
   // ---- Diagnostics ----
-  stats: () => request<StatsResponse>('/stats'),
+  stats: (signal?: AbortSignal) => request<StatsResponse>('/stats', withSignal(signal)),
   // strict:false — `ok` here is a semantic status flag (disk-full → ok:false at
   // HTTP 200 is data, not a request failure), so it must not throw.
-  storage: () => request<{ ok: boolean; data: StorageStatus }>('/storage', undefined, false),
+  storage: (signal?: AbortSignal) =>
+    request<{ ok: boolean; data: StorageStatus }>('/storage', withSignal(signal), false),
   // Disk-full is a diagnostic state, not a transport failure: bunqueue v2.9.3
   // returns its structured health payload with HTTP 503 in that state.
-  health: () => request<Record<string, unknown>>('/health', undefined, false, [503]),
+  health: (signal?: AbortSignal) =>
+    request<Record<string, unknown>>('/health', withSignal(signal), false, [503]),
   // Bunqueue 2.9.3 exposes both unauthenticated liveness aliases as plain
   // text. Keep their raw response so callers can distinguish the exact "OK"
   // contract from a reverse-proxy fallback page that merely returned HTTP 200.
-  healthz: () => request<string>('/healthz', undefined, true, [], 'text'),
-  live: () => request<string>('/live', undefined, true, [], 'text'),
+  healthz: (signal?: AbortSignal) =>
+    request<string>('/healthz', withSignal(signal), true, [], 'text'),
+  live: (signal?: AbortSignal) => request<string>('/live', withSignal(signal), true, [], 'text'),
   // A persistence failure is a valid readiness result carried by HTTP 503.
-  ready: () => request<ReadinessResponse>('/ready', undefined, false, [503]),
-  metrics: () => request<MetricsResponse>('/metrics'),
+  ready: (signal?: AbortSignal) =>
+    request<ReadinessResponse>('/ready', withSignal(signal), false, [503]),
+  metrics: (signal?: AbortSignal) => request<MetricsResponse>('/metrics', withSignal(signal)),
 
   // ---- Jobs ----
-  jobsList: (queue: string, params: JobsListParams = {}) => {
+  jobsList: (queue: string, params: JobsListParams = {}, signal?: AbortSignal) => {
     const sp = new URLSearchParams();
     if (params.states?.length) sp.set('states', params.states.join(','));
     sp.set('limit', String(params.limit ?? 50));
     sp.set('offset', String(params.offset ?? 0));
-    return request<{ ok: boolean; jobs: Job[] }>(`/queues/${q(queue)}/jobs/list?${sp.toString()}`);
+    return request<{ ok: boolean; jobs: Job[] }>(
+      `/queues/${q(queue)}/jobs/list?${sp.toString()}`,
+      withSignal(signal)
+    );
   },
-  job: (id: string) => request<{ ok: boolean; job: Job }>(`/jobs/${opaqueHttpPathSegment(id)}`),
+  job: (id: string, signal?: AbortSignal) =>
+    request<{ ok: boolean; job: Job }>(`/jobs/${opaqueHttpPathSegment(id)}`, withSignal(signal)),
   cancelJob: (id: string) => del(`/jobs/${opaqueHttpPathSegment(id)}`),
   promoteJob: (id: string) => post(`/jobs/${opaqueHttpPathSegment(id)}/promote`),
   retryJob: (id: string) => post(`/jobs/${opaqueHttpPathSegment(id)}/move-to-wait`),
@@ -198,12 +228,13 @@ export const api = {
   clearConcurrency: (queue: string) => del(`/queues/${q(queue)}/concurrency`),
 
   // ---- DLQ ----
-  dlq: (queue: string, limit = 50, offset = 0) =>
+  dlq: (queue: string, limit = 50, offset = 0, signal?: AbortSignal) =>
     request<{ ok: boolean; entries: DlqEntry[]; total?: number }>(
-      `/queues/${q(queue)}/dlq?limit=${limit}&offset=${offset}`
+      `/queues/${q(queue)}/dlq?limit=${limit}&offset=${offset}`,
+      withSignal(signal)
     ),
-  dlqStats: (queue: string) =>
-    request<{ ok: boolean; stats: DlqStats }>(`/queues/${q(queue)}/dlq/stats`),
+  dlqStats: (queue: string, signal?: AbortSignal) =>
+    request<{ ok: boolean; stats: DlqStats }>(`/queues/${q(queue)}/dlq/stats`, withSignal(signal)),
   retryDlq: (_queue: string): never => {
     throw new TypeError(
       'DLQ retry is unavailable in Bunqueue v2.9.3 because the endpoint has no atomic flow-safety precondition.'
@@ -212,9 +243,11 @@ export const api = {
   purgeDlq: (queue: string) => post(`/queues/${q(queue)}/dlq/purge`),
 
   // ---- Resources ----
-  crons: () => request<{ ok: boolean; crons: unknown[] }>('/crons'),
+  crons: (signal?: AbortSignal) =>
+    request<{ ok: boolean; crons: unknown[] }>('/crons', withSignal(signal)),
   deleteCron: (name: string) => del(`/crons/${decodedHttpPathSegment(name, 'Cron name', 256)}`),
-  workers: () => request<{ ok: boolean; workers: unknown[] }>('/workers'),
+  workers: (signal?: AbortSignal) =>
+    request<{ ok: boolean; workers: unknown[] }>('/workers', withSignal(signal)),
 
   /** Absolute URL of the SSE activity stream. */
   eventsUrl: (queue?: string) =>

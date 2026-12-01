@@ -16,24 +16,32 @@ export function QueueDeduplicationConsole({
   run: QueueOperationRunner;
 }) {
   const [id, setId] = useState('');
-  const [owner, setOwner] = useState<string | null | undefined>();
+  const [ownerState, setOwnerState] = useState<{ id: string; value: string | null } | null>(null);
   const [receipt, setReceipt] = useState('');
+  const owner = ownerState?.id === id ? ownerState.value : undefined;
   const valid = id.length > 0 && id.length <= 1024;
-  const lookup = () =>
-    run('Looking up deduplication key', () => repository.deduplicationJobId(queue, id), setOwner);
+  const lookup = () => {
+    const queriedId = id;
+    run(
+      'Looking up deduplication key',
+      () => repository.deduplicationJobId(queue, queriedId),
+      (value) => setOwnerState({ id: queriedId, value })
+    );
+  };
   const remove = () => {
+    const targetId = id;
     if (
       !window.confirm(
-        `Remove deduplication key "${id}" from queue "${queue}"? The job is not deleted, but a later enqueue may reuse this key.`
+        `Remove deduplication key "${targetId}" from queue "${queue}"? The job is not deleted, but a later enqueue may reuse this key.`
       )
     )
       return;
     run(
       'Removing deduplication key',
-      () => repository.removeDeduplicationKey(queue, id),
+      () => repository.removeDeduplicationKey(queue, targetId),
       (removed) => {
         setReceipt(removed ? 'Deduplication key removed.' : 'No matching key was active.');
-        setOwner(undefined);
+        setOwnerState(null);
       },
       true
     );
@@ -58,7 +66,7 @@ export function QueueDeduplicationConsole({
           value={id}
           onChange={(event) => {
             setId(event.target.value);
-            setOwner(undefined);
+            setOwnerState(null);
             setReceipt('');
           }}
         />

@@ -256,7 +256,7 @@ export function DatabaseShell({ db }: { db: DatabaseController }) {
                           setDetailSelection(selection);
                         }
                       }}
-                      dimmed={rowsLoading && !data}
+                      dimmed={rowsLoading}
                     />
                     {anyTruncated && (
                       <p className="mt-2 text-[11px] text-faint">

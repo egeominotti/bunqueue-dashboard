@@ -44,15 +44,15 @@ export function Diagnostics() {
     error: pollError,
     loading,
     refetch,
-  } = usePolledData(async () => {
+  } = usePolledData(async (signal) => {
     const [health, storage, stats, healthz, live, ready, metrics] = await Promise.all([
-      capture(bq.health()),
-      capture(bq.storage()),
-      capture(bq.stats()),
-      capture(api.healthz()),
-      capture(api.live()),
-      capture(api.ready()),
-      capture(api.metrics()),
+      capture(bq.health(signal)),
+      capture(bq.storage(signal)),
+      capture(bq.stats({ signal })),
+      capture(api.healthz(signal)),
+      capture(api.live(signal)),
+      capture(api.ready(signal)),
+      capture(api.metrics(signal)),
     ]);
     return {
       health: health.value,

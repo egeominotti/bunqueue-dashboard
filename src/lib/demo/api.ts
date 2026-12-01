@@ -4,7 +4,7 @@ import { DB_INFO, DB_TABLES, dbSchema } from './databaseFixtures';
 import { dbRows } from './databaseView';
 import { demoFlowResponse } from './flows';
 import { DEMO_JOB_POOL, demoJobForId, retagDemoJob } from './jobs';
-import { F, type Json } from './shared';
+import { demoMutationResponse, F, type Json } from './shared';
 import { demoWorkflowResponse } from './workflows';
 
 export const API_ROOTS = new Set([
@@ -34,10 +34,34 @@ export const API_ROOTS = new Set([
   'heapstats',
 ]);
 
+function nonNegativeInt(raw: string | null, fallback: number): number {
+  if (raw === null) return fallback;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
 function demoQueueResponse(segments: string[], search: string): Json | null {
   if (segments[0] !== 'queues' || !segments[1]) return null;
   const queue = decodeURIComponent(segments[1]);
-  if (segments[2] === 'counts') return F[`counts_${queue}`] ?? { ok: true, counts: {} };
+  if (segments[2] === 'counts') {
+    if (F[`counts_${queue}`]) return F[`counts_${queue}`];
+    if (queue.startsWith('bq-dashboard-benchmark-')) {
+      return {
+        ok: true,
+        counts: {
+          waiting: 0,
+          prioritized: 0,
+          delayed: 0,
+          active: 0,
+          paused: 0,
+          'waiting-children': 0,
+          completed: 0,
+          failed: 0,
+        },
+      };
+    }
+    return { ok: true, counts: {} };
+  }
   if (segments[2] === 'dlq' && segments[3] === 'stats') {
     return {
       ok: true,
@@ -48,7 +72,13 @@ function demoQueueResponse(segments: string[], search: string): Json | null {
     };
   }
   if (segments[2] === 'dlq') {
-    return F[`dlq_${queue}`] ?? { ok: true, entries: [], total: 0 };
+    const fixture = F[`dlq_${queue}`];
+    if (!fixture) return { ok: true, entries: [], total: 0 };
+    const entries = Array.isArray(fixture.entries) ? fixture.entries : [];
+    const params = new URLSearchParams(search);
+    const limit = nonNegativeInt(params.get('limit'), 50);
+    const offset = nonNegativeInt(params.get('offset'), 0);
+    return { ...fixture, entries: entries.slice(offset, offset + limit), total: entries.length };
   }
   if (segments[2] === 'stall-config') {
     return {
@@ -70,6 +100,8 @@ function demoQueueResponse(segments: string[], search: string): Json | null {
   }
   if (segments[2] !== 'jobs' || segments[3] !== 'list') return null;
   const params = new URLSearchParams(search);
+  const limit = nonNegativeInt(params.get('limit'), 50);
+  const offset = nonNegativeInt(params.get('offset'), 0);
   const wanted = (params.get('states') ?? params.get('state') ?? '')
     .split(',')
     .map((state) => state.trim())
@@ -78,11 +110,12 @@ function demoQueueResponse(segments: string[], search: string): Json | null {
     wanted.length === 0 ||
     wanted.includes(String(state)) ||
     (wanted.includes('waiting') && state === 'prioritized');
+  const jobs = DEMO_JOB_POOL.filter((job) => matches(job.state)).map((job, index) =>
+    retagDemoJob(job, queue, index)
+  );
   return {
     ok: true,
-    jobs: DEMO_JOB_POOL.filter((job) => matches(job.state)).map((job, index) =>
-      retagDemoJob(job, queue, index)
-    ),
+    jobs: jobs.slice(offset, offset + limit),
   };
 }
 
@@ -128,6 +161,12 @@ function demoJobResponse(segments: string[]): Json | null {
     ];
     return { ok: true, data: { logs, count: logs.length } };
   }
+  if (segments[2] === 'children') {
+    return {
+      ok: true,
+      data: { values: { 'flow-charge-1': { paid: true, provider: 'demo' } } },
+    };
+  }
   return segments[2] ? null : { ok: true, job: demoJobForId(id) };
 }
 
@@ -142,31 +181,12 @@ function demoDatabaseResponse(segments: string[], search: string): Json | null {
   return dbRows(table, search);
 }
 
-function mutationResponse(clean: string, segments: string[]): Json {
-  if (clean === '/gc') {
-    return {
-      ok: true,
-      before: { heapUsed: 118, heapTotal: 176, rss: 214 },
-      after: { heapUsed: 94, heapTotal: 150, rss: 181 },
-    };
-  }
-  if (clean.endsWith('/db/query')) {
-    return {
-      ok: true,
-      columns: ['note'],
-      rows: [['This is the demo. Queries run against a static in-memory sample.']],
-      rowCount: 1,
-      truncated: false,
-      ms: 0.4,
-    };
-  }
-  if (clean.endsWith('/jobs') || clean.endsWith('/jobs/bulk')) {
-    return { ok: true, id: `demo-${segments.join('-')}`, ids: ['demo-1'] };
-  }
-  return { ok: true };
-}
-
-export function demoApiResponse(path: string, method: string, search: string): Json {
+export function demoApiResponse(
+  path: string,
+  method: string,
+  search: string,
+  requestBody?: unknown
+): Json {
   const clean = path.replace(/\/+$/, '') || '/';
   const segments = clean.split('/').filter(Boolean);
 
@@ -177,8 +197,8 @@ export function demoApiResponse(path: string, method: string, search: string): J
   }
   if (segments[0] === 'workflows') return demoWorkflowResponse(segments, search, method);
   if (segments[0] === 'backup') return demoBackupResponse(segments, method);
-  if (segments[0] === 'flows') return demoFlowResponse(segments, method, search);
-  if (method !== 'GET') return mutationResponse(clean, segments);
+  if (segments[0] === 'flows') return demoFlowResponse(segments, method, search, requestBody);
+  if (method !== 'GET') return demoMutationResponse(clean, segments, requestBody);
 
   if (clean === '/workers') return demoWorkers();
   if (clean === '/ready') return { ok: true, ready: true };
@@ -212,12 +232,27 @@ export function demoApiResponse(path: string, method: string, search: string): J
 
   if (clean === '/dashboard/queues') return demoDashboardQueues(search);
 
+  if (clean === '/dashboard') {
+    const workerPayload = demoWorkers().data as {
+      workers: unknown[];
+      stats: { total: number; active: number };
+    };
+    return {
+      ...F.dashboard,
+      workers: {
+        total: workerPayload.stats.total,
+        active: workerPayload.stats.active,
+        list: workerPayload.workers,
+        truncated: false,
+      },
+    };
+  }
+
   const exact: Record<string, string> = {
     '/health': 'health',
     '/ping': 'ping',
     '/stats': 'stats',
     '/storage': 'storage',
-    '/dashboard': 'dashboard',
     '/queues/summary': 'queuesSummary',
     '/crons': 'crons',
     '/webhooks': 'webhooks',
@@ -225,7 +260,8 @@ export function demoApiResponse(path: string, method: string, search: string): J
   };
   if (exact[clean]) return F[exact[clean]];
   if (segments[0] === 'dashboard' && segments[1] === 'queues' && segments[2]) {
-    return F[`detail_${segments[2]}`] ?? F.detail_emails;
+    const queue = decodeURIComponent(segments[2]);
+    return F[`detail_${queue}`] ?? F.detail_emails;
   }
   return (
     demoQueueResponse(segments, search) ??

@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { toast } from '@/components/dashboard/stores/toastStore';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { IconDlq, IconDownload, IconRefresh } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
-import { bq } from '@/lib/bq';
 import type { DlqEntryFull } from '@/lib/bqTypes';
 import { downloadCsv } from '@/lib/exportFile';
 import { FLOW_BULK_RETRY_UNAVAILABLE, FLOW_DELETION_UNAVAILABLE } from '@/lib/flowMutationSafety';
 import { usePolledData } from '@/lib/usePolledData';
 import { DlqStatsCards, DlqToolbar } from './dlq/DlqControlSections';
 import { DlqRow } from './dlq/DlqRow';
+import { fetchDlqPage, safeIso } from './dlq/dlqShared';
 import { loadAllQueuePages } from './QueueControl';
 
 const PAGE_SIZE = 25;
@@ -21,23 +22,31 @@ const EMPTY_ENTRIES: DlqEntryFull[] = [];
 const rowKey = (e: DlqEntryFull) => `${e.job.id}-${e.enteredAt}`;
 
 export function DlqControl() {
+  const connKey = useConnectionStore(
+    (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
+  );
   const [queue, setQueue] = useState('');
   const [page, setPage] = useState(0);
   const [reason, setReason] = useState('all');
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
+  useEffect(() => {
+    setQueue('');
+    setPage(0);
+    setReason('all');
+    setSearch('');
+    setExpanded(new Set());
+  }, [connKey]);
+
   const {
     data: qs,
     error: discoveryError,
     loading: discoveryLoading,
     refetch: refetchQueues,
-  } = usePolledData(loadAllQueuePages, [], { intervalMs: 30000 });
+  } = usePolledData((signal) => loadAllQueuePages(signal), [], { intervalMs: 30000 });
 
   useEffect(() => {
-    // A queue that vanished from discovery has no <option>: the picker would
-    // show another queue while this page kept fetching the gone one. Drop it
-    // (with its view state) so the auto-pick below chooses a live queue.
     if (queue && qs && !qs.queues.some((x) => x.name === queue)) {
       setQueue('');
       setPage(0);
@@ -49,37 +58,10 @@ export function DlqControl() {
     setQueue((qs.queues.find((x) => x.dlq > 0) ?? qs.queues[0]).name);
   }, [qs, queue]);
 
-  // Tagged with queue+page (QueueControl pattern): a queue switch must not
-  // leave the old queue's entries rendered under the new queue heading.
-  const fetcher = useCallback(async () => {
-    if (!queue)
-      return {
-        queue,
-        page,
-        entries: [] as DlqEntryFull[],
-        total: 0,
-        stats: null,
-        statsError: null as string | null,
-      };
-    const [list, statsResult] = await Promise.all([
-      bq.dlq(queue, PAGE_SIZE, page * PAGE_SIZE),
-      bq
-        .dlqStats(queue)
-        .then((result) => ({ stats: result.stats, error: null as string | null }))
-        .catch((statsError: unknown) => ({
-          stats: null,
-          error: (statsError as Error).message || 'Unknown error',
-        })),
-    ]);
-    return {
-      queue,
-      page,
-      entries: list.entries ?? [],
-      total: list.total ?? 0,
-      stats: statsResult.stats,
-      statsError: statsResult.error,
-    };
-  }, [queue, page]);
+  const fetcher = useCallback(
+    (signal: AbortSignal) => fetchDlqPage(queue, page, PAGE_SIZE, signal),
+    [queue, page]
+  );
   const { data: raw, error, loading, refetch } = usePolledData(fetcher, [queue, page]);
   const data = raw?.queue === queue && raw.page === page ? raw : null;
 
@@ -142,7 +124,7 @@ export function DlqControl() {
         reason: e.reason,
         error: e.error ?? '',
         attempts: e.job.attempts ?? e.attempts?.length ?? '',
-        enteredAt: new Date(e.enteredAt).toISOString(),
+        enteredAt: safeIso(e.enteredAt),
       })),
       ['jobId', 'reason', 'error', 'attempts', 'enteredAt']
     );

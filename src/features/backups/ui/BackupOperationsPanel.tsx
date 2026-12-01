@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { usePolledData } from '@/lib/usePolledData';
 import type {
@@ -29,6 +29,7 @@ export function BackupOperationsPanel({
 }) {
   // Same identity usePolledData uses: backups run through the agent, so an
   // agent-URL or profile switch must invalidate an in-flight operation too.
+  const agentBaseUrl = useConnectionStore((state) => state.agentBaseUrl);
   const connectionIdentity = useConnectionStore((state) =>
     JSON.stringify([
       state.activeProfileId,
@@ -39,15 +40,15 @@ export function BackupOperationsPanel({
     ])
   );
   const mounted = useRef(true);
-  const scopeRef = useRef<OperationScope | null>(null);
-  if (
-    !scopeRef.current ||
-    scopeRef.current.connectionIdentity !== connectionIdentity ||
-    scopeRef.current.repository !== repository
-  ) {
-    scopeRef.current = { connectionIdentity, repository };
-  }
-  const [coordinator] = useState(createBackupRunnerCoordinator);
+  const currentScope = useMemo<OperationScope>(
+    () => ({ connectionIdentity, repository }),
+    [connectionIdentity, repository]
+  );
+  const scopeRef = useRef<OperationScope>(currentScope);
+  useLayoutEffect(() => {
+    scopeRef.current = currentScope;
+  }, [currentScope]);
+  const coordinator = useMemo(() => createBackupRunnerCoordinator(), [agentBaseUrl]);
   const snapshot = usePolledData(
     (signal) => loadBackupSnapshot(captureBackupRepository(repository), coordinator, signal),
     [repository, coordinator],

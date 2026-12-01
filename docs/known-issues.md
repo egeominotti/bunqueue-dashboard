@@ -20,7 +20,7 @@ Prometheus/Alertmanager installation. Native Webhooks delivers broker job events
 the existing dashboard Alerts engine requires an open browser tab. Bunqueue has
 no native user-role or user-attributed audit management API.
 
-Bunqueue 2.9.20 is now the installed/default target; it retains the 2.9.3 API
+Bunqueue 2.9.23 is now the installed/default target; it retains the 2.9.3 API
 contracts described below; PostgreSQL now uses schema 21. Flow safety gates now also apply to the SDK
 console and direct agent calls: payload replacement, retry, remove and
 unprocessed-child removal are blocked. Queue/Flow/Workflow bridges now support

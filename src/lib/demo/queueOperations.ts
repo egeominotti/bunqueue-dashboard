@@ -10,6 +10,7 @@ import {
   metricType,
   notFound,
   optionalInteger,
+  peekGroup,
   positiveSafeInteger,
   type QueueState,
   type RateLimit,
@@ -97,18 +98,22 @@ export type DemoQueueOperations = (request: Request, path: string) => Promise<Re
 /** Creates an isolated Queue SDK session so reinstalling the demo resets its mutations. */
 export function createDemoQueueOperations(): DemoQueueOperations {
   const states = new Map<string, QueueState>();
+  const makeState = (queue: string): QueueState => {
+    const seed = QUEUES[queue] ?? EMPTY_QUEUE;
+    return { ...seed, deduplications: new Map(seed.deduplications), groups: new Map() };
+  };
+  const peekState = (queue: string): QueueState => states.get(queue) ?? makeState(queue);
   const stateFor = (queue: string): QueueState => {
     const existing = states.get(queue);
     if (existing) return existing;
-    const seed = QUEUES[queue] ?? EMPTY_QUEUE;
-    const state = { ...seed, deduplications: new Map(seed.deduplications), groups: new Map() };
+    const state = makeState(queue);
     states.set(queue, state);
     return state;
   };
 
   return async (request, path) => {
     try {
-      const body = await routeRequest(request, path, stateFor);
+      const body = await routeRequest(request, path, peekState, stateFor);
       return body ? jsonResponse(body) : notFound();
     } catch (error) {
       return jsonResponse({ ok: false, error: messageOf(error) }, 400);
@@ -119,13 +124,14 @@ export function createDemoQueueOperations(): DemoQueueOperations {
 async function routeRequest(
   request: Request,
   path: string,
+  peekState: (queue: string) => QueueState,
   stateFor: (queue: string) => QueueState
 ): Promise<Json | null> {
   const segments = path.replace(/\/+$/, '').split('/').filter(Boolean);
   if (segments[0] !== 'queue-operations' || segments.length < 3) return null;
   const queue = validQueue(decodeURIComponent(segments[1]));
   const operation = segments.slice(2).join('/');
-  const state = stateFor(queue);
+  const state = request.method === 'GET' ? peekState(queue) : stateFor(queue);
 
   if (request.method === 'GET' && operation === 'limits') {
     const query = exactQuery(request, ['target', 'maxJobs']);
@@ -156,7 +162,7 @@ async function routeRequest(
     if (end < start || end - start >= 100) {
       throw new Error('Group jobs page must be an inclusive range of at most 100 jobs');
     }
-    const group = groupFor(state, id);
+    const group = peekGroup(state, id);
     const rateLimitTtl =
       group.rateLimit === null
         ? -2

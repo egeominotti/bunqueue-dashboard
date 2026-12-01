@@ -75,20 +75,20 @@ export function QueryRunner({
     truncated: boolean;
     ms: number;
   } | null>(null);
-  // Last-to-start wins; also invalidate any in-flight query on unmount.
   const gen = useRef(0);
-  const activeQuery = useRef<{ generation: number; target: string } | null>(null);
+  const activeQuery = useRef<{ generation: number; target: string; abort: AbortController } | null>(
+    null
+  );
   const renderedTarget = useRef(connectionIdentity);
   if (renderedTarget.current !== connectionIdentity) {
-    // Render-time invalidation hides server A's result in the very render that
-    // switches to B; the effect below then clears the backing state.
     renderedTarget.current = connectionIdentity;
     gen.current++;
+    activeQuery.current?.abort.abort();
     activeQuery.current = null;
   }
-  // The connection identity is the invalidation trigger.
   useEffect(() => {
     gen.current++;
+    activeQuery.current?.abort.abort();
     activeQuery.current = null;
     setRunningTarget(null);
     setError(null);
@@ -96,6 +96,7 @@ export function QueryRunner({
     return () => {
       // oxlint-disable-next-line react/exhaustive-deps -- the shared generation ref invalidates this request on cleanup
       gen.current++;
+      activeQuery.current?.abort.abort();
       activeQuery.current = null;
     };
   }, [connectionIdentity]);
@@ -109,11 +110,12 @@ export function QueryRunner({
     if (!query || activeQuery.current?.target === connectionIdentity) return;
     const my = ++gen.current;
     const target = connectionIdentity;
-    activeQuery.current = { generation: my, target };
+    const controller = new AbortController();
+    activeQuery.current = { generation: my, target, abort: controller };
     setRunningTarget(target);
     setError(null);
     try {
-      const r = parseDbQueryResponse(await bq.db.query(text));
+      const r = parseDbQueryResponse(await bq.db.query(text, controller.signal));
       if (my !== gen.current || dbConnectionIdentity(useConnectionStore.getState()) !== target) {
         return;
       }
@@ -235,19 +237,20 @@ export function QueryRunner({
                   </Button>
                   <Button
                     size="sm"
-                    onClick={() =>
+                    onClick={() => {
+                      const keys = uniqueColumnKeys(visibleResult.columns);
                       download(
                         'query-results.json',
                         'application/json',
                         JSON.stringify(
                           visibleResult.rows.map((r) =>
-                            Object.fromEntries(visibleResult.columns.map((c, i) => [c, r[i]]))
+                            Object.fromEntries(keys.map((k, i) => [k, r[i]]))
                           ),
                           null,
                           2
                         )
-                      )
-                    }
+                      );
+                    }}
                   >
                     JSON
                   </Button>
@@ -264,4 +267,19 @@ export function QueryRunner({
       </div>
     </Card>
   );
+}
+
+function uniqueColumnKeys(columns: readonly string[]): string[] {
+  const used = new Set<string>();
+  return columns.map((name) => {
+    if (!used.has(name)) {
+      used.add(name);
+      return name;
+    }
+    let suffix = 2;
+    while (used.has(`${name}_${suffix}`)) suffix += 1;
+    const candidate = `${name}_${suffix}`;
+    used.add(candidate);
+    return candidate;
+  });
 }

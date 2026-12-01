@@ -16,11 +16,14 @@ export function WorkflowRuntimePanel({
 }) {
   const [workflowName, setWorkflowName] = useState('');
   const [input, setInput] = useState('{}');
+  const [validationError, setValidationError] = useState('');
   const commandScope = useMemo(
     () => Symbol(`workflow-runtime:${workflowName.length}:${input.length}`),
     [input, workflowName]
   );
-  const status = usePolledData(() => repository.status(), [repository], { intervalMs: 5000 });
+  const status = usePolledData((signal) => repository.status(signal), [repository], {
+    intervalMs: 5000,
+  });
   const command = useWorkflowCommand({
     operationGroup: 'runtime',
     scopeKey: commandScope,
@@ -37,10 +40,10 @@ export function WorkflowRuntimePanel({
     try {
       parsed = JSON.parse(input);
     } catch {
-      return void command.run('start', async () => {
-        throw new Error('Workflow input must be valid JSON.');
-      });
+      setValidationError('Workflow input must be valid JSON.');
+      return;
     }
+    setValidationError('');
     void command.run('start', () => repository.start(workflowName.trim(), parsed));
   };
 
@@ -115,7 +118,10 @@ export function WorkflowRuntimePanel({
             <textarea
               aria-label="Workflow input JSON"
               value={input}
-              onChange={(event) => setInput(event.target.value)}
+              onChange={(event) => {
+                setInput(event.target.value);
+                if (validationError) setValidationError('');
+              }}
               className="mt-1 min-h-20 w-full resize-y rounded-lg border border-line bg-surface-2 p-2 font-mono text-xs text-fg"
             />
           </label>
@@ -173,9 +179,9 @@ export function WorkflowRuntimePanel({
           {initialization.error}
         </p>
       )}
-      {command.error && (
+      {(validationError || command.error) && (
         <p role="alert" className="border-t border-line px-4 py-3 text-xs text-danger">
-          {command.error}
+          {validationError || command.error}
         </p>
       )}
       {command.result !== undefined && (

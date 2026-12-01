@@ -116,7 +116,7 @@ export function dbExportCsv(
         const quoted = ident(column);
         return (
           `CASE WHEN typeof(${quoted}) = 'blob' THEN '<blob ' || length(${quoted}) || ' B>' ` +
-          `WHEN typeof(${quoted}) = 'text' AND length(CAST(${quoted} AS BLOB)) > ${MAX_CELL} ` +
+          `WHEN typeof(${quoted}) = 'text' AND length(${quoted}) > ${MAX_CELL} ` +
           `THEN substr(${quoted}, 1, ${MAX_CELL}) || '…' ` +
           `ELSE ${quoted} END AS ${ident(aliases[index])}`
         );
@@ -127,12 +127,21 @@ export function dbExportCsv(
       safeIntegers(statement);
 
       const encoder = new TextEncoder();
-      const buffer = new Uint8Array(maxBytes);
+      let buffer = new Uint8Array(Math.min(64 * 1024, maxBytes));
       let used = 0;
       const append = (text: string): boolean => {
-        const result = encoder.encodeInto(text, buffer.subarray(used));
-        if (result.read !== text.length) return false;
-        used += result.written;
+        const encoded = encoder.encode(text);
+        const needed = used + encoded.byteLength;
+        if (needed > maxBytes) return false;
+        if (needed > buffer.byteLength) {
+          let nextCapacity = Math.max(buffer.byteLength, 1024);
+          while (nextCapacity < needed) nextCapacity *= 2;
+          const grown = new Uint8Array(Math.min(nextCapacity, maxBytes));
+          grown.set(buffer.subarray(0, used));
+          buffer = grown;
+        }
+        buffer.set(encoded, used);
+        used = needed;
         return true;
       };
       if (!append(columns.map(csvCell).join(','))) {

@@ -130,10 +130,12 @@ export function AuthGate() {
       }
       const first = items[0];
       const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      const activeElement = document.activeElement;
+      const inside = dialogRef.current?.contains(activeElement) ?? false;
+      if (event.shiftKey && (!inside || activeElement === first)) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && (!inside || activeElement === last)) {
         event.preventDefault();
         first.focus();
       }

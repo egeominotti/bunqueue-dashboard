@@ -46,6 +46,7 @@ export function useLatestFlowRequest<T>(contextKey: string, operationGroup = 'sh
   const lockedRef = useRef<ActiveRequest | undefined>(undefined);
   const exclusiveRef = useRef<ActiveRequest | undefined>(undefined);
   const latestRef = useRef<ActiveRequest | undefined>(undefined);
+  const readAbortRef = useRef<AbortController | null>(null);
   const sequenceRef = useRef(0);
   const mountedRef = useRef(true);
   const [pending, setPending] = useState<PendingRequest>();
@@ -56,6 +57,8 @@ export function useLatestFlowRequest<T>(contextKey: string, operationGroup = 'sh
     if (identityRef.current.connectionEpoch !== identity.connectionEpoch) {
       exclusiveRef.current = undefined;
     }
+    readAbortRef.current?.abort();
+    readAbortRef.current = null;
     identityRef.current = identity;
     lockedRef.current = undefined;
     latestRef.current = undefined;
@@ -65,6 +68,8 @@ export function useLatestFlowRequest<T>(contextKey: string, operationGroup = 'sh
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      readAbortRef.current?.abort();
+      readAbortRef.current = null;
       lockedRef.current = undefined;
       exclusiveRef.current = undefined;
       latestRef.current = undefined;
@@ -73,7 +78,7 @@ export function useLatestFlowRequest<T>(contextKey: string, operationGroup = 'sh
 
   const run = async (
     label: string,
-    task: () => Promise<T>,
+    task: (signal?: AbortSignal) => Promise<T>,
     options: { exclusive?: boolean } = {}
   ): Promise<void> => {
     const exclusive = options.exclusive === true;
@@ -84,21 +89,23 @@ export function useLatestFlowRequest<T>(contextKey: string, operationGroup = 'sh
     ) {
       return;
     }
-    // Probe the module-global lease even for reads so an exclusive mutation
-    // from an unmounted instance keeps blocking this operation group. Reads do
-    // not retain the lease; exclusive work owns it through final settlement.
     const persistentLease = actionGuard.begin(persistentLockKey);
     if (!persistentLease) return;
     if (!exclusive) persistentLease.finish();
     const request = { id: ++sequenceRef.current, identity };
+    const controller = exclusive ? null : new AbortController();
     if (exclusive) exclusiveRef.current = request;
-    else lockedRef.current = request;
+    else {
+      readAbortRef.current?.abort();
+      readAbortRef.current = controller;
+      lockedRef.current = request;
+    }
     latestRef.current = request;
     setPending({ ...request, exclusive, label });
     setResultState(undefined);
     setFailure(undefined);
     try {
-      const value = await task();
+      const value = await task(controller?.signal);
       if (
         mountedRef.current &&
         identityRef.current === identity &&
@@ -120,6 +127,7 @@ export function useLatestFlowRequest<T>(contextKey: string, operationGroup = 'sh
       if (exclusive) persistentLease.finish();
       if (exclusiveRef.current === request) exclusiveRef.current = undefined;
       if (lockedRef.current === request) lockedRef.current = undefined;
+      if (controller && readAbortRef.current === controller) readAbortRef.current = null;
       if (mountedRef.current) {
         setPending((current) => (current?.id === request.id ? undefined : current));
       }

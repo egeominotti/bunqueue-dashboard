@@ -12,7 +12,13 @@ const SUGGESTIONS = [
 ];
 
 export function CopilotPanel() {
-  const { config, setConfig, messages, pending, busy, setOpen, resolveConfirm } = useCopilotStore();
+  const config = useCopilotStore((s) => s.config);
+  const setConfig = useCopilotStore((s) => s.setConfig);
+  const messages = useCopilotStore((s) => s.messages);
+  const pending = useCopilotStore((s) => s.pending);
+  const busy = useCopilotStore((s) => s.busy);
+  const setOpen = useCopilotStore((s) => s.setOpen);
+  const resolveConfirm = useCopilotStore((s) => s.resolveConfirm);
   const def = providerById(config.provider);
   const customBaseValid =
     config.provider !== 'custom' || normalizeCustomProviderBaseURL(config.baseURL) !== null;
@@ -28,12 +34,6 @@ export function CopilotPanel() {
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages, pending]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [setOpen]);
 
   useEffect(() => {
     dialogRef.current

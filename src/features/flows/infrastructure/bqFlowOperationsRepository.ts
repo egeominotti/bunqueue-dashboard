@@ -3,11 +3,14 @@ import { agentRequest } from '@/lib/bq';
 import { assertFlowOperationAllowed } from '@/lib/flowOperationPolicy';
 import type { FlowOperationsRepository } from '../application/FlowOperationsRepository';
 
-const jsonBody = (value: unknown): RequestInit => ({
+const jsonBody = (value: unknown, signal?: AbortSignal): RequestInit => ({
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(value),
+  ...(signal ? { signal } : {}),
 });
+const withSignal = (signal?: AbortSignal): RequestInit | undefined =>
+  signal ? { signal } : undefined;
 
 const BODYLESS_MUTATIONS = new Set([
   'removeChildDependency',
@@ -26,7 +29,7 @@ export const bqFlowOperationsRepository: FlowOperationsRepository = {
       `/flows/create?target=${encodeURIComponent(getBaseUrl())}`,
       jsonBody({ operation, ...payload })
     ),
-  getFlow: (target) => {
+  getFlow: (target, signal) => {
     const query = new URLSearchParams({
       id: target.id,
       queueName: target.queueName,
@@ -34,26 +37,27 @@ export const bqFlowOperationsRepository: FlowOperationsRepository = {
     });
     if (target.depth !== undefined) query.set('depth', String(target.depth));
     if (target.maxChildren !== undefined) query.set('maxChildren', String(target.maxChildren));
-    return agentRequest(`/flows/tree?${query}`);
+    return agentRequest(`/flows/tree?${query}`, withSignal(signal));
   },
-  inspect: (target, operation) =>
+  inspect: (target, operation, signal) =>
     agentRequest(
-      `/flows/jobs/${encodeURIComponent(target.id)}/${operation}?${new URLSearchParams({ queueName: target.queueName, target: getBaseUrl() })}`
+      `/flows/jobs/${encodeURIComponent(target.id)}/${operation}?${new URLSearchParams({ queueName: target.queueName, target: getBaseUrl() })}`,
+      withSignal(signal)
     ),
-  getParentResult: (parentId) =>
-    agentRequest(
-      `/flows/results?target=${encodeURIComponent(getBaseUrl())}`,
-      jsonBody({ operation: 'getParentResult', parentId })
-    ),
-  getParentResults: (parentIds) =>
+  getParentResult: (parentId, signal) =>
     agentRequest(
       `/flows/results?target=${encodeURIComponent(getBaseUrl())}`,
-      jsonBody({ operation: 'getParentResults', parentIds })
+      jsonBody({ operation: 'getParentResult', parentId }, signal)
     ),
-  waitUntilFinished: (target, ttl) =>
+  getParentResults: (parentIds, signal) =>
+    agentRequest(
+      `/flows/results?target=${encodeURIComponent(getBaseUrl())}`,
+      jsonBody({ operation: 'getParentResults', parentIds }, signal)
+    ),
+  waitUntilFinished: (target, ttl, signal) =>
     agentRequest(
       `/flows/jobs/${encodeURIComponent(target.id)}/waitUntilFinished?${new URLSearchParams({ queueName: target.queueName, target: getBaseUrl(), ttl: String(ttl) })}`,
-      undefined,
+      withSignal(signal),
       flowWaitRequestTimeout(ttl)
     ),
   mutate: (target, operation, payload) => {

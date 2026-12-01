@@ -15,8 +15,20 @@ const STATES = [
   'failed',
   'dlq',
 ];
+const MIN_DATE_INPUT_MS = Date.UTC(0, 0, 1);
+const MAX_DATE_INPUT_MS = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
+
 function dateInput(value?: number): string {
-  return value === undefined ? '' : new Date(value).toISOString().slice(0, 16);
+  if (
+    value === undefined ||
+    !Number.isFinite(value) ||
+    value < MIN_DATE_INPUT_MS ||
+    value > MAX_DATE_INPUT_MS
+  ) {
+    return '';
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 16);
 }
 export function DiscoveryFilters({
   query,

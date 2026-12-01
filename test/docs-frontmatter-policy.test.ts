@@ -8,5 +8,5 @@ const matter = require('@11ty/gray-matter') as (source: string) => { data: unkno
 test('documentation frontmatter rejects executable YAML tags', () => {
   expect(() =>
     matter('---\ncallback: !!js/function function () { return 42; }\n---\ncontent')
-  ).toThrow(/unknown tag/);
+  ).toThrow(/unknown(?: scalar)? tag/);
 });

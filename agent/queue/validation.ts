@@ -47,7 +47,7 @@ export function optionalMaxCount(query: URLSearchParams): number | undefined {
 
 export function groupJobsRange(query: URLSearchParams): { start: number; end: number } {
   const start = optionalInteger(query.get('start'), 'start', 0, 1_000_000, 0);
-  const end = optionalInteger(query.get('end'), 'end', 0, 1_000_000, start + 24);
+  const end = optionalInteger(query.get('end'), 'end', 0, 1_000_000, Math.min(start + 24, 1_000_000));
   if (end < start) throw new Error('Group jobs end must be at least start');
   if (end - start >= 100) throw new Error('Group jobs page must contain at most 100 jobs');
   return { start, end };

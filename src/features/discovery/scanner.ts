@@ -100,12 +100,16 @@ export async function scanJobs(
       let queueOffset = 0;
       let total: number | undefined;
       const queueNames = new Set<string>();
+      let matchedExactQueue = false;
       do {
         const page = await request(() => client.queuesPage(100, queueOffset));
         if (total !== undefined && total !== page.total)
           throw new Error('Queue total changed during pagination; coverage is partial.');
         total = page.total;
         coverage.discoveredQueues = total;
+        if (page.queues.length === 0 && queueOffset < total) {
+          throw new Error('Incomplete queue page; coverage is partial.');
+        }
         for (const item of page.queues) {
           if (queueNames.has(item.name))
             throw new Error('Overlapping queue pages; coverage is partial.');
@@ -170,7 +174,12 @@ export async function scanJobs(
               if (offset >= page.total) break;
             }
           }
+          if (query.queue) {
+            matchedExactQueue = true;
+            break;
+          }
         }
+        if (matchedExactQueue) break;
         queueOffset += page.queues.length;
       } while (queueOffset < total);
       coverage.status = 'complete';

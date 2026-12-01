@@ -3,12 +3,12 @@ import { assertRequiredBunVersion, REQUIRED_BUN_VERSION } from '../scripts/bunVe
 
 describe('Bun runtime pin', () => {
   test('accepts the exact repository runtime', () => {
-    expect(REQUIRED_BUN_VERSION).toBe('1.4.4');
+    expect(REQUIRED_BUN_VERSION).toBe('1.4.5');
     expect(Bun.version).toBe(REQUIRED_BUN_VERSION);
     expect(() => assertRequiredBunVersion()).not.toThrow();
   });
 
-  test.each(['1.3.10', '1.4.0', '1.4.1', '1.5.0', '2.0.0'])(
+  test.each(['1.3.10', '1.4.0', '1.4.1', '1.4.4', '1.5.0', '2.0.0'])(
     'rejects unpinned Bun %s',
     (version) => {
       expect(() => assertRequiredBunVersion(version)).toThrow(

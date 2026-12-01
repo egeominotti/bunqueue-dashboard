@@ -30,7 +30,8 @@ export async function routeAgentRequest(
   origin: string | null,
   allowedOrigins: string[],
   controlTarget: ServerControlTarget,
-  managedTargetPolicy?: ManagedTargetPolicy
+  managedTargetPolicy?: ManagedTargetPolicy,
+  shutdownSignal?: AbortSignal
 ): Promise<RouteResponse | Response | null> {
   if (pathname.startsWith('/control/')) {
     const control = await routeControlRequest(
@@ -47,7 +48,6 @@ export async function routeAgentRequest(
 
   const snapshot = manager.getStatus();
   const managedConfig = snapshot.runningConfig ?? snapshot.config;
-  const storageMode = managedStorageMode(managedConfig);
   const admission = managedRuntimeAdmission(manager, lifecycle, snapshot);
   const databaseAdmission = managedDatabaseAdmission(manager, lifecycle);
   if (pathname.startsWith('/flows/')) {
@@ -57,7 +57,7 @@ export async function routeAgentRequest(
       method,
       managedConfig,
       snapshot.status === 'running',
-      { admission, targetPolicy: managedTargetPolicy }
+      { admission, targetPolicy: managedTargetPolicy, shutdownSignal }
     );
     if (flow) return flow;
   }
@@ -104,9 +104,10 @@ export async function routeAgentRequest(
   }
 
   if (pathname.startsWith('/backup/')) {
+    assertManagedControl(controlTarget);
+    const storageMode = managedStorageMode(managedConfig);
     if (storageMode !== 'sqlite') return sqliteOnly('S3 backup', storageMode);
     if (pathname === '/backup/restore' && method === 'POST') {
-      assertManagedControl(controlTarget);
       const prepared = await prepareBackupRequest(
         request,
         pathname,
@@ -153,7 +154,7 @@ export async function routeAgentRequest(
         const desired = manager.getConfig();
         const effective = current.runningConfig ?? current.config;
         const backupConfig = { ...effective, extraEnv: desired.extraEnv };
-        const currentStorageMode = managedStorageMode(backupConfig);
+        const currentStorageMode = managedStorageMode(effective);
         if (currentStorageMode !== 'sqlite') {
           return sqliteOnly('S3 backup', currentStorageMode);
         }
@@ -161,7 +162,7 @@ export async function routeAgentRequest(
           prepared,
           backupConfig,
           current.status === 'running',
-          await manager.dbStats(backupConfig.dataPath),
+          { path: backupConfig.dataPath, exists: false, size: 0, walSize: 0, shmSize: 0, totalSize: 0, mtimeMs: null },
           backupRunner,
           (extraEnv) => {
             manager.setConfig({ extraEnv });
@@ -175,8 +176,11 @@ export async function routeAgentRequest(
     }
   }
 
-  if ((pathname === '/db' || pathname.startsWith('/db/')) && storageMode !== 'sqlite') {
-    return sqliteOnly('Database inspection', storageMode);
+  if (pathname === '/db' || pathname.startsWith('/db/')) {
+    const storageMode = managedStorageMode(managedConfig);
+    if (storageMode !== 'sqlite') {
+      return sqliteOnly('Database inspection', storageMode);
+    }
   }
   return routeDatabaseRequest(
     request,

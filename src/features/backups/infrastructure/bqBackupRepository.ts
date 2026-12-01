@@ -20,15 +20,17 @@ function createRepository(target: () => string, request: BackupAgentRequest): Ba
   const result = async <T>(route: string, init?: RequestInit): Promise<T> =>
     (await request<Envelope<T>>(`${route}?target=${encodeURIComponent(target())}`, init)).result;
 
+  const withSignal = (signal?: AbortSignal): RequestInit | undefined =>
+    signal ? { signal } : undefined;
   return {
-    status: () => result('/backup/status'),
-    list: () => result('/backup/list'),
+    status: (signal) => result('/backup/status', withSignal(signal)),
+    list: (signal) => result('/backup/list', withSignal(signal)),
     backupNow: () => result<BackupOperationResult>('/backup/now', post()),
     restore: (key, database) =>
       result<BackupOperationResult>('/backup/restore', post({ key, database })),
     configure: (environment) => result('/backup/configure', post({ environment })),
-    restoreContext: async () => {
-      const status = await request<ServerStatus>('/control/status');
+    restoreContext: async (signal) => {
+      const status = await request<ServerStatus>('/control/status', withSignal(signal));
       return { serverStatus: status.status, database: status.db ?? null };
     },
   };

@@ -163,6 +163,10 @@ export function resolveCompatibleProviderBaseURL(cfg: ModelConfig, def: Provider
 export async function createModel(cfg: ModelConfig): Promise<LanguageModel> {
   const def = providerById(cfg.provider);
   const apiKey = cfg.apiKey.trim();
+  const model = cfg.model.trim();
+  if (!model) {
+    throw new Error('Copilot model id is required.');
+  }
   switch (def?.kind) {
     case 'anthropic': {
       const { createAnthropic } = await import('@ai-sdk/anthropic');
@@ -170,15 +174,15 @@ export async function createModel(cfg: ModelConfig): Promise<LanguageModel> {
         apiKey,
         // Required for Anthropic to accept a browser-origin request.
         headers: { 'anthropic-dangerous-direct-browser-access': 'true' },
-      })(cfg.model);
+      })(model);
     }
     case 'openai': {
       const { createOpenAI } = await import('@ai-sdk/openai');
-      return createOpenAI({ apiKey })(cfg.model);
+      return createOpenAI({ apiKey })(model);
     }
     case 'google': {
       const { createGoogleGenerativeAI } = await import('@ai-sdk/google');
-      return createGoogleGenerativeAI({ apiKey })(cfg.model);
+      return createGoogleGenerativeAI({ apiKey })(model);
     }
     case 'compatible': {
       const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible');
@@ -186,7 +190,7 @@ export async function createModel(cfg: ModelConfig): Promise<LanguageModel> {
         name: cfg.provider || 'custom',
         baseURL: resolveCompatibleProviderBaseURL(cfg, def),
         apiKey,
-      })(cfg.model);
+      })(model);
     }
     // An id that is not in PROVIDERS (a stale/rewritten persisted config) used to
     // fall through to the openai-compatible arm, which would POST the key and the

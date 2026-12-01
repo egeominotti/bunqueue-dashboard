@@ -11,6 +11,7 @@ export const DEMO_CONFIG = {
 
 export const demoStatus = (): Json => ({
   status: 'running',
+  storageMode: 'sqlite',
   generation: 1,
   configRevision: 1,
   pid: 42317,

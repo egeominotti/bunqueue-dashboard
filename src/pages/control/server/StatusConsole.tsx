@@ -30,14 +30,21 @@ const STATE_META: Record<string, { label: string; tone: string; dot: string }> =
   stopped: { label: 'Stopped', tone: 'text-danger', dot: 'bg-red-400' },
 };
 
-/** Ticks once a second so the console reads live without re-rendering the page. */
+/** Ticks once a second while visible so the console reads live without re-rendering the page. */
 function UptimeTicker({ startedAt }: { startedAt: number }) {
-  const [, setTick] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setTick((n) => n + 1), 1000);
-    return () => clearInterval(id);
+    const tick = () => {
+      if (!document.hidden) setNow(Date.now());
+    };
+    const id = setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+    };
   }, []);
-  return <>{formatUptime((Date.now() - startedAt) / 1000)}</>;
+  return <>{formatUptime((now - startedAt) / 1000)}</>;
 }
 
 function Vital({

@@ -1,4 +1,5 @@
 import { bq } from '@/lib/bq';
+import { call, serverHeadersFor } from '@/lib/bq/transport';
 import type { QueuesResponse } from '@/lib/types';
 import { isDlqConfig, isStallConfig } from './configModel';
 
@@ -56,8 +57,20 @@ function assertQueuePage(value: unknown, expectedOffset: number): asserts value 
   }
 }
 
-export async function loadAllQueuePages(): Promise<QueuesResponse> {
-  const first = await bq.queues(QUEUE_PAGE_SIZE, 0);
+export async function loadAllQueuePages(signal?: AbortSignal): Promise<QueuesResponse> {
+  signal?.throwIfAborted();
+  const target = bq.captureServerRequestTarget();
+  const headers = { ...serverHeadersFor(target) };
+  const init = signal ? { signal } : undefined;
+  const fetchPage = (offset: number) =>
+    call<QueuesResponse>(
+      target.baseUrl,
+      `/dashboard/queues?limit=${QUEUE_PAGE_SIZE}&offset=${offset}`,
+      headers,
+      init
+    );
+  const first = await fetchPage(0);
+  signal?.throwIfAborted();
   assertQueuePage(first, 0);
   const snapshotTotal = first.total;
   if (snapshotTotal > MAX_DISCOVERED_QUEUES) {
@@ -84,9 +97,11 @@ export async function loadAllQueuePages(): Promise<QueuesResponse> {
   let offset = first.queues.length;
   let pageCount = 1;
   while (offset < snapshotTotal) {
+    signal?.throwIfAborted();
     if (pageCount >= MAX_QUEUE_PAGES)
       throw new Error(`Queue discovery exceeded the safe limit of ${MAX_QUEUE_PAGES} pages.`);
-    const page = await bq.queues(QUEUE_PAGE_SIZE, offset);
+    const page = await fetchPage(offset);
+    signal?.throwIfAborted();
     assertQueuePage(page, offset);
     if (page.total !== snapshotTotal)
       throw new Error(

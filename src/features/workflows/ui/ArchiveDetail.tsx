@@ -17,7 +17,7 @@ export function ArchiveDetail({
   pollIntervalMs?: number;
 }) {
   const { data, error, loading, refetch } = usePolledData(
-    () => repository.get(id, 'archive'),
+    (signal) => repository.get(id, 'archive', signal),
     [repository, id],
     { intervalMs: pollIntervalMs }
   );

@@ -12,7 +12,7 @@ export interface WorkflowRuntimeStatus {
 export type WorkflowTerminalState = 'completed' | 'failed';
 
 export interface WorkflowControlRepository {
-  status(): Promise<WorkflowRuntimeStatus>;
+  status(signal?: AbortSignal): Promise<WorkflowRuntimeStatus>;
   initialize(): Promise<WorkflowRuntimeStatus>;
   reload(): Promise<WorkflowRuntimeStatus>;
   start(workflowName: string, input?: unknown): Promise<{ id: string; workflowName: string }>;

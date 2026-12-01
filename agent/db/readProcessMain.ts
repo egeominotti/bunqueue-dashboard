@@ -42,6 +42,12 @@ export async function runDatabaseReadProcess(): Promise<void> {
         event.preventDefault?.();
         reject(new Error(event.message || 'Database worker failed'));
       });
+      worker!.addEventListener('messageerror', () => {
+        reject(new Error('Database worker returned an unreadable message'));
+      });
+      worker!.addEventListener('close', () => {
+        reject(new Error('Database worker exited unexpectedly'));
+      });
       worker!.postMessage(input);
     });
   } catch (error) {

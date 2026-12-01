@@ -21,7 +21,7 @@ export function CompensationDetail({
   pollIntervalMs?: number;
 }) {
   const { data, error, loading, refetch } = usePolledData(
-    () => repository.get(id, 'active'),
+    (signal) => repository.get(id, 'active', signal),
     [repository, id],
     { intervalMs: pollIntervalMs }
   );

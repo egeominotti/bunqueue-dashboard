@@ -100,6 +100,7 @@ export function validConfigRevision(value: unknown): number | undefined {
 }
 
 export function configDraftError(config: ServerConfig): string | null {
+  if (!config.command.trim()) return 'Command is required';
   if (!validPort(config.httpPort)) return 'HTTP port must be an integer between 1 and 65535';
   if (!validPort(config.tcpPort)) return 'TCP port must be an integer between 1 and 65535';
   if (config.httpPort === config.tcpPort) return 'HTTP and TCP ports must differ';

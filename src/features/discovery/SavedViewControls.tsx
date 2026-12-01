@@ -33,10 +33,9 @@ export function SavedViews({
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          store([
-            ...views.filter((view) => view.name !== name.trim()),
-            { name: name.trim(), query },
-          ]);
+          const trimmed = name.trim();
+          const current = loadSavedViews();
+          store([...current.filter((view) => view.name !== trimmed), { name: trimmed, query }]);
         }}
       >
         <Field label="Saved view name">
@@ -56,7 +55,9 @@ export function SavedViews({
               size="sm"
               variant="ghost"
               aria-label={`Delete view ${view.name}`}
-              onClick={() => store(views.filter((candidate) => candidate !== view))}
+              onClick={() =>
+                store(loadSavedViews().filter((candidate) => candidate.name !== view.name))
+              }
             >
               Delete
             </Button>

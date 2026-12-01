@@ -3,6 +3,7 @@ import {
   type ConnectionProfileTarget,
 } from '@/components/dashboard/stores/connectionStore';
 import type { ServerStatus } from '@/lib/bqTypes';
+import { settledPool } from '@/lib/promisePool';
 
 export interface FleetEndpointHealth {
   reachable: boolean;
@@ -81,6 +82,7 @@ async function probeServer(
       version: typeof body.version === 'string' ? body.version : undefined,
     };
   } catch (error) {
+    if (signal?.aborted) throw error;
     return { reachable: false, healthy: false, error: (error as Error).message };
   }
 }
@@ -116,6 +118,7 @@ async function probeAgent(
       status: body,
     };
   } catch (error) {
+    if (signal?.aborted) throw error;
     return { reachable: false, healthy: false, error: (error as Error).message };
   }
 }
@@ -133,11 +136,18 @@ export async function probeFleetNode(
   return { target, server, agent };
 }
 
-export function probeFleet(
+export async function probeFleet(
   profileIds: readonly string[],
   signal?: AbortSignal
 ): Promise<FleetNodeSnapshot[]> {
-  return Promise.all(profileIds.map((id) => probeFleetNode(id, signal)));
+  signal?.throwIfAborted();
+  const settled = await settledPool(profileIds, 6, (id) => probeFleetNode(id, signal), signal);
+  signal?.throwIfAborted();
+  return settled
+    .filter(
+      (item): item is PromiseFulfilledResult<FleetNodeSnapshot> => item.status === 'fulfilled'
+    )
+    .map((item) => item.value);
 }
 
 export async function runFleetLifecycle(

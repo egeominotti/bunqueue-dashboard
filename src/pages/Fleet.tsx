@@ -37,9 +37,8 @@ export function Fleet() {
   const activateProfile = useConnectionStore((state) => state.activateProfile);
   const connectionEpoch = useControlConnectionEpoch();
   const profileIds = profiles.map((profile) => profile.id);
-  // Include metadata for every node and the secret-free active-connection epoch.
-  // Endpoint or credential edits must abort an old probe/action immediately.
-  const fleetKey = `${connectionEpoch}:${JSON.stringify(profiles)}`;
+  const profilesKey = JSON.stringify(profiles);
+  const fleetKey = `${connectionEpoch}:${profilesKey}`;
   const { data, error, loading, refetch } = usePolledData(
     (signal) => probeFleet(profileIds, signal),
     [fleetKey],
@@ -47,18 +46,30 @@ export function Fleet() {
   );
   const [busy, setBusy] = useState<Record<string, string>>({});
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
+  const busyRef = useRef<Set<string>>(new Set());
+  const mounted = useRef(true);
   const actionGeneration = useRef(0);
   const topology = useMemo(() => topologyGroups(data ?? []), [data]);
 
   useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      actionGeneration.current += 1;
+      busyRef.current.clear();
+    };
+  }, []);
+
+  useEffect(() => {
     actionGeneration.current += 1;
+    busyRef.current.clear();
     setBusy({});
     setActionErrors({});
-  }, [fleetKey]);
+  }, [profilesKey]);
 
   const act = async (snapshot: FleetNodeSnapshot, action: 'start' | 'stop' | 'restart') => {
     const id = snapshot.target.id;
-    if (busy[id]) return;
+    if (busyRef.current.has(id)) return;
     if (
       action !== 'start' &&
       !window.confirm(
@@ -68,17 +79,19 @@ export function Fleet() {
       return;
     }
     const generation = actionGeneration.current;
+    busyRef.current.add(id);
     setBusy((current) => ({ ...current, [id]: action }));
     setActionErrors((current) => ({ ...current, [id]: '' }));
     try {
       await runFleetLifecycle(id, action);
-      if (generation === actionGeneration.current) await refetch();
+      if (mounted.current && generation === actionGeneration.current) await refetch();
     } catch (failure) {
-      if (generation === actionGeneration.current) {
+      if (mounted.current && generation === actionGeneration.current) {
         setActionErrors((current) => ({ ...current, [id]: (failure as Error).message }));
       }
     } finally {
-      if (generation === actionGeneration.current) {
+      busyRef.current.delete(id);
+      if (mounted.current && generation === actionGeneration.current) {
         setBusy((current) => {
           const next = { ...current };
           delete next[id];

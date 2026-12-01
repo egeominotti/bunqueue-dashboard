@@ -22,8 +22,9 @@ export function useQueueDepth(name: string, counts?: QueueDepthCounts | null) {
 
   useEffect(() => {
     currentDepthRef.current = null;
-    setSeries({ scope, values: [] });
-    const interval = setInterval(() => {
+    const hidden = () => globalThis.document?.hidden ?? false;
+    let interval: ReturnType<typeof setInterval> | null = null;
+    const sample = () => {
       const value = currentDepthRef.current;
       if (value != null) {
         setSeries((current) => ({
@@ -33,12 +34,36 @@ export function useQueueDepth(name: string, counts?: QueueDepthCounts | null) {
           ),
         }));
       }
-    }, DEPTH_SAMPLE_MS);
-    return () => clearInterval(interval);
+    };
+    const start = () => {
+      if (interval === null) interval = setInterval(sample, DEPTH_SAMPLE_MS);
+    };
+    const stop = () => {
+      if (interval !== null) {
+        clearInterval(interval);
+        interval = null;
+      }
+    };
+    if (!hidden()) start();
+    const onVisibility = () => {
+      if (hidden()) stop();
+      else start();
+    };
+    if (typeof document !== 'undefined')
+      document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+    };
   }, [scope]);
 
   useEffect(() => {
-    if (!counts) return;
+    if (!counts) {
+      currentDepthRef.current = null;
+      return;
+    }
     currentDepthRef.current =
       (counts.waiting ?? 0) +
       (counts.prioritized ?? 0) +

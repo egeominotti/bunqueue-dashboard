@@ -99,7 +99,7 @@ export function assertCronNameAvailable(response: unknown, expectedName: string)
 
 export function everyPreview(raw: string): string | null {
   const ms = Number(raw);
-  if (!Number.isInteger(ms) || ms <= 0) return null;
+  if (!Number.isSafeInteger(ms) || ms <= 0 || ms > MAX_DELAY_MS) return null;
   if (ms < 1000) return `every ${ms}ms`;
   const units = [
     [86_400_000, 'd'],

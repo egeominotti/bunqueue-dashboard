@@ -53,17 +53,42 @@ function isolateSiblings(modalRoot: HTMLElement): () => void {
 }
 
 export function CommandPalette() {
-  const [query, setQuery] = useState('');
-  const [active, setActive] = useState(0);
   const open = useGlobalModalStore((state) => state.active === 'command-palette');
   const releaseModal = useGlobalModalStore((state) => state.release);
+  const close = useCallback(() => releaseModal('command-palette'), [releaseModal]);
+
+  // Open on Cmd/Ctrl-K or a window event; the hotkey also toggles it closed.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        const modal = useGlobalModalStore.getState();
+        if (modal.active === 'command-palette') modal.release('command-palette');
+        else modal.request('command-palette');
+      }
+    };
+    const onOpen = () => useGlobalModalStore.getState().request('command-palette');
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('command-palette:open', onOpen);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('command-palette:open', onOpen);
+    };
+  }, []);
+
+  if (!open) return null;
+  return <CommandPaletteDialog close={close} />;
+}
+
+function CommandPaletteDialog({ close }: { close: () => void }) {
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
   const navigate = useNavigate();
   const toggleTheme = useThemeStore((s) => s.toggle);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => releaseModal('command-palette'), [releaseModal]);
 
   const commands = useMemo<Command[]>(() => {
     const nav: Command[] = NAV.flatMap((group) =>
@@ -92,35 +117,10 @@ export function CommandPalette() {
     return commands.filter((c) => `${c.label} ${c.hint}`.toLowerCase().includes(q));
   }, [commands, query]);
 
-  // Open on Cmd/Ctrl-K or a window event; the hotkey also toggles it closed.
+  // Focus input on mount, keep keyboard focus inside, isolate siblings in
+  // standalone embeds, and restore opener focus on unmount.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        const modal = useGlobalModalStore.getState();
-        if (modal.active === 'command-palette') modal.release('command-palette');
-        else modal.request('command-palette');
-      }
-    };
-    const onOpen = () => useGlobalModalStore.getState().request('command-palette');
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('command-palette:open', onOpen);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('command-palette:open', onOpen);
-    };
-  }, []);
-
-  // Reset and focus the input each time it opens. While modal, keep keyboard
-  // focus inside, make the app behind it inert to pointer/AT navigation, and
-  // restore both the previous DOM state and opener focus on close.
-  useEffect(() => {
-    if (!open) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
-    setQuery('');
-    setActive(0);
-    // AppLayout owns declarative shell isolation. Keep the local fallback for
-    // standalone embeds/tests where no shell exists.
     const restoreIsolation =
       rootRef.current && !document.getElementById('app-shell')
         ? isolateSiblings(rootRef.current)
@@ -161,7 +161,7 @@ export function CommandPalette() {
         previouslyFocused.focus();
       }
     };
-  }, [open, close]);
+  }, [close]);
 
   // Keep the highlighted row visible while arrowing.
   useEffect(() => {
@@ -178,8 +178,6 @@ export function CommandPalette() {
     },
     [close]
   );
-
-  if (!open) return null;
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { EmptyState, OfflineBanner } from '@/components/ui/feedback';
 import { SegmentedControl, Select } from '@/components/ui/form';
 import { IconLogs, IconSearch } from '@/components/ui/icons';
@@ -16,8 +17,8 @@ const STATUS = ['all', 'waiting', 'active', 'completed', 'failed'] as const;
 type StatusFilter = (typeof STATUS)[number];
 const PAGE = 10;
 
-export async function discoverAllLogQueues() {
-  const result = await discoverAllQueues();
+export async function discoverAllLogQueues(signal?: AbortSignal) {
+  const result = await discoverAllQueues(signal);
   if (
     !Number.isFinite(result.timestamp) ||
     result.queues.some(
@@ -39,16 +40,24 @@ export async function discoverAllLogQueues() {
 }
 
 export function Logs() {
+  const connKey = useConnectionStore(
+    (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
+  );
   const [queue, setQueue] = useState(ALL);
   const [status, setStatus] = useState<StatusFilter>('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
 
+  useEffect(() => {
+    setQueue(ALL);
+    setPage(0);
+  }, [connKey]);
+
   const {
     data: qs,
     error: discoveryError,
     refetch: refetchQueues,
-  } = usePolledData(discoverAllLogQueues, [], { intervalMs: 30000 });
+  } = usePolledData((signal) => discoverAllLogQueues(signal), [], { intervalMs: 30000 });
   const {
     events,
     counters,
@@ -146,14 +155,18 @@ export function Logs() {
           title={
             streamError
               ? 'Event stream unavailable'
-              : connected
-                ? 'Waiting for activity…'
-                : 'Connecting to the event stream…'
+              : events.length > 0
+                ? 'No events match the current filters'
+                : connected
+                  ? 'Waiting for activity…'
+                  : 'Connecting to the event stream…'
           }
           hint={
             streamError
               ? `${streamError.message}. The dashboard is retrying automatically.`
-              : 'Job events stream in here live as they happen on the server.'
+              : events.length > 0
+                ? 'Clear or adjust the status filter or search term to view buffered events.'
+                : 'Job events stream in here live as they happen on the server.'
           }
         />
       ) : (
@@ -197,7 +210,7 @@ export function Logs() {
       )}
 
       <Pagination
-        page={safePage}
+        page={page}
         pageSize={PAGE}
         total={rows.length}
         onPageChange={setPage}

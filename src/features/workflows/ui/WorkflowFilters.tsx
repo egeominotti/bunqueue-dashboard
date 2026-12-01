@@ -55,6 +55,9 @@ export function WorkflowFilters({
             className="mt-1 block h-9 min-w-48 rounded-lg border border-line bg-surface-2 px-3 text-sm text-fg"
           >
             <option value="">All workflows</option>
+            {workflowName && !stats?.workflowNames.includes(workflowName) && (
+              <option value={workflowName}>{workflowName}</option>
+            )}
             {stats?.workflowNames.map((name) => (
               <option key={name} value={name}>
                 {name}

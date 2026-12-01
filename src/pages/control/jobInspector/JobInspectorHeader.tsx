@@ -95,7 +95,9 @@ export function JobInspectorHeader({
             spellCheck={false}
             maxLength={1024}
             onInput={(event) => onInputChange(event.currentTarget.value)}
-            onKeyDown={(event) => event.key === 'Enter' && onSubmit(idInput)}
+            onKeyDown={(event) =>
+              event.key === 'Enter' && !loading && !busy && onSubmit(event.currentTarget.value)
+            }
             placeholder={
               lookupBy === 'custom'
                 ? 'custom / idempotency id — Enter to look up'

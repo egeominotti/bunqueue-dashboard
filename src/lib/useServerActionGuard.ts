@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { getBaseUrl, useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 
 const activeLocks = new Map<string, symbol>();
@@ -11,12 +11,23 @@ export function currentServerActionIdentity(): string {
 
 let serverActionEpoch = 0;
 let observedServerActionIdentity = currentServerActionIdentity();
+const epochListeners = new Set<() => void>();
 useConnectionStore.subscribe(() => {
   const next = currentServerActionIdentity();
   if (next === observedServerActionIdentity) return;
   observedServerActionIdentity = next;
   serverActionEpoch += 1;
+  for (const listener of epochListeners) listener();
 });
+
+function subscribeServerActionEpoch(listener: () => void): () => void {
+  epochListeners.add(listener);
+  return () => epochListeners.delete(listener);
+}
+
+function currentServerActionEpoch(): number {
+  return serverActionEpoch;
+}
 
 export interface ServerActionLease {
   /** False after unmount, owner/route change, or any connection generation change. */
@@ -52,11 +63,12 @@ export function useServerActionGuard(ownerKey: string): {
   scopeKey: string;
   begin: (keys?: string | readonly string[]) => ServerActionLease | null;
 } {
-  // Subscribe for rendering/UI resets; correctness also has the synchronous
-  // store subscription below and never relies on React committing in time.
-  useConnectionStore((state) => `${state.baseUrl}\u0000${state.token}`);
+  const connectionEpoch = useSyncExternalStore(
+    subscribeServerActionEpoch,
+    currentServerActionEpoch,
+    currentServerActionEpoch
+  );
   const connectionIdentity = currentServerActionIdentity();
-  const connectionEpoch = serverActionEpoch;
   const scopeKey = JSON.stringify([connectionEpoch, ownerKey]);
   const mounted = useRef(false);
   const generation = useRef(0);

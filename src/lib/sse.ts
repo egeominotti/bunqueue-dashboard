@@ -6,7 +6,7 @@
  * response body and parses SSE frames manually, so it works with a bearer token
  * and through the Vite dev proxy.
  */
-import { getAuthHeaders } from '@/components/dashboard/stores/connectionStore';
+import { getAuthHeaders, getBaseUrl } from '@/components/dashboard/stores/connectionStore';
 
 export interface SseFrame {
   id?: string;
@@ -115,12 +115,18 @@ export const SSE_MAX_FRAME_CHARS = 256 * 1024;
  * Resolves when the stream ends; rejects on network error (unless aborted), and
  * on `idleMs` without a single byte so the caller can reconnect.
  */
+export interface StreamEventsOptions {
+  headers?: Record<string, string>;
+  target?: string;
+}
+
 export async function streamEvents(
   url: string,
   onFrame: (frame: SseFrame) => void,
   signal: AbortSignal,
   idleMs: number = SSE_IDLE_MS,
-  lastEventId?: string
+  lastEventId?: string,
+  options?: StreamEventsOptions
 ): Promise<void> {
   // Local controller = caller teardown OR idle deadline. Aborting it in the
   // finally also closes the connection if the loop exits abnormally.
@@ -136,7 +142,9 @@ export async function streamEvents(
 
   try {
     armIdle();
-    const headers = new Headers({ Accept: 'text/event-stream', ...getAuthHeaders() });
+    const authHeaders = options?.headers ?? getAuthHeaders();
+    const target = options?.target ?? getBaseUrl();
+    const headers = new Headers({ Accept: 'text/event-stream', ...authHeaders });
     let lastEventIdSent = false;
     if (lastEventId && usableEventId(lastEventId)) {
       // A caller can supply an ID directly instead of obtaining it from
@@ -159,6 +167,18 @@ export async function streamEvents(
       // a persistent failure (401/404/502), and abandoning a Response per attempt
       // pins its socket and buffers until GC.
       await res.body?.cancel().catch(() => {});
+      if (res.status === 401 && typeof window !== 'undefined') {
+        const EventCtor = window.CustomEvent ?? CustomEvent;
+        window.dispatchEvent(
+          new EventCtor('auth:required', {
+            detail: {
+              scope: 'server',
+              auth: headers.get('Authorization') ?? undefined,
+              target,
+            },
+          })
+        );
+      }
       throw new SseConnectError(
         res.ok
           ? 'SSE connect failed: empty response body'
@@ -185,20 +205,25 @@ export async function streamEvents(
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
+    let eof = false;
 
     try {
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done) {
+          eof = true;
+          break;
+        }
         armIdle(); // bytes arrived — restart the idle deadline
         buffer += decoder.decode(value, { stream: true });
 
         // Frames are separated by a blank line (\n\n). Tolerate \r\n too. Take the
         // EARLIEST boundary each pass — a naive `\n\n || \r\n\r\n` short-circuit
         // could pick a later \n\n over an earlier \r\n\r\n and merge two frames.
+        let cursor = 0;
         while (true) {
-          const lf = buffer.indexOf('\n\n');
-          const crlf = buffer.indexOf('\r\n\r\n');
+          const lf = buffer.indexOf('\n\n', cursor);
+          const crlf = buffer.indexOf('\r\n\r\n', cursor);
           let sep: number;
           let width: number;
           if (lf !== -1 && (crlf === -1 || lf <= crlf)) {
@@ -208,23 +233,25 @@ export async function streamEvents(
             sep = crlf;
             width = 4;
           } else {
-            if (buffer.length > SSE_MAX_FRAME_CHARS) {
+            if (buffer.length - cursor > SSE_MAX_FRAME_CHARS) {
               throw new Error(`SSE frame exceeds the ${SSE_MAX_FRAME_CHARS}-character limit`);
             }
             break;
           }
           // Check before slicing/parsing so a delimited oversized frame cannot
           // evade the incomplete-buffer cap merely by appending `\n\n`.
-          if (sep > SSE_MAX_FRAME_CHARS) {
+          if (sep - cursor > SSE_MAX_FRAME_CHARS) {
             throw new Error(`SSE frame exceeds the ${SSE_MAX_FRAME_CHARS}-character limit`);
           }
-          const raw = buffer.slice(0, sep);
-          buffer = buffer.slice(sep + width);
+          const raw = buffer.slice(cursor, sep);
+          cursor = sep + width;
           const frame = parseFrame(raw.replace(/\r/g, ''));
           if (frame) onFrame(frame);
         }
+        if (cursor > 0) buffer = buffer.slice(cursor);
       }
     } finally {
+      if (!eof) void reader.cancel().catch(() => undefined);
       reader.releaseLock();
     }
   } finally {

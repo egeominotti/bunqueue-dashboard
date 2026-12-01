@@ -119,9 +119,14 @@ export function AreaChart({
       </div>
       {xLabels && (
         <div className="mt-1 flex justify-between px-1 font-mono text-[10px] text-faint">
-          {xLabels.map((l) => (
-            <span key={l}>{l}</span>
-          ))}
+          {(() => {
+            const seen = new Map<string, number>();
+            return xLabels.map((l) => {
+              const count = (seen.get(l) ?? 0) + 1;
+              seen.set(l, count);
+              return <span key={`${l}#${count}`}>{l}</span>;
+            });
+          })()}
         </div>
       )}
       <p id={descId} className="sr-only">

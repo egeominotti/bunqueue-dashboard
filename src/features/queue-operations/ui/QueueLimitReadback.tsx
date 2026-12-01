@@ -35,7 +35,13 @@ export function QueueLimitReadback({
         />
         <Fact
           label="Rate-limit TTL"
-          value={snapshot.rateLimitTtl === -2 ? 'No active limit' : `${snapshot.rateLimitTtl} ms`}
+          value={
+            snapshot.rateLimitTtl === -2
+              ? 'No active limit'
+              : snapshot.rateLimitTtl === -1
+                ? 'No expiry'
+                : `${snapshot.rateLimitTtl} ms`
+          }
         />
         <Fact
           label="Global concurrency"

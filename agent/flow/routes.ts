@@ -29,6 +29,7 @@ export interface FlowRouteDependencies {
   admission?: ManagedRuntimeAdmission;
   operations?: FlowOperationsPort;
   targetPolicy?: ManagedTargetPolicy;
+  shutdownSignal?: AbortSignal;
 }
 
 const DEFAULT_OPERATIONS: FlowOperationsPort = {
@@ -139,13 +140,16 @@ export async function routeFlowRequest(
       : ['queueName', 'target']
   );
   assertManagedTarget(query, config, dependencies.targetPolicy);
-  const target = { id: decodeURIComponent(match[1]), queueName: required(query, 'queueName') };
+  const target = { id: decodeSegment(match[1], 'job id'), queueName: required(query, 'queueName') };
   const operation = match[2];
   if (method === 'GET' && operation === 'waitUntilFinished') {
     const ttl = requiredInteger(query, 'ttl', 1, 60_000);
+    const signal = dependencies.shutdownSignal
+      ? AbortSignal.any([request.signal, dependencies.shutdownSignal])
+      : request.signal;
     return success(
       await admitted(query, config, serverRunning, dependencies, ({ config: current }) =>
-        operations(dependencies).wait(current, target, ttl)
+        operations(dependencies).wait(current, target, ttl, signal)
       )
     );
   }
@@ -158,10 +162,9 @@ export async function routeFlowRequest(
   }
   if (method === 'POST' && MUTATIONS.has(operation as FlowMutationOperation)) {
     const mutation = operation as FlowMutationOperation;
-    const payload = MUTATIONS_WITH_BODY.has(mutation)
-      ? await readFlowJsonBody(request)
-      : (assertNoFlowBody(request), {});
+    if (!MUTATIONS_WITH_BODY.has(mutation)) assertNoFlowBody(request);
     assertFlowOperationAllowed(mutation);
+    const payload = MUTATIONS_WITH_BODY.has(mutation) ? await readFlowJsonBody(request) : {};
     return success(
       await admitted(query, config, serverRunning, dependencies, ({ config: current }) =>
         operations(dependencies).mutate(current, target, mutation, payload)
@@ -235,6 +238,14 @@ function optionalInteger(query: URLSearchParams, key: string): number | undefine
   const value = Number(raw);
   if (!Number.isSafeInteger(value) || value > 500) throw new Error(`Flow ${key} must be at most 500`);
   return value;
+}
+
+function decodeSegment(raw: string, label: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    throw new Error(`Invalid URL-encoded flow ${label}`);
+  }
 }
 
 function requiredInteger(

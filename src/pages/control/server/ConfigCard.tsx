@@ -72,13 +72,14 @@ export function ConfigCard({
       return;
     }
     statusFenceAfterSave.current = null;
-    setEditor(
-      adoptConfig(
-        status.config,
-        validConfigRevision(status.configRevision),
-        actionGuard.scopeKey,
-        ++editorId.current
-      )
+    const nextRevision = validConfigRevision(status.configRevision);
+    setEditor((current) =>
+      current &&
+      current.scope === actionGuard.scopeKey &&
+      current.revision === nextRevision &&
+      sameConfig(current.baseline, status.config)
+        ? current
+        : adoptConfig(status.config, nextRevision, actionGuard.scopeKey, ++editorId.current)
     );
     setConflict(false);
   }, [actionGuard.scopeKey, dirty, status?.config, status?.configRevision, statusRequestId]);

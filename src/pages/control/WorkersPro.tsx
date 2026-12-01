@@ -14,8 +14,8 @@ import { STALE_EXPLAINER, type Sort, type SortKey, WorkersTable } from './worker
 const PAGE_SIZE = 100;
 
 export function WorkersPro() {
-  const { data, error, loading, refetch } = usePolledData(async () => {
-    const r = await bq.workers();
+  const { data, error, loading, refetch } = usePolledData(async (signal) => {
+    const r = await bq.workers(signal);
     return r.data;
   }, []);
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
@@ -173,6 +173,10 @@ export function WorkersPro() {
             aria-label="Search workers"
             name="workers-search"
             value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(0);
+            }}
             onInput={(event) => {
               setSearch(event.currentTarget.value);
               setPage(0);

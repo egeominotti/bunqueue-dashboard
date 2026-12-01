@@ -10,8 +10,30 @@ export interface WorkflowClock {
 export const systemWorkflowClock: WorkflowClock = {
   now: Date.now,
   subscribe: (update) => {
-    const timer = window.setInterval(update, 1_000);
-    return () => window.clearInterval(timer);
+    const hidden = () => globalThis.document?.hidden ?? false;
+    let timer: number | null = null;
+    const start = () => {
+      if (timer === null) timer = window.setInterval(update, 1_000);
+    };
+    const stop = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+    if (!hidden()) start();
+    const onVisibility = () => {
+      if (hidden()) stop();
+      else {
+        update();
+        start();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   },
 };
 
@@ -30,8 +52,8 @@ export function LiveWorkflowDuration({
 export function useWorkflowNow(clock: WorkflowClock = systemWorkflowClock, enabled = true): number {
   const [now, setNow] = useState(() => clock.now());
   useEffect(() => {
-    setNow(clock.now());
     if (!enabled) return;
+    setNow(clock.now());
     return clock.subscribe(() => setNow(clock.now()));
   }, [clock, enabled]);
   return now;

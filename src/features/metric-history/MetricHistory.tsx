@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { LoadingState } from '@/components/ui/feedback';
 import { Field, Input, SegmentedControl } from '@/components/ui/form';
@@ -19,7 +19,8 @@ export function MetricHistory({ initialQueue = '' }: { initialQueue?: string }) 
   const [queue, setQueue] = useState(initialQueue);
   const [window, setWindow] = useState<HistoryWindow>('1h');
   const { view, error, loading, reload } = useMetricHistory(queue, window);
-  const invalid = draft ? queueHttpPathError(draft.trim()) : null;
+  const trimmedDraft = draft.trim();
+  const invalid = trimmedDraft ? queueHttpPathError(trimmedDraft) : null;
   return (
     <div className="space-y-4">
       <PageHeader
@@ -152,23 +153,30 @@ function Summary({
   );
 }
 
-function Timeline({ view }: { view: HistoryView }) {
-  const maximum = Math.max(
-    1,
-    ...view.cells.flatMap((cell) => [cell.completed ?? 0, cell.failed ?? 0])
-  );
-  const path = (type: MetricType) =>
-    view.cells
-      .map((cell, index) => {
-        const value = cell[type];
-        if (value === null) return '';
-        const x = (index / view.cells.length) * 1000;
-        const y = 100 - (value / maximum) * 95;
-        // Each segment occupies its actual minute; unknown minutes have no segment.
-        return `M${x},${y}h${1000 / view.cells.length}`;
-      })
-      .filter(Boolean)
-      .join(' ');
+const Timeline = memo(function Timeline({ view }: { view: HistoryView }) {
+  const paths = useMemo(() => {
+    let maximum = 1;
+    for (const cell of view.cells) {
+      if (cell.completed !== null && cell.completed > maximum) maximum = cell.completed;
+      if (cell.failed !== null && cell.failed > maximum) maximum = cell.failed;
+    }
+    const count = view.cells.length;
+    if (count === 0) return { completed: '', failed: '' };
+    const step = 1000 / count;
+    const completedParts: string[] = [];
+    const failedParts: string[] = [];
+    for (let index = 0; index < count; index += 1) {
+      const cell = view.cells[index];
+      const x = index * step;
+      if (cell.completed !== null) {
+        completedParts.push(`M${x},${100 - (cell.completed / maximum) * 95}h${step}`);
+      }
+      if (cell.failed !== null) {
+        failedParts.push(`M${x},${100 - (cell.failed / maximum) * 95}h${step}`);
+      }
+    }
+    return { completed: completedParts.join(' '), failed: failedParts.join(' ') };
+  }, [view]);
   return (
     <div className="rounded-xl border border-line bg-surface p-4">
       <div className="mb-3 flex gap-5 text-xs">
@@ -185,7 +193,7 @@ function Timeline({ view }: { view: HistoryView }) {
         <title>Native metric counts, aligned by UTC minute</title>
         <path
           data-metric="completed"
-          d={path('completed')}
+          d={paths.completed}
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
@@ -193,7 +201,7 @@ function Timeline({ view }: { view: HistoryView }) {
         />
         <path
           data-metric="failed"
-          d={path('failed')}
+          d={paths.failed}
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
@@ -206,7 +214,7 @@ function Timeline({ view }: { view: HistoryView }) {
       </div>
     </div>
   );
-}
+});
 
 function timestamp(value: number | null): string {
   if (value === null) return 'None';

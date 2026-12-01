@@ -12,8 +12,10 @@ const REFRESH_OPTIONS = [
 ] as const;
 
 export function AppearanceCard() {
-  const { refreshMs, setRefreshMs } = useConnectionStore();
-  const { theme, setTheme } = useThemeStore();
+  const refreshMs = useConnectionStore((s) => s.refreshMs);
+  const setRefreshMs = useConnectionStore((s) => s.setRefreshMs);
+  const theme = useThemeStore((s) => s.theme);
+  const setTheme = useThemeStore((s) => s.setTheme);
   return (
     <Card>
       <CardHeader title="Appearance & refresh" />

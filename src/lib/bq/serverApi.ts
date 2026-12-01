@@ -16,61 +16,79 @@ import { assertBulkJobCount, encodedAddJobRequest, encodedBulkJobRequest } from 
 import { BULK_TIMEOUT_MS, body, srv } from './transport';
 import type { AddJobBody, BulkJobBody, HeapMB } from './types';
 
+const withSignal = (signal?: AbortSignal): RequestInit | undefined =>
+  signal ? { signal } : undefined;
+
 export const serverInfoApi = {
   overview: (init?: RequestInit) => srv<OverviewResponse>('/dashboard', init),
-  queues: (limit = 500, offset = 0) =>
-    srv<QueuesResponse>(`/dashboard/queues?limit=${limit}&offset=${offset}`),
-  queuesSummary: async () =>
-    parseQueueSummaryPayload(await srv<unknown>('/queues/summary')) as QueueSummaryFull[],
-  queueDetail: (queue: string, includeJobs = true) =>
+  queues: (limit = 500, offset = 0, signal?: AbortSignal) =>
+    srv<QueuesResponse>(`/dashboard/queues?limit=${limit}&offset=${offset}`, withSignal(signal)),
+  queuesSummary: async (signal?: AbortSignal) =>
+    parseQueueSummaryPayload(
+      await srv<unknown>('/queues/summary', withSignal(signal))
+    ) as QueueSummaryFull[],
+  queueDetail: (queue: string, includeJobs = true, signal?: AbortSignal) =>
     srv<QueueDetailResponse>(
-      `/dashboard/queues/${queueHttpPathSegment(queue)}?includeJobs=${includeJobs}`
+      `/dashboard/queues/${queueHttpPathSegment(queue)}?includeJobs=${includeJobs}`,
+      withSignal(signal)
     ),
   stats: (init?: RequestInit) => srv<StatsResponse>('/stats', init),
-  storage: () => srv<{ ok: boolean; data: StorageStatusFlat }>('/storage', undefined, false),
-  health: () =>
+  storage: (signal?: AbortSignal) =>
+    srv<{ ok: boolean; data: StorageStatusFlat }>('/storage', withSignal(signal), false),
+  health: (signal?: AbortSignal) =>
     srv<{ ok?: boolean; version?: string } & Record<string, unknown>>(
       '/health',
-      undefined,
+      withSignal(signal),
       false,
       [503]
     ),
-  ping: () => srv<{ ok: boolean; data: { pong: boolean; time: number } }>('/ping'),
+  ping: (signal?: AbortSignal) =>
+    srv<{ ok: boolean; data: { pong: boolean; time: number } }>('/ping', withSignal(signal)),
   prometheusUrl: () => `${getBaseUrl()}/prometheus`,
   gc: () => srv<{ ok: boolean; before: HeapMB; after: HeapMB }>('/gc', body('POST')),
-  heapStats: () =>
+  heapStats: (signal?: AbortSignal) =>
     srv<{
       ok: boolean;
       memory: HeapMB;
       heap: { objectCount: number; protectedCount: number; globalCount: number };
       collections: Record<string, unknown>;
       topObjectTypes: { type: string; count: number }[];
-    }>('/heapstats'),
+    }>('/heapstats', withSignal(signal)),
 };
 
 export const jobsApi = {
-  jobsList: (queue: string, states?: string[], limit = 50, offset = 0) => {
+  jobsList: (queue: string, states?: string[], limit = 50, offset = 0, signal?: AbortSignal) => {
     const search = new URLSearchParams();
     if (states?.length) search.set('states', states.join(','));
     search.set('limit', String(limit));
     search.set('offset', String(offset));
     return srv<{ ok: boolean; jobs: JobFull[] }>(
-      `/queues/${queueHttpPathSegment(queue)}/jobs/list?${search}`
+      `/queues/${queueHttpPathSegment(queue)}/jobs/list?${search}`,
+      withSignal(signal)
     );
   },
-  job: (id: string) => srv<{ ok: boolean; job: JobFull }>(`/jobs/${opaqueHttpPathSegment(id)}`),
-  jobByCustomId: (customId: string) =>
+  job: (id: string, signal?: AbortSignal) =>
+    srv<{ ok: boolean; job: JobFull }>(`/jobs/${opaqueHttpPathSegment(id)}`, withSignal(signal)),
+  jobByCustomId: (customId: string, signal?: AbortSignal) =>
     srv<{ ok: boolean; job: JobFull }>(
-      `/jobs/custom/${decodedHttpPathSegment(customId, 'Custom job ID')}`
+      `/jobs/custom/${decodedHttpPathSegment(customId, 'Custom job ID')}`,
+      withSignal(signal)
     ),
-  jobResult: (id: string) =>
-    srv<{ ok: boolean; result: unknown }>(`/jobs/${opaqueHttpPathSegment(id)}/result`),
-  jobLogs: (id: string) =>
+  jobResult: (id: string, signal?: AbortSignal) =>
+    srv<{ ok: boolean; result: unknown }>(
+      `/jobs/${opaqueHttpPathSegment(id)}/result`,
+      withSignal(signal)
+    ),
+  jobLogs: (id: string, signal?: AbortSignal) =>
     srv<{ ok: boolean; data: { logs: unknown[]; count: number } }>(
-      `/jobs/${opaqueHttpPathSegment(id)}/logs`
+      `/jobs/${opaqueHttpPathSegment(id)}/logs`,
+      withSignal(signal)
     ),
-  jobChildren: (id: string) =>
-    srv<{ ok: boolean; data: { values: unknown } }>(`/jobs/${opaqueHttpPathSegment(id)}/children`),
+  jobChildren: (id: string, signal?: AbortSignal) =>
+    srv<{ ok: boolean; data: { values: unknown } }>(
+      `/jobs/${opaqueHttpPathSegment(id)}/children`,
+      withSignal(signal)
+    ),
   addJob: async (queue: string, job: AddJobBody) =>
     srv<{ ok: boolean; id: string }>(`/queues/${queueHttpPathSegment(queue)}/jobs`, {
       method: 'POST',

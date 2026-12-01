@@ -20,7 +20,7 @@ timestamp alignment, target changes and monitoring configuration validation.
 
 ## Reproduce locally
 
-Use the pinned Bun **1.4.4**, installed dependencies, Docker, and Playwright browser binaries:
+Use the pinned Bun **1.4.5**, installed dependencies, Docker, and Playwright browser binaries:
 
 ```bash
 bun install --frozen-lockfile
@@ -73,7 +73,7 @@ macOS pages already returned to the kernel; RSS is also logged as a diagnostic. 
 without that measurement fall back to RSS. Measurements do not force garbage collection.
 All databases, configuration snapshots and test containers are disposable.
 
-The browser fixture starts an authenticated Bunqueue **2.9.20** server and the production
+The browser fixture starts an authenticated Bunqueue **2.9.23** server and the production
 all-in-one dashboard under `/e2e/dashboard`. It uses a temporary SQLite database, loopback
 ports **49380–49384**, and test-only tokens. Keep those ports free and run only one regular
 or managed browser suite at a time. The fixture shuts down its children and removes its database on exit.
@@ -137,7 +137,7 @@ behavioral evidence; it does not claim every possible button and configuration i
 
 ## Current regression additions (0.0.45)
 
-The managed suite adds **13 Chromium scenarios** against Bunqueue **2.9.20**.
+The managed suite adds **13 Chromium scenarios** against Bunqueue **2.9.23**.
 It supplements the **51 tests** across Chromium, Firefox and WebKit and
 the three-broker PostgreSQL scenario. The commands above are the reproducible
 source of results; CI retains diagnostics when a scenario fails.

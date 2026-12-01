@@ -1,7 +1,7 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { bq, type ServerTargetClient } from '@/lib/bq';
 import { createBenchmarkCompensationQueue } from './compensationQueue';
-import type { Phase, RunConfig, RunRecord, Summary } from './engine';
+import { type Phase, randomUuidV4, type RunConfig, type RunRecord, type Summary } from './engine';
 import { normalizeRunConfig, preflightBenchmark } from './prepareRun';
 import { type BenchmarkLoopContext, createConsumer, createProducer } from './runLoops';
 import {
@@ -53,6 +53,7 @@ export async function runBenchmark(
       return;
     }
     const config = normalized.config;
+    setRuntimePhase(runtime, 'preflight');
     const preflight = await preflightBenchmark(client, config.queue, shouldContinue);
     if (!isCurrent()) return;
     if (!preflight.ok) {
@@ -60,7 +61,10 @@ export async function runBenchmark(
       setRuntimePhase(runtime, 'error');
       return;
     }
-    if (!shouldContinue()) return;
+    if (!shouldContinue()) {
+      setRuntimePhase(runtime, 'stopped');
+      return;
+    }
 
     runtime.producersDoneRef.current = false;
     runtime.configRef.current = config;
@@ -86,7 +90,7 @@ export async function runBenchmark(
       producersDone: () => runtime.producersDoneRef.current,
       queue: config.queue,
       runConfig: config,
-      runId: `bqbench-${globalThis.crypto.randomUUID()}`,
+      runId: `bqbench-${randomUuidV4()}`,
       shouldContinue,
       stats,
       stop: () => {

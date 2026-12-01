@@ -34,36 +34,39 @@ export function QueueDetail() {
     setActionError(null);
   }, [actionGuard.scopeKey]);
 
-  const fetcher = useCallback(async () => {
-    const summary = await bq.queuesSummary();
-    if (!summary.some((queue) => queue.name === name)) {
-      return {
-        exists: false as const,
-        detail: null,
-        jobs: [] as Job[],
-        recentJobsError: null as string | null,
-      };
-    }
-    const [detail, recentJobs] = await Promise.all([
-      api.queueDetail(name, false),
-      api
-        .jobsList(name, { states: RECENT_STATES, limit: 12 })
-        .then((result) => ({ jobs: result.jobs ?? [], error: null as string | null }))
-        .catch((recentError: unknown) => ({
+  const fetcher = useCallback(
+    async (signal: AbortSignal) => {
+      const summary = await bq.queuesSummary(signal);
+      if (!summary.some((queue) => queue.name === name)) {
+        return {
+          exists: false as const,
+          detail: null,
           jobs: [] as Job[],
-          error: (recentError as Error).message || 'Unknown error',
-        })),
-    ]);
-    if (detail.ok !== true || detail.name !== name) {
-      throw new Error(`Malformed queue detail response for "${name}"`);
-    }
-    return {
-      exists: true as const,
-      detail,
-      jobs: recentJobs.jobs,
-      recentJobsError: recentJobs.error,
-    };
-  }, [name]);
+          recentJobsError: null as string | null,
+        };
+      }
+      const [detail, recentJobs] = await Promise.all([
+        api.queueDetail(name, false, signal),
+        api
+          .jobsList(name, { states: RECENT_STATES, limit: 12 }, signal)
+          .then((result) => ({ jobs: result.jobs ?? [], error: null as string | null }))
+          .catch((recentError: unknown) => ({
+            jobs: [] as Job[],
+            error: (recentError as Error).message || 'Unknown error',
+          })),
+      ]);
+      if (detail.ok !== true || detail.name !== name) {
+        throw new Error(`Malformed queue detail response for "${name}"`);
+      }
+      return {
+        exists: true as const,
+        detail,
+        jobs: recentJobs.jobs,
+        recentJobsError: recentJobs.error,
+      };
+    },
+    [name]
+  );
   const { data, error, loading, refetch } = usePolledData(fetcher, [name]);
 
   const run = async (label: string, fn: () => Promise<unknown>, confirmMsg?: string) => {
@@ -270,7 +273,7 @@ export function QueueDetail() {
         </div>
       </div>
 
-      <QueueConfig queue={name} />
+      <QueueConfig key={actionGuard.scopeKey} queue={name} />
     </div>
   );
 }

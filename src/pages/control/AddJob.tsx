@@ -38,7 +38,7 @@ export function AddJob() {
     data: queues,
     error: queueDiscoveryError,
     refetch: refetchQueues,
-  } = usePolledData(() => bq.queues(), [], { intervalMs: 30000 });
+  } = usePolledData((signal) => bq.queues(500, 0, signal), [], { intervalMs: 30000 });
   const clone = (useLocation().state as Partial<CloneJobState> | null)?.clone;
   const [values, setValues] = useState<AddJobFormValues>(() => initialAddJobValues(clone));
   const [busy, setBusy] = useState(false);

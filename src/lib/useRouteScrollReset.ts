@@ -6,9 +6,6 @@ export function useRouteScrollReset(
   navigationKey: string
 ): void {
   useLayoutEffect(() => {
-    // Reading the key ties this layout effect to the completed navigation even
-    // though only the scroll element itself needs to be mutated.
-    void navigationKey;
     const element = scrollRef.current;
     if (!element) return;
     element.scrollTop = 0;

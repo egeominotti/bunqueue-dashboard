@@ -16,7 +16,7 @@ const EMPTY: Pick<OverviewResponse, 'workers'> = {
 };
 
 export function Workers() {
-  const { data, error, loading, refetch } = usePolledData(() => api.overview(), []);
+  const { data, error, loading, refetch } = usePolledData((signal) => api.overview(signal), []);
   const [page, setPage] = useState(0);
 
   if (loading && !data && !error) return <LoadingState label="Loading workers…" />;
@@ -109,7 +109,7 @@ export function Workers() {
       )}
 
       <Pagination
-        page={safePage}
+        page={page}
         pageSize={PAGE_SIZE}
         total={workers.list.length}
         onPageChange={setPage}

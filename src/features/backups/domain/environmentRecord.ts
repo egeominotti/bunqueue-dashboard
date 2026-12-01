@@ -13,6 +13,9 @@ export function parseGeneratedEnvironment(value: string): Record<string, string>
       if (raw === 'true' || raw === 'false' || /^\d+$/.test(raw)) parsed = raw;
       else throw new Error(`Generated backup value for ${key} is malformed`);
     }
+    if (typeof parsed !== 'string' && typeof parsed !== 'number' && typeof parsed !== 'boolean') {
+      throw new Error(`Generated backup value for ${key} must be a primitive`);
+    }
     result[key] = String(parsed);
   }
   return result;

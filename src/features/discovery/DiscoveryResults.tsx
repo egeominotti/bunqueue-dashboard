@@ -7,7 +7,9 @@ import type { DiscoveryRow, ScanReport } from './model';
 
 export function InspectJob({ row }: { row: DiscoveryRow }) {
   const navigate = useNavigate();
-  const [error, setError] = useState('');
+  const rowKey = JSON.stringify([row.source.id, row.source.baseUrl, row.queue, row.job.id]);
+  const [errorState, setErrorState] = useState<{ key: string; message: string } | null>(null);
+  const error = errorState?.key === rowKey ? errorState.message : '';
   return (
     <>
       <Button
@@ -17,9 +19,13 @@ export function InspectJob({ row }: { row: DiscoveryRow }) {
         onClick={() => {
           try {
             activateResultProfile(row.source);
+            setErrorState(null);
             navigate(`/job?id=${encodeURIComponent(row.job.id)}`);
           } catch (cause) {
-            setError(cause instanceof Error ? cause.message : 'Source profile changed.');
+            setErrorState({
+              key: rowKey,
+              message: cause instanceof Error ? cause.message : 'Source profile changed.',
+            });
           }
         }}
       >
@@ -90,7 +96,9 @@ export function DiscoveryResults({ report }: { report: ScanReport }) {
                 <td className="p-3">{row.job.name ?? '—'}</td>
                 <td className="p-3">{row.job.priority ?? '—'}</td>
                 <td className="p-3">
-                  {row.job.createdAt ? new Date(row.job.createdAt).toLocaleString() : 'Unknown'}
+                  {typeof row.job.createdAt === 'number' && Number.isFinite(row.job.createdAt)
+                    ? new Date(row.job.createdAt).toLocaleString()
+                    : 'Unknown'}
                 </td>
               </tr>
             ))}

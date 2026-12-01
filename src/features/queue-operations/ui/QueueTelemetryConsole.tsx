@@ -22,16 +22,25 @@ export function QueueTelemetryConsole({
   const [start, setStart] = useState('0');
   const [end, setEnd] = useState('29');
   const [retention, setRetention] = useState('1000');
-  const [metrics, setMetrics] = useState<QueueMetricsSnapshot | null>(null);
+  const [metricsState, setMetricsState] = useState<{
+    key: string;
+    startOffset: number;
+    snapshot: QueueMetricsSnapshot;
+  } | null>(null);
   const [trimReceipt, setTrimReceipt] = useState('');
   const range = metricRange(start, end);
+  const queryKey = range ? `${type}:${range.start}:${range.end}` : '';
+  const metrics = metricsState?.key === queryKey ? metricsState : null;
   const maxLength = boundedWhole(retention, 0, 1_000_000);
   const load = () => {
     if (!range) return;
+    const pinnedType = type;
+    const pinnedRange = range;
+    const pinnedKey = `${pinnedType}:${pinnedRange.start}:${pinnedRange.end}`;
     run(
-      `Reading ${type} metrics`,
-      () => repository.metrics(queue, type, range.start, range.end),
-      setMetrics
+      `Reading ${pinnedType} metrics`,
+      () => repository.metrics(queue, pinnedType, pinnedRange.start, pinnedRange.end),
+      (snapshot) => setMetricsState({ key: pinnedKey, startOffset: pinnedRange.start, snapshot })
     );
   };
   const trim = () => {
@@ -100,7 +109,7 @@ export function QueueTelemetryConsole({
           Use integer buckets from 0 to 10000; end must be -1 or at least start.
         </p>
       )}
-      {metrics && <MetricSummary metrics={metrics} />}
+      {metrics && <MetricSummary metrics={metrics.snapshot} startOffset={metrics.startOffset} />}
       <div className="mt-5 flex flex-wrap items-end gap-3 border-t border-line pt-4">
         <div className="min-w-48 flex-1">
           <Field label="Retain lifecycle events" hint="0 clears the queue journal">
@@ -132,12 +141,21 @@ export function QueueTelemetryConsole({
   );
 }
 
-function MetricSummary({ metrics }: { metrics: QueueMetricsSnapshot }) {
-  const buckets = metrics.data.slice(0, 120).map((value, offset) => ({
-    timestamp: metrics.meta.prevTS - offset * 60_000,
-    value,
-    offset,
-  }));
+function MetricSummary({
+  metrics,
+  startOffset,
+}: {
+  metrics: QueueMetricsSnapshot;
+  startOffset: number;
+}) {
+  const buckets = metrics.data.slice(0, 120).map((value, idx) => {
+    const offset = startOffset + idx;
+    return {
+      timestamp: metrics.meta.prevTS - offset * 60_000,
+      value,
+      offset,
+    };
+  });
   const maximum = Math.max(1, ...buckets.map((bucket) => bucket.value));
   return (
     <div className="mt-4 rounded-lg bg-surface-2 p-3">

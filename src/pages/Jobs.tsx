@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { SegmentedControl, Select } from '@/components/ui/form';
 import { IconSearch } from '@/components/ui/icons';
@@ -29,21 +30,37 @@ export { discoverAllQueues, jobDataName, MAX_ALL_QUEUE_JOB_FANOUT } from './jobs
 const JOB_FANOUT = 8;
 
 export function Jobs() {
+  const connKey = useConnectionStore(
+    (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
+  );
   const [params] = useSearchParams();
-  const [queue, setQueue] = useState(params.get('queue') ?? ALL_QUEUES);
+  const urlQueue = params.get('queue');
+  const [queue, setQueue] = useState(urlQueue ?? ALL_QUEUES);
   const [status, setStatus] = useState<StatusFilter>('all');
   const [search, setSearch] = useState('');
+  const prevConnKey = useRef(connKey);
+  const prevUrlQueue = useRef(urlQueue);
+
+  useEffect(() => {
+    if (prevConnKey.current !== connKey) {
+      prevConnKey.current = connKey;
+      setQueue(ALL_QUEUES);
+    } else if (prevUrlQueue.current !== urlQueue) {
+      prevUrlQueue.current = urlQueue;
+      setQueue(urlQueue ?? ALL_QUEUES);
+    }
+  }, [connKey, urlQueue]);
 
   const {
     data: qs,
     error: queuesError,
     refetch: refetchQueues,
-  } = usePolledData(discoverAllQueues, [], { intervalMs: 30000 });
+  } = usePolledData((signal) => discoverAllQueues(signal), [], { intervalMs: 30000 });
   const {
     data: overview,
     error: overviewError,
     refetch: refetchOverview,
-  } = usePolledData(() => api.overview(), []);
+  } = usePolledData((signal) => api.overview(signal), []);
   const queueNames = useMemo(() => (qs?.queues ?? []).map((q) => q.name), [qs]);
   const queueNamesKey = JSON.stringify(queueNames);
   const scopeKey = `${queue}\u0000${status}\u0000${queueNamesKey}`;

@@ -120,8 +120,24 @@ const DEMO_TREE: DemoTreeNode = {
   ],
 };
 
-export function demoFlowResponse(segments: string[], method: string, search = ''): Json {
+export function demoFlowResponse(
+  segments: string[],
+  method: string,
+  search = '',
+  body?: unknown
+): Json {
   if (segments[1] === 'results') {
+    const req = body && typeof body === 'object' ? (body as Record<string, unknown>) : null;
+    if (req?.operation === 'getParentResult') {
+      return {
+        ok: true,
+        result: {
+          operation: 'getParentResult',
+          parentId: typeof req.parentId === 'string' ? req.parentId : 'flow-order-9a3f',
+          value: { rows: 42 },
+        },
+      };
+    }
     return {
       ok: true,
       result: {

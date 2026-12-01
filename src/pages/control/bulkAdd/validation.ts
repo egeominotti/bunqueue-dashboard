@@ -159,21 +159,28 @@ export function bulkDependencyError(bodies: BulkJobBody[]): string | null {
     byId.set(body.jobId, body);
   }
 
-  const visiting = new Set<string>();
-  const visited = new Set<string>();
-  const visit = (id: string): boolean => {
-    if (visiting.has(id)) return true;
-    if (visited.has(id)) return false;
-    visiting.add(id);
-    for (const dependency of byId.get(id)?.dependsOn ?? []) {
-      if (byId.has(dependency) && visit(dependency)) return true;
+  const state = new Map<string, 1 | 2>(); // 1 = visiting, 2 = visited
+  for (const start of byId.keys()) {
+    if (state.has(start)) continue;
+    const stack: Array<{ id: string; next: number }> = [{ id: start, next: 0 }];
+    state.set(start, 1);
+    while (stack.length > 0) {
+      const top = stack[stack.length - 1];
+      const deps = byId.get(top.id)?.dependsOn ?? [];
+      if (top.next >= deps.length) {
+        state.set(top.id, 2);
+        stack.pop();
+        continue;
+      }
+      const dependency = deps[top.next++];
+      if (!byId.has(dependency)) continue;
+      const depState = state.get(dependency);
+      if (depState === 1) return `dependency cycle detected in this batch (involving "${start}")`;
+      if (depState === undefined) {
+        state.set(dependency, 1);
+        stack.push({ id: dependency, next: 0 });
+      }
     }
-    visiting.delete(id);
-    visited.add(id);
-    return false;
-  };
-  for (const id of byId.keys()) {
-    if (visit(id)) return `dependency cycle detected in this batch (involving "${id}")`;
   }
   return null;
 }

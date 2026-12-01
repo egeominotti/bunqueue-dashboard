@@ -28,12 +28,12 @@ export interface BackupRestoreContext {
 export interface BackupRepository {
   /** Capture immutable server/agent targets for a multi-request operation. */
   capture?(): BackupRepository;
-  status(): Promise<BackupOperationResult & { data: BackupStatus }>;
-  list(): Promise<BackupOperationResult & { data: BackupItem[] }>;
+  status(signal?: AbortSignal): Promise<BackupOperationResult & { data: BackupStatus }>;
+  list(signal?: AbortSignal): Promise<BackupOperationResult & { data: BackupItem[] }>;
   backupNow(): Promise<BackupOperationResult>;
   restore(key: string, database: DbStats): Promise<BackupOperationResult>;
   configure(
     environment: Record<string, string>
   ): Promise<{ configured: boolean; enabled: boolean }>;
-  restoreContext(): Promise<BackupRestoreContext>;
+  restoreContext(signal?: AbortSignal): Promise<BackupRestoreContext>;
 }

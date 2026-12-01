@@ -114,7 +114,12 @@ export async function routeDatabaseRequest(
   }
   if (pathname.startsWith('/db/tables/') && method === 'GET') {
     const segments = pathname.slice('/db/tables/'.length).split('/');
-    const table = decodeURIComponent(segments[0] ?? '');
+    let table: string;
+    try {
+      table = decodeURIComponent(segments[0] ?? '');
+    } catch {
+      throw new Error('Invalid URL-encoded table name');
+    }
     const subresource = segments[1];
     if (segments.length === 2 && subresource === 'export') {
       return withDatabase(dataPath, admission, (path) =>
@@ -160,11 +165,18 @@ export async function routeDatabaseRequest(
     }));
   }
   if (pathname === '/db/query' && method === 'POST') {
-    const { sql } = (await readLimitedJsonBody(request, {
+    const body = await readLimitedJsonBody(request, {
       scope: 'Database query',
       maxBytes: MAX_QUERY_BODY_BYTES,
       limitLabel: '64 KiB',
-    })) as { sql?: string };
+    });
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new Error('Database query body must be a JSON object');
+    }
+    const { sql } = body as { sql?: unknown };
+    if (sql !== undefined && typeof sql !== 'string') {
+      throw new Error('Database query sql must be a string');
+    }
     return withDatabase(dataPath, admission, async (path) => ({
       status: 200,
       body: { ok: true, ...(await queryWithTimeout(path, sql ?? '', request.signal)) },

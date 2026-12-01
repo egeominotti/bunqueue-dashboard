@@ -2,7 +2,17 @@ import { basename } from 'node:path';
 import { safeErrorMessage } from '../errorMessage';
 import { managedConnection } from '../managedConnection';
 import type { ServerConfig } from '../manager';
-import type { WorkflowRuntimeStatus } from './runtime';
+
+export interface WorkflowRuntimeStatus {
+  configured: boolean;
+  ready: boolean;
+  moduleName?: string;
+  workflowNames: string[];
+  queueName?: string;
+  concurrency?: number;
+  error?: string;
+  needsInitialization?: boolean;
+}
 
 export class WorkflowRuntimeUnavailableError extends Error {}
 
@@ -27,7 +37,7 @@ export function workflowRuntimeOptions(config: ServerConfig): WorkflowRuntimeOpt
       'BUNQUEUE_WORKFLOW_QUEUE_NAME must contain 1–256 printable characters.'
     );
   }
-  const rawConcurrency = effectiveEnvironment(config, 'BUNQUEUE_WORKFLOW_CONCURRENCY')?.trim();
+  const rawConcurrency = effectiveEnvironment(config, 'BUNQUEUE_WORKFLOW_CONCURRENCY')?.trim() || undefined;
   const concurrency = rawConcurrency ? Number(rawConcurrency) : 5;
   if (
     (rawConcurrency !== undefined && !/^\d+$/.test(rawConcurrency)) ||

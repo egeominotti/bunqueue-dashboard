@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { Select } from '@/components/ui/form';
@@ -22,8 +23,8 @@ function validQueueCount(value: unknown): value is number {
 // Classic pages share the same bounded, strict pagination walk as Jobs. DLQ
 // additionally consumes the summary counters, so validate every merged row
 // before publishing anything to the selector/default-selection effect.
-export async function discoverAllDlqQueues() {
-  const result = await discoverAllQueues();
+export async function discoverAllDlqQueues(signal?: AbortSignal) {
+  const result = await discoverAllQueues(signal);
   if (
     !Number.isFinite(result.timestamp) ||
     result.queues.some(
@@ -41,15 +42,23 @@ export async function discoverAllDlqQueues() {
 }
 
 export function Dlq() {
+  const connKey = useConnectionStore(
+    (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
+  );
   const [queue, setQueue] = useState<string>('');
   const [page, setPage] = useState(0);
+
+  useEffect(() => {
+    setQueue('');
+    setPage(0);
+  }, [connKey]);
 
   const {
     data: qs,
     error: discoveryError,
     loading: discoveryLoading,
     refetch: refetchQueues,
-  } = usePolledData(discoverAllDlqQueues, [], { intervalMs: 30000 });
+  } = usePolledData((signal) => discoverAllDlqQueues(signal), [], { intervalMs: 30000 });
 
   // Default the selected queue to the first one that has DLQ entries.
   useEffect(() => {
@@ -58,11 +67,14 @@ export function Dlq() {
     setQueue(withDlq.name);
   }, [qs, queue]);
 
-  const fetcher = useCallback(async () => {
-    if (!queue) return { entries: [] as DlqEntry[], total: 0 };
-    const res = await api.dlq(queue, PAGE_SIZE, page * PAGE_SIZE);
-    return { entries: res.entries ?? [], total: res.total ?? res.entries?.length ?? 0 };
-  }, [queue, page]);
+  const fetcher = useCallback(
+    async (signal: AbortSignal) => {
+      if (!queue) return { entries: [] as DlqEntry[], total: 0 };
+      const res = await api.dlq(queue, PAGE_SIZE, page * PAGE_SIZE, signal);
+      return { entries: res.entries ?? [], total: res.total ?? res.entries?.length ?? 0 };
+    },
+    [queue, page]
+  );
   const { data, error, loading, refetch } = usePolledData(fetcher, [queue, page]);
 
   const entries = data?.entries ?? [];

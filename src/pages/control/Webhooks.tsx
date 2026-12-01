@@ -34,7 +34,7 @@ export function useClampedPage(pageCount: number): [number, (p: number) => void]
 }
 
 export function Webhooks() {
-  const { data, error, loading, refetch } = usePolledData(() => bq.webhooks(), []);
+  const { data, error, loading, refetch } = usePolledData((signal) => bq.webhooks(signal), []);
   const webhooks = data?.data?.webhooks ?? [];
   const PAGE_SIZE = 15;
   const pageCount = Math.max(1, Math.ceil(webhooks.length / PAGE_SIZE));

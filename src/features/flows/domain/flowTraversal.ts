@@ -141,9 +141,10 @@ export async function walkFlow(
   const expanded = new Set<string>();
   let truncated = seedPathTruncated;
 
-  while (queue.length) {
+  let head = 0;
+  while (head < queue.length) {
     signal?.throwIfAborted();
-    const { id, depth } = queue.shift() as { id: string; depth: number };
+    const { id, depth } = queue[head++];
     if (expanded.has(id)) continue;
     expanded.add(id);
 
@@ -225,19 +226,18 @@ export async function walkFlow(
       );
     }
   }
+  const childrenSets = new Map<string, Set<string>>();
   for (const [parentId, parent] of jobs) {
     if (failures.has(parentId)) continue;
     const children = parent.childrenIds ?? [];
-    // A removeOnFail child can disappear after its policy has already resolved
-    // the parent. Without that snapshot we also cannot rule out a `continue`
-    // child that released every sibling, so the existing failed/truncated graph
-    // signal is more truthful than speculative topology warnings.
+    childrenSets.set(parentId, new Set(children));
     if (children.some((childId) => !jobs.has(childId) || failures.has(childId))) continue;
+    const dependsSet = new Set(parent.dependsOn ?? []);
     const parentRelease = children
       .map((childId) => ({ childId, release: possibleFailureRelease(jobs.get(childId), parentId) }))
       .find(({ release }) => release?.scope === 'parent');
     for (const childId of children) {
-      if (parent.dependsOn?.includes(childId)) continue;
+      if (dependsSet.has(childId)) continue;
       if (parentRelease?.release?.scope === 'parent') {
         policyNoteSet.add(
           `Parent ${parentId} is missing dependency ${childId}; ${parentRelease.release.policy} on child ${parentRelease.childId} may have released all parent dependencies, but the HTTP snapshot cannot prove whether the policy fired`
@@ -258,7 +258,7 @@ export async function walkFlow(
     if (failures.has(id) || !job.parentId) continue;
     const parent = jobs.get(job.parentId);
     if (!parent || failures.has(job.parentId)) continue;
-    if (!parent.childrenIds?.includes(id)) {
+    if (!childrenSets.get(job.parentId)?.has(id)) {
       issueSet.add(`Parent ${job.parentId} does not list child ${id}`);
     }
   }

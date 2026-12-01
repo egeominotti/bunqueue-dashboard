@@ -13,8 +13,13 @@ import { usePolledData } from '@/lib/usePolledData';
 const STREAMS = ['all', 'stdout', 'stderr', 'sys'] as const;
 type StreamFilter = (typeof STREAMS)[number];
 
-const clock = (ts: number): string =>
-  `${new Date(ts).toLocaleTimeString([], { hour12: false })}.${String(ts % 1000).padStart(3, '0')}`;
+const clock = (ts: number): string => {
+  if (!Number.isFinite(ts)) return '—';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return '—';
+  const ms = Math.abs(Math.trunc(ts)) % 1000;
+  return `${d.toLocaleTimeString([], { hour12: false })}.${String(ms).padStart(3, '0')}`;
+};
 
 const toneFor = (stream: ServerLogLine['stream']): string =>
   stream === 'stderr' ? 'text-danger/90' : stream === 'sys' ? 'text-accent/80' : 'text-muted';
@@ -51,26 +56,28 @@ export function ProcessLogs() {
   const [showTimes, setShowTimes] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // bunqueue's banner writes ANSI color codes; rendered as text they're
+  // "[1m…[0m" noise. Strip once per poll payload, independent of search typing.
+  const cleanedLines = useMemo(
+    () => lines.map((l) => (l.line.includes('\u001b') ? { ...l, line: stripAnsi(l.line) } : l)),
+    [lines]
+  );
+
   const shown = useMemo(() => {
     const term = search.trim().toLowerCase();
-    // bunqueue's banner writes ANSI color codes; rendered as text they're
-    // "[1m…[0m" noise. Strip before filtering so search matches what's shown.
-    return lines
-      .map((l) => (l.line.includes('\u001b') ? { ...l, line: stripAnsi(l.line) } : l))
-      .filter(
-        (l) =>
-          (stream === 'all' || l.stream === stream) &&
-          (!term || l.line.toLowerCase().includes(term))
-      );
-  }, [lines, stream, search]);
+    return cleanedLines.filter(
+      (l) =>
+        (stream === 'all' || l.stream === stream) && (!term || l.line.toLowerCase().includes(term))
+    );
+  }, [cleanedLines, stream, search]);
 
-  // Follow the tail only while enabled, so scrolling up to read isn't yanked back.
-  // Follow the tail whenever new lines arrive.
+  // Follow the tail only while enabled, tracking lastSeq so buffer rollovers still scroll.
+  const lastSeq = shown[shown.length - 1]?.seq;
   useEffect(() => {
     if (!follow) return;
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [shown.length, follow]);
+  }, [shown.length, lastSeq, follow]);
 
   const asText = useMemo(
     () =>
@@ -181,5 +188,5 @@ function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; labe
 
 // Local poll so the panel owns its own cadence without touching the page fetch.
 function usePolledLogs() {
-  return usePolledData(() => bq.control.logs(), []);
+  return usePolledData((signal) => bq.control.logs(signal), []);
 }

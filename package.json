@@ -1,9 +1,9 @@
 {
   "name": "bunqueue-dashboard",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "type": "module",
-  "description": "Web dashboard for a bunqueue server (queues, jobs, DLQ, cron, metrics, workers, live activity). Run with `bunx bunqueue-dashboard` (requires Bun 1.4.4).",
-  "packageManager": "bun@1.4.4",
+  "description": "Web dashboard for a bunqueue server (queues, jobs, DLQ, cron, metrics, workers, live activity). Run with `bunx bunqueue-dashboard` (requires Bun 1.4.5).",
+  "packageManager": "bun@1.4.5",
   "bin": {
     "bunqueue-dashboard": "scripts/serve.ts"
   },
@@ -48,7 +48,7 @@
     "react"
   ],
   "engines": {
-    "bun": "1.4.4"
+    "bun": "1.4.5"
   },
   "scripts": {
     "prepack": "bun run version:check && bun run build && bun scripts/gen-embed.ts",
@@ -103,39 +103,40 @@
     "test:e2e:docs": "bun run docs:build && playwright test -c playwright.docs.config.ts"
   },
   "devDependencies": {
-    "@ai-sdk/anthropic": "^4.0.89",
-    "@ai-sdk/google": "^4.0.106",
-    "@ai-sdk/openai": "^4.0.103",
-    "@ai-sdk/openai-compatible": "^3.0.79",
-    "@axe-core/playwright": "4.14.0",
+    "@ai-sdk/anthropic": "^4.0.113",
+    "@ai-sdk/google": "^4.0.130",
+    "@ai-sdk/openai": "^4.0.127",
+    "@ai-sdk/openai-compatible": "^3.0.98",
+    "@axe-core/playwright": "4.14.1",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@playwright/test": "1.64.1",
-    "@tailwindcss/vite": "^4.3.3",
-    "@types/node": "^26.6.5",
-    "@types/react": "^19.3.0",
+    "@playwright/test": "1.65.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
-    "ai": "7.0.154",
-    "bun-types": "1.4.4",
+    "@vitejs/plugin-react": "^6.3.0",
+    "ai": "7.0.187",
+    "bun-types": "1.4.5",
     "bunqueue-v2-9-2": "npm:bunqueue@2.9.2",
     "happy-dom": "^21.0.4",
-    "mermaid": "^12.2.0",
-    "oxlint": "^1.89.0",
-    "oxlint-tsgolint": "^7.0.2005",
+    "mermaid": "^12.4.1",
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.4",
-    "tailwindcss": "^4.3.3",
-    "vite": "^8.3.5",
+    "react-router-dom": "^7.18.7",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.0",
     "vitepress": "2.0.0-alpha.21",
-    "vitepress-plugin-llms": "^1.14.0",
+    "vitepress-plugin-llms": "^1.15.0",
     "zod": "^4.6.7",
-    "zustand": "^5.0.16"
+    "zustand": "^5.1.0"
   },
   "overrides": {
     "brace-expansion": "^5.0.12",
+    "cross-spawn": "^7.1.0",
     "dompurify": "^3.4.17",
     "fast-uri": "^3.1.9",
     "ip-address": "^10.7.5",
@@ -144,10 +145,11 @@
     "postcss": "^8.5.32",
     "proxy-addr": "^2.0.8",
     "source-map-js": "^1.2.2",
-    "vue": "^3.5.44"
+    "vue": "^3.5.44",
+    "ws": "^8.23.0"
   },
   "dependencies": {
-    "bunqueue": "2.9.20",
-    "msgpackr": "^2.1.2"
+    "bunqueue": "2.9.23",
+    "msgpackr": "^2.1.4"
   }
 }

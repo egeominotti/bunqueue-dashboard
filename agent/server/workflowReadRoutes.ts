@@ -76,8 +76,15 @@ export async function routeWorkflowReadRequest(
       throw new Error(`Duplicate workflow detail option: ${key}`);
     }
   }
+  let executionId: string;
+  try {
+    executionId = decodeURIComponent(rawId);
+  } catch {
+    throw new Error('Invalid URL-encoded workflow execution id');
+  }
+  const kind = workflowKind(query);
   return withDatabase(dataPath, admission, async (path) => {
-    const execution = await readWithTimeout('workflowExecution', [path, decodeURIComponent(rawId), workflowKind(query)], request.signal);
+    const execution = await readWithTimeout('workflowExecution', [path, executionId, kind], request.signal);
     return execution
       ? { status: 200, body: { ok: true, execution } }
       : { status: 404, body: { ok: false, error: 'Workflow execution not found' } };

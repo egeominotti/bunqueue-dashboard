@@ -46,7 +46,7 @@ export function formatDateTime(ts: number | undefined | null): string {
 
 /** Compact "time ago": 0s, 45s, 26m, 3h, 2d ago. */
 export function formatRelativeTime(ts: number | undefined | null, now = Date.now()): string {
-  if (ts == null || !Number.isFinite(ts)) return '—';
+  if (ts == null || !Number.isFinite(ts) || !Number.isFinite(now)) return '—';
   const diff = Math.max(0, now - ts);
   const s = Math.floor(diff / 1000);
   if (s < 60) return `${s}s ago`;
@@ -101,19 +101,22 @@ export function formatUptime(seconds: number | undefined | null): string {
 /** Compact count for tight readouts: 1200 → "1.2K", 3400000 → "3.4M". */
 export function formatCompact(n: number | undefined | null): string {
   if (n == null || !Number.isFinite(n)) return '0';
-  if (n >= 1_000_000) return `${(n / 1e6).toFixed(1)}M`;
+  const sign = n < 0 ? '-' : '';
+  const abs = Math.abs(n);
+  if (abs >= 1_000_000) return `${sign}${(abs / 1e6).toFixed(1)}M`;
   // 999999/1000 is 999.999, which toFixed(1) renders as "1000.0" — promote to
   // the next unit so the mantissa printed with "K" is always < 1000.
-  if (n >= 1000) {
-    if (Number((n / 1000).toFixed(1)) >= 1000) return `${(n / 1e6).toFixed(1)}M`;
-    return `${(n / 1000).toFixed(1)}K`;
+  if (abs >= 1000 || Math.round(abs) >= 1000) {
+    if (Number((abs / 1000).toFixed(1)) >= 1000) return `${sign}${(abs / 1e6).toFixed(1)}M`;
+    return `${sign}${(abs / 1000).toFixed(1)}K`;
   }
-  return String(Math.round(n));
+  const rounded = Math.round(abs);
+  return rounded === 0 ? '0' : `${sign}${rounded}`;
 }
 
 /** Latency in ms → "3.4ms", "42ms", "1.25s" (sub-10ms keeps a decimal). */
 export function formatMs(v: number | undefined | null): string {
-  if (v == null || !Number.isFinite(v)) return '—';
+  if (v == null || !Number.isFinite(v) || v < 0) return '—';
   if (v >= 1000) return `${(v / 1000).toFixed(2)}s`;
   const digits = v < 10 ? 1 : 0;
   // 999.6 rounds to "1000" at 0 decimals — promote to seconds so it reads "1.00s".

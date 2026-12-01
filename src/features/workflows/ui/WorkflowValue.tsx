@@ -14,8 +14,7 @@ export function Metric({ label, value, tone }: { label: string; value: number; t
 }
 
 export function JsonBlock({ value, empty = 'None' }: { value: unknown; empty?: string }) {
-  const absent = value == null || (typeof value === 'object' && Object.keys(value).length === 0);
-  if (absent) return <p className="text-xs text-faint">{empty}</p>;
+  if (value == null) return <p className="text-xs text-faint">{empty}</p>;
   return (
     <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-line bg-surface-2 p-3 font-mono text-xs leading-5 text-muted">
       {json(value)}

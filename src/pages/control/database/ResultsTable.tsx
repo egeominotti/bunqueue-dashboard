@@ -53,6 +53,15 @@ export function ResultsTable({
     [columns, rows, colMeta]
   );
 
+  const columnKeys = useMemo(() => {
+    const seen = new Map<string, number>();
+    return columns.map((col) => {
+      const count = (seen.get(col) ?? 0) + 1;
+      seen.set(col, count);
+      return `${col}#${count}`;
+    });
+  }, [columns]);
+
   return (
     <div
       className={cn(
@@ -72,7 +81,7 @@ export function ResultsTable({
               const meta = colMeta?.[c];
               return (
                 <th
-                  key={c}
+                  key={columnKeys[ci]}
                   className={cn(
                     'sticky top-0 z-10 whitespace-nowrap border-b border-line bg-surface px-4 py-3 font-medium',
                     numericCols[ci] && 'text-right'

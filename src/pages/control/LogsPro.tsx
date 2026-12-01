@@ -32,16 +32,21 @@ export function LogsPro() {
   // paused — the visible list freezes while the stream keeps buffering behind it.
   const [frozen, setFrozen] = useState<ActivityEvent[] | null>(null);
   const paused = frozen !== null;
-  const streamTarget = useConnectionStore((state) =>
-    JSON.stringify([state.baseUrl, state.token, queue])
+  const connKey = useConnectionStore(
+    (state) => `${state.activeProfileId}\u0000${state.baseUrl}\u0000${state.token}`
   );
+  const streamTarget = `${connKey}\u0000${queue}`;
+
+  useEffect(() => {
+    setQueue(ALL);
+  }, [connKey]);
 
   // Dropdown options only — slow-poll so it doesn't ride the live SSE cadence.
   const {
     data: qs,
     error: discoveryError,
     refetch: refetchQueues,
-  } = usePolledData(loadAllQueuePages, [], {
+  } = usePolledData((signal) => loadAllQueuePages(signal), [], {
     intervalMs: 30000,
   });
   const {
@@ -179,9 +184,11 @@ export function LogsPro() {
                     ? `Event stream unavailable — ${streamError.message}. Retrying…`
                     : !connected
                       ? 'Connecting to the event stream…'
-                      : events.length > 0
+                      : (frozen ?? events).length > 0
                         ? 'No events match the current filters.'
-                        : 'Waiting for activity…'}
+                        : paused
+                          ? 'Stream paused with no events.'
+                          : 'Waiting for activity…'}
                 </td>
               </tr>
             ) : (
