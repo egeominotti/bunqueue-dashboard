@@ -2,7 +2,7 @@ import type { ServerTargetClient } from '@/lib/bq';
 import type { BenchmarkCompensationQueue } from './compensationQueue';
 import { errMsg, makeJobs, type RunConfig, sleepWhile } from './engine';
 import { assertBenchmarkSuccess } from './queueValidation';
-import type { BenchmarkStats } from './runtimeState';
+import { type BenchmarkStats, recordPushLatency } from './runtimeState';
 
 export interface BenchmarkLoopContext {
   batch: number;
@@ -26,11 +26,7 @@ export interface BenchmarkLoopContext {
   workerBatch: number;
 }
 
-/**
- * Pull-and-process holds in flight per run, numbered in start order. A worker
- * whose pull came back empty waits only for holds that started before its pull
- * returned (they may own the remaining ids); newer idle pulls never block it.
- */
+/** Pull-and-process holds in flight per run, numbered in start order. */
 interface DrainTracker {
   next: number;
   inFlight: Set<number>;
@@ -38,12 +34,11 @@ interface DrainTracker {
 const drainTrackers = new WeakMap<BenchmarkLoopContext, DrainTracker>();
 
 function drainTracker(context: BenchmarkLoopContext): DrainTracker {
-  let tracker = drainTrackers.get(context);
-  if (!tracker) {
-    tracker = { next: 0, inFlight: new Set() };
-    drainTrackers.set(context, tracker);
-  }
-  return tracker;
+  const existing = drainTrackers.get(context);
+  if (existing) return existing;
+  const created = { next: 0, inFlight: new Set<number>() };
+  drainTrackers.set(context, created);
+  return created;
 }
 
 interface PulledBenchmarkJob {
@@ -52,6 +47,7 @@ interface PulledBenchmarkJob {
 }
 
 export function createProducer(context: BenchmarkLoopContext): () => Promise<void> {
+  let latencySeen = 0;
   return async () => {
     const { stats } = context;
     while (context.shouldContinue()) {
@@ -75,6 +71,7 @@ export function createProducer(context: BenchmarkLoopContext): () => Promise<voi
         Math.max(120_000, context.processMs + 60_000)
       );
       const startedAt = performance.now();
+      let succeeded = false;
       const request = context.client
         .addJobsBulk(context.queue, jobs)
         .then((response) => {
@@ -89,14 +86,12 @@ export function createProducer(context: BenchmarkLoopContext): () => Promise<voi
             throw new Error('Bulk enqueue returned invalid job IDs.');
           }
           const ids = response.ids as string[];
-          for (const id of ids) context.ownJobIds.add(id);
+          if (context.runConfig.workers > 0) {
+            for (const id of ids) context.ownJobIds.add(id);
+          }
           stats.pushed += ids.length;
           stats.bytes += ids.length * context.payload;
-          const shortfall = Math.max(0, size - ids.length);
-          if (shortfall > 0) {
-            stats.pushFailed += shortfall;
-            stats.error ??= `Server created ${ids.length} of ${size} jobs in a benchmark batch.`;
-          }
+          succeeded = true;
         })
         .catch((error) => {
           if (!context.isCurrent()) return;
@@ -109,7 +104,9 @@ export function createProducer(context: BenchmarkLoopContext): () => Promise<voi
       } finally {
         context.pendingPushes.delete(request);
       }
-      if (context.isCurrent()) stats.pushLat.push(performance.now() - startedAt);
+      if (succeeded && context.isCurrent()) {
+        recordPushLatency(stats, performance.now() - startedAt, ++latencySeen);
+      }
     }
   };
 }
@@ -121,6 +118,7 @@ export function createConsumer(context: BenchmarkLoopContext): () => Promise<voi
     while (context.shouldContinue()) {
       if (context.runConfig.mode === 'duration' && performance.now() >= context.deadline) break;
       if (context.runConfig.mode === 'count' && stats.completed >= context.total) break;
+      const doneBeforePull = context.producersDone();
       stats.activeWorkers++;
       const hold = ++tracker.next;
       tracker.inFlight.add(hold);
@@ -138,7 +136,7 @@ export function createConsumer(context: BenchmarkLoopContext): () => Promise<voi
       }
       if (!context.shouldContinue()) break;
       if (jobs.length === 0) {
-        if (context.runConfig.mode === 'count' && context.producersDone()) {
+        if (context.runConfig.mode === 'count' && doneBeforePull) {
           // A sibling whose pull began before ours returned may still hold,
           // heartbeat or ACK the remaining ids; report only what it leaves.
           const barrier = tracker.next;
@@ -258,7 +256,7 @@ async function restoreForeignJobs(
   pulled: PulledBenchmarkJob[],
   foreignCount: number
 ) {
-  const failures = await returnToWaiting(context, pulled);
+  const failures = await returnToWaiting(context, pulled, true);
   if (context.isCurrent()) {
     context.stats.error ??=
       failures > 0
@@ -273,7 +271,7 @@ async function restoreInterruptedJobs(
   jobs: PulledBenchmarkJob[]
 ): Promise<void> {
   if (jobs.length === 0) return;
-  const failures = await returnToWaiting(context, jobs);
+  const failures = await returnToWaiting(context, jobs, !context.shouldContinue());
   if (failures > 0 && context.isCurrent()) {
     context.stats.error ??= `${failures} interrupted benchmark job(s) could not be returned to waiting.`;
   }
@@ -281,14 +279,15 @@ async function restoreInterruptedJobs(
 
 async function returnToWaiting(
   context: BenchmarkLoopContext,
-  jobs: PulledBenchmarkJob[]
+  jobs: PulledBenchmarkJob[],
+  releaseOwnership: boolean
 ): Promise<number> {
   const restored = await Promise.allSettled(
     jobs.map((job) =>
       context.compensationQueue.run(async () => {
         const response = await context.client.retryJob(job.id, job.token);
         assertBenchmarkSuccess(response, `Restore job ${job.id}`);
-        context.ownJobIds.delete(job.id);
+        if (releaseOwnership) context.ownJobIds.delete(job.id);
       })
     )
   );

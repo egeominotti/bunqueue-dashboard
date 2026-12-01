@@ -7,9 +7,12 @@ import type {
 } from '../application/QueueOperationsRepository';
 
 export const bqQueueOperationsRepository: QueueOperationsRepository = {
-  limits: async (queue, maxJobs) => parseLimits(await bq.queueOperations.limits(queue, maxJobs)),
-  group: async (queue, groupId, maxJobs, maxCount, start, end) =>
-    parseGroup(await bq.queueOperations.group(queue, groupId, maxJobs, maxCount, start, end)),
+  limits: async (queue, maxJobs, signal) =>
+    parseLimits(await bq.queueOperations.limits(queue, maxJobs, signal)),
+  group: async (queue, groupId, maxJobs, maxCount, start, end, signal) =>
+    parseGroup(
+      await bq.queueOperations.group(queue, groupId, maxJobs, maxCount, start, end, signal)
+    ),
   pauseGroup: async (queue, groupId) =>
     parseChanged(await bq.queueOperations.pauseGroup(queue, groupId)),
   resumeGroup: async (queue, groupId) =>
@@ -24,12 +27,12 @@ export const bqQueueOperationsRepository: QueueOperationsRepository = {
   },
   removeGroupConcurrency: async (queue, groupId) =>
     parseRemoved(await bq.queueOperations.removeGroupConcurrency(queue, groupId)),
-  deduplicationJobId: async (queue, id) =>
-    parseJobId(await bq.queueOperations.deduplicationJobId(queue, id)),
+  deduplicationJobId: async (queue, id, signal) =>
+    parseJobId(await bq.queueOperations.deduplicationJobId(queue, id, signal)),
   removeDeduplicationKey: async (queue, id) =>
     parseRemoved(await bq.queueOperations.removeDeduplicationKey(queue, id)),
-  metrics: async (queue, type, start, end) =>
-    parseMetrics(await bq.queueOperations.metrics(queue, type, start, end)),
+  metrics: async (queue, type, start, end, signal) =>
+    parseMetrics(await bq.queueOperations.metrics(queue, type, start, end, signal)),
   trimEvents: async (queue, maxLength) =>
     parseRemoved(await bq.queueOperations.trimEvents(queue, maxLength)),
 };

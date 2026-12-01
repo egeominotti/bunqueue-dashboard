@@ -19,10 +19,10 @@ export function FlowParentResults({
   const run = async (operation: 'one' | 'many') => {
     if (ids.length === 0) return;
     const pinnedIds = [...ids];
-    await request.run(operation, async () =>
+    await request.run(operation, async (signal) =>
       operation === 'one'
-        ? await repository.getParentResult(pinnedIds[0])
-        : await repository.getParentResults(pinnedIds)
+        ? await repository.getParentResult(pinnedIds[0], signal)
+        : await repository.getParentResults(pinnedIds, signal)
     );
   };
 
@@ -84,7 +84,7 @@ export function FlowParentResults({
 
 function parseIds(value: string): string[] {
   return value
-    .split(/[,\n]/)
+    .split(/\r?\n/)
     .map((id) => id.trim())
     .filter(Boolean)
     .slice(0, 1_000);

@@ -1,21 +1,17 @@
+import { useMemo } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CopyButton } from '@/components/ui/CopyButton';
+import { downloadFile } from '@/lib/exportFile';
 import { formatMs, formatNumber } from '@/lib/format';
 import { fmtRate, type RunRecord } from './engine';
 
 /** Recent runs, newest first, with copy + JSON export for comparison. */
 export function RunHistory({ history, onClear }: { history: RunRecord[]; onClear: () => void }) {
+  const json = useMemo(() => (history.length ? JSON.stringify(history, null, 2) : ''), [history]);
   if (!history.length) return null;
-  const json = JSON.stringify(history, null, 2);
   const download = () => {
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `benchmark-history-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadFile(`benchmark-history-${Date.now()}.json`, json, 'application/json');
   };
 
   return (

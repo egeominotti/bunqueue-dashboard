@@ -72,7 +72,11 @@ export function useBenchmark() {
 
   const stop = () => {
     stopRef.current = true;
-    if (phaseRef.current === 'running' || phaseRef.current === 'draining') {
+    if (
+      phaseRef.current === 'preflight' ||
+      phaseRef.current === 'running' ||
+      phaseRef.current === 'draining'
+    ) {
       phaseRef.current = 'stopping';
       setPhase('stopping');
     }

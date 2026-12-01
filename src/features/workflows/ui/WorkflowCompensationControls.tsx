@@ -72,7 +72,7 @@ export function WorkflowCompensationControls({
           {command.error}
         </p>
       )}
-      {command.succeeded && (
+      {command.succeeded && !command.error && (
         <p role="status" className="mt-3 text-xs text-success">
           {command.succeeded === 'resume'
             ? 'Resume command accepted; recovery state refreshed.'

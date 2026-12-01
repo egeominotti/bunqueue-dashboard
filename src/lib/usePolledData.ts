@@ -105,6 +105,9 @@ export function usePolledData<T>(
   // The public refetch callback stays stable while each effect generation
   // installs its own scheduler behind it.
   const schedulerRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const refreshMsRef = useRef(refreshMs);
+  const rescheduleRef = useRef<(() => void) | null>(null);
+  refreshMsRef.current = refreshMs;
 
   const load = useCallback(async (myGen: number, myView: number, signal: AbortSignal) => {
     try {
@@ -184,7 +187,7 @@ export function usePolledData<T>(
       timer = setTimeout(() => {
         timer = null;
         void request(false);
-      }, refreshMs);
+      }, refreshMsRef.current);
     };
 
     // One scheduler owns interval ticks AND public refetches. A refetch that
@@ -229,14 +232,16 @@ export function usePolledData<T>(
     }
 
     const scheduleRefresh = () => request(true);
+    const reschedule = () => {
+      if (!stopped && !running && timer !== null) armNextTick();
+    };
     schedulerRef.current = scheduleRefresh;
+    rescheduleRef.current = reschedule;
     void request(false);
 
-    // Fetch immediately when the tab regains focus (it was skipped while
-    // hidden) — by re-driving the loop, not by calling load() beside it. A
-    // direct call raced the suspended tick(), so N alt-tabs during one slow
-    // fetch issued N+1 concurrent requests. If a fetch is already running the
-    // loop will re-arm on its own, so there is nothing to do.
+    // Fetch immediately when the tab regains focus — by re-driving the loop,
+    // not by calling load() beside it. If a fetch is already running the loop
+    // will re-arm on its own, so concurrent events never overlap.
     const onVisible = () => {
       if (hidden() || stopped || running) return;
       void request(true);
@@ -255,12 +260,17 @@ export function usePolledData<T>(
       if (schedulerRef.current === scheduleRefresh) {
         schedulerRef.current = () => Promise.resolve();
       }
+      if (rescheduleRef.current === reschedule) rescheduleRef.current = null;
       if (gen.current === myGen) gen.current += 1;
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisible);
       }
     };
-  }, [refreshMs, viewVersion, load]);
+  }, [viewVersion, load]);
+
+  useEffect(() => {
+    rescheduleRef.current?.();
+  }, [refreshMs]);
 
   const dataBelongsToView = publishedView.current === viewVersion;
   const errorBelongsToView = errorView.current === viewVersion;

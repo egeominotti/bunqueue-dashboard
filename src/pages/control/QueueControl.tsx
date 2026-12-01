@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { Select } from '@/components/ui/form';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -28,50 +29,57 @@ export {
 } from './queue/queueDiscovery';
 
 export function QueueControl() {
+  const connKey = useConnectionStore(
+    (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
+  );
   const [queue, setQueue] = useState('');
   const [busy, setBusy] = useState(false);
   const [operationsRevision, setOperationsRevision] = useState(0);
   const [msg, setMsg] = useState<{ queue: string; ok: boolean; text: string } | null>(null);
   const actionGuard = useServerActionGuard(`queue-control:${queue}`);
+  // Reset selected queue on server switch so server A's queue name cannot be polled on server B.
+  useEffect(() => {
+    void connKey;
+    setQueue('');
+  }, [connKey]);
   // scopeKey is the queue and connection lifecycle boundary.
   useEffect(() => {
     setBusy(false);
     setMsg(null);
   }, [actionGuard.scopeKey]);
 
-  // Queue picker only — the queue set changes rarely, so poll it slowly instead
-  // of on the fast global cadence (the live per-queue data has its own poll below).
   const {
     data: qs,
     error: discoveryError,
     loading: discoveryLoading,
     refetch: refetchQueues,
-  } = usePolledData(loadAllQueuePages, [], { intervalMs: 30000 });
+  } = usePolledData((signal) => loadAllQueuePages(signal), [], { intervalMs: 30000 });
   useEffect(() => {
     if (!qs) return;
     setQueue((selected) => resolveQueueSelection(selected, qs.queues));
   }, [qs]);
 
-  const fetcher = useCallback(async () => {
-    if (!queue) return null;
-    const [detail, stall, dlq] = await Promise.all([
-      bq.queueDetail(queue, false),
-      bq
-        .getStallConfig(queue)
-        .then(readStallConfig)
-        .catch(() => null),
-      bq
-        .getDlqConfig(queue)
-        .then(readDlqConfig)
-        .catch(() => null),
-    ]);
-    assertQueueDetail(detail, queue);
-    // Tagged with the queue it was fetched for, so a queue switch can't render
-    // (or worse, save) queue A's config under queue B's name for one round-trip.
-    return { queue, detail, stall, dlq };
-  }, [queue]);
+  const fetcher = useCallback(
+    async (signal: AbortSignal) => {
+      if (!queue) return null;
+      const [detail, stall, dlq] = await Promise.all([
+        bq.queueDetail(queue, false, signal),
+        bq
+          .getStallConfig(queue, signal)
+          .then(readStallConfig)
+          .catch(() => null),
+        bq
+          .getDlqConfig(queue, signal)
+          .then(readDlqConfig)
+          .catch(() => null),
+      ]);
+      assertQueueDetail(detail, queue);
+      return { queue, detail, stall, dlq };
+    },
+    [queue]
+  );
   const { data: raw, error, loading, refetch } = usePolledData(fetcher, [queue]);
-  const queueIsDiscovered = !qs || qs.queues.some((entry) => entry.name === queue);
+  const queueIsDiscovered = Boolean(qs?.queues.some((entry) => entry.name === queue));
   const data = raw?.queue === queue && queueIsDiscovered ? raw : null;
 
   const run = (

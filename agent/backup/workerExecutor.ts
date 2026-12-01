@@ -34,6 +34,12 @@ export function executeBackupWorker(
       event.preventDefault();
       finish(() => reject(new Error(event.message || 'Embedded backup worker failed')));
     };
+    worker.addEventListener?.('messageerror', () => {
+      finish(() => reject(new Error('Embedded backup worker returned an unreadable reply')));
+    });
+    worker.addEventListener?.('close', () => {
+      finish(() => reject(new Error('Embedded backup worker exited unexpectedly')));
+    });
     const request: BackupWorkerRequest = { operation, key };
     worker.postMessage(request);
   });

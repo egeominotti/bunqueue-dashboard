@@ -41,51 +41,49 @@ export function QueueDetailPro() {
     setMsg(null);
   }, [actionGuard.scopeKey]);
 
-  const fetcher = useCallback(async () => {
-    if (!name) return null;
-    // v2.9.3 synthesizes an empty detail for any valid queue name. Establish
-    // membership first so a typo never exposes destructive controls for a
-    // queue that does not actually exist.
-    const summary = await bq.queuesSummary();
-    if (!summary.some((queue) => queue.name === name)) {
+  const fetcher = useCallback(
+    async (signal: AbortSignal) => {
+      if (!name) return null;
+      const summary = await bq.queuesSummary(signal);
+      if (!summary.some((queue) => queue.name === name)) {
+        return {
+          queue: name,
+          exists: false as const,
+          detail: null,
+          stall: null,
+          dlq: null,
+          jobs: [] as JobFull[],
+          recentJobsError: null as string | null,
+        };
+      }
+      const [detail, stall, dlq, recentJobs] = await Promise.all([
+        bq.queueDetail(name, false, signal),
+        bq.getStallConfig(name, signal).catch(() => null),
+        bq.getDlqConfig(name, signal).catch(() => null),
+        bq
+          .jobsList(name, QUEUE_DETAIL_RECENT_STATES, 12, 0, signal)
+          .then((result) => ({ jobs: result.jobs ?? [], error: null as string | null }))
+          .catch((error: unknown) => ({
+            jobs: [] as JobFull[],
+            error: (error as Error).message || 'Unknown error',
+          })),
+      ]);
       return {
         queue: name,
-        exists: false as const,
-        detail: null,
-        stall: null,
-        dlq: null,
-        jobs: [] as JobFull[],
-        recentJobsError: null as string | null,
+        exists: true as const,
+        detail,
+        stall: stall?.config ?? null,
+        dlq: dlq?.config ?? null,
+        jobs: recentJobs.jobs,
+        recentJobsError: recentJobs.error,
       };
-    }
-    const [detail, stall, dlq, recentJobs] = await Promise.all([
-      bq.queueDetail(name, false),
-      bq.getStallConfig(name).catch(() => null),
-      bq.getDlqConfig(name).catch(() => null),
-      bq
-        .jobsList(name, QUEUE_DETAIL_RECENT_STATES, 12)
-        .then((result) => ({ jobs: result.jobs ?? [], error: null as string | null }))
-        .catch((error: unknown) => ({
-          jobs: [] as JobFull[],
-          error: (error as Error).message || 'Unknown error',
-        })),
-    ]);
-    // Tag with the queue it was fetched for, so a param change can't render (or
-    // save) queue A's data under queue B for one round-trip (QueueControl pattern).
-    return {
-      queue: name,
-      exists: true as const,
-      detail,
-      stall: stall?.config ?? null,
-      dlq: dlq?.config ?? null,
-      jobs: recentJobs.jobs,
-      recentJobsError: recentJobs.error,
-    };
-  }, [name]);
+    },
+    [name]
+  );
   const { data: raw, error, loading, refetch } = usePolledData(fetcher, [name]);
   const data = raw?.queue === name ? raw : null;
 
-  const { depth, trend } = useQueueDepth(name, data?.detail?.counts);
+  const { depth, trend } = useQueueDepth(name, error ? null : data?.detail?.counts);
 
   const run = async (
     label: string,
@@ -115,7 +113,7 @@ export function QueueDetailPro() {
       setMsg({ ok: true, text });
       toast.success(text, name);
       onSuccess?.();
-      refetch();
+      await refetch();
     } catch (e) {
       if (!lease.isCurrent()) return;
       const text = (e as Error).message;
@@ -246,9 +244,10 @@ export function QueueDetailPro() {
                 key={`${name}:stall`}
                 queue={name}
                 config={data.stall}
-                onSaved={() => {
+                onSaved={async () => {
                   setMsg({ ok: true, text: 'Stall config saved ✓' });
                   toast.success('Stall config saved', name);
+                  await refetch();
                 }}
               />
             ) : (
@@ -259,9 +258,10 @@ export function QueueDetailPro() {
                 key={`${name}:dlq`}
                 queue={name}
                 config={data.dlq}
-                onSaved={() => {
+                onSaved={async () => {
                   setMsg({ ok: true, text: 'DLQ config saved ✓' });
                   toast.success('DLQ config saved', name);
+                  await refetch();
                 }}
               />
             ) : (

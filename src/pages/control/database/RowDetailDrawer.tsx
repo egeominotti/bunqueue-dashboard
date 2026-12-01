@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { mayRestoreModalFocus } from '@/components/dashboard/stores/globalModalStore';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { IconClose } from '@/components/ui/icons';
@@ -95,32 +95,40 @@ export function RowDetailDrawer({
   // Stable key of the truncated columns in this immutable row selection.
   const truncatedKey = JSON.stringify(columns.filter((_, i) => truncated[i]));
   useEffect(() => {
-    // Drop the previous selection's fetched cells before issuing its own reads.
     setFull({});
     setLoadErrors({});
     const cols = JSON.parse(truncatedKey) as string[];
     if (rowid == null || cols.length === 0) return;
-    let cancelled = false;
+    const controller = new AbortController();
     void Promise.all(
       cols.map(async (col) => {
         try {
-          const r = await bq.db.cell(table, rowid, col);
+          const r = await bq.db.cell(table, rowid, col, controller.signal);
           if (!r || typeof r !== 'object' || !Object.hasOwn(r, 'value')) {
             throw new Error('Malformed full-cell response.');
           }
-          if (!cancelled) setFull((current) => ({ ...current, [col]: r.value }));
+          if (!controller.signal.aborted) setFull((current) => ({ ...current, [col]: r.value }));
         } catch (error) {
-          if (!cancelled) {
+          if (!controller.signal.aborted) {
             const message = error instanceof Error ? error.message : String(error);
             setLoadErrors((current) => ({ ...current, [col]: message.slice(0, 300) }));
           }
         }
       })
     );
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [table, rowid, truncatedKey]);
+
+  const formattedEntries = useMemo(
+    () =>
+      columns.map((c, i) => {
+        const loaded = Object.hasOwn(full, c);
+        const value = loaded ? full[c] : row[i];
+        const text = pretty(value);
+        return { c, i, loaded, value, text, multiline: text.includes('\n') || text.length > 80 };
+      }),
+    [columns, full, row]
+  );
 
   return (
     <>
@@ -152,47 +160,40 @@ export function RowDetailDrawer({
         </div>
         <div className="flex-1 overscroll-contain overflow-y-auto p-5">
           <dl className="flex flex-col gap-4">
-            {columns.map((c, i) => {
-              const loaded = Object.hasOwn(full, c);
-              const value = loaded ? full[c] : row[i];
-              const text = pretty(value);
-              const multiline = text.includes('\n') || text.length > 80;
-              return (
-                <div key={c}>
-                  <dt className="mb-1 flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-faint">
-                    {c}
-                    {value != null && <CopyButton value={String(value)} />}
-                    {truncated[i] &&
-                      !loaded &&
-                      // WITHOUT ROWID tables have no key to lazy-fetch the full
-                      // value by, so no request is ever issued for it.
-                      (rowid == null ? (
-                        <span className="normal-case text-warning">
-                          (truncated — full value unavailable: this table has no rowid to fetch it
-                          by)
-                        </span>
-                      ) : Object.hasOwn(loadErrors, c) ? (
-                        <span role="alert" className="normal-case text-danger">
-                          (full value unavailable — {loadErrors[c]})
-                        </span>
-                      ) : (
-                        <span className="text-warning">(loading full value…)</span>
-                      ))}
-                  </dt>
-                  <dd>
-                    {value == null ? (
-                      <span className="italic text-faint">NULL</span>
-                    ) : multiline ? (
-                      <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-2 p-3 font-mono text-xs text-muted">
-                        {text}
-                      </pre>
+            {formattedEntries.map(({ c, i, loaded, value, text, multiline }) => (
+              <div key={c}>
+                <dt className="mb-1 flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-faint">
+                  {c}
+                  {value != null && <CopyButton value={String(value)} />}
+                  {truncated[i] &&
+                    !loaded &&
+                    // WITHOUT ROWID tables have no key to lazy-fetch the full
+                    // value by, so no request is ever issued for it.
+                    (rowid == null ? (
+                      <span className="normal-case text-warning">
+                        (truncated — full value unavailable: this table has no rowid to fetch it by)
+                      </span>
+                    ) : Object.hasOwn(loadErrors, c) ? (
+                      <span role="alert" className="normal-case text-danger">
+                        (full value unavailable — {loadErrors[c]})
+                      </span>
                     ) : (
-                      <span className="break-words font-mono text-sm text-fg">{text}</span>
-                    )}
-                  </dd>
-                </div>
-              );
-            })}
+                      <span className="text-warning">(loading full value…)</span>
+                    ))}
+                </dt>
+                <dd>
+                  {value == null ? (
+                    <span className="italic text-faint">NULL</span>
+                  ) : multiline ? (
+                    <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-2 p-3 font-mono text-xs text-muted">
+                      {text}
+                    </pre>
+                  ) : (
+                    <span className="break-words font-mono text-sm text-fg">{text}</span>
+                  )}
+                </dd>
+              </div>
+            ))}
           </dl>
         </div>
       </aside>

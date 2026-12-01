@@ -11,7 +11,7 @@ export function WorkflowPagination({
   count: number;
   onPage: (offset: number) => void;
 }) {
-  const first = count === 0 ? 0 : offset + 1;
+  const first = count === 0 ? 0 : Math.min(offset + 1, total);
   const last = Math.min(offset + count, total);
   return (
     <nav aria-label="Workflow execution pages" className="mt-3 flex items-center justify-between">
@@ -28,7 +28,7 @@ export function WorkflowPagination({
       </span>
       <button
         type="button"
-        disabled={offset + pageSize >= total}
+        disabled={offset + pageSize >= total || offset + pageSize > 1_000_000}
         onClick={() => onPage(offset + pageSize)}
         className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted disabled:opacity-40"
       >

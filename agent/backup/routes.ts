@@ -121,8 +121,8 @@ function mergeBackupEnvironment(
   const entries = Object.entries(value as Record<string, unknown>);
   for (const [key, entry] of entries) {
     if (!BACKUP_ENV_KEYS.has(key)) throw new Error(`Unknown backup environment key: ${key}`);
-    if (typeof entry !== 'string' || entry.length > 4_096) {
-      throw new Error(`Backup environment ${key} must be a string of at most 4096 characters`);
+    if (typeof entry !== 'string' || entry.length > 4_096 || entry.includes('\0')) {
+      throw new Error(`Backup environment ${key} must be a string of at most 4096 characters without NUL`);
     }
   }
   const enabled = (value as Record<string, unknown>).S3_BACKUP_ENABLED;

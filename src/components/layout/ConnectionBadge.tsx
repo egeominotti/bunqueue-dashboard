@@ -21,9 +21,9 @@ export function ConnectionBadge() {
   // /health returns HTTP 503 with `ok:false` when the server is reachable but
   // degraded (for example, disk full). That differs from a transport failure.
   const { data, error, loading } = usePolledData(
-    async () => {
-      const health = await api.health();
-      if (typeof health.ok !== 'boolean') throw new Error('Malformed health response');
+    async (signal) => {
+      const health = await api.health(signal);
+      if (!health || typeof health.ok !== 'boolean') throw new Error('Malformed health response');
       return { healthy: health.ok };
     },
     [],

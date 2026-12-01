@@ -17,6 +17,7 @@ export function FlowPage() {
         title="Job Flows"
         description="Inspect Bunqueue 2.9.3 parent, child, and dependency topology as an operational DAG."
         actions={
+          explorer.mode === 'explore' &&
           explorer.graph && (
             <button
               type="button"
@@ -65,12 +66,12 @@ export function FlowPage() {
               (isFlowConnectionFailure(explorer.error) ? (
                 <OfflineBanner
                   message={`Could not load the flow — ${explorer.error.message}`}
-                  onRetry={() => void explorer.load(explorer.rootParam)}
+                  onRetry={() => void explorer.load(explorer.rootParam || explorer.input)}
                 />
               ) : (
                 <ErrorState
                   error={explorer.error}
-                  onRetry={() => void explorer.load(explorer.rootParam)}
+                  onRetry={() => void explorer.load(explorer.rootParam || explorer.input)}
                 />
               ))}
             {explorer.loading && <LoadingState label="Loading flow…" />}

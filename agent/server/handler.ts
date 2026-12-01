@@ -48,6 +48,7 @@ export function createFetchHandler(
     options.managedProxyPath,
     options.managedProxyUrl
   );
+  const shutdownAbort = new AbortController();
   const json = (body: unknown, status: number, origin: string | null) =>
     responseOf({ body, status }, origin, allowedOrigins);
 
@@ -85,7 +86,8 @@ export function createFetchHandler(
         origin,
         allowedOrigins,
         controlTarget,
-        managedTargetPolicy
+        managedTargetPolicy,
+        shutdownAbort.signal
       );
       return responseOf(result, origin, allowedOrigins);
     } catch (error) {
@@ -94,6 +96,10 @@ export function createFetchHandler(
   };
   let closing: Promise<void> | null = null;
   const close = () => {
+    // Cancel in-flight long-running leases (backups, flow waits) BEFORE awaiting
+    // lifecycle.close(), otherwise lifecycle waits for the very work close() aborts.
+    shutdownAbort.abort(new Error('The Bunqueue control agent is closing'));
+    backupRunner.cancel?.();
     closing ??= lifecycle.close(() =>
       settleResourceClosures([
         () => runtime.close(),
@@ -112,7 +118,12 @@ export function createFetchHandler(
     shuttingDown ??= closeThenShutdown(beginShutdown, manager);
     return shuttingDown;
   };
-  const forceShutdown = () => { terminateDatabaseProcesses(); manager.forceShutdown(); };
+  const forceShutdown = () => {
+    shutdownAbort.abort(new Error('The Bunqueue control agent is force shutting down'));
+    backupRunner.cancel?.();
+    terminateDatabaseProcesses();
+    manager.forceShutdown();
+  };
   return Object.assign(handle, { close, beginShutdown, shutdown, forceShutdown });
 }
 

@@ -4,6 +4,7 @@ import {
   type DbCsvExportResult,
   type DbExportRequest,
 } from '@/lib/bq';
+import { downloadFile } from '@/lib/exportFile';
 
 const HISTORY_KEY = 'bq-dash-db-history';
 const HISTORY_MAX = 10;
@@ -28,17 +29,7 @@ export function toCsv(columns: string[], rows: unknown[][]): string {
   );
 }
 export function download(name: string, mime: string, content: BlobPart) {
-  const url = URL.createObjectURL(new Blob([content], { type: mime }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  // Attach before clicking (Firefox ignores a click on a detached anchor) and
-  // revoke on the next tick — revoking in the same task can kill the download
-  // before the browser has read the blob.
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  downloadFile(name, content, mime);
 }
 /** Bound and deduplicate untrusted localStorage before it reaches the DOM. */
 export function sanitizeQueryHistory(value: unknown): string[] {

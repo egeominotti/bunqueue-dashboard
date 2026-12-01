@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { WorkflowSection, WorkflowSelection } from '../domain/workflowSections';
 import {
@@ -19,7 +19,7 @@ export function useWorkflowUrlState(section: WorkflowSection) {
     () => workflowSearchParams(section, value).toString(),
     [section, value]
   );
-  const selectionSource = useRef<WorkflowSelection | null>(null);
+  const [selectionSource, setSelectionSource] = useState<WorkflowSelection | null>(null);
 
   useEffect(() => {
     if (canonical !== serialized) setParams(canonical, { replace: true });
@@ -27,6 +27,7 @@ export function useWorkflowUrlState(section: WorkflowSection) {
 
   const update = useCallback(
     (patch: WorkflowUrlPatch, replace = false) => {
+      if (patch.executionId === null) setSelectionSource(null);
       setParams((current) => patchWorkflowSearchParams(current, section, patch), { replace });
     },
     [section, setParams]
@@ -34,7 +35,7 @@ export function useWorkflowUrlState(section: WorkflowSection) {
 
   const select = useCallback(
     (selection: WorkflowSelection | null, replace = false) => {
-      selectionSource.current = selection;
+      setSelectionSource(selection);
       update(
         {
           executionId: selection?.id ?? null,
@@ -46,15 +47,16 @@ export function useWorkflowUrlState(section: WorkflowSection) {
     [update]
   );
 
-  const selected: WorkflowSelection | null = value.executionId
-    ? {
-        id: value.executionId,
-        source:
-          selectionSource.current?.id === value.executionId
-            ? selectionSource.current.source
-            : 'link',
-      }
-    : null;
+  const selected = useMemo<WorkflowSelection | null>(
+    () =>
+      value.executionId
+        ? {
+            id: value.executionId,
+            source: selectionSource?.id === value.executionId ? selectionSource.source : 'link',
+          }
+        : null,
+    [selectionSource, value.executionId]
+  );
 
   return { ...value, selected, update, select };
 }

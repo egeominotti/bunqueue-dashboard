@@ -1,39 +1,64 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { bq } from '@/lib/bq';
 
-/**
- * Collapsible view of a flow parent's resolved child values, from
- * `GET /jobs/:id/children` (bq.jobChildren → { values }). Only meaningful for a
- * job that has children; the parent renders it just for those. Values are
- * fetched lazily on first expand.
- */
 export function JobChildren({ jobId }: { jobId: string }) {
+  const connKey = useConnectionStore(
+    (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
+  );
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [values, setValues] = useState<unknown>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const genRef = useRef(0);
+
+  useEffect(() => {
+    void connKey;
+    genRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoaded(false);
+    setLoading(false);
+    setValues(undefined);
+    setError(null);
+    return () => {
+      genRef.current += 1;
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
+  }, [jobId, connKey]);
 
   const load = async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const gen = ++genRef.current;
     setLoading(true);
     setError(null);
     try {
-      const r = await bq.jobChildren(jobId);
+      const r = await bq.jobChildren(jobId, controller.signal);
+      if (gen !== genRef.current || controller.signal.aborted) return;
       setValues(r.data?.values);
       setLoaded(true);
     } catch (e) {
+      if (gen !== genRef.current || controller.signal.aborted) return;
       setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (gen === genRef.current) {
+        if (abortRef.current === controller) abortRef.current = null;
+        setLoading(false);
+      }
     }
   };
 
   const toggle = () => {
     const next = !open;
     setOpen(next);
-    if (next && !loaded && !loading) load();
+    if (next && !loaded && !loading) void load();
   };
 
   const count =
@@ -42,6 +67,10 @@ export function JobChildren({ jobId }: { jobId: string }) {
         ? values.length
         : Object.keys(values as Record<string, unknown>).length
       : 0;
+  const serialized = useMemo(
+    () => (count > 0 ? JSON.stringify(values, null, 2) : ''),
+    [count, values]
+  );
 
   return (
     <Card>
@@ -63,7 +92,7 @@ export function JobChildren({ jobId }: { jobId: string }) {
         <p className="text-xs text-faint">No child values available.</p>
       ) : (
         <pre className="max-h-64 overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-xs text-muted">
-          {JSON.stringify(values, null, 2)}
+          {serialized}
         </pre>
       )}
     </Card>

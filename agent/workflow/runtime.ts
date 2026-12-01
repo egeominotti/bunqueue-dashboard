@@ -15,22 +15,12 @@ import {
   readyRuntimeStatus,
   stoppedRuntimeStatus,
   WorkflowRuntimeUnavailableError,
+  type WorkflowRuntimeStatus,
   workflowRuntimeOptions,
   workflowRuntimeSignature,
 } from './runtimeConfig';
 
-export { WorkflowRuntimeUnavailableError } from './runtimeConfig';
-
-export interface WorkflowRuntimeStatus {
-  configured: boolean;
-  ready: boolean;
-  moduleName?: string;
-  workflowNames: string[];
-  queueName?: string;
-  concurrency?: number;
-  error?: string;
-  needsInitialization?: boolean;
-}
+export { WorkflowRuntimeUnavailableError, type WorkflowRuntimeStatus } from './runtimeConfig';
 
 export interface WorkflowRuntimePort {
   status(config: ServerConfig, serverRunning?: boolean): Promise<WorkflowRuntimeStatus>;
@@ -69,6 +59,7 @@ export type WorkflowEngineFactory = (options: EngineOptions) => Engine;
 export class WorkflowRuntime implements WorkflowRuntimePort {
   private active: ActiveRuntime | null = null;
   private gate: Promise<void> = Promise.resolve();
+  private reloadCount = 0;
 
   constructor(
     private readonly createEngine: WorkflowEngineFactory = (options) => new Engine(options)
@@ -80,6 +71,9 @@ export class WorkflowRuntime implements WorkflowRuntimePort {
       try {
         if (!modulePath) {
           return { configured: false, ready: false, workflowNames: [] };
+        }
+        if (!isAbsolute(modulePath)) {
+          throw new WorkflowRuntimeUnavailableError('BUNQUEUE_WORKFLOW_MODULE must be absolute.');
         }
         if (!serverRunning) {
           return stoppedRuntimeStatus(config, modulePath);
@@ -121,6 +115,7 @@ export class WorkflowRuntime implements WorkflowRuntimePort {
 
   reload(config: ServerConfig): Promise<WorkflowRuntimeStatus> {
     return this.serial(async () => {
+      this.reloadCount += 1;
       await this.closeActive();
       return readyRuntimeStatus(await this.ensure(config));
     });
@@ -194,7 +189,8 @@ export class WorkflowRuntime implements WorkflowRuntimePort {
     if (this.active?.signature === signature) return this.active;
 
     await this.closeActive();
-    const imported = (await import(`${pathToFileURL(path).href}?v=${modified}`)) as RuntimeModule;
+    const cacheBuster = this.reloadCount > 0 ? `${modified}-${this.reloadCount}` : String(modified);
+    const imported = (await import(`${pathToFileURL(path).href}?v=${cacheBuster}`)) as RuntimeModule;
     const definitions = Array.isArray(imported.workflows) ? imported.workflows : [];
     const register = imported.registerWorkflowRuntime ?? imported.default;
     if (!register && definitions.length === 0) {

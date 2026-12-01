@@ -74,7 +74,8 @@ export function Benchmark() {
   });
 
   const { phase, live, summary, history } = benchmark;
-  const active = phase === 'running' || phase === 'draining' || phase === 'stopping';
+  const active =
+    phase === 'preflight' || phase === 'running' || phase === 'draining' || phase === 'stopping';
   const shown = benchmark.runCfg ?? toBenchmarkConfig(draft);
   const shownTotal = clampInt(shown.total, 1, LIMITS.total);
   const shownWorkers = clampInt(shown.workers, 0, LIMITS.workers);
@@ -182,6 +183,7 @@ export function Benchmark() {
 }
 
 function phaseHeading(phase: string, mode: RunConfig['mode'], hasSummary: boolean): string {
+  if (phase === 'preflight') return 'Checking server…';
   if (phase === 'running') return mode === 'duration' ? 'Running…' : 'Producing…';
   if (phase === 'draining') return 'Draining…';
   if (phase === 'stopping') return 'Stopping…';

@@ -8,7 +8,7 @@ self.onmessage = async ({ data }: MessageEvent<BackupWorkerRequest>) => {
   try {
     const args = [
       data.operation,
-      ...(data.operation === 'restore' ? [requiredKey(data.key), '--force'] : []),
+      ...(data.operation === 'restore' ? ['--force', '--', requiredKey(data.key)] : []),
     ];
     reply = { ok: true, result: await executeBackupCommand(args) };
   } catch (error) {

@@ -35,11 +35,18 @@ export interface FlowTarget {
 
 export interface FlowOperationsRepository {
   create(operation: FlowCreateOperation, payload: Record<string, unknown>): Promise<unknown>;
-  getFlow(target: FlowTarget & { depth?: number; maxChildren?: number }): Promise<unknown>;
-  inspect(target: FlowTarget, operation: FlowInspectOperation): Promise<unknown>;
-  getParentResult(parentId: string): Promise<unknown>;
-  getParentResults(parentIds: readonly string[]): Promise<unknown>;
-  waitUntilFinished(target: FlowTarget, ttl: number): Promise<unknown>;
+  getFlow(
+    target: FlowTarget & { depth?: number; maxChildren?: number },
+    signal?: AbortSignal
+  ): Promise<unknown>;
+  inspect(
+    target: FlowTarget,
+    operation: FlowInspectOperation,
+    signal?: AbortSignal
+  ): Promise<unknown>;
+  getParentResult(parentId: string, signal?: AbortSignal): Promise<unknown>;
+  getParentResults(parentIds: readonly string[], signal?: AbortSignal): Promise<unknown>;
+  waitUntilFinished(target: FlowTarget, ttl: number, signal?: AbortSignal): Promise<unknown>;
   mutate(
     target: FlowTarget,
     operation: FlowMutationOperation,

@@ -12,6 +12,7 @@ export interface BackupCommandResult {
 
 export interface BackupRunnerPort {
   execute(config: ServerConfig, operation: BackupOperation, key?: string): Promise<BackupCommandResult>;
+  cancel?(): void;
   close(): Promise<void>;
 }
 
@@ -67,12 +68,16 @@ export class BunqueueBackupRunner implements BackupRunnerPort {
     return active;
   }
 
-  close(): Promise<void> {
-    if (this.closing) return this.closing;
-    this.closed = true;
+  cancel(): void {
     this.controller?.abort(
       new Error('Bunqueue backup command cancelled because the control agent is closing')
     );
+  }
+
+  close(): Promise<void> {
+    if (this.closing) return this.closing;
+    this.closed = true;
+    this.cancel();
     const active = this.active;
     this.closing = (async () => {
       await active?.catch(() => undefined);

@@ -144,7 +144,8 @@ describe('alert engine — audited fixes', () => {
     act(() => {
       useConnectionStore.setState({ baseUrl: 'http://server-b', token: 'token-b' });
     });
-    expect(releaseServerB).toHaveLength(3);
+    // Waiting-only rule skips the unneeded /dashboard/queues DLQ pagination, fetching /queues/summary + /dashboard.
+    expect(releaseServerB).toHaveLength(2);
     expect(breaching()).toEqual([]);
     expect(useAlertRuntimeStore.getState().status).toBe('checking');
     expect(toasts()).toHaveLength(1);

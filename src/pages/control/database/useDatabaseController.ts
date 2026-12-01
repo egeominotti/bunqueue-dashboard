@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { useGlobalModalStore } from '@/components/dashboard/stores/globalModalStore';
 import { BqError, bq, type DbFilter } from '@/lib/bq';
 import { usePolledData } from '@/lib/usePolledData';
+import { dbConnectionIdentity } from './dbUtils';
 import {
   type DbDetailSelection,
   type DbRowsIdentity,
@@ -15,6 +17,7 @@ import { useDatabaseExport } from './useDatabaseExport';
 const PAGE_SIZE = 50;
 
 export function useDatabaseController() {
+  const connectionIdentity = useConnectionStore(dbConnectionIdentity);
   const [table, setTable] = useState('');
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState<Sort>(null);
@@ -26,6 +29,16 @@ export function useDatabaseController() {
   const releaseModal = useGlobalModalStore((state) => state.release);
   const [sql, setSql] = useState("SELECT name FROM sqlite_master WHERE type = 'table'");
   const editorRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    void connectionIdentity;
+    setTable('');
+    setPage(0);
+    setSort(null);
+    setTab('data');
+    setFilter(null);
+    setDetailSelection(null);
+  }, [connectionIdentity]);
 
   useEffect(() => {
     if (detailSelection === null) {
@@ -49,38 +62,45 @@ export function useDatabaseController() {
     error: tablesError,
     loading: tablesLoading,
     refetch: refetchTables,
-  } = usePolledData(() => bq.db.tables(), [], { intervalMs: 10000 });
+  } = usePolledData((signal) => bq.db.tables(signal), [], { intervalMs: 10000 });
   const tables = useMemo(() => tablesRes?.tables ?? [], [tablesRes]);
 
-  // Missing file (404) is the expected pre-first-start state; any other error
-  // is a real read failure and must not be shown as "no database yet".
   const dbMissing = tablesError instanceof BqError && tablesError.status === 404;
 
-  // Store metadata — stop polling (and stop erroring) once the db is known missing.
   const {
     data: info,
     error: infoError,
     refetch: refetchInfo,
-  } = usePolledData(() => (dbMissing ? Promise.resolve(null) : bq.db.info()), [dbMissing], {
-    intervalMs: 15000,
-  });
+  } = usePolledData(
+    (signal) => (dbMissing ? Promise.resolve(null) : bq.db.info(signal)),
+    [dbMissing],
+    { intervalMs: 15000 }
+  );
 
-  // Auto-select the first table via a fallback (no first-load flash) AND commit
-  // it once so the browsed view doesn't jump if the list later reorders.
-  const selected = table || tables[0]?.name || '';
+  const selected =
+    table && (!tablesRes || tables.some((t) => t.name === table)) ? table : tables[0]?.name || '';
   useEffect(() => {
-    if (!table && tables[0]) setTable(tables[0].name);
-  }, [table, tables]);
+    if (!tablesRes) return;
+    if ((!table || !tables.some((t) => t.name === table)) && tables[0]) {
+      setTable(tables[0].name);
+      setPage(0);
+      setSort(null);
+      setFilter(null);
+      setDetailSelection(null);
+    } else if (table && tables.length === 0) {
+      setTable('');
+    }
+  }, [table, tables, tablesRes]);
 
-  // Schema is needed for the Schema tab AND for the data-grid header badges, so
-  // fetch it whenever a table is selected.
   const {
     data: schema,
     error: schemaError,
     refetch: refetchSchema,
-  } = usePolledData(() => (selected ? bq.db.schema(selected) : Promise.resolve(null)), [selected], {
-    intervalMs: 30000,
-  });
+  } = usePolledData(
+    (signal) => (selected ? bq.db.schema(selected, signal) : Promise.resolve(null)),
+    [selected],
+    { intervalMs: 30000 }
+  );
   const colMeta: ColMeta = useMemo(() => {
     const m: ColMeta = {};
     if (schema?.table === selected) {
@@ -89,29 +109,31 @@ export function useDatabaseController() {
     return m;
   }, [schema, selected]);
 
-  // Rows, tagged with the full view identity so a stale round-trip never renders
-  // under a new table/page/sort/filter.
   const filterKey = filter ? JSON.stringify([filter.column, filter.op, filter.value]) : '';
-  const fetcher = useCallback(async () => {
-    if (!selected) return null;
-    const expected: DbRowsIdentity = {
-      table: selected,
-      limit: PAGE_SIZE,
-      offset: page * PAGE_SIZE,
-      orderBy: sort?.col,
-      dir: sort?.dir ?? 'asc',
-      filter: filter ?? undefined,
-    };
-    const response: unknown = await bq.db.rows(
-      selected,
-      PAGE_SIZE,
-      expected.offset,
-      sort?.col,
-      sort?.dir,
-      filter ?? undefined
-    );
-    return parseDbRowsResponse(response, expected);
-  }, [selected, page, sort, filter]);
+  const fetcher = useCallback(
+    async (signal: AbortSignal) => {
+      if (!selected) return null;
+      const expected: DbRowsIdentity = {
+        table: selected,
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE,
+        orderBy: sort?.col,
+        dir: sort?.dir ?? 'asc',
+        filter: filter ?? undefined,
+      };
+      const response: unknown = await bq.db.rows(
+        selected,
+        PAGE_SIZE,
+        expected.offset,
+        sort?.col,
+        sort?.dir,
+        filter ?? undefined,
+        signal
+      );
+      return parseDbRowsResponse(response, expected);
+    },
+    [selected, page, sort, filter]
+  );
   const {
     data: validatedRows,
     error: rowsError,

@@ -148,13 +148,21 @@ export function useAlertEngine() {
       if (inFlight) return;
       inFlight = true;
       try {
+        const requestedRules = useAlertsStore.getState().rules.filter((rule) => rule.enabled);
+        const needsSummary = requestedRules.some(
+          (rule) =>
+            rule.metric === 'waiting' || rule.metric === 'failed' || rule.metric === 'error_rate'
+        );
+        const needsQueues = requestedRules.some((rule) => rule.metric === 'dlq');
         const client = createAlertTickClient(target, controller.signal);
         const [summary, queues, overview] = await Promise.all([
-          client
-            .queuesSummary()
-            .then(parseAlertQueueSummary)
-            .catch(() => null),
-          allQueues(client),
+          needsSummary
+            ? client
+                .queuesSummary()
+                .then(parseAlertQueueSummary)
+                .catch(() => null)
+            : Promise.resolve(null),
+          needsQueues ? allQueues(client) : Promise.resolve(null),
           client
             .overview()
             .then(parseAlertOverview)
@@ -222,7 +230,8 @@ export function useAlertEngine() {
         }
         if (!ownsTarget()) return;
         notifyAlertBreaches(fresh);
-        const partialFailure = !summary || !queues || hasUnknownRule;
+        const partialFailure =
+          (needsSummary && !summary) || (needsQueues && !queues) || hasUnknownRule;
         useAlertRuntimeStore.setState({
           breaching: breaches,
           status: partialFailure ? 'degraded' : 'live',

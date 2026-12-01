@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -13,7 +14,7 @@ export function FailureDiagnostics() {
   const [params, setParams] = useSearchParams();
   const query = { ...queryFromSearch(params.toString()), state: 'failed', includeDlq: true };
   const { report, loading, reload } = useDiscovery(query);
-  const groups = groupFailures(report?.rows ?? []);
+  const groups = useMemo(() => groupFailures(report?.rows ?? []), [report?.rows]);
   return (
     <div className="space-y-4">
       <PageHeader
@@ -24,7 +25,7 @@ export function FailureDiagnostics() {
       <DiscoveryFilters
         query={query}
         failures
-        onChange={(next) => setParams(queryToSearch(next))}
+        onChange={(next) => setParams(queryToSearch(next), { replace: true })}
       />
       {loading && <LoadingState label="Scanning failures and DLQ entries…" />}
       {report && <ScanCoverage report={report} />}

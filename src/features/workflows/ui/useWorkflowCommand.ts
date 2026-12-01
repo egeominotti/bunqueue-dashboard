@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   currentControlConnectionEpoch,
   useControlConnectionEpoch,
@@ -59,76 +59,86 @@ export function useWorkflowCommand(options: WorkflowCommandOptions) {
     };
   }, []);
 
-  const current = (runVersion: number, runConnectionEpoch: number) =>
-    mounted.current &&
-    runVersion === version.current &&
-    runConnectionEpoch === currentControlConnectionEpoch();
-  const run = async (label: string, command: () => Promise<unknown>) => {
-    if (locked.current || connectionEpoch !== currentControlConnectionEpoch()) return;
-    const persistentLease = actionGuard.begin(persistentLockKey);
-    if (!persistentLease) return;
-    const lock = Symbol('workflow-command');
-    locked.current = lock;
-    const runVersion = version.current;
-    const runConnectionEpoch = connectionEpoch;
-    const { onApplied, onSucceeded } = optionsRef.current;
-    try {
-      setState({ connectionEpoch, scope: scopeKey, busy: label, error: '', receipt: null });
-      const value = await command();
-      if (!current(runVersion, runConnectionEpoch)) return;
-      setState({
-        connectionEpoch,
-        scope: scopeKey,
-        busy: label,
-        error: '',
-        receipt: { label, value },
-      });
+  const actionGuardRef = useRef(actionGuard);
+  actionGuardRef.current = actionGuard;
+  const run = useCallback(
+    async (label: string, command: () => Promise<unknown>) => {
+      const current = (runVersion: number, runConnectionEpoch: number) =>
+        mounted.current &&
+        runVersion === version.current &&
+        runConnectionEpoch === currentControlConnectionEpoch();
+      if (locked.current || connectionEpoch !== currentControlConnectionEpoch()) return;
+      const persistentLease = actionGuardRef.current.begin(persistentLockKey);
+      if (!persistentLease) return;
+      const lock = Symbol('workflow-command');
+      locked.current = lock;
+      const runVersion = version.current;
+      const runConnectionEpoch = connectionEpoch;
+      const { onApplied, onSucceeded } = optionsRef.current;
       try {
-        onSucceeded?.(label, value);
-      } catch {
-        // Presentation feedback must never turn an applied engine command into a failure.
-      }
-      try {
-        await onApplied?.();
-      } catch (caught) {
-        if (current(runVersion, runConnectionEpoch)) {
-          setState((currentState) => ({
-            ...currentState,
-            error: `Command succeeded; refresh failed: ${message(caught)}`,
-          }));
-        }
-      }
-    } catch (caught) {
-      if (current(runVersion, runConnectionEpoch)) {
+        setState({ connectionEpoch, scope: scopeKey, busy: label, error: '', receipt: null });
+        const value = await command();
+        if (!current(runVersion, runConnectionEpoch)) return;
         setState({
           connectionEpoch,
           scope: scopeKey,
           busy: label,
-          error: message(caught),
-          receipt: null,
+          error: '',
+          receipt: { label, value },
         });
-      }
-    } finally {
-      persistentLease.finish();
-      if (locked.current === lock) {
-        locked.current = null;
-        if (mounted.current && runConnectionEpoch === currentControlConnectionEpoch()) {
-          setState((currentState) => ({ ...currentState, busy: '' }));
+        try {
+          onSucceeded?.(label, value);
+        } catch {
+          // Presentation feedback must never turn an applied engine command into a failure.
+        }
+        try {
+          await onApplied?.();
+        } catch (caught) {
+          if (current(runVersion, runConnectionEpoch)) {
+            setState((currentState) => ({
+              ...currentState,
+              error: `Command succeeded; refresh failed: ${message(caught)}`,
+            }));
+          }
+        }
+      } catch (caught) {
+        if (current(runVersion, runConnectionEpoch)) {
+          setState({
+            connectionEpoch,
+            scope: scopeKey,
+            busy: label,
+            error: message(caught),
+            receipt: null,
+          });
+        }
+      } finally {
+        persistentLease.finish();
+        if (locked.current === lock) {
+          locked.current = null;
+          if (mounted.current && runConnectionEpoch === currentControlConnectionEpoch()) {
+            setState((currentState) => ({ ...currentState, busy: '' }));
+          }
         }
       }
-    }
-  };
+    },
+    [connectionEpoch, persistentLockKey, scopeKey]
+  );
+
+  const clearResult = useCallback(
+    () => setState((currentState) => ({ ...currentState, receipt: null })),
+    []
+  );
 
   const visible = Object.is(state.scope, scopeKey) ? state : idleState(scopeKey, connectionEpoch);
+  const busy = state.connectionEpoch === connectionEpoch ? state.busy : '';
+  const error = visible.error;
+  const result = visible.receipt?.value;
+  const succeeded = visible.receipt?.label ?? '';
 
-  return {
-    busy: state.connectionEpoch === connectionEpoch ? state.busy : '',
-    error: visible.error,
-    result: visible.receipt?.value,
-    succeeded: visible.receipt?.label ?? '',
-    run,
-    clearResult: () => setState((currentState) => ({ ...currentState, receipt: null })),
-  };
+  return useMemo(
+    () => ({ busy, error, result, succeeded, run, clearResult }),
+    [busy, error, result, succeeded, run, clearResult]
+  );
 }
 
 function idleState(scope: unknown, connectionEpoch: number): WorkflowCommandState {

@@ -118,7 +118,7 @@ export function FlowJobToolkit({
               disabled={!valid || Boolean(busy)}
               onClick={() => {
                 const pinnedTarget = clean(target);
-                void request.run(item, () => repository.inspect(pinnedTarget, item));
+                void request.run(item, (signal) => repository.inspect(pinnedTarget, item, signal));
               }}
               className="rounded-md border border-line px-2.5 py-1.5 font-mono text-[11px] text-muted disabled:opacity-40"
             >
@@ -198,8 +198,8 @@ export function FlowJobToolkit({
               onClick={() => {
                 const pinnedTarget = clean(target);
                 const pinnedTtl = Number(ttl);
-                void request.run('waitUntilFinished', () =>
-                  repository.waitUntilFinished(pinnedTarget, pinnedTtl)
+                void request.run('waitUntilFinished', (signal) =>
+                  repository.waitUntilFinished(pinnedTarget, pinnedTtl, signal)
                 );
               }}
               className="mt-3 rounded-md border border-line px-3 py-2 font-mono text-xs text-muted disabled:opacity-40"

@@ -15,6 +15,7 @@ export function WorkflowSignalControl({
 }) {
   const [event, setEvent] = useState('');
   const [payload, setPayload] = useState('{}');
+  const [validationError, setValidationError] = useState('');
   const command = useWorkflowCommand({
     operationGroup: 'signal',
     scopeKey: executionId,
@@ -27,10 +28,10 @@ export function WorkflowSignalControl({
     try {
       value = JSON.parse(payload);
     } catch {
-      return void command.run('signal', async () => {
-        throw new Error('Signal payload must be valid JSON.');
-      });
+      setValidationError('Signal payload must be valid JSON.');
+      return;
     }
+    setValidationError('');
     if (!window.confirm(`Send durable signal "${event.trim()}" to ${executionId}?`)) return;
     void command.run('signal', () => repository.signal(executionId, event.trim(), value));
   };
@@ -52,7 +53,10 @@ export function WorkflowSignalControl({
           <textarea
             aria-label="Workflow signal payload"
             value={payload}
-            onChange={(change) => setPayload(change.target.value)}
+            onChange={(change) => {
+              setPayload(change.target.value);
+              if (validationError) setValidationError('');
+            }}
             className="mt-1 min-h-20 w-full resize-y rounded-lg border border-line bg-surface-2 p-2 font-mono text-xs text-fg"
           />
         </label>
@@ -65,12 +69,12 @@ export function WorkflowSignalControl({
       >
         {command.busy ? 'Sending…' : 'Send durable signal'}
       </button>
-      {command.error && (
+      {(validationError || command.error) && (
         <p role="alert" className="mt-3 text-xs text-danger">
-          {command.error}
+          {validationError || command.error}
         </p>
       )}
-      {command.succeeded && (
+      {command.succeeded && !command.error && !validationError && (
         <p role="status" className="mt-3 text-xs text-success">
           Durable signal accepted; execution and list refreshed.
         </p>

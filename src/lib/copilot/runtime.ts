@@ -137,9 +137,10 @@ export async function sendMessage(text: string): Promise<void> {
       return;
     }
 
-    // History = prior turns (captured before we add this one), then the new user turn.
+    // History = prior non-error turns (capped to prevent context blowup), then this user turn.
     const history = store.messages
-      .filter((m) => m.content.trim().length > 0)
+      .filter((m) => !m.error && m.content.trim().length > 0)
+      .slice(-40)
       .map((m) => ({ role: m.role, content: m.content }));
     // Publish busy before adding either message. A render can now disable the
     // form, while the module lease already protects this same tick.

@@ -45,6 +45,8 @@ export function useFlowExplorer() {
   const [recent, setRecent] = useState<RecentFlow[]>(() =>
     readRecentFlows(targetBaseUrl, token.length === 0)
   );
+  const recentRef = useRef(recent);
+  recentRef.current = recent;
   const requestId = useRef(0);
   const activeRequest = useRef<AbortController | null>(null);
   const mounted = useRef(false);
@@ -105,14 +107,14 @@ export function useFlowExplorer() {
         if (!isCurrent()) return;
         setSnapshot({ seed: id, graph: next, defaultSelected: root.id });
         if (next.jobs.size > 1) {
-          setRecent((list) =>
-            pushRecentFlow(
-              target.baseUrl,
-              list,
-              { root: root.id, nodes: next.jobs.size, at: Date.now() },
-              useConnectionStore.getState().token.length === 0
-            )
+          const updated = pushRecentFlow(
+            target.baseUrl,
+            recentRef.current,
+            { root: root.id, nodes: next.jobs.size, at: Date.now() },
+            useConnectionStore.getState().token.length === 0
           );
+          recentRef.current = updated;
+          setRecent(updated);
         }
       } catch (caught) {
         if (isCurrent())
@@ -162,8 +164,14 @@ export function useFlowExplorer() {
   }, [graph, serializedParams, setParams, snapshot?.defaultSelected, urlState]);
   useEffect(() => {
     setInput(rootParam);
+    if (urlState.mode !== 'explore') {
+      activeRequest.current?.abort();
+      activeRequest.current = null;
+      setLoading(false);
+      return;
+    }
     void load(rootParam);
-  }, [rootParam, load]);
+  }, [rootParam, urlState.mode, load]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

@@ -1,23 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { toast } from '@/components/dashboard/stores/toastStore';
 import { EmptyState, ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { IconDlq } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
-import { bq } from '@/lib/bq';
 import { downloadCsv } from '@/lib/exportFile';
 import { FLOW_BULK_RETRY_UNAVAILABLE } from '@/lib/flowMutationSafety';
 import type { QueueSummary } from '@/lib/types';
 import { usePolledData } from '@/lib/usePolledData';
 import { DlqFilters, DlqQueueGrid, DlqSummary } from './dlq/DlqProControls';
 import { DlqProTable } from './dlq/DlqProTable';
+import { fetchDlqPage, safeIso } from './dlq/dlqShared';
 import { loadAllQueuePages } from './QueueControl';
 
 const PAGE_SIZE = 25;
 const EMPTY_QUEUES: QueueSummary[] = [];
 
 export function DlqPro() {
+  const connKey = useConnectionStore(
+    (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
+  );
   const [params, setParams] = useSearchParams();
   const [queue, setQueue] = useState('');
   const [reason, setReason] = useState('all');
@@ -25,50 +29,22 @@ export function DlqPro() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [expandedErrors, setExpandedErrors] = useState<Set<string>>(new Set());
+  const autoPicked = useRef(false);
+  const appliedUrlQueue = useRef<string | null>(null);
 
-  // The queue list (per-queue DLQ counts + grand total + dropdown) changes
-  // slowly, so poll it on its own slow cadence instead of on the fast DLQ poll.
   const {
     data: qs,
     error: discoveryError,
     loading: discoveryLoading,
     refetch: refetchQueues,
-  } = usePolledData(loadAllQueuePages, [], { intervalMs: 10000 });
+  } = usePolledData((signal) => loadAllQueuePages(signal), [], { intervalMs: 10000 });
   const queues = qs?.queues ?? EMPTY_QUEUES;
   const total = qs ? queues.reduce((a, q) => a + q.dlq, 0) : null;
 
-  // Fast poll: only the selected queue's paginated /dlq page + /dlq/stats.
-  // Tagged with queue+page (QueueControl pattern): after a queue switch the old
-  // queue's entries must not stay rendered under the new queue heading.
-  const fetcher = useCallback(async () => {
-    if (!queue)
-      return {
-        queue,
-        page,
-        entries: [],
-        entriesTotal: 0,
-        stats: null,
-        statsError: null as string | null,
-      };
-    const [list, statsResult] = await Promise.all([
-      bq.dlq(queue, PAGE_SIZE, page * PAGE_SIZE),
-      bq
-        .dlqStats(queue)
-        .then((result) => ({ stats: result.stats, error: null as string | null }))
-        .catch((statsError: unknown) => ({
-          stats: null,
-          error: (statsError as Error).message || 'Unknown error',
-        })),
-    ]);
-    return {
-      queue,
-      page,
-      entries: list.entries ?? [],
-      entriesTotal: list.total ?? 0,
-      stats: statsResult.stats,
-      statsError: statsResult.error,
-    };
-  }, [queue, page]);
+  const fetcher = useCallback(
+    (signal: AbortSignal) => fetchDlqPage(queue, page, PAGE_SIZE, signal),
+    [queue, page]
+  );
   const { data: raw, error, loading, refetch } = usePolledData(fetcher, [queue, page]);
   const data = raw?.queue === queue && raw.page === page ? raw : null;
 
@@ -81,7 +57,7 @@ export function DlqPro() {
     // fetch resolves — snapping every "Next" click back to page 0 (forward
     // pagination becomes impossible). Only clamp against a real, matching total.
     if (!data) return;
-    const t = data.entriesTotal ?? 0;
+    const t = data.total ?? 0;
     if (page > 0 && page * PAGE_SIZE >= t) setPage(Math.max(0, Math.ceil(t / PAGE_SIZE) - 1));
   }, [data, page]);
 
@@ -90,7 +66,7 @@ export function DlqPro() {
       jobId: e.job.id,
       reason: e.reason,
       error: e.error ?? '',
-      enteredAt: new Date(e.enteredAt).toISOString(),
+      enteredAt: safeIso(e.enteredAt),
       attempts: e.attempts?.length ?? 0,
     }));
     if (rows.length === 0) {
@@ -137,25 +113,32 @@ export function DlqPro() {
     [queues]
   );
 
-  // First load: honor a ?queue= deep link (e.g. QueueDetailPro's DLQ jump-off),
-  // else jump straight to the biggest non-empty DLQ instead of parking the user
-  // on a "Select a queue" prompt (DlqControl already does this).
-  // Once per mount, so a deliberate reset back to "Select a queue…" sticks.
-  const autoPicked = useRef(false);
   const urlQueue = params.get('queue');
   useEffect(() => {
-    if (autoPicked.current || queue) return;
-    if (urlQueue) {
-      if (queues.some((q) => q.name === urlQueue)) {
-        autoPicked.current = true;
-        setQueue(urlQueue);
-        setPage(0);
-        setReason('all');
-        return;
-      }
-      // Unknown/stale ?queue=: wait for the queue list before falling back.
-      if (queues.length === 0) return;
+    void connKey;
+    autoPicked.current = false;
+    appliedUrlQueue.current = null;
+    setQueue('');
+    setPage(0);
+    setReason('all');
+    setExpandedErrors(new Set());
+  }, [connKey]);
+  useEffect(() => {
+    if (
+      urlQueue &&
+      urlQueue !== appliedUrlQueue.current &&
+      queues.some((q) => q.name === urlQueue)
+    ) {
+      appliedUrlQueue.current = urlQueue;
+      autoPicked.current = true;
+      setQueue(urlQueue);
+      setPage(0);
+      setReason('all');
+      setExpandedErrors(new Set());
+      return;
     }
+    if (autoPicked.current || queue) return;
+    if (urlQueue && queues.length === 0) return;
     if (dlqQueues.length === 0) return;
     autoPicked.current = true;
     setQueue(dlqQueues[0].name);
@@ -163,23 +146,22 @@ export function DlqPro() {
     setReason('all');
   }, [queue, queues, dlqQueues, urlQueue]);
 
-  // Reason/search filter the currently-loaded page (the server paginates but has
-  // no reason/id filter). Sort within the page too.
+  const rawEntries = data?.entries;
   const entries = useMemo(() => {
-    let list = data?.entries ?? [];
+    let list = rawEntries ?? [];
     if (reason !== 'all') list = list.filter((e) => e.reason === reason);
     const term = search.trim().toLowerCase();
     if (term) list = list.filter((e) => e.job.id.toLowerCase().includes(term));
     return [...list].sort((a, b) =>
       sort === 'newest' ? b.enteredAt - a.enteredAt : a.enteredAt - b.enteredAt
     );
-  }, [data, reason, search, sort]);
+  }, [rawEntries, reason, search, sort]);
 
   const healthy = total === 0 && !discoveryError;
   // Reason/search/sort act on the loaded page only. When the queue spans more than
   // one server page, say so on the sort control (search is already honestly labeled).
   const filterActive = reason !== 'all' || search.trim() !== '';
-  const pageScoped = (data?.entriesTotal ?? 0) > PAGE_SIZE;
+  const pageScoped = (data?.total ?? 0) > PAGE_SIZE;
 
   return (
     <div>
@@ -281,7 +263,7 @@ export function DlqPro() {
         <Pagination
           page={page}
           pageSize={PAGE_SIZE}
-          total={data.entriesTotal}
+          total={data.total}
           onPageChange={setPage}
           label="entries"
         />

@@ -52,8 +52,8 @@ function validateQueuePage(
   }
 }
 
-export async function discoverAllQueues(): Promise<QueuesResponse> {
-  const first = await api.queues(QUEUE_PAGE_SIZE, 0);
+export async function discoverAllQueues(signal?: AbortSignal): Promise<QueuesResponse> {
+  const first = await api.queues(QUEUE_PAGE_SIZE, 0, signal);
   validateQueuePage(first, 0, null);
   const queues = [...first.queues];
   const names = new Set<string>();
@@ -68,7 +68,7 @@ export async function discoverAllQueues(): Promise<QueuesResponse> {
     if (pageCount >= MAX_QUEUE_PAGES || queues.length >= MAX_DISCOVERED_QUEUES)
       throw new Error(`Queue discovery exceeds the safety limit of ${MAX_DISCOVERED_QUEUES}`);
     const offset = queues.length;
-    const page = await api.queues(QUEUE_PAGE_SIZE, offset);
+    const page = await api.queues(QUEUE_PAGE_SIZE, offset, signal);
     validateQueuePage(page, offset, total);
     for (const row of page.queues) {
       if (names.has(row.name))

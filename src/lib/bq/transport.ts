@@ -63,14 +63,15 @@ export async function call<T>(
   if (!response.ok && !acceptedStatuses.includes(response.status)) {
     let message = `HTTP ${response.status}`;
     try {
-      const errorBody = (await response.json()) as { error?: string };
-      if (errorBody?.error) message = errorBody.error;
+      const errorBody = (await response.json()) as { error?: unknown };
+      if (typeof errorBody?.error === 'string' && errorBody.error) message = errorBody.error;
     } catch {
       // Preserve the HTTP status for non-JSON errors.
     }
     if (response.status === 401 && typeof window !== 'undefined') {
+      const EventCtor = window.CustomEvent ?? CustomEvent;
       window.dispatchEvent(
-        new CustomEvent('auth:required', {
+        new EventCtor('auth:required', {
           detail: {
             scope: authScope,
             auth: requestHeaders.get('Authorization') ?? undefined,
@@ -98,7 +99,11 @@ export async function call<T>(
     throw new BqError(`Invalid JSON response (HTTP ${response.status})`, response.status);
   }
   if (strict && data && typeof data === 'object' && (data as { ok?: unknown }).ok === false) {
-    throw new BqError((data as { error?: string }).error ?? 'Operation failed', response.status);
+    const rawErr = (data as { error?: unknown }).error;
+    throw new BqError(
+      typeof rawErr === 'string' && rawErr ? rawErr : 'Operation failed',
+      response.status
+    );
   }
   return data;
 }

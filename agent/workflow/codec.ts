@@ -41,18 +41,18 @@ export function jsonSafeWorkflowValue(value: unknown): unknown {
     nodes++;
     if (nodes > WORKFLOW_LIMITS.jsonNodes) throw new Error('Workflow detail exceeds the inspection node limit');
     if (depth > WORKFLOW_LIMITS.jsonDepth) throw new Error('Workflow detail exceeds the inspection depth limit');
-    if (entry == null || typeof entry === 'boolean' || typeof entry === 'number') return entry;
+    if (entry === undefined) return null;
+    if (entry === null || typeof entry === 'boolean' || typeof entry === 'number') return entry;
     if (typeof entry === 'string') {
       if (entry.length > WORKFLOW_LIMITS.string) throw new Error('Workflow detail contains an oversized string');
       return entry;
     }
     if (typeof entry === 'bigint') return entry.toString();
-    if (typeof entry === 'undefined') return null;
     if (typeof entry !== 'object') return String(entry);
     if (seen.has(entry)) throw new Error('Workflow detail contains a cyclic value');
     seen.add(entry);
     try {
-      if (entry instanceof Date) return entry.toISOString();
+      if (entry instanceof Date) return Number.isNaN(entry.getTime()) ? null : entry.toISOString();
       if (entry instanceof Uint8Array) return `<binary ${entry.byteLength} B>`;
       if (entry instanceof Map) return mapValue(entry, visit, depth);
       if (entry instanceof Set) return [...entry].map((item) => visit(item, depth + 1));

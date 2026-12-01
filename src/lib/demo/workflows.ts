@@ -148,7 +148,10 @@ const runtimeStatus = {
 const envelope = (result: unknown): Json => ({ ok: true, result });
 
 function controlResponse(segments: string[], method: string): Json | null {
-  if (segments[1] === 'runtime' && (segments.length === 2 || segments[2] === 'reload')) {
+  if (
+    segments[1] === 'runtime' &&
+    (segments.length === 2 || segments[2] === 'reload' || segments[2] === 'initialize')
+  ) {
     return envelope(runtimeStatus);
   }
   if (method !== 'POST') return null;
@@ -207,8 +210,10 @@ export function demoWorkflowResponse(segments: string[], search: string, method:
   }
   const workflowName = params.get('workflowName');
   const state = params.get('state');
-  const offset = Number(params.get('offset') ?? 0);
-  const limit = Number(params.get('limit') ?? 50);
+  const rawOffset = Number(params.get('offset') ?? 0);
+  const rawLimit = Number(params.get('limit') ?? 50);
+  const offset = Number.isSafeInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+  const limit = Number.isSafeInteger(rawLimit) && rawLimit >= 0 ? rawLimit : 50;
   const filtered = source.filter(
     (execution) =>
       (!workflowName || execution.workflowName === workflowName) &&

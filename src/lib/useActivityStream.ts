@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
-import { api } from './api';
+import {
+  SAFE_DEFAULT_BASE_URL,
+  safeTarget,
+  safeToken,
+} from '@/components/dashboard/stores/connectionTarget';
 import {
   frameIndicatesConnected,
+  SseConnectError,
   type SseFrame,
   shouldDiscardLastEventId,
   streamEvents,
 } from './sse';
 import type { ActivityEvent } from './types';
+import { eventQueuePathSegment } from './upstreamPaths';
 
 export interface ActivityCounters {
   total: number;
@@ -111,21 +117,22 @@ export function useActivityStream(queue?: string) {
   const visibleConnected = targetMatches ? connected : false;
   const visibleError = targetMatches ? error : null;
 
-  // baseUrl/token aren't read directly in the body (api.eventsUrl / getAuthHeaders
-  // read them fresh at connect time) — they're deps so the stream tears down and
-  // reconnects when the server URL or token changes in Settings. Removing them
-  // Removing these explicit reconnect triggers would keep streaming from the stale server.
-  // These dependencies are the intentional reconnect triggers.
   useEffect(() => {
     const ctrl = new AbortController();
     const generation = ++streamGeneration.current;
     let seq = 0;
     let cancelled = false;
+    let isConnected = false;
     // Buffers are generation-local; obsolete callbacks cannot publish into the replacement stream.
     let pendingEvents: ActivityEvent[] = [];
     let pendingCounters: ActivityCounters = { ...EMPTY };
     // Retain replay ids across reconnects, but never across queue/origin/token generations.
     let lastEventId: string | undefined;
+    const pinnedTarget = safeTarget(baseUrl, SAFE_DEFAULT_BASE_URL);
+    const pinnedToken = safeToken(token);
+    const pinnedHeaders: Record<string, string> = pinnedToken
+      ? { Authorization: `Bearer ${pinnedToken}` }
+      : {};
     const isCurrent = () => !cancelled && streamGeneration.current === generation;
 
     publishedTarget.current = targetKey;
@@ -136,9 +143,6 @@ export function useActivityStream(queue?: string) {
     setError(null);
     stamps.current = [];
 
-    // Abortable delay so a pending reconnect wait resolves immediately on
-    // cleanup. The abort listener is removed on both paths so repeated
-    // reconnects don't accumulate listeners on ctrl.signal.
     const delay = (ms: number) =>
       new Promise<void>((resolve) => {
         const onAbort = () => {
@@ -155,12 +159,8 @@ export function useActivityStream(queue?: string) {
     const onFrame = (frame: SseFrame) => {
       if (!isCurrent()) return;
       if (frame.id !== undefined) lastEventId = frame.id || undefined;
-      // Any delivered frame means the stream is established and flowing — the
-      // handshake ({connected:true}, event defaults to 'message'), periodic
-      // stats/health frames on an idle queue, and job:* events all qualify.
-      if (frameIndicatesConnected(frame)) {
-        // Check again when React evaluates these updaters: an update queued by
-        // generation A just before a target switch must not overwrite B's reset.
+      if (frameIndicatesConnected(frame) && !isConnected) {
+        isConnected = true;
         setConnected((previous) => (isCurrent() ? true : previous));
         setError((previous) => (isCurrent() ? null : previous));
       }
@@ -178,8 +178,8 @@ export function useActivityStream(queue?: string) {
         error: d.error,
         progress: d.progress,
       };
-      // Buffer instead of setState-per-frame; the flush timer applies these.
       pendingEvents.push(ev);
+      if (pendingEvents.length >= MAX_EVENTS * 2) pendingEvents = pendingEvents.slice(-MAX_EVENTS);
       const pc = pendingCounters;
       pc.total += 1;
       if (status === 'completed') pc.completed += 1;
@@ -189,13 +189,21 @@ export function useActivityStream(queue?: string) {
       stamps.current.push(monoNow());
     };
 
-    // Reconnect loop: streamEvents resolves on a clean stream end (server
-    // restart / graceful close) and rejects on a network error. In BOTH cases,
-    // unless we're tearing down, drop the connected flag and retry after a short
-    // backoff so the live view recovers instead of silently going dead.
     const RECONNECT_MS = 2000;
     const MAX_BACKOFF = 8; // × RECONNECT_MS
     const run = async () => {
+      let streamUrl: string;
+      try {
+        streamUrl =
+          pinnedTarget + (queue ? `/events/queues/${eventQueuePathSegment(queue)}` : '/events');
+      } catch (e) {
+        const failure = e instanceof Error ? e : new Error(String(e));
+        if (isCurrent()) {
+          setConnected((previous) => (isCurrent() ? false : previous));
+          setError((previous) => (isCurrent() ? failure : previous));
+        }
+        return;
+      }
       let attempts = 0;
       while (!cancelled) {
         let failure: Error | null = null;
@@ -203,26 +211,19 @@ export function useActivityStream(queue?: string) {
         let deliveredFrame = false;
         try {
           await streamEvents(
-            api.eventsUrl(queue),
+            streamUrl,
             (frame) => {
               deliveredFrame = true;
               onFrame(frame);
             },
             ctrl.signal,
             undefined,
-            replayId
+            replayId,
+            { headers: pinnedHeaders, target: pinnedTarget }
           );
         } catch (e) {
-          // Not necessarily transient: a 401/404 (no /events endpoint, wrong
-          // token, proxy rejecting text/event-stream) fails identically every
-          // time. Surface it instead of retrying silently forever, and widen
-          // the backoff so a permanent failure isn't hammered twice a second.
           failure = e instanceof Error ? e : new Error(String(e));
         }
-        // Only explicit response statuses that plausibly reject the replay
-        // header may discard it. A network error, auth failure, 5xx, clean EOF,
-        // or malformed 2xx response is unrelated to checkpoint validity and
-        // must preserve replay. If a newer ID arrived, preserve that too.
         if (
           replayId &&
           !deliveredFrame &&
@@ -232,25 +233,23 @@ export function useActivityStream(queue?: string) {
           lastEventId = undefined;
         }
         if (!isCurrent()) break;
+        isConnected = false;
         setConnected((previous) => (isCurrent() ? false : previous));
         setError((previous) => (isCurrent() ? failure : previous));
-        // Delivered frames prove the link was healthy: a later drop restarts the backoff.
+        // Stop spinning on auth rejection; AuthGate unlocks by updating token (new effect).
+        if (failure instanceof SseConnectError && failure.status === 401) break;
         attempts = failure ? Math.min((deliveredFrame ? 0 : attempts) + 1, MAX_BACKOFF) : 0;
         await delay(RECONNECT_MS * Math.max(1, attempts));
       }
     };
     run();
 
-    // Coalesce buffered events/counters into at most ~7 state updates/sec,
-    // independent of the stream's frame rate.
     const flushTimer = setInterval(() => {
       if (!isCurrent()) return;
       if (pendingEvents.length) {
-        const batch = pendingEvents;
+        const batch =
+          pendingEvents.length > MAX_EVENTS ? pendingEvents.slice(-MAX_EVENTS) : pendingEvents;
         pendingEvents = [];
-        // Reverse OUTSIDE the updater: React can invoke an updater more than
-        // once (StrictMode double-invoke), and an in-updater reverse() would
-        // mutate `batch` and flip the order back on the second call.
         batch.reverse();
         setEvents((prev) => (isCurrent() ? [...batch, ...prev].slice(0, MAX_EVENTS) : prev));
       }
@@ -277,11 +276,11 @@ export function useActivityStream(queue?: string) {
       ctrl.abort();
       clearInterval(flushTimer);
     };
-    // Reconnect when the target queue or connection settings change.
   }, [queue, baseUrl, token, targetKey]);
 
   useEffect(() => {
     const timer = setInterval(() => {
+      if (stamps.current.length === 0) return;
       const now = monoNow();
       stamps.current = stamps.current.filter((ts) => ts <= now && now - ts < 5000);
       setThroughput(stamps.current.length / 5);

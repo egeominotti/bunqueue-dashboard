@@ -17,7 +17,7 @@ export function FilterBar({
   const [op, setOp] = useState<DbFilter['op']>(filter?.op ?? 'contains');
   const [value, setValue] = useState(filter?.value ?? '');
 
-  const effCol = col || columns[0] || '';
+  const effCol = columns.includes(col) ? col : columns[0] || '';
   const apply = () => onChange(value.trim() ? { column: effCol, op, value: value.trim() } : null);
   const clear = () => {
     setValue('');

@@ -35,6 +35,7 @@ export function installDemo(): () => void {
       path = path.slice(base.length) || '/';
     }
     if (path === '/api' || path.startsWith('/api/')) path = path.slice(4) || '/';
+    if (path === '/agent' || path.startsWith('/agent/')) path = path.slice(6) || '/';
 
     const root = path.split('/').filter(Boolean)[0];
     if (!root || !API_ROOTS.has(root)) return realFetch(input, init);
@@ -52,7 +53,10 @@ export function installDemo(): () => void {
       }
     }
     if (root === 'events') {
-      return sseResponse(init?.signal ?? request?.signal);
+      const segments = path.replace(/\/+$/, '').split('/').filter(Boolean);
+      const queueFilter =
+        segments[1] === 'queues' && segments[2] ? decodeURIComponent(segments[2]) : undefined;
+      return sseResponse(init?.signal ?? request?.signal, queueFilter);
     }
     if (root === 'healthz' || root === 'live') {
       return new Response('OK', { status: 200 });
@@ -68,7 +72,17 @@ export function installDemo(): () => void {
         return dbExportResponse(decodeURIComponent(segments[2]), url.search);
       }
     }
-    return jsonResponse(demoApiResponse(path, method, url.search));
+    let requestBody: unknown;
+    if (method !== 'GET') {
+      try {
+        const raw =
+          typeof init?.body === 'string' ? init.body : request ? await request.clone().text() : '';
+        if (raw) requestBody = JSON.parse(raw) as unknown;
+      } catch {
+        // Non-JSON or empty body falls through to default mutation response.
+      }
+    }
+    return jsonResponse(demoApiResponse(path, method, url.search, requestBody));
   };
   window.fetch = demoFetch as typeof window.fetch;
 

@@ -62,7 +62,7 @@ async function run<T>(
       return { ok: false, declined: true, message: 'The user declined this action.' };
     }
     if (turnSignal?.aborted) {
-      s.updateTool(msgId, evId, { status: 'declined' });
+      s.updateTool(msgId, evId, { status: 'error', error: 'The Copilot turn was stopped.' });
       return stopped();
     }
     s.updateTool(msgId, evId, { status: 'running' });
@@ -70,10 +70,7 @@ async function run<T>(
 
   try {
     if (turnSignal?.aborted) {
-      s.updateTool(msgId, evId, {
-        status: meta.mutates ? 'declined' : 'error',
-        error: 'The Copilot turn was stopped.',
-      });
+      s.updateTool(msgId, evId, { status: 'error', error: 'The Copilot turn was stopped.' });
       return stopped();
     }
     // The confirmation was rendered for this exact target. A Settings change
@@ -81,21 +78,13 @@ async function run<T>(
     // action to the new live store, nor silently execute it on the old server.
     if (meta.mutates) assertCurrentServerRequestTarget(target);
     const result = await action();
-    if (turnSignal?.aborted) {
-      s.updateTool(msgId, evId, {
-        status: meta.mutates ? 'declined' : 'error',
-        error: 'The Copilot turn was stopped.',
-      });
-      return stopped();
-    }
-    s.updateTool(msgId, evId, { status: 'done', result });
+    // The server call already completed; never misreport an executed action as declined.
+    s.updateTool(msgId, evId, { status: 'done' });
+    if (turnSignal?.aborted) return stopped();
     return result;
   } catch (e) {
     if (turnSignal?.aborted) {
-      s.updateTool(msgId, evId, {
-        status: meta.mutates ? 'declined' : 'error',
-        error: 'The Copilot turn was stopped.',
-      });
+      s.updateTool(msgId, evId, { status: 'error', error: 'The Copilot turn was stopped.' });
       return stopped();
     }
     const error = (e as Error).message || 'request failed';
@@ -109,6 +98,19 @@ async function run<T>(
  * snapshot. Direct callers may omit the target; it is still captured exactly
  * once here, before any tool closure exists.
  */
+const nonEmptyQueue = z.string().trim().min(1).max(256).describe('Queue name');
+const nonEmptyJobId = z.string().trim().min(1).max(256).describe('Job ID');
+const JOB_STATES = [
+  'waiting',
+  'prioritized',
+  'active',
+  'completed',
+  'failed',
+  'delayed',
+  'waiting-children',
+  'paused',
+] as const;
+
 export function buildTools(
   msgId: string,
   target: ServerRequestTarget = captureServerRequestTarget(),
@@ -131,7 +133,7 @@ export function buildTools(
     }),
     queue_counts: tool({
       description: 'Get the exact job counts for one queue by state.',
-      inputSchema: z.object({ queue: z.string().describe('Queue name') }),
+      inputSchema: z.object({ queue: nonEmptyQueue }),
       execute: ({ queue }) =>
         executeTool(
           { name: 'queue_counts', label: `Counts: ${queue}`, mutates: false },
@@ -143,8 +145,8 @@ export function buildTools(
       description:
         'List jobs in a queue, optionally filtered by state (waiting, active, completed, failed, delayed).',
       inputSchema: z.object({
-        queue: z.string(),
-        states: z.array(z.string()).optional().describe('Job states to include'),
+        queue: nonEmptyQueue,
+        states: z.array(z.enum(JOB_STATES)).optional().describe('Job states to include'),
         limit: z.number().int().min(1).max(100).optional(),
       }),
       execute: ({ queue, states, limit }) =>
@@ -157,7 +159,7 @@ export function buildTools(
     get_job: tool({
       description:
         'Fetch one job by id, including its state, data, attempts, timeline, parent/children.',
-      inputSchema: z.object({ id: z.string() }),
+      inputSchema: z.object({ id: nonEmptyJobId }),
       execute: ({ id }) =>
         executeTool(
           { name: 'get_job', label: `Job ${id.slice(0, 8)}`, mutates: false },
@@ -167,7 +169,7 @@ export function buildTools(
     }),
     dlq_stats: tool({
       description: 'Get dead-letter-queue statistics for a queue (count, reasons).',
-      inputSchema: z.object({ queue: z.string() }),
+      inputSchema: z.object({ queue: nonEmptyQueue }),
       execute: ({ queue }) =>
         executeTool(
           { name: 'dlq_stats', label: `DLQ stats: ${queue}`, mutates: false },
@@ -179,7 +181,7 @@ export function buildTools(
       description:
         'List dead-letter-queue entries for a queue (failed jobs that exhausted retries).',
       inputSchema: z.object({
-        queue: z.string(),
+        queue: nonEmptyQueue,
         limit: z.number().int().min(1).max(100).optional(),
       }),
       execute: ({ queue, limit }) =>
@@ -225,7 +227,7 @@ export function buildTools(
     // --- Mutating tools (confirmation-gated) ---
     promote_job: tool({
       description: 'Promote a delayed job so it runs now. Mutating: needs user confirmation.',
-      inputSchema: z.object({ id: z.string() }),
+      inputSchema: z.object({ id: nonEmptyJobId }),
       execute: ({ id }) =>
         executeTool(
           {
@@ -239,7 +241,7 @@ export function buildTools(
     }),
     pause_queue: tool({
       description: 'Pause a queue (stops processing new jobs). Mutating: needs user confirmation.',
-      inputSchema: z.object({ queue: z.string() }),
+      inputSchema: z.object({ queue: nonEmptyQueue }),
       execute: ({ queue }) =>
         executeTool(
           {
@@ -253,7 +255,7 @@ export function buildTools(
     }),
     resume_queue: tool({
       description: 'Resume a paused queue. Mutating: needs user confirmation.',
-      inputSchema: z.object({ queue: z.string() }),
+      inputSchema: z.object({ queue: nonEmptyQueue }),
       execute: ({ queue }) =>
         executeTool(
           {

@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
-import { bq } from './bq';
+import {
+  SAFE_DEFAULT_BASE_URL,
+  safeTarget,
+  safeToken,
+} from '@/components/dashboard/stores/connectionTarget';
+import { call } from './bq/transport';
+import type { OverviewResponse, StatsResponse } from './types';
 import { createPollGate } from './usePolledData';
 
 export interface ThroughputSeries {
@@ -16,7 +22,7 @@ export interface ThroughputSeries {
  * second into a rolling window. v2.9.3's `/dashboard` omits prioritized and
  * waiting-children counts, so the same tick also reads authoritative `/stats`.
  */
-type Overview = Awaited<ReturnType<typeof bq.overview>>;
+type Overview = OverviewResponse;
 
 export interface ThroughputData extends ThroughputSeries {
   /** Latest full /dashboard overview, so a consuming page needn't poll it too. */
@@ -78,26 +84,26 @@ export function useThroughputSeries(windowSize = 60): ThroughputData {
       setError(null);
       lastSampleAt.current = 0;
     }
-    const gate = createPollGate(() => globalThis.document?.hidden ?? false);
+    const pinnedBaseUrl = safeTarget(baseUrl, SAFE_DEFAULT_BASE_URL);
+    const pinnedToken = safeToken(token);
+    const pinnedHeaders: Record<string, string> = pinnedToken
+      ? { Authorization: `Bearer ${pinnedToken}` }
+      : {};
+    const hidden = () => globalThis.document?.hidden ?? false;
+    const gate = createPollGate(hidden);
     const tick = async () => {
-      // Skip if the previous request hasn't returned yet — a slow /dashboard
-      // (>1s) would otherwise overlap requests and produce out-of-order
-      // samples. Checked BEFORE the gate so an in-flight skip can't consume
-      // the gate's one always-run first tick.
       if (inFlight) return;
-      // The gate skips recurring samples while the tab is hidden — the chart
-      // isn't visible — but lets the FIRST sample run so `latest` (Server
-      // Overview, totals) isn't a zeroed placeholder in a background tab.
       if (!gate()) return;
       inFlight = true;
-      // Stamped BEFORE the request: the gap check below must measure
-      // tick-to-tick spacing, not response latency, or a backend answering
-      // slower than one interval would look like a hole on every sample.
       const tickAt = monoNow();
       try {
         const [o, fullStats] = await Promise.all([
-          bq.overview({ signal: controller.signal }),
-          bq.stats({ signal: controller.signal }),
+          call<OverviewResponse>(pinnedBaseUrl, '/dashboard', pinnedHeaders, {
+            signal: controller.signal,
+          }),
+          call<StatsResponse>(pinnedBaseUrl, '/stats', pinnedHeaders, {
+            signal: controller.signal,
+          }),
         ]);
         // Cleanup aborts the transport, while the generation check remains the
         // correctness backstop for fetch mocks/servers that still resolve after
@@ -173,14 +179,39 @@ export function useThroughputSeries(windowSize = 60): ThroughputData {
         inFlight = false;
       }
     };
-    tick();
-    const id = setInterval(tick, SAMPLE_MS);
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+    const startTimer = () => {
+      if (intervalId === null) intervalId = setInterval(tick, SAMPLE_MS);
+    };
+    const stopTimer = () => {
+      if (intervalId !== null) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+    void tick();
+    if (!hidden()) startTimer();
+    const onVisibility = () => {
+      if (controller.signal.aborted) return;
+      if (hidden()) {
+        stopTimer();
+      } else {
+        startTimer();
+        void tick();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
     return () => {
-      clearInterval(id);
+      stopTimer();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
       controller.abort();
       if (generation.current === myGeneration) generation.current += 1;
     };
-  }, [windowSize, key]);
+  }, [windowSize, baseUrl, token, key]);
 
   return targetMatches
     ? { ...series, latest, error }

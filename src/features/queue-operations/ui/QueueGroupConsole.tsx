@@ -37,62 +37,57 @@ export function QueueGroupConsole({
   const id = validGroupId(groupId);
   const snapshot = readback?.groupId === groupId ? readback.snapshot : null;
   const setSnapshot = (value: QueueGroupSnapshot) => setReadback({ groupId, snapshot: value });
+  const thresholdValue = optionalInteger(maxJobs, 0);
+  const maxCountValue = optionalInteger(maxCount, 1);
   const pageRange = groupPageRange(start, end);
+  const readValid = Boolean(id && thresholdValue !== null && maxCountValue !== null && pageRange);
   const rateMaxValue = positiveInteger(rateMax);
   const durationValue = positiveInteger(duration);
   const rateValid = rateMaxValue !== null && durationValue !== null;
   const concurrencyValue = positiveInteger(concurrency);
-  const read = () => {
-    const threshold = optionalInteger(maxJobs, 0);
-    const count = optionalInteger(maxCount, 1);
-    if (!id || threshold === null || count === null || !pageRange) return;
-    run(
-      'Reading group',
-      () => repository.group(queue, id, threshold, count, pageRange.start, pageRange.end),
-      setSnapshot
+  const readGroupSnapshot = (targetId: string) =>
+    repository.group(
+      queue,
+      targetId,
+      thresholdValue ?? undefined,
+      maxCountValue ?? undefined,
+      pageRange?.start,
+      pageRange?.end
     );
+  const mutateAndRead = (label: string, targetId: string, mutate: () => Promise<unknown>) =>
+    run(
+      label,
+      async (isCurrent) => {
+        await mutate();
+        if (!isCurrent()) throw new Error('Queue operations target changed.');
+        return readGroupSnapshot(targetId);
+      },
+      setSnapshot,
+      true
+    );
+  const read = () => {
+    if (!id || !readValid) return;
+    run('Reading group', () => readGroupSnapshot(id), setSnapshot);
   };
   const setRate = () => {
     const max = positiveInteger(rateMax);
     const milliseconds = positiveInteger(duration);
     if (!id || max === null || milliseconds === null) return;
-    run(
-      'Setting group rate limit',
-      async (isCurrent) => {
-        await repository.setGroupRateLimit(queue, id, max, milliseconds);
-        if (!isCurrent()) throw new Error('Queue operations target changed.');
-        return repository.group(queue, id);
-      },
-      setSnapshot,
-      true
+    mutateAndRead('Setting group rate limit', id, () =>
+      repository.setGroupRateLimit(queue, id, max, milliseconds)
     );
   };
   const setConcurrencyLimit = () => {
     const value = positiveInteger(concurrency);
     if (!id || value === null) return;
-    run(
-      'Setting group concurrency',
-      async (isCurrent) => {
-        await repository.setGroupConcurrency(queue, id, value);
-        if (!isCurrent()) throw new Error('Queue operations target changed.');
-        return repository.group(queue, id);
-      },
-      setSnapshot,
-      true
+    mutateAndRead('Setting group concurrency', id, () =>
+      repository.setGroupConcurrency(queue, id, value)
     );
   };
   const setPaused = (paused: boolean) => {
     if (!id) return;
-    run(
-      paused ? 'Pausing group' : 'Resuming group',
-      async (isCurrent) => {
-        if (paused) await repository.pauseGroup(queue, id);
-        else await repository.resumeGroup(queue, id);
-        if (!isCurrent()) throw new Error('Queue operations target changed.');
-        return repository.group(queue, id);
-      },
-      setSnapshot,
-      true
+    mutateAndRead(paused ? 'Pausing group' : 'Resuming group', id, () =>
+      paused ? repository.pauseGroup(queue, id) : repository.resumeGroup(queue, id)
     );
   };
 
@@ -172,7 +167,7 @@ export function QueueGroupConsole({
         </Field>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button size="sm" disabled={Boolean(busy) || !id || !pageRange} onClick={read}>
+        <Button size="sm" disabled={Boolean(busy) || !readValid} onClick={read}>
           Read group
         </Button>
         <Button size="sm" disabled={Boolean(busy) || !id || !rateValid} onClick={setRate}>
@@ -187,7 +182,7 @@ export function QueueGroupConsole({
               async (isCurrent) => {
                 await repository.removeGroupRateLimit(queue, id!);
                 if (!isCurrent()) throw new Error('Queue operations target changed.');
-                return repository.group(queue, id!);
+                return readGroupSnapshot(id!);
               },
               setSnapshot,
               true
@@ -226,7 +221,7 @@ export function QueueGroupConsole({
               async (isCurrent) => {
                 await repository.removeGroupConcurrency(queue, id!);
                 if (!isCurrent()) throw new Error('Queue operations target changed.');
-                return repository.group(queue, id!);
+                return readGroupSnapshot(id!);
               },
               setSnapshot,
               true
@@ -239,6 +234,11 @@ export function QueueGroupConsole({
       {!id && (
         <p role="alert" className="mt-3 text-xs text-danger">
           Group ID must contain 1–256 characters and no NUL.
+        </p>
+      )}
+      {(thresholdValue === null || maxCountValue === null) && (
+        <p role="alert" className="mt-3 text-xs text-danger">
+          TTL maxJobs must be a non-negative integer and Groups maxCount must be at least 1.
         </p>
       )}
       {!pageRange && (

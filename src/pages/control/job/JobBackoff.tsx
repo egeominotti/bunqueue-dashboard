@@ -28,8 +28,9 @@ export function previewDelays(job: JobFull): { attempt: number; delayMs: number 
   // (made=0) must start at attempt 2 — its first execution has no backoff
   // delay, only the job's own `delay` option gates it.
   for (let k = firstRetryIndex(made); k < maxAttempts && rows.length < MAX_ROWS; k++) {
-    const raw = cfg?.type === 'fixed' ? base : base * 2 ** k;
-    rows.push({ attempt: k + 1, delayMs: Math.min(raw, maxDelay) });
+    const raw = base <= 0 ? 0 : cfg?.type === 'fixed' ? base : base * 2 ** k;
+    const delayMs = Number.isFinite(raw) ? Math.min(raw, maxDelay) : maxDelay;
+    rows.push({ attempt: k + 1, delayMs });
   }
   return rows;
 }

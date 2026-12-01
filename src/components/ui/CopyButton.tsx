@@ -35,13 +35,15 @@ function execCommandCopy(value: string): boolean {
 export function CopyButton({ value, className }: { value: string; className?: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(true);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       if (timer.current) clearTimeout(timer.current);
-    },
-    []
-  );
+    };
+  }, []);
 
   const copy = async () => {
     let ok = false;
@@ -53,10 +55,14 @@ export function CopyButton({ value, className }: { value: string; className?: st
         // Permission denied / transient failure — try the legacy path below.
       }
     }
+    if (!mounted.current) return;
     if (!ok) ok = execCommandCopy(value);
+    if (!mounted.current) return;
     setState(ok ? 'copied' : 'failed');
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setState('idle'), 1500);
+    timer.current = setTimeout(() => {
+      if (mounted.current) setState('idle');
+    }, 1500);
   };
 
   const accessibleLabel =

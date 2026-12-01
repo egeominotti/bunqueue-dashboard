@@ -28,7 +28,7 @@ export function WaitingDetail({
   pollIntervalMs?: number;
 }) {
   const { data, error, loading, refetch } = usePolledData(
-    () => repository.get(id, 'active'),
+    (signal) => repository.get(id, 'active', signal),
     [repository, id],
     { intervalMs: pollIntervalMs }
   );
@@ -37,6 +37,7 @@ export function WaitingDetail({
   const execution = data?.execution;
   if (!execution) return null;
   const signals = Object.entries(execution.signals);
+  const isWaiting = execution.state === 'waiting';
   return (
     <>
       <WorkflowDetailStaleBanner error={error} onRetry={refetch} />
@@ -48,8 +49,14 @@ export function WaitingDetail({
         <dl className="grid grid-cols-2 gap-3 border-b border-line p-4 text-xs sm:grid-cols-3">
           <Fact label="Waiting at node" value={String(execution.currentNodeIndex)} />
           <Fact
-            label="Parked for"
-            value={<LiveWorkflowDuration since={execution.updatedAt} clock={clock} />}
+            label={isWaiting ? 'Parked for' : 'Current state'}
+            value={
+              isWaiting ? (
+                <LiveWorkflowDuration since={execution.updatedAt} clock={clock} />
+              ) : (
+                execution.state
+              )
+            }
           />
           <Fact label="Last transition" value={formatDateTime(execution.updatedAt)} />
         </dl>
@@ -66,16 +73,20 @@ export function WaitingDetail({
             ))
           ) : (
             <p className="text-sm text-muted">
-              No signal has been persisted yet. The execution remains parked.
+              {isWaiting
+                ? 'No signal has been persisted yet. The execution remains parked.'
+                : `Execution is now ${execution.state}.`}
             </p>
           )}
         </div>
-        <WorkflowSignalControl
-          key={id}
-          repository={controlRepository}
-          executionId={id}
-          onApplied={() => refreshWorkflowViews(refetch, onApplied)}
-        />
+        {isWaiting && (
+          <WorkflowSignalControl
+            key={id}
+            repository={controlRepository}
+            executionId={id}
+            onApplied={() => refreshWorkflowViews(refetch, onApplied)}
+          />
+        )}
       </section>
     </>
   );

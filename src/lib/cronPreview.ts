@@ -123,9 +123,8 @@ function parseField(
 function resolveName(raw: string, names?: Readonly<Record<string, number>>): number | null {
   const s = raw.trim().toLowerCase();
   if (s === '') return null;
-  if (names) {
-    const value = names[s];
-    if (value !== undefined) return value;
+  if (names && Object.hasOwn(names, s)) {
+    return names[s];
   }
   if (!/^\+?\d+$/.test(s)) return null;
   const value = Number(s);
@@ -145,7 +144,10 @@ export interface CronParseResult {
  */
 export function nextCronRuns(expr: string, count: number, fromMs: number): CronParseResult {
   const trimmed = expr.trim();
-  const expanded = CRON_SHORTCUTS[trimmed.toLowerCase()] ?? trimmed;
+  const shortcutKey = trimmed.toLowerCase();
+  const expanded = Object.hasOwn(CRON_SHORTCUTS, shortcutKey)
+    ? CRON_SHORTCUTS[shortcutKey]
+    : trimmed;
   const fields = expanded.split(/\s+/);
   if (fields.length !== 5 && fields.length !== 6) {
     return {

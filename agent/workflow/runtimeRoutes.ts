@@ -82,7 +82,13 @@ export async function routeWorkflowRuntimeRequest(
   }
   const match = pathname.match(/^\/workflows\/([^/]+)\/(signal|resume-compensation|abandon-compensation)$/);
   if (!match) return null;
-  const id = bounded(decodeURIComponent(match[1]), 'executionId', 1024);
+  let decodedId: string;
+  try {
+    decodedId = decodeURIComponent(match[1]);
+  } catch {
+    throw new Error('Invalid URL-encoded workflow executionId');
+  }
+  const id = bounded(decodedId, 'executionId', 1024);
   if (match[2] === 'signal') {
     const body = record(await workflowBody(request), ['event', 'payload']);
     const event = bounded(body.event, 'event', 256);

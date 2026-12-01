@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { Card } from '@/components/ui/Card';
@@ -29,43 +29,49 @@ export { assertRenderableOverview } from './overview/model';
 
 export function OverviewPro() {
   const baseUrl = useConnectionStore((s) => s.baseUrl);
-  // Wall-clock time of the last poll that succeeded, so the degraded banner can
-  // say how stale the displayed data actually is.
-  const lastOkAt = useRef<number | null>(null);
+  const connKey = useConnectionStore(
+    (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
+  );
+  // Wall-clock time of the last poll that succeeded, mirrored into state only
+  // when entering degraded mode so healthy steady polls never re-render.
+  const lastOkRef = useRef<{ scope: string; at: number } | null>(null);
+  const [staleSince, setStaleSince] = useState<{ scope: string; at: number } | null>(null);
 
-  const { data, error, loading, refetch } = usePolledData(async () => {
-    // One /dashboard + one /queues/summary — not an N-queue fan-out. Summary
-    // carries every queue's waiting/active/completed/failed counts, so the
-    // Queue Health cards need no per-queue queueDetail calls.
-    const [overview, summary] = await Promise.all([bq.overview(), bq.queuesSummary()]);
-    // The HTTP client verifies status and JSON syntax, but TypeScript types do
-    // not validate a 2xx body at runtime. Reject an incomplete snapshot before
-    // render-time destructuring so usePolledData can expose an error (or retain
-    // the previous good snapshot in degraded mode).
-    assertRenderableOverview(overview);
-    // Show the WORST queues, not the first six the server happens to list:
-    // failed desc, then all ready work (regular + priority). Summary carries no per-queue DLQ count,
-    // so dlq can't participate in the ranking without an N-queue fan-out.)
-    const details: QueueHealth[] = [...summary]
-      .sort(
-        (a, b) =>
-          (b.counts?.failed ?? 0) - (a.counts?.failed ?? 0) ||
-          (b.counts?.waiting ?? 0) +
-            (b.counts?.prioritized ?? 0) -
-            ((a.counts?.waiting ?? 0) + (a.counts?.prioritized ?? 0))
-      )
-      .slice(0, 6)
-      .map((q) => ({ name: q.name, paused: q.paused, counts: q.counts }));
-    // Failed jobs summed across queues — unlike stats.totalFailed (a session
-    // counter that resets on every server restart), these are recorded jobs.
-    const failedTotal = summary.reduce((a, q) => a + (q.counts?.failed ?? 0), 0);
-    const readyTotal = summary.reduce(
-      (total, q) => total + q.counts.waiting + q.counts.prioritized,
-      0
-    );
-    lastOkAt.current = Date.now();
-    return { overview, queuesTotal: summary.length, details, failedTotal, readyTotal };
-  }, []);
+  const { data, error, loading, refetch } = usePolledData(
+    async (signal) => {
+      const [overview, summary] = await Promise.all([
+        bq.overview({ signal }),
+        bq.queuesSummary(signal),
+      ]);
+      assertRenderableOverview(overview);
+      const details: QueueHealth[] = [...summary]
+        .sort(
+          (a, b) =>
+            (b.counts?.failed ?? 0) - (a.counts?.failed ?? 0) ||
+            (b.counts?.waiting ?? 0) +
+              (b.counts?.prioritized ?? 0) -
+              ((a.counts?.waiting ?? 0) + (a.counts?.prioritized ?? 0))
+        )
+        .slice(0, 6)
+        .map((q) => ({ name: q.name, paused: q.paused, counts: q.counts }));
+      const failedTotal = summary.reduce((a, q) => a + (q.counts?.failed ?? 0), 0);
+      const readyTotal = summary.reduce(
+        (total, q) => total + q.counts.waiting + q.counts.prioritized,
+        0
+      );
+      lastOkRef.current = { scope: connKey, at: Date.now() };
+      return { overview, queuesTotal: summary.length, details, failedTotal, readyTotal };
+    },
+    [connKey]
+  );
+
+  useEffect(() => {
+    if (error) {
+      setStaleSince(lastOkRef.current?.scope === connKey ? lastOkRef.current : null);
+    } else {
+      setStaleSince(null);
+    }
+  }, [error, connKey]);
 
   if (loading && !data && !error) return <LoadingState label="Loading overview…" />;
   if (error && !data) {
@@ -135,7 +141,8 @@ export function OverviewPro() {
               {degraded && (
                 <>
                   {' '}
-                  · last updated {lastOkAt.current ? formatRelativeTime(lastOkAt.current) : 'never'}
+                  · last updated{' '}
+                  {staleSince?.scope === connKey ? formatRelativeTime(staleSince.at) : 'never'}
                 </>
               )}
             </div>

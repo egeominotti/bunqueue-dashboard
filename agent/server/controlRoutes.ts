@@ -24,13 +24,13 @@ export async function routeControlRequest(
   lifecycle?: AgentLifecyclePort,
   controlTarget: ServerControlTarget = MANAGED_CONTROL_TARGET
 ): Promise<RouteResponse | null> {
-  if (pathname === '/control/status') {
+  if (pathname === '/control/status' && method === 'GET') {
     return coordinatedLease(lifecycle, async () => ({
       status: 200,
       body: await statusWithHealth(manager, controlTarget),
     }));
   }
-  if (pathname === '/control/logs') {
+  if (pathname === '/control/logs' && method === 'GET') {
     return { status: 200, body: { lines: manager.getLogs() } };
   }
   if (pathname === '/control/start' && method === 'POST') {

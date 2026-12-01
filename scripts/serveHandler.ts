@@ -1,4 +1,4 @@
-import { isHostAllowed, isOriginAllowed } from '../agent/server';
+import { corsHeaders, isHostAllowed, isOriginAllowed } from '../agent/server';
 import { safeErrorMessage } from '../agent/errorMessage';
 import {
   agentSubUrl,
@@ -134,6 +134,18 @@ export function createServeHandler(opts: ServeHandlerOptions) {
           Response.json({ ok: false, error: 'Origin not allowed' }, { status: 403 })
         );
       }
+      if (req.method === 'OPTIONS') {
+        return secure(
+          new Response(null, {
+            status: 204,
+            headers: {
+              ...corsHeaders(origin, allowedOrigins),
+              'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+              'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+            },
+          })
+        );
+      }
       if (isRemoteBridgeRequest(req, remoteBridgePolicy)) {
         if (!apiToken) {
           return secure(
@@ -200,7 +212,11 @@ export function createServeHandler(opts: ServeHandlerOptions) {
         if (!css) {
           css = Bun.file(asset)
             .text()
-            .then((contents) => prefixCssAssetUrls(contents, basePath));
+            .then((contents) => prefixCssAssetUrls(contents, basePath))
+            .catch((error) => {
+              if (rewrittenCss.get(asset) === css) rewrittenCss.delete(asset);
+              throw error;
+            });
           rewrittenCss.set(asset, css);
         }
         return secure(
@@ -209,14 +225,10 @@ export function createServeHandler(opts: ServeHandlerOptions) {
       }
       const contentType = assetContentType(key);
       return secure(
-        new Response(Bun.file(asset), {
-          headers: contentType ? { 'content-type': contentType } : undefined,
-        })
+        new Response(Bun.file(asset), { headers: contentType ? { 'content-type': contentType } : undefined })
       );
     }
-    if (pathname.startsWith('/assets/')) {
-      return secure(new Response('Not found', { status: 404 }));
-    }
+    if (pathname.startsWith('/assets/')) return secure(new Response('Not found', { status: 404 }));
     return secure(indexResponse());
   };
 }

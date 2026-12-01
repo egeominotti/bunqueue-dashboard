@@ -8,6 +8,17 @@ type Reader = Pick<Storage, 'getItem'>;
 type Writer = Pick<Storage, 'setItem'>;
 const KEY = 'bunqueue-discovery-views-v1';
 const MAX_BYTES = 32768;
+const ALLOWED_STATES = new Set([
+  'waiting',
+  'active',
+  'delayed',
+  'prioritized',
+  'paused',
+  'waiting-children',
+  'completed',
+  'failed',
+  'dlq',
+]);
 function object(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -16,8 +27,10 @@ function object(value: unknown): Record<string, unknown> {
 export function allowlistedQuery(value: unknown): DiscoveryQuery {
   const raw = object(value);
   const query: DiscoveryQuery = {};
-  for (const key of ['text', 'queue', 'state'] as const)
+  for (const key of ['text', 'queue'] as const) {
     if (typeof raw[key] === 'string' && raw[key]) query[key] = raw[key];
+  }
+  if (typeof raw.state === 'string' && ALLOWED_STATES.has(raw.state)) query.state = raw.state;
   if (Array.isArray(raw.profiles)) {
     const profiles = [
       ...new Set(
@@ -45,18 +58,25 @@ function browserStorage(): Storage | undefined {
     return undefined;
   }
 }
+function dedupeViews(items: readonly SavedView[]): SavedView[] {
+  const byName = new Map<string, SavedView>();
+  for (const item of items) byName.set(item.name, item);
+  return [...byName.values()];
+}
 export function loadSavedViews(storage: Reader | undefined = browserStorage()): SavedView[] {
   try {
     const text = storage?.getItem(KEY);
     if (!text || new TextEncoder().encode(text).length > MAX_BYTES) return [];
     const raw: unknown = JSON.parse(text);
     if (!Array.isArray(raw) || raw.length > 32) return [];
-    return raw.flatMap((value) => {
-      const entry = object(value);
-      return typeof entry.name === 'string' && entry.name.trim() && entry.name.length <= 64
-        ? [{ name: entry.name.trim(), query: allowlistedQuery(entry.query) }]
-        : [];
-    });
+    return dedupeViews(
+      raw.flatMap((value) => {
+        const entry = object(value);
+        return typeof entry.name === 'string' && entry.name.trim() && entry.name.length <= 64
+          ? [{ name: entry.name.trim(), query: allowlistedQuery(entry.query) }]
+          : [];
+      })
+    );
   } catch {
     return [];
   }
@@ -72,9 +92,10 @@ export function saveSavedViews(
       views.some((view) => !view.name.trim() || view.name.length > 64)
     )
       return false;
-    const json = JSON.stringify(
+    const normalized = dedupeViews(
       views.map((view) => ({ name: view.name.trim(), query: allowlistedQuery(view.query) }))
     );
+    const json = JSON.stringify(normalized);
     if (new TextEncoder().encode(json).length > MAX_BYTES) return false;
     storage.setItem(KEY, json);
     return true;

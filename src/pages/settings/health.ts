@@ -45,7 +45,13 @@ export async function fetchJsonWithTimeout(
   try {
     const request = (async () => {
       const response = await fetch(input, { ...init, signal });
-      return { response, value: (await response.json()) as unknown };
+      let value: unknown = null;
+      try {
+        value = (await response.json()) as unknown;
+      } catch (parseError) {
+        if (response.ok) throw parseError;
+      }
+      return { response, value };
     })();
     return await Promise.race(
       callerCancellation ? [request, deadline, callerCancellation] : [request, deadline]

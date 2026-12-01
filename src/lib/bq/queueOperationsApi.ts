@@ -3,13 +3,16 @@ import { queueHttpPathSegment } from '../upstreamPaths';
 import { agentRequest, body } from './transport';
 
 const targetQuery = () => encodeURIComponent(getBaseUrl());
+const withSignal = (signal?: AbortSignal): RequestInit | undefined =>
+  signal ? { signal } : undefined;
 
 /** Raw control-agent transport; the feature adapter validates every response. */
 export const queueOperationsApi = {
-  limits: (queue: string, maxJobs?: number): Promise<unknown> => {
+  limits: (queue: string, maxJobs?: number, signal?: AbortSignal): Promise<unknown> => {
     const suffix = maxJobs === undefined ? '' : `&maxJobs=${maxJobs}`;
     return agentRequest(
-      `/queue-operations/${queueHttpPathSegment(queue)}/limits?target=${targetQuery()}${suffix}`
+      `/queue-operations/${queueHttpPathSegment(queue)}/limits?target=${targetQuery()}${suffix}`,
+      withSignal(signal)
     );
   },
   group: (
@@ -18,14 +21,18 @@ export const queueOperationsApi = {
     maxJobs?: number,
     maxCount?: number,
     start?: number,
-    end?: number
+    end?: number,
+    signal?: AbortSignal
   ): Promise<unknown> => {
     const query = new URLSearchParams({ target: getBaseUrl(), groupId });
     if (maxJobs !== undefined) query.set('maxJobs', String(maxJobs));
     if (maxCount !== undefined) query.set('maxCount', String(maxCount));
     if (start !== undefined) query.set('start', String(start));
     if (end !== undefined) query.set('end', String(end));
-    return agentRequest(`/queue-operations/${queueHttpPathSegment(queue)}/groups?${query}`);
+    return agentRequest(
+      `/queue-operations/${queueHttpPathSegment(queue)}/groups?${query}`,
+      withSignal(signal)
+    );
   },
   setGroupRateLimit: (
     queue: string,
@@ -62,9 +69,14 @@ export const queueOperationsApi = {
       `/queue-operations/${queueHttpPathSegment(queue)}/groups/resume?target=${targetQuery()}`,
       body('POST', { groupId })
     ),
-  deduplicationJobId: (queue: string, deduplicationId: string): Promise<unknown> =>
+  deduplicationJobId: (
+    queue: string,
+    deduplicationId: string,
+    signal?: AbortSignal
+  ): Promise<unknown> =>
     agentRequest(
-      `/queue-operations/${queueHttpPathSegment(queue)}/deduplication?${new URLSearchParams({ target: getBaseUrl(), deduplicationId })}`
+      `/queue-operations/${queueHttpPathSegment(queue)}/deduplication?${new URLSearchParams({ target: getBaseUrl(), deduplicationId })}`,
+      withSignal(signal)
     ),
   removeDeduplicationKey: (queue: string, deduplicationId: string): Promise<unknown> =>
     agentRequest(
@@ -75,10 +87,12 @@ export const queueOperationsApi = {
     queue: string,
     type: 'completed' | 'failed',
     start: number,
-    end: number
+    end: number,
+    signal?: AbortSignal
   ): Promise<unknown> =>
     agentRequest(
-      `/queue-operations/${queueHttpPathSegment(queue)}/metrics?${new URLSearchParams({ target: getBaseUrl(), type, start: String(start), end: String(end) })}`
+      `/queue-operations/${queueHttpPathSegment(queue)}/metrics?${new URLSearchParams({ target: getBaseUrl(), type, start: String(start), end: String(end) })}`,
+      withSignal(signal)
     ),
   trimEvents: (queue: string, maxLength: number): Promise<unknown> =>
     agentRequest(

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { CopyButton } from '@/components/ui/CopyButton';
@@ -51,6 +52,10 @@ export function JobInspectorContent({
   lookup,
   act,
 }: JobInspectorContentProps) {
+  const stackPreview = useMemo(
+    () => (job?.stacktrace?.length ? buildStacktracePreview(job.stacktrace) : null),
+    [job?.stacktrace]
+  );
   if (loading && !job) return <LoadingState label="Loading job…" />;
   if (notFound) {
     return (
@@ -61,7 +66,6 @@ export function JobInspectorContent({
 
   const state = job.state;
   const error = lastError(job);
-  const stackPreview = job.stacktrace?.length ? buildStacktracePreview(job.stacktrace) : null;
   const hasChildren = (job.childrenIds?.length ?? 0) > 0;
   const dataReadOnlyReason = jobDataReadOnlyReason(state, job);
   // For a failed job the error is the story; show it before data and result.
@@ -188,18 +192,28 @@ function ResultCard({
   onRetry: () => void;
 }) {
   const hasValue = result.fetched && result.value !== undefined && result.value !== null;
+  const serialized = useMemo(
+    () => (hasValue ? JSON.stringify(result.value ?? null, null, 2) : ''),
+    [hasValue, result.value]
+  );
   return (
     <Card>
       <CardHeader
         title="Result"
         action={
           hasValue ? (
-            <JsonToolbar value={result.value} filename={`job-${jobId}-result`} />
+            <JsonToolbar
+              value={result.value}
+              serialized={serialized}
+              filename={`job-${jobId}-result`}
+            />
           ) : undefined
         }
       />
       {hasValue ? (
-        <Json value={result.value} />
+        <pre className="max-h-64 overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-xs text-muted">
+          {serialized}
+        </pre>
       ) : resultError ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-xs text-danger">Couldn't load result — {resultError}</p>
@@ -223,18 +237,18 @@ function KeyValue({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Json({ value }: { value: unknown }) {
-  return (
-    <pre className="max-h-64 overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-xs text-muted">
-      {JSON.stringify(value ?? null, null, 2)}
-    </pre>
-  );
-}
-
-function JsonToolbar({ value, filename }: { value: unknown; filename: string }) {
+function JsonToolbar({
+  value,
+  serialized,
+  filename,
+}: {
+  value: unknown;
+  serialized: string;
+  filename: string;
+}) {
   return (
     <div className="flex items-center gap-1">
-      <CopyButton value={JSON.stringify(value ?? null, null, 2)} />
+      <CopyButton value={serialized} />
       <IconButton
         aria-label="Download JSON"
         title="Download JSON"

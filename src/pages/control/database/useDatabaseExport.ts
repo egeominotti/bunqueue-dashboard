@@ -31,6 +31,7 @@ export function useDatabaseExport({ data, filter, page, selected, sort }: Databa
   // result after the operator has switched to B would still leak stale context.
   useEffect(() => {
     void exportConnectionIdentity;
+    void selected;
     exportAbortRef.current?.abort();
     exportAbortRef.current = null;
     exportLockRef.current = false;
@@ -41,7 +42,7 @@ export function useDatabaseExport({ data, filter, page, selected, sort }: Databa
       exportAbortRef.current = null;
       exportLockRef.current = false;
     };
-  }, [exportConnectionIdentity]);
+  }, [exportConnectionIdentity, selected]);
 
   const exportPage = () => {
     if (!data) return;

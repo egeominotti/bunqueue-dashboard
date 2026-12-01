@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type {
   ChatMessage,
   PendingConfirm,
@@ -51,7 +52,7 @@ export function PanelIconButton({
   );
 }
 
-export function MessageBubble({ message }: { message: ChatMessage }) {
+export const MessageBubble = memo(function MessageBubble({ message }: { message: ChatMessage }) {
   const isUser = message.role === 'user';
   return (
     <div className={cn('flex', isUser ? 'justify-end' : 'justify-start')}>
@@ -96,7 +97,7 @@ export function MessageBubble({ message }: { message: ChatMessage }) {
       </div>
     </div>
   );
-}
+});
 
 export function ConfirmCard({
   confirm,

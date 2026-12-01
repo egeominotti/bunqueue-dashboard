@@ -120,11 +120,10 @@ export function layoutDag(
   const o = { ...DEFAULTS, ...options };
   const layer = computeLayers(ids, edges);
 
-  // Group node ids by layer, preserving input order for stable placement.
+  // Group unique node ids by layer, preserving first-seen order for stable placement.
   const byLayer = new Map<number, string[]>();
   let maxLayer = 0;
-  for (const id of ids) {
-    const l = layer.get(id) ?? 0;
+  for (const [id, l] of layer) {
     maxLayer = Math.max(maxLayer, l);
     const arr = byLayer.get(l);
     if (arr) arr.push(id);

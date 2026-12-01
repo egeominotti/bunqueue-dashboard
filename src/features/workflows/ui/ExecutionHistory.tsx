@@ -1,10 +1,11 @@
+import { useMemo } from 'react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { WorkflowExecutionDetail } from '@/lib/bqTypes';
 import { formatDateTime } from '@/lib/format';
 import { buildExecutionHistory } from '../domain/executionHistory';
 
 export function ExecutionHistory({ execution }: { execution: WorkflowExecutionDetail }) {
-  const history = buildExecutionHistory(execution);
+  const history = useMemo(() => buildExecutionHistory(execution), [execution]);
   return (
     <ol className="divide-y divide-line/70 border-y border-line/70">
       {history.map((item, index) => (

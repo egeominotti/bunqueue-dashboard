@@ -72,6 +72,7 @@ export function WebhookForm({
           <Field label="URL">
             <Input
               value={url}
+              onChange={(event) => setUrl(event.target.value)}
               onInput={(event) => setUrl(event.currentTarget.value)}
               name="webhook-url"
               type="url"

@@ -20,7 +20,7 @@ interface Cron {
 }
 
 export function Cron() {
-  const { data, error, loading, refetch } = usePolledData(() => api.crons(), []);
+  const { data, error, loading, refetch } = usePolledData((signal) => api.crons(signal), []);
 
   const crons = ((data?.crons ?? []) as Cron[]).slice();
   const [page, setPage] = useState(0);
@@ -129,7 +129,7 @@ export function Cron() {
             </table>
           </div>
           <Pagination
-            page={safePage}
+            page={page}
             pageSize={PAGE_SIZE}
             total={crons.length}
             onPageChange={setPage}

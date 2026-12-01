@@ -210,7 +210,13 @@ export class QueueOperationsRuntime implements QueueOperationsPort {
     if (this.closed) {
       return Promise.reject(new QueueOperationsUnavailableError('Queue operations runtime is closed'));
     }
-    const result = this.gate.then(operation, operation);
+    const runIfOpen = (): Promise<T> => {
+      if (this.closed) {
+        return Promise.reject(new QueueOperationsUnavailableError('Queue operations runtime is closed'));
+      }
+      return operation();
+    };
+    const result = this.gate.then(runIfOpen, runIfOpen);
     this.gate = result.then(
       () => undefined,
       () => undefined

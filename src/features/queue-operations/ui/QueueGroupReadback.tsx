@@ -16,7 +16,7 @@ export function QueueGroupReadback({ snapshot }: { snapshot: QueueGroupSnapshot 
               : 'None'
           }
         />
-        <Readback label="TTL" value={`${snapshot.rateLimitTtl} ms`} />
+        <Readback label="TTL" value={formatRateLimitTtl(snapshot.rateLimitTtl)} />
         <Readback label="Concurrency" value={snapshot.concurrency ?? 'None'} />
         <Readback label="Paused" value={snapshot.paused ? 'Yes' : 'No'} />
         <Readback label="Priority counts" value={prioritySummary(snapshot.priorityCounts)} />
@@ -71,6 +71,9 @@ function Readback({ label, value }: { label: string; value: string | number }) {
     </div>
   );
 }
+
+const formatRateLimitTtl = (ttl: number) =>
+  ttl === -2 ? 'No active limit' : ttl === -1 ? 'No expiry' : `${ttl} ms`;
 
 const prioritySummary = (counts: Record<string, number>) => {
   const entries = Object.entries(counts).sort(([left], [right]) => Number(left) - Number(right));

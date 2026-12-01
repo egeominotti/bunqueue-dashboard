@@ -29,7 +29,7 @@ const STYLES: Record<string, string> = {
 
 export function StatusBadge({ status }: { status: string }) {
   const key = (status || '').toLowerCase();
-  const cls = STYLES[key] ?? STYLES.default;
+  const cls = Object.hasOwn(STYLES, key) ? STYLES[key] : STYLES.default;
   return (
     <span
       className={cn(

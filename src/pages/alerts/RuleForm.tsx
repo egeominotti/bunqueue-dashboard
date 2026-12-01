@@ -38,6 +38,10 @@ export function RuleForm({
   const submitted = useRef(false);
   const errorId = useId();
   const invalid = (field: keyof AlertRuleDraft) => error?.field === field;
+  const onEdit = () => {
+    submitted.current = false;
+    setError(null);
+  };
   const save = () => {
     if (submitted.current) return;
     const built = buildAlertRule({ name, metric, operator, threshold, queue, channel: 'email' });
@@ -55,7 +59,13 @@ export function RuleForm({
     }
   };
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+    <form
+      className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save();
+      }}
+    >
       <Field label="Name">
         <Input
           name="alert-rule-name"
@@ -66,7 +76,7 @@ export function RuleForm({
           aria-describedby={invalid('name') ? errorId : undefined}
           onChange={(event) => {
             setName(event.target.value);
-            setError(null);
+            onEdit();
           }}
           placeholder="High error rate"
         />
@@ -147,7 +157,12 @@ export function RuleForm({
         />
       </Field>
       <div className="col-span-full">
-        <Button variant="accent" disabled={!name.trim() || !threshold.trim()} onClick={save}>
+        <Button
+          type="submit"
+          variant="accent"
+          disabled={!name.trim() || !threshold.trim()}
+          onClick={save}
+        >
           Save rule
         </Button>
         {error && (
@@ -156,6 +171,6 @@ export function RuleForm({
           </span>
         )}
       </div>
-    </div>
+    </form>
   );
 }

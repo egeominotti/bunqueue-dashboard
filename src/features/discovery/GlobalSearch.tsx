@@ -12,7 +12,7 @@ export function GlobalSearch() {
   const [params, setParams] = useSearchParams();
   const query = queryFromSearch(params.toString());
   const { report, loading, reload } = useDiscovery(query);
-  const change = (next: typeof query) => setParams(queryToSearch(next));
+  const change = (next: typeof query) => setParams(queryToSearch(next), { replace: true });
   return (
     <div className="space-y-4">
       <PageHeader

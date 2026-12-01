@@ -44,7 +44,10 @@ export function QueueOperationsPanel({
   const [actionError, setActionError] = useState('');
   const lock = useRef(false);
   const limitRequest = useRef(0);
+  const limitAbort = useRef<AbortController | null>(null);
   const active = useRef(true);
+  const maxJobsRef = useRef(maxJobs);
+  maxJobsRef.current = maxJobs;
   const limits =
     limitsState?.queue === queue
       ? limitsState
@@ -55,11 +58,14 @@ export function QueueOperationsPanel({
     return () => {
       active.current = false;
       limitRequest.current += 1;
+      limitAbort.current?.abort();
     };
   }, []);
 
   useEffect(() => {
     limitRequest.current += 1;
+    limitAbort.current?.abort();
+    limitAbort.current = null;
     lock.current = false;
     setLimitsState(null);
     setBusy('');
@@ -67,7 +73,7 @@ export function QueueOperationsPanel({
   }, [actionGuard.scopeKey]);
 
   const loadLimits = useCallback(async () => {
-    const parsed = optionalMaxJobs(maxJobs);
+    const parsed = optionalMaxJobs(maxJobsRef.current);
     if (parsed === null) {
       setLimitsState((current) => ({
         queue,
@@ -78,6 +84,9 @@ export function QueueOperationsPanel({
       return;
     }
     const mine = ++limitRequest.current;
+    limitAbort.current?.abort();
+    const controller = new AbortController();
+    limitAbort.current = controller;
     const connectionEpoch = currentControlConnectionEpoch();
     setLimitsState((current) => ({
       queue,
@@ -86,7 +95,7 @@ export function QueueOperationsPanel({
       error: '',
     }));
     try {
-      const next = await repository.limits(queue, parsed);
+      const next = await repository.limits(queue, parsed, controller.signal);
       if (
         active.current &&
         mine === limitRequest.current &&
@@ -100,13 +109,21 @@ export function QueueOperationsPanel({
         mine === limitRequest.current &&
         connectionEpoch === currentControlConnectionEpoch()
       ) {
-        setLimitsState({ queue, snapshot: null, loading: false, error: messageOf(error) });
+        setLimitsState((current) => ({
+          queue,
+          snapshot: current?.queue === queue ? current.snapshot : null,
+          loading: false,
+          error: messageOf(error),
+        }));
       }
     }
-  }, [maxJobs, queue, repository]);
+  }, [queue, repository]);
 
-  // oxlint-disable-next-line react/exhaustive-deps -- refreshKey explicitly invalidates the snapshot
-  useEffect(() => void loadLimits(), [queue, refreshKey]);
+  useEffect(() => {
+    void actionGuard.scopeKey;
+    void refreshKey;
+    void loadLimits();
+  }, [loadLimits, actionGuard.scopeKey, refreshKey]);
 
   const run: QueueOperationRunner = (label, task, onSuccess, mutation = false) => {
     if (lock.current) return;
@@ -178,21 +195,21 @@ export function QueueOperationsPanel({
       )}
       <div className="mt-6 grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
         <QueueGroupConsole
-          key={`${queue}:groups`}
+          key={`${actionGuard.scopeKey}:${queue}:groups`}
           queue={queue}
           repository={repository}
           busy={busy}
           run={run}
         />
         <QueueDeduplicationConsole
-          key={`${queue}:deduplication`}
+          key={`${actionGuard.scopeKey}:${queue}:deduplication`}
           queue={queue}
           repository={repository}
           busy={busy}
           run={run}
         />
         <QueueTelemetryConsole
-          key={`${queue}:telemetry`}
+          key={`${actionGuard.scopeKey}:${queue}:telemetry`}
           queue={queue}
           repository={repository}
           busy={busy}

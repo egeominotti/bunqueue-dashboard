@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { FlowOperationsRepository, FlowTarget } from '../application/FlowOperationsRepository';
 import { flowStateStyle } from '../domain/flowConstants';
 import { bqFlowOperationsRepository } from '../infrastructure/bqFlowOperationsRepository';
@@ -14,6 +14,7 @@ interface LoadedTree {
 }
 
 interface TreeRow {
+  path: string;
   id: string;
   name: string;
   queueName: string;
@@ -47,12 +48,15 @@ export function FlowTreeReader({
       depth: Number(depth),
       maxChildren: Number(maxChildren),
     };
-    await request.run('getFlow', async () => {
-      const value = await repository.getFlow({
-        ...pinned.target,
-        depth: pinned.depth,
-        maxChildren: pinned.maxChildren,
-      });
+    await request.run('getFlow', async (signal) => {
+      const value = await repository.getFlow(
+        {
+          ...pinned.target,
+          depth: pinned.depth,
+          maxChildren: pinned.maxChildren,
+        },
+        signal
+      );
       return { ...pinned, value };
     });
   };
@@ -120,8 +124,8 @@ function LimitField({
 }
 
 function TreeResult({ loaded }: { loaded: LoadedTree }) {
-  const root = flowRoot(loaded.value);
-  const rows = root ? flattenTree(root) : [];
+  const root = useMemo(() => flowRoot(loaded.value), [loaded.value]);
+  const rows = useMemo(() => (root ? flattenTree(root) : []), [root]);
   return (
     <div className="mt-4 border-t border-line pt-4" aria-live="polite">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -143,7 +147,7 @@ function TreeResult({ loaded }: { loaded: LoadedTree }) {
         >
           {rows.map((row) => (
             <li
-              key={row.id}
+              key={row.path}
               className="flex min-w-max items-center gap-2 border-b border-line/60 px-3 py-2 last:border-b-0"
               style={{ paddingLeft: `${12 + Math.min(row.level, 20) * 18}px` }}
             >
@@ -185,13 +189,16 @@ function flowRoot(value: unknown): Record<string, unknown> | null | undefined {
 
 function flattenTree(root: Record<string, unknown>): TreeRow[] {
   const rows: TreeRow[] = [];
-  const pending = [{ node: root, level: 0 }];
+  const stack: Array<{ node: Record<string, unknown>; level: number; path: string }> = [
+    { node: root, level: 0, path: '0' },
+  ];
   const seen = new WeakSet<object>();
-  while (pending.length > 0 && rows.length < 1_000) {
-    const current = pending.shift();
+  while (stack.length > 0 && rows.length < 1_000) {
+    const current = stack.pop();
     if (!current || seen.has(current.node)) continue;
     seen.add(current.node);
     rows.push({
+      path: current.path,
       id: textValue(current.node.id, '(missing id)'),
       name: textValue(current.node.name, '(unnamed)'),
       queueName: textValue(current.node.queueName, '(missing queue)'),
@@ -199,12 +206,12 @@ function flattenTree(root: Record<string, unknown>): TreeRow[] {
       level: current.level,
     });
     const children = Array.isArray(current.node.children) ? current.node.children : [];
-    pending.unshift(
-      ...children
-        .map(record)
-        .filter((child): child is Record<string, unknown> => child !== undefined)
-        .map((node) => ({ node, level: current.level + 1 }))
-    );
+    for (let i = children.length - 1; i >= 0; i -= 1) {
+      const child = record(children[i]);
+      if (child) {
+        stack.push({ node: child, level: current.level + 1, path: `${current.path}.${i}` });
+      }
+    }
   }
   return rows;
 }

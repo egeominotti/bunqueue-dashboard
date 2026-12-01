@@ -16,11 +16,12 @@ export interface WorkflowListQuery {
 }
 
 export interface WorkflowRepository {
-  stats(): Promise<WorkflowStats>;
-  list(query: WorkflowListQuery): Promise<WorkflowExecutionsPage>;
+  stats(signal?: AbortSignal): Promise<WorkflowStats>;
+  list(query: WorkflowListQuery, signal?: AbortSignal): Promise<WorkflowExecutionsPage>;
   get(
     id: string,
-    kind: WorkflowStoreKind
+    kind: WorkflowStoreKind,
+    signal?: AbortSignal
   ): Promise<{ ok: boolean; execution: WorkflowExecutionDetail }>;
 }
 
@@ -33,9 +34,13 @@ const ATTENTION_STATES = ['waiting', 'failed', 'compensation-stuck'] as const;
 
 export async function loadWorkflowSnapshot(
   repository: WorkflowRepository,
-  query: WorkflowListQuery
+  query: WorkflowListQuery,
+  signal?: AbortSignal
 ): Promise<WorkflowSnapshot> {
-  const [stats, page] = await Promise.all([repository.stats(), repository.list(query)]);
+  const [stats, page] = await Promise.all([
+    repository.stats(signal),
+    repository.list(query, signal),
+  ]);
   return { stats, page };
 }
 
@@ -46,18 +51,23 @@ export async function loadWorkflowSnapshot(
  */
 export async function loadWorkflowOverviewSnapshot(
   repository: WorkflowRepository,
-  limit: number
+  limit: number,
+  signal?: AbortSignal
 ): Promise<WorkflowSnapshot> {
   const [stats, ...pages] = await Promise.all([
-    repository.stats(),
+    repository.stats(signal),
     ...ATTENTION_STATES.map((state) =>
-      repository.list({ kind: 'active', state, limit, offset: 0 })
+      repository.list({ kind: 'active', state, limit, offset: 0 }, signal)
     ),
   ]);
-  const executions = pages
-    .flatMap((page) => page.executions)
-    .sort(compareNewestExecution)
-    .slice(0, limit);
+  const deduped = new Map<string, WorkflowExecutionSummary>();
+  for (const page of pages) {
+    for (const execution of page.executions) {
+      const prior = deduped.get(execution.id);
+      if (!prior || execution.updatedAt >= prior.updatedAt) deduped.set(execution.id, execution);
+    }
+  }
+  const executions = [...deduped.values()].sort(compareNewestExecution).slice(0, limit);
   return {
     stats,
     page: {

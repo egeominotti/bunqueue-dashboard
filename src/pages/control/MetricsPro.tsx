@@ -18,7 +18,7 @@ export function MetricsPro() {
   const series = useThroughputSeries(60);
   const [page, setPage] = useState(0);
   const { data, error, loading, refetch } = usePolledData(
-    async () => ({ details: await bq.queuesSummary() }),
+    async (signal) => ({ details: await bq.queuesSummary(signal) }),
     []
   );
   const details = data?.details ?? EMPTY_DETAILS;
@@ -101,7 +101,7 @@ export function MetricsPro() {
       <PerQueueMetrics
         rows={pageRows}
         total={details.length}
-        page={safePage}
+        page={page}
         pageSize={PAGE_SIZE}
         onPage={setPage}
         empty={empty}

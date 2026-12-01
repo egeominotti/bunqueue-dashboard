@@ -45,10 +45,10 @@ export function WorkflowPage({
     offset,
   };
   const { data, error, loading, refetch } = usePolledData(
-    () =>
+    (signal) =>
       section.id === 'overview'
-        ? loadWorkflowOverviewSnapshot(repository, WORKFLOW_PAGE_SIZE)
-        : loadWorkflowSnapshot(repository, query),
+        ? loadWorkflowOverviewSnapshot(repository, WORKFLOW_PAGE_SIZE, signal)
+        : loadWorkflowSnapshot(repository, query, signal),
     [repository, section.id, kind, workflowName, state, offset],
     { intervalMs: 5000 }
   );
@@ -192,7 +192,7 @@ function WorkflowContent({
   if (page.executions.length === 0 && page.total > 0 && offset > 0) {
     return <LoadingState label="Loading workflow page…" />;
   }
-  if (page.executions.length === 0)
+  if (section.id !== 'overview' && page.executions.length === 0)
     return (
       <EmptyState
         title="No executions match these filters"

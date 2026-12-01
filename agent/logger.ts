@@ -47,16 +47,19 @@ const UNSAFE_FIELDS = '[Unsafe log fields omitted]';
 const UNSERIALIZABLE_FIELDS = '[Unserializable log fields]';
 
 function json(value: unknown): string | null {
-  const seen = new WeakSet<object>();
+  const ancestors: object[] = [];
   try {
     return (
-      JSON.stringify(value, (_key, current: unknown) => {
+      JSON.stringify(value, function (this: unknown, _key, current: unknown) {
         if (typeof current === 'bigint') return current.toString();
         if (typeof current === 'symbol') return `[${String(current)}]`;
         if (typeof current === 'function') return `[Function ${current.name || 'anonymous'}]`;
         if (typeof current === 'object' && current !== null) {
-          if (seen.has(current)) return '[Circular]';
-          seen.add(current);
+          while (ancestors.length > 0 && ancestors[ancestors.length - 1] !== this) {
+            ancestors.pop();
+          }
+          if (ancestors.includes(current)) return '[Circular]';
+          ancestors.push(current);
         }
         return current;
       }) ?? null

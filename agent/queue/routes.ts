@@ -198,7 +198,12 @@ function pinnedQuery(
 }
 
 function decodedQueue(value: string): string {
-  return validateQueueName(decodeURIComponent(value));
+  try {
+    return validateQueueName(decodeURIComponent(value));
+  } catch (error) {
+    if (error instanceof URIError) throw new Error('Invalid URL-encoded queue name');
+    throw error;
+  }
 }
 
 function metricType(value: string | null): QueueMetricType {

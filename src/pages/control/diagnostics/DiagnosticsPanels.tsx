@@ -46,7 +46,7 @@ function readinessProbe(value: ReadinessResponse | null, error: string | null): 
     return {
       label: 'Not ready',
       tone: 'red',
-      detail: value.storage.error ?? 'Persistence is degraded',
+      detail: value.storage?.error ?? 'Persistence is degraded',
     };
   }
   return { label: 'Unexpected', tone: 'amber', detail: 'Incoherent readiness payload' };

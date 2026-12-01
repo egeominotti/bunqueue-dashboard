@@ -147,8 +147,9 @@ async function responseError(
   headers: Record<string, string>
 ) {
   if (response.status === 401 && typeof window !== 'undefined') {
+    const EventCtor = window.CustomEvent ?? CustomEvent;
     window.dispatchEvent(
-      new CustomEvent('auth:required', {
+      new EventCtor('auth:required', {
         detail: {
           scope: 'agent',
           auth: new Headers(headers).get('Authorization') ?? undefined,
@@ -192,49 +193,53 @@ export async function getDbExportAtTarget(
   try {
     const response = await fetch(target.baseUrl + path, { headers, signal: requestSignal });
     if (!response.ok) throw await responseError(response, target, headers);
-    if (response.headers.get('X-Bunqueue-Db-Export-Version') !== '1') {
-      throw new BqError('Malformed database export response: unsupported contract version.', 200);
-    }
-    if (!/^text\/csv(?:;|$)/i.test(response.headers.get('Content-Type') ?? '')) {
-      throw new BqError('Malformed database export response: expected CSV content.', 200);
-    }
     let responseTable: string;
+    let rowCount: number;
+    let bytes: number;
+    let cap: string | null;
     try {
-      const encoded = response.headers.get('X-Bunqueue-Db-Export-Table');
-      if (!encoded) throw new Error('missing');
-      responseTable = decodeURIComponent(encoded);
-    } catch {
-      throw new BqError('Malformed database export response: invalid table identity.', 200);
-    }
-    if (responseTable !== snapshot.table) {
-      throw new BqError(
-        `Database export target changed: requested "${snapshot.table}", received "${responseTable}".`,
-        200
+      if (response.headers.get('X-Bunqueue-Db-Export-Version') !== '1') {
+        throw new BqError('Malformed database export response: unsupported contract version.', 200);
+      }
+      if (!/^text\/csv(?:;|$)/i.test(response.headers.get('Content-Type') ?? '')) {
+        throw new BqError('Malformed database export response: expected CSV content.', 200);
+      }
+      try {
+        const encoded = response.headers.get('X-Bunqueue-Db-Export-Table');
+        if (!encoded) throw new Error('missing');
+        responseTable = decodeURIComponent(encoded);
+      } catch {
+        throw new BqError('Malformed database export response: invalid table identity.', 200);
+      }
+      if (responseTable !== snapshot.table) {
+        throw new BqError(
+          `Database export target changed: requested "${snapshot.table}", received "${responseTable}".`,
+          200
+        );
+      }
+      rowCount = integerHeader(response.headers, 'X-Bunqueue-Db-Export-Rows', DB_EXPORT_MAX_ROWS);
+      bytes = integerHeader(
+        response.headers,
+        'X-Bunqueue-Db-Export-Bytes',
+        DB_EXPORT_MAX_BYTES,
+        false
       );
-    }
-    const rowCount = integerHeader(
-      response.headers,
-      'X-Bunqueue-Db-Export-Rows',
-      DB_EXPORT_MAX_ROWS
-    );
-    const bytes = integerHeader(
-      response.headers,
-      'X-Bunqueue-Db-Export-Bytes',
-      DB_EXPORT_MAX_BYTES,
-      false
-    );
-    const length = integerHeader(response.headers, 'Content-Length', DB_EXPORT_MAX_BYTES, false);
-    if (length !== bytes)
-      throw new BqError(
-        'Malformed database export response: Content-Length does not match X-Bunqueue-Db-Export-Bytes.',
-        200
-      );
-    const cap = response.headers.get('X-Bunqueue-Db-Export-Cap');
-    if (cap !== 'none' && cap !== 'rows' && cap !== 'bytes') {
-      throw new BqError('Malformed database export response: invalid export cap.', 200);
-    }
-    if (cap === 'rows' && rowCount !== DB_EXPORT_MAX_ROWS) {
-      throw new BqError('Malformed database export response: inconsistent row cap.', 200);
+      const length = integerHeader(response.headers, 'Content-Length', DB_EXPORT_MAX_BYTES, false);
+      if (length !== bytes)
+        throw new BqError(
+          'Malformed database export response: Content-Length does not match X-Bunqueue-Db-Export-Bytes.',
+          200
+        );
+      cap = response.headers.get('X-Bunqueue-Db-Export-Cap');
+      if (cap !== 'none' && cap !== 'rows' && cap !== 'bytes') {
+        throw new BqError('Malformed database export response: invalid export cap.', 200);
+      }
+      if (cap === 'rows' && rowCount !== DB_EXPORT_MAX_ROWS) {
+        throw new BqError('Malformed database export response: inconsistent row cap.', 200);
+      }
+    } catch (validationError) {
+      await response.body?.cancel().catch(() => undefined);
+      throw validationError;
     }
     const content = await exactBody(response, bytes, requestSignal);
     signal?.throwIfAborted();

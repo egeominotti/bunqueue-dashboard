@@ -254,7 +254,7 @@ export function S3BackupPro() {
           </Field>
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-2">
-          <Button onClick={checkServerStorage}>
+          <Button disabled={checking} onClick={checkServerStorage}>
             {checking ? 'Checking server storage…' : 'Check server storage'}
           </Button>
           <span className="text-xs text-faint">

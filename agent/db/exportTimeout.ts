@@ -122,7 +122,7 @@ export async function exportWithTimeout(
         if (settled) return;
         settled = true;
         cleanup();
-        release();
+        if (!worker.exited) release();
         const response = event.data as WorkerResponse | null;
         if (!response || typeof response !== 'object' || Array.isArray(response)) {
           reject(
@@ -177,7 +177,7 @@ export async function exportWithTimeout(
       } catch (error) {
         settled = true;
         cleanup();
-        release();
+        if (!worker.exited) release();
         reject(
           new DbExportUnavailableError(
             `Could not start database export: ${(error as Error).message ?? String(error)}`

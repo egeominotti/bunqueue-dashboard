@@ -1,12 +1,12 @@
+import { stat } from 'node:fs/promises';
 import type { DbStats } from './types';
 
-/** Stat a SQLite database plus its WAL/SHM sidecars. */
+/** Stat a SQLite database plus its WAL/SHM sidecars atomically (no exists/stat TOCTOU). */
 export async function databaseStats(path: string): Promise<DbStats> {
   const one = async (file: string): Promise<{ size: number; mtimeMs: number | null }> => {
     try {
-      const handle = Bun.file(file);
-      if (!(await handle.exists())) return { size: 0, mtimeMs: null };
-      return { size: handle.size, mtimeMs: handle.lastModified };
+      const info = await stat(file);
+      return { size: info.size, mtimeMs: Math.trunc(info.mtimeMs) };
     } catch {
       return { size: 0, mtimeMs: null };
     }

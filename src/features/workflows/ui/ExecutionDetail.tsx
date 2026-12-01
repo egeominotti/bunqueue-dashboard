@@ -53,7 +53,7 @@ function ExecutionDetailContent({
   const rawTab = params.get('tab');
   const tab = isWorkflowDetailTab(rawTab) ? rawTab : 'summary';
   const { data, error, loading, refetch } = usePolledData(
-    () => repository.get(id, kind),
+    (signal) => repository.get(id, kind, signal),
     [repository, id, kind],
     { intervalMs: 5000 }
   );
