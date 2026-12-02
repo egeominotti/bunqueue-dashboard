@@ -1,5 +1,5 @@
 import { createServer } from 'node:net';
-import type { ServeCliConfig } from './serveCli';
+import { stripTrailingSlashes, type ServeCliConfig } from './serveCli';
 
 export interface PortSelection {
   port: number;
@@ -96,7 +96,7 @@ export async function probeBrokerHealth(
   timeoutMs = 300
 ): Promise<'connected' | 'unreachable'> {
   try {
-    const base = apiUrl.replace(/\/+$/, '');
+    const base = stripTrailingSlashes(apiUrl);
     const res = await fetch(`${base}/health`, {
       signal: AbortSignal.timeout(timeoutMs),
     });

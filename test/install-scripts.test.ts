@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  fstatSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -92,6 +101,18 @@ function startMockReleaseServer(options: {
   return `http://127.0.0.1:${server.port}/releases`;
 }
 
+function readInstalledBinary(path: string): { content: string; mode: number } {
+  const fd = openSync(path, 'r');
+  try {
+    return {
+      content: readFileSync(fd, 'utf8'),
+      mode: fstatSync(fd).mode,
+    };
+  } finally {
+    closeSync(fd);
+  }
+}
+
 describe('production native installers', () => {
   test('install.sh passes POSIX sh syntax check and avoids non-portable mawk regex intervals', async () => {
     const proc = Bun.spawn(['/bin/sh', '-n', INSTALL_SH], { stdout: 'pipe', stderr: 'pipe' });
@@ -115,8 +136,9 @@ describe('production native installers', () => {
     expect(fresh.stdout).toContain('export PATH=');
 
     const binPath = join(installDir, 'bunqueue-dashboard');
-    expect(readFileSync(binPath, 'utf8')).toBe(v190);
-    expect(statSync(binPath).mode & 0o111).toBeGreaterThan(0);
+    const installed = readInstalledBinary(binPath);
+    expect(installed.content).toBe(v190);
+    expect(installed.mode & 0o111).toBeGreaterThan(0);
     expect(existsSync(markerPath)).toBe(false);
     expect(readdirSync(installDir)).toEqual(['bunqueue-dashboard']);
 
@@ -124,7 +146,7 @@ describe('production native installers', () => {
       BUNQUEUE_DASHBOARD_RELEASE_BASE_URL: baseUrl,
     });
     expect(upgrade.exitCode).toBe(0);
-    expect(readFileSync(binPath, 'utf8')).toBe(v191);
+    expect(readInstalledBinary(binPath).content).toBe(v191);
     expect(readdirSync(installDir)).toEqual(['bunqueue-dashboard']);
 
     const uninstall = await runInstaller(['--dir', installDir, '--uninstall'], {});

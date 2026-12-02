@@ -57,6 +57,12 @@ function parsePort(raw: string, label: string): number {
   return value;
 }
 
+export function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end--;
+  return value.slice(0, end);
+}
+
 export function normalizeApiOrigin(raw: string): string {
   const trimmed = raw.trim();
   let parsed: URL;
@@ -77,7 +83,7 @@ export function normalizeApiOrigin(raw: string): string {
   if (parsed.hash) {
     throw new Error('Invalid Bunqueue URL: URL fragments are not allowed');
   }
-  return trimmed.replace(/\/+$/, '');
+  return stripTrailingSlashes(trimmed);
 }
 
 function splitFlagToken(token: string): { flag: string; inlineValue?: string } {
