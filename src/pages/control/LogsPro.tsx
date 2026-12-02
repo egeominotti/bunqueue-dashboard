@@ -1,22 +1,25 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { Button } from '@/components/ui/Button';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { OfflineBanner } from '@/components/ui/feedback';
 import { SegmentedControl, Select } from '@/components/ui/form';
-import { IconSearch } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
+import { SearchInput } from '@/components/ui/SearchInput';
 import { StatCard } from '@/components/ui/StatCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { bq } from '@/lib/bq';
+import { useControlConnectionEpoch } from '@/lib/controlConnectionEpoch';
 import { formatNumber, formatRelativeTime } from '@/lib/format';
 import type { ActivityEvent } from '@/lib/types';
 import { useActivityStream } from '@/lib/useActivityStream';
+import { usePageShortcuts } from '@/lib/usePageShortcuts';
 import { usePolledData } from '@/lib/usePolledData';
-import { loadAllQueuePages } from './QueueControl';
+import { useScopedState } from '@/lib/useScopedState';
 
 const ALL = '__all__';
+const EMPTY_NAMES: string[] = [];
 const STATUS = ['all', 'waiting', 'active', 'completed', 'failed'] as const;
 type StatusFilter = (typeof STATUS)[number];
 const PAGE = 10;
@@ -24,31 +27,33 @@ const PAGE = 10;
 const BUFFER_SIZE = 250;
 
 export function LogsPro() {
-  const [queue, setQueue] = useState(ALL);
+  const connectionEpoch = useControlConnectionEpoch();
+  // Scope queue selection and paused snapshots to the monotonic connection epoch
+  // so A -> B -> A connection or queue switches cannot resurrect stale state.
+  const [queue, setQueue] = useScopedState(connectionEpoch, ALL);
+  const streamTarget = `${connectionEpoch}\u0000${queue}`;
   const [status, setStatus] = useState<StatusFilter>('all');
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(0);
+  const searchRef = useRef<HTMLInputElement>(null);
+  usePageShortcuts({ searchRef });
+  const filterKey = `${streamTarget}\u0000${status}\u0000${search}`;
+  const [page, setPage] = useScopedState(filterKey, 0);
   // Follow/pause: non-null holds the snapshot of `events` taken when the user
-  // paused — the visible list freezes while the stream keeps buffering behind it.
-  const [frozen, setFrozen] = useState<ActivityEvent[] | null>(null);
+  // paused — resets synchronously whenever queue or connection changes.
+  const [frozen, setFrozen] = useScopedState<ActivityEvent[] | null>(streamTarget, null);
   const paused = frozen !== null;
-  const connKey = useConnectionStore(
-    (state) => `${state.activeProfileId}\u0000${state.baseUrl}\u0000${state.token}`
-  );
-  const streamTarget = `${connKey}\u0000${queue}`;
 
-  useEffect(() => {
-    setQueue(ALL);
-  }, [connKey]);
-
-  // Dropdown options only — slow-poll so it doesn't ride the live SSE cadence.
+  // Dropdown options only — single summary request, slow-polled off the SSE cadence.
   const {
-    data: qs,
+    data: discoveredQueues,
     error: discoveryError,
     refetch: refetchQueues,
-  } = usePolledData((signal) => loadAllQueuePages(signal), [], {
-    intervalMs: 30000,
-  });
+  } = usePolledData(
+    async (signal) => (await bq.queuesSummary(signal)).map((item) => item.name),
+    [],
+    { intervalMs: 30000 }
+  );
+  const queueNames = discoveredQueues ?? EMPTY_NAMES;
   const {
     events,
     counters,
@@ -57,8 +62,8 @@ export function LogsPro() {
     error: streamError,
   } = useActivityStream(queue === ALL ? undefined : queue);
 
+  const source = frozen ?? events;
   const filtered = useMemo(() => {
-    const source = frozen ?? events;
     const term = search.trim().toLowerCase();
     return source.filter((e) => {
       if (status !== 'all' && e.status !== status) return false;
@@ -67,22 +72,30 @@ export function LogsPro() {
         (e.jobId ?? '').toLowerCase().includes(term) || (e.queue ?? '').toLowerCase().includes(term)
       );
     });
-  }, [events, frozen, status, search]);
+  }, [source, status, search]);
+
+  const queueOptions = useMemo(() => {
+    const missing = queue !== ALL && !queueNames.includes(queue);
+    return (
+      <>
+        <option value={ALL}>All Queues</option>
+        {missing && <option value={queue}>{queue}</option>}
+        {queueNames.map((name) => (
+          <option key={name} value={name}>
+            {name}
+          </option>
+        ))}
+      </>
+    );
+  }, [queue, queueNames]);
 
   // Events that arrived since pause. seq is monotonic per stream, so the head
   // delta survives the ring buffer dropping old entries; clamped because a
   // reconnect resets seq to 0.
   const newSincePause = paused ? Math.max(0, (events[0]?.seq ?? 0) - (frozen[0]?.seq ?? 0)) : 0;
 
-  // Reset to first page when filters change.
-  // Reset the view whenever the active filters change.
-  useEffect(() => setPage(0), [queue, status, search]);
-  // Any queue/server/credential switch tears the stream down. A paused snapshot
-  // from the old target must not survive and render under the new connection.
-  // streamTarget is the explicit lifecycle identity.
-  useEffect(() => setFrozen(null), [streamTarget]);
-
-  const start = page * PAGE;
+  const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE) - 1));
+  const start = safePage * PAGE;
   const rows = filtered.slice(start, start + PAGE);
 
   return (
@@ -123,14 +136,12 @@ export function LogsPro() {
             name="activity-queue-filter"
             autoComplete="off"
             value={queue}
-            onChange={(e) => setQueue(e.target.value)}
+            onChange={(e) => {
+              setFrozen(null);
+              setQueue(e.target.value);
+            }}
           >
-            <option value={ALL}>All Queues</option>
-            {(qs?.queues ?? []).map((q) => (
-              <option key={q.name} value={q.name}>
-                {q.name}
-              </option>
-            ))}
+            {queueOptions}
           </Select>
         </div>
         <SegmentedControl options={STATUS} value={status} onChange={setStatus} />
@@ -148,18 +159,17 @@ export function LogsPro() {
             ? `Resume${newSincePause ? ` — ${formatNumber(newSincePause)} new` : ''}`
             : 'Following · Pause'}
         </Button>
-        <div className="relative ml-auto min-w-56 flex-1 md:max-w-xs">
-          <IconSearch className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
-          <input
-            aria-label="Search by job ID or queue"
-            name="activity-search"
-            autoComplete="off"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by job ID or queue…"
-            className="h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm text-fg placeholder:text-faint focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/30"
-          />
-        </div>
+        <SearchInput
+          inputRef={searchRef}
+          aria-label="Search by job ID or queue"
+          clearLabel="Clear activity search"
+          name="activity-search"
+          autoComplete="off"
+          value={search}
+          onChange={setSearch}
+          placeholder="Search by job ID or queue…"
+          wrapperClassName="ml-auto min-w-56 flex-1 md:max-w-xs"
+        />
       </div>
       <p className="-mt-2 mb-4 text-xs text-faint">
         Search and filters cover the last {BUFFER_SIZE} streamed events held in this browser.
@@ -184,7 +194,7 @@ export function LogsPro() {
                     ? `Event stream unavailable — ${streamError.message}. Retrying…`
                     : !connected
                       ? 'Connecting to the event stream…'
-                      : (frozen ?? events).length > 0
+                      : source.length > 0
                         ? 'No events match the current filters.'
                         : paused
                           ? 'Stream paused with no events.'
@@ -212,9 +222,18 @@ export function LogsPro() {
                     )}
                   </td>
                   <td className="px-5 py-3">
-                    <span className="rounded-md bg-surface-2 px-2 py-0.5 font-mono text-xs text-muted">
-                      {e.queue || '—'}
-                    </span>
+                    {e.queue ? (
+                      <Link
+                        to={`/queues/${encodeURIComponent(e.queue)}`}
+                        className="rounded-md bg-surface-2 px-2 py-0.5 font-mono text-xs text-muted transition-colors hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      >
+                        {e.queue}
+                      </Link>
+                    ) : (
+                      <span className="rounded-md bg-surface-2 px-2 py-0.5 font-mono text-xs text-muted">
+                        —
+                      </span>
+                    )}
                   </td>
                   <td
                     className="px-5 py-3 text-right text-faint"
@@ -245,7 +264,7 @@ export function LogsPro() {
       </div>
 
       <Pagination
-        page={page}
+        page={safePage}
         pageSize={PAGE}
         total={filtered.length}
         onPageChange={setPage}

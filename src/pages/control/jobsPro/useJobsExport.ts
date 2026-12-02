@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '@/components/dashboard/stores/toastStore';
 import { bq } from '@/lib/bq';
+import { useScopedState } from '@/lib/useScopedState';
 import { useServerActionGuard } from '@/lib/useServerActionGuard';
 import { collectJobsForExport, downloadJobsCsv } from './exportJobs';
 import type { JobStatusFilter } from './model';
 
 export function useJobsExport(queue: string, status: JobStatusFilter, search: string) {
-  const [busy, setBusy] = useState(false);
   const active = useRef<AbortController | null>(null);
   const guard = useServerActionGuard(JSON.stringify(['jobs-export', queue, status, search]));
+  const [scopeEpoch, setScopeEpoch] = useState(() => ({ key: guard.scopeKey, id: 0 }));
+  if (scopeEpoch.key !== guard.scopeKey) {
+    setScopeEpoch({ key: guard.scopeKey, id: scopeEpoch.id + 1 });
+  }
+  const stateScope = scopeEpoch.key === guard.scopeKey ? scopeEpoch.id : scopeEpoch.id + 1;
+  const [busy, setBusy] = useScopedState(stateScope, false);
 
   useEffect(() => {
-    setBusy(false);
     return () => {
       active.current?.abort();
       active.current = null;

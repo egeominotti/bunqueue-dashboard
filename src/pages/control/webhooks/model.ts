@@ -1,4 +1,5 @@
 import type { AddWebhookBody } from '@/lib/bq';
+import { queueHttpPathError } from '@/lib/upstreamPaths';
 
 export function isDeliverableUrl(value: string): boolean {
   try {
@@ -43,14 +44,9 @@ export function buildWebhookBody(
     };
   }
   const normalizedQueue = queue.trim();
-  if (
-    normalizedQueue &&
-    (normalizedQueue.length > 256 || !/^[a-zA-Z0-9_\-.:]+$/.test(normalizedQueue))
-  ) {
-    return {
-      ok: false,
-      msg: 'Queue must be at most 256 characters using letters, numbers, _, -, . or :',
-    };
+  if (normalizedQueue) {
+    const queueError = queueHttpPathError(normalizedQueue);
+    if (queueError) return { ok: false, msg: queueError };
   }
   return {
     ok: true,

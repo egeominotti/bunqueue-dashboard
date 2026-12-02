@@ -55,7 +55,7 @@ export function QueuesTable({
                 <button
                   type="button"
                   onClick={() => onSort(key)}
-                  className="inline-flex items-center gap-1 rounded uppercase tracking-wider hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                  className="inline-flex items-center gap-1 rounded uppercase tracking-wider hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   {label}
                   {sortCol === key && (
@@ -92,7 +92,7 @@ export function QueuesTable({
                   <td className="px-5 py-3">
                     <Link
                       to={`/queues/${encodeURIComponent(queue.name)}`}
-                      className="flex items-center gap-2 rounded font-medium text-fg hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                      className="flex items-center gap-2 rounded font-medium text-fg hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
                       <IconQueues className="size-4 text-faint" />
                       {queue.name}
@@ -101,10 +101,10 @@ export function QueuesTable({
                   <td className="px-5 py-3 text-right tnum text-warning">
                     {formatNumber(queue.counts.waiting)}
                   </td>
-                  <td className="px-5 py-3 text-right tnum text-orange-400">
+                  <td className="px-5 py-3 text-right tnum text-orange-400 light:text-orange-700">
                     {formatNumber(queue.counts.prioritized)}
                   </td>
-                  <td className="px-5 py-3 text-right tnum text-blue-400">
+                  <td className="px-5 py-3 text-right tnum text-blue-400 light:text-blue-700">
                     {formatNumber(queue.counts.active)}
                   </td>
                   <td className="px-5 py-3 text-right tnum text-success">
@@ -126,7 +126,7 @@ export function QueuesTable({
                       className={cn(
                         'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium',
                         queue.paused
-                          ? 'bg-orange-500/10 text-orange-400'
+                          ? 'bg-orange-500/10 text-orange-400 light:text-orange-700'
                           : 'bg-emerald-500/10 text-success'
                       )}
                     >
@@ -137,7 +137,7 @@ export function QueuesTable({
                   <td className="px-5 py-3">
                     <div className="flex items-center justify-end gap-1">
                       <IconButton
-                        aria-label={queue.paused ? 'Resume queue' : 'Pause queue'}
+                        aria-label={`${queue.paused ? 'Resume' : 'Pause'} queue ${queue.name}`}
                         disabled={rowBusy}
                         onClick={(event) => {
                           event.stopPropagation();

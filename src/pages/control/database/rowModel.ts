@@ -44,7 +44,7 @@ function validRowid(value: unknown): value is number | string | null {
   }
 }
 
-const validDbCell = (value: unknown) =>
+export const validDbCell = (value: unknown) =>
   value === null ||
   typeof value === 'string' ||
   (typeof value === 'number' && Number.isFinite(value));
@@ -66,8 +66,7 @@ export function parseDbRowsResponse(value: unknown, expected: DbRowsIdentity): D
   const filter = result.filter;
   const filterValid =
     filter === null ||
-    (filter !== null &&
-      typeof filter === 'object' &&
+    (typeof filter === 'object' &&
       !Array.isArray(filter) &&
       typeof (filter as Record<string, unknown>).column === 'string' &&
       ((filter as Record<string, unknown>).op === 'contains' ||
@@ -141,6 +140,49 @@ export function parseDbRowsResponse(value: unknown, expected: DbRowsIdentity): D
     );
   }
   return page;
+}
+
+export interface DbQueryView {
+  columns: string[];
+  rows: unknown[][];
+  rowCount: number;
+  truncated: boolean;
+  ms: number;
+}
+
+export function parseDbQueryResponse(value: unknown): DbQueryView {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Malformed database query response.');
+  }
+  const result = value as Record<string, unknown>;
+  if (
+    result.ok !== true ||
+    !Array.isArray(result.columns) ||
+    result.columns.some((column) => typeof column !== 'string') ||
+    !Array.isArray(result.rows) ||
+    result.rows.length > 500 ||
+    result.rows.some(
+      (row) =>
+        !Array.isArray(row) ||
+        row.length !== (result.columns as unknown[]).length ||
+        row.some((cell) => !validDbCell(cell))
+    ) ||
+    !Number.isSafeInteger(result.rowCount) ||
+    result.rowCount !== result.rows.length ||
+    typeof result.truncated !== 'boolean' ||
+    typeof result.ms !== 'number' ||
+    !Number.isFinite(result.ms) ||
+    result.ms < 0
+  ) {
+    throw new Error('Malformed database query response.');
+  }
+  return {
+    columns: [...(result.columns as string[])],
+    rows: (result.rows as unknown[][]).map((row) => [...row]),
+    rowCount: result.rowCount as number,
+    truncated: result.truncated,
+    ms: result.ms,
+  };
 }
 
 export interface DbDetailSelection {

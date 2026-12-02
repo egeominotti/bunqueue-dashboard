@@ -55,7 +55,7 @@ describe('bq request construction', () => {
 
   test('captures guarded getters once, then validates and sends that same representation', async () => {
     const reads = { parentId: 0, repeat: 0, jobId: 0, dependsOn: 0 };
-    const job = Object.defineProperties(
+    const repeatJob = Object.defineProperties(
       { data: { ok: true } },
       {
         parentId: {
@@ -64,8 +64,13 @@ describe('bq request construction', () => {
         },
         repeat: {
           enumerable: true,
-          get: () => (++reads.repeat === 1 ? { every: 1000 } : { pattern: '* * * * *' }),
+          get: () => (++reads.repeat === 1 ? { every: 1000 } : { pattern: '' }),
         },
+      }
+    ) as BulkJobBody;
+    const depJob = Object.defineProperties(
+      { data: { ok: true } },
+      {
         jobId: {
           enumerable: true,
           get: () => (++reads.jobId === 1 ? 'safe-id' : '..'),
@@ -77,18 +82,14 @@ describe('bq request construction', () => {
       }
     ) as BulkJobBody;
 
-    fetchHarness.responder = () => json({ ok: true, ids: ['safe-id'] });
-    await bq.addJobsBulk('q1', [job]);
+    fetchHarness.responder = () => json({ ok: true, ids: ['r-1', 'safe-id'] });
+    await bq.addJobsBulk('q1', [repeatJob, depJob]);
 
     expect(reads).toEqual({ parentId: 1, repeat: 1, jobId: 1, dependsOn: 1 });
     expect(JSON.parse(String(lastCall().init?.body))).toEqual({
       jobs: [
-        {
-          data: { ok: true },
-          repeat: { every: 1000 },
-          dependsOn: ['dep-safe'],
-          customId: 'safe-id',
-        },
+        { data: { ok: true }, repeat: { every: 1000 } },
+        { data: { ok: true }, dependsOn: ['dep-safe'], customId: 'safe-id' },
       ],
     });
   });
@@ -98,7 +99,12 @@ describe('bq request construction', () => {
     const forbidden: Array<Record<string, unknown>> = [
       { parentId: 'victim-parent' },
       { continueParentOnFailure: true },
-      { repeat: { pattern: '* * * * *' } },
+      { repeat: { pattern: '   ' } },
+      { repeat: { every: 1000, unknownKey: true } },
+      { repeat: { every: 1000 }, customId: 'conflict-id' },
+      { repeat: { every: 1000 }, dependsOn: ['dep-1'] },
+      { backoff: { type: 'exponential', delay: 1000, maxDelay: 86_400_001 } },
+      { backoff: { type: 'exponential', delay: 1000, extra: true } },
       { jobId: 'wrong-domain-spelling' },
       { dependsOn: ['..'] },
     ];

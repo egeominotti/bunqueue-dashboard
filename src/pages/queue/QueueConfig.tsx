@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
+import { memo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Field, Input, Select } from '@/components/ui/form';
 import { IconLightning, IconWorkers } from '@/components/ui/icons';
 import { bq } from '@/lib/bq';
+import { useScopedState } from '@/lib/useScopedState';
 import { assertSuccessfulMutationResponse, useServerActionGuard } from '@/lib/useServerActionGuard';
 
 /** Rate-limit + concurrency desired-state controls for one verified queue. */
-export function QueueConfig({ queue }: { queue: string }) {
+export const QueueConfig = memo(function QueueConfig({ queue }: { queue: string }) {
   return (
     <div className="mt-8">
       <h2 className="mb-3 text-lg font-semibold text-fg">Configuration</h2>
@@ -21,7 +22,7 @@ export function QueueConfig({ queue }: { queue: string }) {
       </div>
     </div>
   );
-}
+});
 
 function positiveWhole(raw: string): number | null {
   if (!raw.trim()) return null;
@@ -30,17 +31,10 @@ function positiveWhole(raw: string): number | null {
 }
 
 function useAction(queue: string, kind: string) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [receipt, setReceipt] = useState<string | null>(null);
   const guard = useServerActionGuard(`classic-queue-policy:${queue}:${kind}`);
-
-  // scopeKey is the queue and connection lifecycle boundary.
-  useEffect(() => {
-    setBusy(false);
-    setError(null);
-    setReceipt(null);
-  }, [guard.scopeKey]);
+  const [busy, setBusy] = useScopedState(guard.scopeKey, false);
+  const [error, setError] = useScopedState<string | null>(guard.scopeKey, null);
+  const [receipt, setReceipt] = useScopedState<string | null>(guard.scopeKey, null);
 
   const run = async (label: string, confirmation: string, fn: () => Promise<unknown>) => {
     if (!window.confirm(confirmation)) return;

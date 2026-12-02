@@ -50,6 +50,7 @@ describe('global modal arbitration', () => {
         )
       );
 
+      await settle(15);
       act(() =>
         host
           .querySelector<HTMLButtonElement>('[aria-label="Open Copilot"]')

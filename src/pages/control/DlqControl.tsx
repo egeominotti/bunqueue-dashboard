@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { toast } from '@/components/dashboard/stores/toastStore';
 import { Button } from '@/components/ui/Button';
@@ -12,7 +12,7 @@ import { FLOW_BULK_RETRY_UNAVAILABLE, FLOW_DELETION_UNAVAILABLE } from '@/lib/fl
 import { usePolledData } from '@/lib/usePolledData';
 import { DlqStatsCards, DlqToolbar } from './dlq/DlqControlSections';
 import { DlqRow } from './dlq/DlqRow';
-import { fetchDlqPage, safeIso } from './dlq/dlqShared';
+import { fetchDlqPage, safeIso, useDlqSelection } from './dlq/dlqShared';
 import { loadAllQueuePages } from './QueueControl';
 
 const PAGE_SIZE = 25;
@@ -25,19 +25,18 @@ export function DlqControl() {
   const connKey = useConnectionStore(
     (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
   );
-  const [queue, setQueue] = useState('');
-  const [page, setPage] = useState(0);
-  const [reason, setReason] = useState('all');
-  const [search, setSearch] = useState('');
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    setQueue('');
-    setPage(0);
-    setReason('all');
-    setSearch('');
-    setExpanded(new Set());
-  }, [connKey]);
+  const {
+    queue,
+    page,
+    reason,
+    search,
+    expanded,
+    resetQueue,
+    setPage,
+    setReason,
+    setSearch,
+    toggleExpanded,
+  } = useDlqSelection(connKey);
 
   const {
     data: qs,
@@ -48,15 +47,12 @@ export function DlqControl() {
 
   useEffect(() => {
     if (queue && qs && !qs.queues.some((x) => x.name === queue)) {
-      setQueue('');
-      setPage(0);
-      setReason('all');
-      setSearch('');
+      resetQueue('');
       return;
     }
     if (queue || !qs?.queues?.length) return;
-    setQueue((qs.queues.find((x) => x.dlq > 0) ?? qs.queues[0]).name);
-  }, [qs, queue]);
+    resetQueue((qs.queues.find((x) => x.dlq > 0) ?? qs.queues[0]).name);
+  }, [qs, queue, resetQueue]);
 
   const fetcher = useCallback(
     (signal: AbortSignal) => fetchDlqPage(queue, page, PAGE_SIZE, signal),
@@ -65,20 +61,11 @@ export function DlqControl() {
   const { data: raw, error, loading, refetch } = usePolledData(fetcher, [queue, page]);
   const data = raw?.queue === queue && raw.page === page ? raw : null;
 
-  // Clamp the page when the DLQ shrinks externally so a stale offset cannot
-  // render "empty" while entries remain.
   useEffect(() => {
     if (!data) return;
     const last = Math.max(0, Math.ceil((data.total ?? 0) / PAGE_SIZE) - 1);
     if (page > last) setPage(last);
-  }, [data, page]);
-
-  // Selecting a different queue/page shows different rows — drop any expanded
-  // detail panels so they can't render against rows that no longer exist.
-  // Collapse expanded rows whenever the rendered view changes.
-  useEffect(() => {
-    setExpanded(new Set());
-  }, [queue, page]);
+  }, [data, page, setPage]);
 
   const byReason = data?.stats?.byReason ?? EMPTY_BY_REASON;
   const reasons = useMemo(() => Object.keys(byReason).filter((r) => byReason[r] > 0), [byReason]);
@@ -86,10 +73,9 @@ export function DlqControl() {
     () => [...reasons].sort((a, b) => (byReason[b] ?? 0) - (byReason[a] ?? 0))[0],
     [reasons, byReason]
   );
-  // A reason no longer in byReason has no <option>: reset the stale filter.
   useEffect(() => {
-    if (reason !== 'all' && data && !reasons.includes(reason)) setReason('all');
-  }, [data, reason, reasons]);
+    if (reason !== 'all' && data?.stats && !reasons.includes(reason)) setReason('all');
+  }, [data, reason, reasons, setReason]);
 
   const allEntries = data?.entries ?? EMPTY_ENTRIES;
   const entries = useMemo(() => {
@@ -103,15 +89,6 @@ export function DlqControl() {
   const filterActive = reason !== 'all' || search.trim() !== '';
   const pageScoped = (data?.total ?? 0) > PAGE_SIZE;
 
-  const toggleExpand = (key: string) =>
-    setExpanded((s) => {
-      const n = new Set(s);
-      n.has(key) ? n.delete(key) : n.add(key);
-      return n;
-    });
-
-  // Export exactly what's on screen (filtered + sorted), so the CSV matches the
-  // table the operator is looking at rather than the raw unsorted page.
   const exportEntries = () => {
     if (entries.length === 0) {
       toast.info('Nothing to export');
@@ -179,12 +156,7 @@ export function DlqControl() {
         byReason={byReason}
         search={search}
         pageScoped={pageScoped}
-        onQueue={(next) => {
-          setQueue(next);
-          setPage(0);
-          setReason('all');
-          setSearch('');
-        }}
+        onQueue={resetQueue}
         onReason={setReason}
         onSearch={setSearch}
       />
@@ -238,15 +210,13 @@ export function DlqControl() {
             <tbody>
               {entries.map((e) => {
                 const key = rowKey(e);
-                const isOpen = expanded.has(key);
-                const attempts = e.attempts ?? [];
                 return (
                   <DlqRow
                     key={key}
                     entry={e}
-                    isOpen={isOpen}
-                    onToggle={() => toggleExpand(key)}
-                    attempts={attempts}
+                    isOpen={expanded.has(key)}
+                    onToggle={() => toggleExpanded(key)}
+                    attempts={e.attempts ?? []}
                   />
                 );
               })}

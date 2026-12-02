@@ -35,14 +35,34 @@ describe('bq request construction', () => {
     expect(fetchHarness.calls).toHaveLength(before);
   });
 
-  test('unsafe repeat shapes are rejected locally before any enqueue request', async () => {
+  test('invalid repeat shapes and combinations are rejected locally before any enqueue request', async () => {
     const before = fetchHarness.calls.length;
     await expect(
       bq.addJob('q1', {
         data: {},
-        repeat: { pattern: '* * * * *' } as unknown as { every: number },
+        repeat: { pattern: '   ' },
       })
-    ).rejects.toThrow('pattern repeats are unsafe');
+    ).rejects.toThrow('Repeat "pattern"');
+    await expect(
+      bq.addJob('q1', {
+        data: {},
+        repeat: { every: 1000, extra: true } as unknown as { every: number },
+      })
+    ).rejects.toThrow('Unsupported repeat option');
+    await expect(
+      bq.addJob('q1', {
+        data: {},
+        jobId: 'custom-1',
+        repeat: { every: 1000 },
+      })
+    ).rejects.toThrow('repeat.jobId');
+    await expect(
+      bq.addJob('q1', {
+        data: {},
+        dependsOn: ['dep-1'],
+        repeat: { pattern: '*/5 * * * *' },
+      })
+    ).rejects.toThrow('dependsOn');
     await expect(
       bq.addJobsBulk('q1', [
         { data: {}, repeat: { every: 0 } },
@@ -54,7 +74,7 @@ describe('bq request construction', () => {
 
   test('single add captures guarded getters once, validates, and sends that exact body', async () => {
     const reads = { parentId: 0, repeat: 0, jobId: 0, dependsOn: 0 };
-    const job = Object.defineProperties(
+    const repeatJob = Object.defineProperties(
       { data: { exact: true } },
       {
         parentId: {
@@ -63,8 +83,13 @@ describe('bq request construction', () => {
         },
         repeat: {
           enumerable: true,
-          get: () => (++reads.repeat === 1 ? { every: 1000 } : { pattern: '* * * * *' }),
+          get: () => (++reads.repeat === 1 ? { every: 1000 } : { pattern: '' }),
         },
+      }
+    ) as import('../src/lib/bq').AddJobBody;
+    const depJob = Object.defineProperties(
+      { data: { exact: true } },
+      {
         jobId: {
           enumerable: true,
           get: () => (++reads.jobId === 1 ? 'safe-id' : '..'),
@@ -77,12 +102,16 @@ describe('bq request construction', () => {
     ) as import('../src/lib/bq').AddJobBody;
 
     fetchHarness.responder = () => json({ ok: true, id: 'safe-id' });
-    await bq.addJob('q1', job);
+    await bq.addJob('q1', repeatJob);
+    expect(JSON.parse(String(lastCall().init?.body))).toEqual({
+      data: { exact: true },
+      repeat: { every: 1000 },
+    });
+    await bq.addJob('q1', depJob);
 
     expect(reads).toEqual({ parentId: 1, repeat: 1, jobId: 1, dependsOn: 1 });
     expect(JSON.parse(String(lastCall().init?.body))).toEqual({
       data: { exact: true },
-      repeat: { every: 1000 },
       jobId: 'safe-id',
       dependsOn: ['safe-dep'],
     });
@@ -92,7 +121,10 @@ describe('bq request construction', () => {
     const forbidden: unknown[] = [
       { data: {}, parentId: 'victim-parent' },
       { data: {}, continueParentOnFailure: true },
-      { data: {}, repeat: { pattern: '* * * * *' } },
+      { data: {}, repeat: { pattern: '' } },
+      { data: {}, repeat: { every: 1000 }, jobId: 'conflict' },
+      { data: {}, repeat: { pattern: '0 9 * * *' }, dependsOn: ['dep-1'] },
+      { data: {}, backoff: { type: 'exponential', delay: 1000, maxDelay: -1 } },
       { data: {}, jobId: '..' },
       { data: {}, dependsOn: ['..'] },
       { data: {}, dependsOn: 'not-an-array' },

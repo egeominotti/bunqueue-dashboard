@@ -12,6 +12,7 @@ import { IconS3 } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { BackupOperationsPanel } from '@/features/backups/ui/BackupOperationsPanel';
 import { bq } from '@/lib/bq';
+import { useScopedState } from '@/lib/useScopedState';
 import {
   buildS3Environment,
   parseStorageHealthResponse,
@@ -27,8 +28,16 @@ export function S3BackupPro() {
   const s3 = useS3Store();
   const retention = useRetentionDraft(s3.retention, (value) => s3.set({ retention: value }));
   const targetIdentity = useConnectionStore(storageTargetIdentity);
-  const [test, setTest] = useState<{ target: string; ok: boolean; msg: string } | null>(null);
-  const [checkingTarget, setCheckingTarget] = useState<string | null>(null);
+  const [targetEpoch, setTargetEpoch] = useState(() => ({ key: targetIdentity, id: 0 }));
+  if (targetEpoch.key !== targetIdentity) {
+    setTargetEpoch({ key: targetIdentity, id: targetEpoch.id + 1 });
+  }
+  const stateScope = targetEpoch.key === targetIdentity ? targetEpoch.id : targetEpoch.id + 1;
+  const [test, setTest] = useScopedState<{ target: string; ok: boolean; msg: string } | null>(
+    stateScope,
+    null
+  );
+  const [checkingTarget, setCheckingTarget] = useScopedState<string | null>(stateScope, null);
   const requestGeneration = useRef(0);
   const environment = buildS3Environment({ ...s3, retention: retention.value });
   const visibleTest = test?.target === targetIdentity ? test : null;
@@ -37,8 +46,6 @@ export function S3BackupPro() {
   // A target identity change invalidates checks from the previous target.
   useEffect(() => {
     requestGeneration.current++;
-    setTest(null);
-    setCheckingTarget(null);
     return () => {
       // oxlint-disable-next-line react/exhaustive-deps -- the shared generation ref invalidates this request on cleanup
       requestGeneration.current++;
@@ -81,7 +88,7 @@ export function S3BackupPro() {
     <div>
       <PageHeader
         title="S3 Backup Setup"
-        description="Configure and operate Bunqueue 2.9.3 S3 backups."
+        description="Configure and operate Bunqueue 2.9.23 S3 backups."
       />
       <div className="mb-6 flex items-center justify-between rounded-xl border border-line bg-surface px-5 py-4">
         <div className="flex items-center gap-3">

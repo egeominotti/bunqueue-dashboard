@@ -16,8 +16,8 @@ const ENV_VARS: Array<[string, string]> = [
 ];
 
 export function S3Backup() {
-  const { data, error, loading, refetch } = usePolledData(async () => {
-    const status = await api.storage();
+  const { data, error, loading, refetch } = usePolledData(async (signal) => {
+    const status = await api.storage(signal);
     // A proxy/older server can still answer 2xx with a structurally incomplete
     // payload. Missing `diskFull` is unknown health, never evidence of a healthy disk.
     if (!status?.data || typeof status.data.diskFull !== 'boolean') {

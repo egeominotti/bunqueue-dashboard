@@ -30,19 +30,30 @@ export function duplicateKeys(keys: string[]): string[] {
   return [...new Set(trimmed.filter((k, i, a) => k && a.indexOf(k) !== i))];
 }
 
-// Common bunqueue env knobs, offered as one-click add buttons.
+// Common Bunqueue 2.9.23 env knobs, offered as one-click add buttons.
 const PRESETS = [
   'AUTH_TOKENS',
   'LOG_LEVEL',
+  'LOG_FORMAT',
+  'TLS_CERT_FILE',
+  'TLS_KEY_FILE',
+  'METRICS_AUTH',
+  'METRICS_MAX_QUEUES',
+  'CORS_ALLOW_ORIGIN',
   'BUNQUEUE_STORAGE_DRIVER',
   'BUNQUEUE_POSTGRES_URL',
   'BUNQUEUE_POSTGRES_NAMESPACE',
   'BUNQUEUE_POSTGRES_POOL_SIZE',
+  'BUNQUEUE_POSTGRES_LEASE_DURATION_MS',
   'BUNQUEUE_MAX_COMPLETED_JOBS',
   'BUNQUEUE_COMPLETED_RETENTION_MS',
+  'BUNQUEUE_REMOVED_RESULT_RETENTION_MS',
+  'SHUTDOWN_TIMEOUT_MS',
+  'WORKER_TIMEOUT_MS',
+  'LOCK_TIMEOUT_MS',
+  'WEBHOOK_MAX_RETRIES',
   'S3_BACKUP_ENABLED',
   'S3_BUCKET',
-  'METRICS_ENABLED',
 ];
 
 /**

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { JobLookup } from './createJobLookup';
 import type { SetSearchParams } from './types';
 import type { InspectorState } from './useInspectorState';
@@ -26,6 +26,7 @@ export function useInspectorRoute({
   connectionBaseUrl,
   connectionToken,
 }: InspectorRouteOptions): void {
+  const lastRouteLookupRef = useRef<string | null>(null);
   // URL and connection changes drive synchronization; lookup/state containers are render snapshots.
   /* oxlint-disable react/exhaustive-deps -- URL and connection changes intentionally drive synchronization */
   useEffect(() => {
@@ -33,23 +34,35 @@ export function useInspectorRoute({
     // terminal feedback to that exact history entry instead of refetching it.
     if (state.internalEmptyUrlPending.current) {
       if (!idParam && !customParam) {
+        lastRouteLookupRef.current = null;
         state.consumeEmptyUrlPending(locationKey);
       }
       return;
     }
     if (!idParam && !customParam && state.preservedEmptyLocationKey.current === locationKey) {
+      lastRouteLookupRef.current = null;
       return;
     }
     state.clearPreservedEmptyLocation();
+
+    const routeKey = JSON.stringify([
+      locationKey,
+      idParam,
+      customParam,
+      connectionBaseUrl,
+      connectionToken,
+    ]);
 
     if (customParam) {
       if (state.job?.customId === customParam && jobBelongsToCurrentTarget) {
         // Avoid issuing the custom + canonical pair again while the router is
         // publishing the canonical ?id= URL from the completed lookup.
+        lastRouteLookupRef.current = routeKey;
         state.setLookupBy('id');
         state.setIdInput(state.job.id);
         setParams({ id: state.job.id }, { replace: true });
-      } else {
+      } else if (lastRouteLookupRef.current !== routeKey) {
+        lastRouteLookupRef.current = routeKey;
         state.setLookupBy('custom');
         state.setIdInput(customParam);
         const currentLookup = state.lookupIdentity.current;
@@ -58,14 +71,20 @@ export function useInspectorRoute({
         }
       }
     } else if (idParam && (idParam !== state.job?.id || !jobBelongsToCurrentTarget)) {
-      state.setLookupBy('id');
-      state.setIdInput(idParam);
-      const currentLookup = state.lookupIdentity.current;
-      if (currentLookup?.mode !== 'id' || currentLookup.key !== idParam) {
-        void lookup(idParam, 'id', false, undefined, true);
+      if (lastRouteLookupRef.current !== routeKey) {
+        lastRouteLookupRef.current = routeKey;
+        state.setLookupBy('id');
+        state.setIdInput(idParam);
+        const currentLookup = state.lookupIdentity.current;
+        if (currentLookup?.mode !== 'id' || currentLookup.key !== idParam) {
+          void lookup(idParam, 'id', false, undefined, true);
+        }
       }
-    } else if (!idParam && !customParam) {
+    } else if (idParam) {
+      lastRouteLookupRef.current = routeKey;
+    } else {
       // Removing the URL identity cancels all continuations and data ownership.
+      lastRouteLookupRef.current = null;
       state.clearRouteIdentity();
     }
   }, [

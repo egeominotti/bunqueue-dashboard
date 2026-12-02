@@ -141,7 +141,7 @@ export function summarizeRun(stats: BenchmarkStats, durationMs: number): Summary
     durationMs,
     pushPerSec: stats.pushed / seconds,
     donePerSec: stats.completed / seconds,
-    mbPerSec: stats.bytes / seconds,
+    bytesPerSec: stats.bytes / seconds,
     avg: sorted.length ? sorted.reduce((sum, value) => sum + value, 0) / sorted.length : 0,
     p50: percentile(sorted, 50),
     p95: percentile(sorted, 95),

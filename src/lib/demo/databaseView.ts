@@ -131,6 +131,7 @@ const MAX_ROWS = 200_000;
 const MAX_BYTES = 16 * 1024 * 1024;
 const MAX_TEXT_BYTES = 2000;
 const TEXT_PREFIX_CHARS = 2000;
+const textEncoder = new TextEncoder();
 
 function dbCsvCell(value: unknown): string {
   let text: string;
@@ -138,7 +139,7 @@ function dbCsvCell(value: unknown): string {
   if (value == null) text = '';
   else if (typeof value === 'string') {
     text =
-      new TextEncoder().encode(value).byteLength > MAX_TEXT_BYTES
+      textEncoder.encode(value).byteLength > MAX_TEXT_BYTES
         ? `${[...value].slice(0, TEXT_PREFIX_CHARS).join('')}…`
         : value;
     textual = true;
@@ -150,20 +151,19 @@ function dbCsvCell(value: unknown): string {
   } else {
     throw new Error('Database export produced an unsupported SQLite value');
   }
-  const safe = textual && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  const safe = textual && (/^[\t\r\n]/.test(text) || /^\s*[=+\-@]/.test(text)) ? `'${text}` : text;
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
 export function dbExportResponse(table: string, search: string): Response {
   try {
     const view = dbView(table, search, true);
-    const encoder = new TextEncoder();
     const chunks: Uint8Array[] = [];
     let bytes = 0;
     let rowCount = 0;
     let cap: 'rows' | 'bytes' | null = null;
     const append = (line: string): boolean => {
-      const encoded = encoder.encode(line);
+      const encoded = textEncoder.encode(line);
       if (bytes + encoded.byteLength > MAX_BYTES) return false;
       chunks.push(encoded);
       bytes += encoded.byteLength;

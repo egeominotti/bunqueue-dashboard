@@ -1,7 +1,7 @@
 import { opaqueHttpIdError } from '../upstreamPaths';
-import type { AddJobBody, BulkJobBody, RepeatOptions } from './types';
+import { assertRepeatRelations, assertSafeBackoff, normalizeSafeRepeat } from './repeatValidation';
+import type { AddJobBody, BulkJobBody } from './types';
 
-const MAX_REPEAT_MS = 365 * 24 * 60 * 60 * 1000;
 const MAX_GROUP_PRIORITY = 2_097_151;
 export const MAX_BULK_JOB_PAYLOAD_BYTES = 64 * 1024 * 1024;
 export const MAX_BULK_JOB_COUNT = 10_000;
@@ -26,49 +26,27 @@ export const FLOW_METADATA_KEYS = [
   '__flowParentIds',
 ] as const;
 
-function assertSafeRepeat(repeat: RepeatOptions | undefined): void {
-  if (repeat === undefined) return;
-  if (repeat === null || typeof repeat !== 'object' || Array.isArray(repeat)) {
-    throw new TypeError('Repeat must be an object with a positive "every" interval');
-  }
-  const unsupported = Object.keys(repeat).filter((key) => key !== 'every' && key !== 'limit');
-  if (unsupported.length) {
-    throw new TypeError(
-      `Unsupported repeat option(s): ${unsupported.join(', ')}. bunqueue v2.9.3 pattern repeats are unsafe; use the Cron API instead.`
-    );
-  }
-  if (!Number.isSafeInteger(repeat.every) || repeat.every < 1 || repeat.every > MAX_REPEAT_MS) {
-    throw new TypeError(`Repeat "every" must be a whole number from 1 to ${MAX_REPEAT_MS} ms`);
-  }
-  if (repeat.limit !== undefined && (!Number.isSafeInteger(repeat.limit) || repeat.limit < 1)) {
-    throw new TypeError('Repeat "limit" must be a whole number of at least 1');
-  }
-}
-
 function assertValidJobName(value: unknown): void {
-  if (value !== undefined && (typeof value !== 'string' || !value || value.length > 256)) {
+  if (value !== undefined && (typeof value !== 'string' || !value || value.length > 256))
     throw new TypeError('Job name must be a non-empty string of at most 256 characters');
-  }
 }
 
 function assertNoUnsafeFields(job: BulkJobBody): void {
   const raw = job as unknown as Record<string, unknown>;
   const unsafe = UNSAFE_FIELDS.filter((field) => raw[field] !== undefined);
-  if (unsafe.length) {
+  if (unsafe.length)
     throw new TypeError(
       `Unsupported Bunqueue v2.9.3 enqueue option(s): ${unsafe.join(', ')}. Flow topology must use the atomic flow API; inert compatibility fields are not sent.`
     );
-  }
 }
 
 function assertNoFlowMetadata(data: unknown): void {
   if (data === null || typeof data !== 'object' || Array.isArray(data)) return;
   const reserved = FLOW_METADATA_KEYS.filter((key) => Object.hasOwn(data, key));
-  if (reserved.length) {
+  if (reserved.length)
     throw new TypeError(
       `Job data must not contain broker-owned flow metadata: ${reserved.join(', ')}. A plain enqueue with these keys would be misread as a flow child; use the atomic flow API for topology.`
     );
-  }
 }
 
 function assertGroupOptions(raw: Record<string, unknown>): void {
@@ -103,15 +81,21 @@ function manageableId(field: string, id: string): void {
   }
 }
 
-function validateAddJob(raw: Record<string, unknown>): void {
+function validateAddJob(raw: Record<string, unknown>): boolean {
   assertValidJobName(raw.name);
-  assertSafeRepeat(raw.repeat as RepeatOptions | undefined);
+  const normalizedRepeat = normalizeSafeRepeat(raw.repeat);
+  const repeatChanged =
+    normalizedRepeat !== undefined &&
+    raw.repeat !== undefined &&
+    JSON.stringify(raw.repeat) !== JSON.stringify(normalizedRepeat);
+  if (repeatChanged) raw.repeat = normalizedRepeat;
+  assertSafeBackoff(raw.backoff);
   assertNoUnsafeFields(raw as unknown as BulkJobBody);
   assertNoFlowMetadata(raw.data);
   assertGroupOptions(raw);
   if (raw.groupMaxSize !== undefined) {
     throw new TypeError(
-      'groupMaxSize is not forwarded by Bunqueue 2.9.3 single-job HTTP; use the bulk transport'
+      'groupMaxSize is not forwarded by Bunqueue single-job HTTP; use the bulk transport'
     );
   }
   if (
@@ -120,8 +104,10 @@ function validateAddJob(raw: Record<string, unknown>): void {
   ) {
     throw new TypeError('dependsOn must be an array of job ID strings');
   }
+  assertRepeatRelations(raw, 'jobId');
   if (raw.jobId !== undefined) manageableId('jobId', raw.jobId as string);
   for (const id of (raw.dependsOn ?? []) as string[]) manageableId('dependsOn', id);
+  return repeatChanged;
 }
 
 export function encodedAddJobRequest(job: AddJobBody): string {
@@ -141,25 +127,26 @@ export function encodedAddJobRequest(job: AddJobBody): string {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw new TypeError('Job payload must serialize to a JSON object');
   }
-  validateAddJob(value as Record<string, unknown>);
-  return encoded;
+  const normalized = validateAddJob(value as Record<string, unknown>);
+  return normalized ? JSON.stringify(value) : encoded;
 }
 
 function translatedBulkJob({ jobId, ...job }: BulkJobBody) {
   return jobId === undefined ? job : { ...job, customId: jobId };
 }
 
-function validateEncodedBulkJob(encoded: string): void {
-  const value = JSON.parse(encoded) as unknown;
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    throw new TypeError('must serialize to a JSON object');
-  }
-  const raw = value as Record<string, unknown>;
+function validateBulkJobRecord(raw: Record<string, unknown>): boolean {
   if (raw.jobId !== undefined) {
     throw new TypeError('serialized jobId is invalid; the bulk transport requires customId');
   }
   assertValidJobName(raw.name);
-  assertSafeRepeat(raw.repeat as RepeatOptions | undefined);
+  const normalizedRepeat = normalizeSafeRepeat(raw.repeat);
+  const repeatChanged =
+    normalizedRepeat !== undefined &&
+    raw.repeat !== undefined &&
+    JSON.stringify(raw.repeat) !== JSON.stringify(normalizedRepeat);
+  if (repeatChanged) raw.repeat = normalizedRepeat;
+  assertSafeBackoff(raw.backoff);
   assertNoUnsafeFields(raw as unknown as BulkJobBody);
   assertNoFlowMetadata(raw.data);
   assertGroupOptions(raw);
@@ -173,6 +160,17 @@ function validateEncodedBulkJob(encoded: string): void {
     }
     for (const dependency of raw.dependsOn as string[]) manageableId('dependsOn', dependency);
   }
+  assertRepeatRelations(raw, 'customId');
+  return repeatChanged;
+}
+
+function validateEncodedBulkJob(encoded: string): string {
+  const value = JSON.parse(encoded) as unknown;
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new TypeError('must serialize to a JSON object');
+  }
+  const normalized = validateBulkJobRecord(value as Record<string, unknown>);
+  return normalized ? JSON.stringify(value) : encoded;
 }
 
 function boundedUtf8Bytes(text: string, stopAfter: number): number {
@@ -196,6 +194,8 @@ function boundedUtf8Bytes(text: string, stopAfter: number): number {
   return bytes;
 }
 
+const MAX_BYTES_ERROR = 'Bulk request payload exceeds the 64 MiB UTF-8 safety limit';
+const SERIALIZE_ERROR = 'Bulk request payload must be JSON serializable';
 type PayloadResult = { ok: true; bytes: number; body?: string } | { ok: false; error: string };
 function serializePayload(
   jobs: readonly BulkJobBody[],
@@ -212,22 +212,18 @@ function serializePayload(
   const parts = buildBody ? new Array<string>(jobs.length) : null;
   for (let index = 0; index < jobs.length; index++) {
     if (index) bytes += 1;
-    if (bytes > maxBytes)
-      return { ok: false, error: 'Bulk request payload exceeds the 64 MiB UTF-8 safety limit' };
+    if (bytes > maxBytes) return { ok: false, error: MAX_BYTES_ERROR };
+    const translated = translatedBulkJob(jobs[index]);
     let encoded: string | undefined;
     try {
-      encoded = JSON.stringify(translatedBulkJob(jobs[index]));
+      encoded = JSON.stringify(translated);
     } catch {
-      return { ok: false, error: 'Bulk request payload must be JSON serializable' };
+      return { ok: false, error: SERIALIZE_ERROR };
     }
-    if (encoded === undefined)
-      return { ok: false, error: 'Bulk request payload must be JSON serializable' };
-    bytes += boundedUtf8Bytes(encoded, maxBytes - bytes);
-    if (bytes > maxBytes)
-      return { ok: false, error: 'Bulk request payload exceeds the 64 MiB UTF-8 safety limit' };
+    if (encoded === undefined) return { ok: false, error: SERIALIZE_ERROR };
     if (buildBody) {
       try {
-        validateEncodedBulkJob(encoded);
+        encoded = validateEncodedBulkJob(encoded);
       } catch (error) {
         return {
           ok: false,
@@ -235,6 +231,9 @@ function serializePayload(
         };
       }
     }
+    const itemBytes = boundedUtf8Bytes(encoded, maxBytes - bytes);
+    bytes += itemBytes;
+    if (bytes > maxBytes) return { ok: false, error: MAX_BYTES_ERROR };
     if (parts) parts[index] = encoded;
   }
   return { ok: true, bytes, body: parts ? `{"jobs":[${parts.join(',')}]}` : undefined };

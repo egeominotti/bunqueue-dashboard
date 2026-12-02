@@ -15,6 +15,8 @@ export interface AgentOptions {
   managedProxyPath?: string;
   /** Upstream URL the alias must resolve to; it still passes the local-target gate. */
   managedProxyUrl?: string;
+  /** Optional shared signal that aborts long-running leases during coordinated shutdown. */
+  shutdownSignal?: AbortSignal;
 }
 
 export interface AgentFetchHandler {

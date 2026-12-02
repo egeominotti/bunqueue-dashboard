@@ -3,6 +3,7 @@ import { useConnectionStore } from '@/components/dashboard/stores/connectionStor
 import { toast } from '@/components/dashboard/stores/toastStore';
 import { bq, DB_EXPORT_MAX_BYTES, type DbFilter, type DbRowsPage } from '@/lib/bq';
 import { formatBytes, formatNumber } from '@/lib/format';
+import { useScopedState } from '@/lib/useScopedState';
 import {
   collectTableExport,
   type DbExportSnapshot,
@@ -22,8 +23,14 @@ interface DatabaseExportOptions {
 
 export function useDatabaseExport({ data, filter, page, selected, sort }: DatabaseExportOptions) {
   const exportConnectionIdentity = useConnectionStore(dbConnectionIdentity);
-  const [exportBusy, setExportBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const exportScopeKey = JSON.stringify([exportConnectionIdentity, selected]);
+  const [scopeEpoch, setScopeEpoch] = useState(() => ({ key: exportScopeKey, id: 0 }));
+  if (scopeEpoch.key !== exportScopeKey) {
+    setScopeEpoch({ key: exportScopeKey, id: scopeEpoch.id + 1 });
+  }
+  const stateScope = scopeEpoch.key === exportScopeKey ? scopeEpoch.id : scopeEpoch.id + 1;
+  const [exportBusy, setExportBusy] = useScopedState(stateScope, false);
+  const [msg, setMsg] = useScopedState<string | null>(stateScope, null);
   const exportLockRef = useRef(false);
   const exportAbortRef = useRef<AbortController | null>(null);
   // A credential/backend switch invalidates the operation immediately. The
@@ -33,8 +40,6 @@ export function useDatabaseExport({ data, filter, page, selected, sort }: Databa
     exportAbortRef.current?.abort();
     exportAbortRef.current = null;
     exportLockRef.current = false;
-    setExportBusy(false);
-    setMsg(null);
     return () => {
       exportAbortRef.current?.abort();
       exportAbortRef.current = null;

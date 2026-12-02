@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { OfflineBanner } from '@/components/ui/feedback';
+import { IconArrowRight } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SafeLink } from '@/components/ui/SafeLink';
 import { StatCard } from '@/components/ui/StatCard';
 import { bq } from '@/lib/bq';
 import type { QueueSummaryFull } from '@/lib/bqTypes';
@@ -50,6 +52,14 @@ export function MetricsPro() {
         title="Metrics"
         description="Real-time performance telemetry for your queues."
         live={live}
+        actions={
+          <SafeLink
+            to="/metrics/history"
+            className="flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            Metric history <IconArrowRight className="size-3.5" />
+          </SafeLink>
+        }
       />
       {error && (
         <OfflineBanner message={`Queue metrics unavailable — ${error.message}`} onRetry={refetch} />
@@ -84,13 +94,21 @@ export function MetricsPro() {
         />
         <StatCard
           label="Push/sec"
-          value={throughput ? throughput.pushPerSec.toFixed(1) : '—'}
+          value={
+            throughput && Number.isFinite(throughput.pushPerSec)
+              ? throughput.pushPerSec.toFixed(1)
+              : '—'
+          }
           tone="accent"
           hint="jobs/sec"
         />
         <StatCard
           label="Pull/sec"
-          value={throughput ? throughput.pullPerSec.toFixed(1) : '—'}
+          value={
+            throughput && Number.isFinite(throughput.pullPerSec)
+              ? throughput.pullPerSec.toFixed(1)
+              : '—'
+          }
           tone="accent"
           hint="jobs/sec"
         />

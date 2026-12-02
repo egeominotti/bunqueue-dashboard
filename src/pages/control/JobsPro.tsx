@@ -1,13 +1,15 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { toast } from '@/components/dashboard/stores/toastStore';
 import { Button } from '@/components/ui/Button';
 import { ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
-import { IconDownload } from '@/components/ui/icons';
+import { IconDownload, IconPlus } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SafeLink } from '@/components/ui/SafeLink';
 import { bq } from '@/lib/bq';
 import type { JobFull } from '@/lib/bqTypes';
 import { errorRate, formatNumber, formatPercent } from '@/lib/format';
 import { actionGates } from '@/lib/jobActions';
+import { usePageShortcuts } from '@/lib/usePageShortcuts';
 import { usePolledData } from '@/lib/usePolledData';
 import { downloadJobsCsv } from './jobsPro/exportJobs';
 import { JobsStats } from './jobsPro/JobsStats';
@@ -20,8 +22,11 @@ import { useJobsView } from './jobsPro/useJobsView';
 
 export { selectionLabel, withoutActed } from './jobsPro/model';
 
+const EMPTY_SELECTED = new Set<string>();
+
 export function JobsPro() {
   const [search, setSearch] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
 
   // Queue dropdown: one /queues/summary call (all queues), polled slowly — the
   // queue set changes rarely, so it doesn't ride the fast job cadence.
@@ -30,7 +35,7 @@ export function JobsPro() {
     error: discoveryError,
     loading: discoveryLoading,
     refetch: refetchSummary,
-  } = usePolledData(() => bq.queuesSummary(), [], { intervalMs: 30000 });
+  } = usePolledData((signal) => bq.queuesSummary(signal), [], { intervalMs: 30000 });
   const { queue, status, page, view, selected, setSelected, setPage, selectQueue, selectStatus } =
     useJobsView(summary);
   const { busy: exportBusy, exportAll } = useJobsExport(queue, status, search);
@@ -40,23 +45,27 @@ export function JobsPro() {
     data: overview,
     error: overviewError,
     refetch: refetchOverview,
-  } = usePolledData(() => bq.stats(), [], { intervalMs: 10000 });
+  } = usePolledData((signal) => bq.stats({ signal }), [], { intervalMs: 10000 });
 
   // Tagged with the view it was fetched for (queue|status|page), so switching
   // any of them can't leave the previous view's rows rendered — with live
   // action buttons — under the new selection for one round-trip.
-  const fetcher = useCallback(async () => {
-    if (!queue) return { view, jobs: [] as JobFull[] };
-    const states = status === 'all' ? undefined : [status];
-    const r = await bq.jobsList(queue, states, JOBS_PAGE_SIZE, page * JOBS_PAGE_SIZE);
-    return { view, jobs: (r.jobs ?? []).map((j) => ({ ...j, queue: j.queue ?? queue })) };
-  }, [queue, status, page, view]);
+  const fetcher = useCallback(
+    async (signal: AbortSignal) => {
+      if (!queue) return { view, jobs: [] as JobFull[] };
+      const states = status === 'all' ? undefined : [status];
+      const r = await bq.jobsList(queue, states, JOBS_PAGE_SIZE, page * JOBS_PAGE_SIZE, signal);
+      return { view, jobs: (r.jobs ?? []).map((j) => ({ ...j, queue: j.queue ?? queue })) };
+    },
+    [queue, status, page, view]
+  );
   const {
     data: raw,
     error,
     loading,
     refetch,
   } = usePolledData(fetcher, [queue, status, page, view]);
+  usePageShortcuts({ searchRef, onRefresh: refetch });
   const jobs = raw?.view === view ? raw.jobs : null;
 
   // No `total` from jobs/list — a full page means there may be a next one.
@@ -65,10 +74,22 @@ export function JobsPro() {
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term) return jobs ?? [];
-    return (jobs ?? []).filter(
-      (j) => j.id.toLowerCase().includes(term) || j.name?.toLowerCase().includes(term)
-    );
+    return (jobs ?? []).filter((j) => {
+      const idMatch = typeof j.id === 'string' && j.id.toLowerCase().includes(term);
+      const nameMatch = typeof j.name === 'string' && j.name.toLowerCase().includes(term);
+      return idMatch || nameMatch;
+    });
   }, [jobs, search]);
+
+  const activeSelected = useMemo(() => {
+    if (selected.size === 0 || !jobs?.length) return EMPTY_SELECTED;
+    const pageJobIds = new Set(jobs.map((j) => j.id));
+    const next = new Set<string>();
+    for (const id of selected) {
+      if (pageJobIds.has(id)) next.add(id);
+    }
+    return next;
+  }, [jobs, selected]);
 
   const stats = overview?.stats;
   // Recorded counts (stats.completed + per-queue failed sums) — the
@@ -88,17 +109,23 @@ export function JobsPro() {
       n.has(id) ? n.delete(id) : n.add(id);
       return n;
     });
-  // Membership-based (not size-based): search can shrink `rows` while stale
-  // ids remain selected, and sizes would then lie.
-  const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
+  // Membership-based (not size-based): search can shrink `rows` while hidden
+  // page ids remain selected, and sizes would then lie.
+  const allSelected = rows.length > 0 && rows.every((r) => activeSelected.has(r.id));
   const toggleAll = () =>
     setSelected(() => (allSelected ? new Set() : new Set(rows.map((r) => r.id))));
+  const clearSelection = () => setSelected(new Set());
+
+  const selectedRows = useMemo(
+    () => rows.filter((r) => activeSelected.has(r.id)),
+    [rows, activeSelected]
+  );
 
   const { actionMsg, bulkBusy, busyIds, runBulk, runOne } = useJobMutations({
     queue,
     view,
     rows,
-    selected,
+    selected: activeSelected,
     setSelected,
     refetch,
   });
@@ -108,7 +135,6 @@ export function JobsPro() {
   const eligibleFor = {
     promote: (j: JobFull) => actionGates(j.state).promote,
   };
-  const selectedRows = rows.filter((r) => selected.has(r.id));
   const canBulk = {
     promote: selectedRows.some(eligibleFor.promote),
   };
@@ -132,6 +158,12 @@ export function JobsPro() {
         live={!!queue && jobs != null && !error && !discoveryError && !overviewError}
         actions={
           <>
+            <SafeLink
+              to={queue ? `/add-job?queue=${encodeURIComponent(queue)}` : '/add-job'}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-3 text-xs font-medium text-fg transition-colors hover:border-line-strong hover:bg-surface-2/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <IconPlus className="size-3.5" /> Add job
+            </SafeLink>
             <Button size="sm" disabled={!jobs || rows.length === 0} onClick={exportRows}>
               <IconDownload className="size-3.5" /> Export page CSV
             </Button>
@@ -198,7 +230,8 @@ export function JobsPro() {
         summary={summary ?? []}
         status={status}
         search={search}
-        selectedTotal={selected.size}
+        searchRef={searchRef}
+        selectedTotal={activeSelected.size}
         selectedVisible={selectedRows.length}
         canPromote={canBulk.promote}
         bulkBusy={bulkBusy}
@@ -206,6 +239,7 @@ export function JobsPro() {
         onStatus={selectStatus}
         onSearch={setSearch}
         onPromote={bulkPromote}
+        onClearSelection={clearSelection}
       />
 
       {actionMsg && (
@@ -236,7 +270,8 @@ export function JobsPro() {
           rows={rows}
           search={search}
           discoveryError={!!discoveryError}
-          selected={selected}
+          selected={activeSelected}
+          selectedVisible={selectedRows.length}
           allSelected={allSelected}
           bulkBusy={bulkBusy}
           busyIds={busyIds}

@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { bq } from '@/lib/bq';
+import {
+  currentControlConnectionEpoch,
+  useControlConnectionEpoch,
+} from '@/lib/controlConnectionEpoch';
 import { formatNumber } from '@/lib/format';
+import { useScopedState } from '@/lib/useScopedState';
 import {
   dbConnectionIdentity,
   download,
@@ -13,123 +18,104 @@ import {
   writeHistory,
 } from './dbUtils';
 import { ResultsTable } from './ResultsTable';
+import { parseDbQueryResponse } from './rowModel';
 
-interface DbQueryView {
-  columns: string[];
-  rows: unknown[][];
-  rowCount: number;
-  truncated: boolean;
-  ms: number;
+export { parseDbQueryResponse } from './rowModel';
+
+export interface QuerySeed {
+  token: number;
+  sql: string;
 }
 
-export function parseDbQueryResponse(value: unknown): DbQueryView {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error('Malformed database query response.');
-  }
-  const result = value as Record<string, unknown>;
-  if (
-    result.ok !== true ||
-    !Array.isArray(result.columns) ||
-    result.columns.some((column) => typeof column !== 'string') ||
-    !Array.isArray(result.rows) ||
-    result.rows.length > 500 ||
-    result.rows.some(
-      (row) => !Array.isArray(row) || row.length !== (result.columns as unknown[]).length
-    ) ||
-    !Number.isSafeInteger(result.rowCount) ||
-    result.rowCount !== result.rows.length ||
-    typeof result.truncated !== 'boolean' ||
-    typeof result.ms !== 'number' ||
-    !Number.isFinite(result.ms) ||
-    result.ms < 0
-  ) {
-    throw new Error('Malformed database query response.');
-  }
-  return {
-    columns: [...(result.columns as string[])],
-    rows: (result.rows as unknown[][]).map((row) => [...row]),
-    rowCount: result.rowCount as number,
-    truncated: result.truncated,
-    ms: result.ms,
-  };
-}
+const DEFAULT_SQL = "SELECT name FROM sqlite_master WHERE type = 'table'";
 
 export function QueryRunner({
-  sql,
-  setSql,
+  sql: controlledSql,
+  setSql: setControlledSql,
+  seed,
   editorRef,
 }: {
-  sql: string;
-  setSql: (s: string) => void;
+  sql?: string;
+  setSql?: (s: string) => void;
+  seed?: QuerySeed | null;
   editorRef: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const connectionIdentity = useConnectionStore(dbConnectionIdentity);
-  const [runningTarget, setRunningTarget] = useState<string | null>(null);
-  const [error, setError] = useState<{ target: string; message: string } | null>(null);
+  const connectionEpoch = useControlConnectionEpoch();
+  const [draft, setDraft] = useState(() => ({
+    token: seed?.token ?? 0,
+    sql: seed?.sql ?? DEFAULT_SQL,
+  }));
+  const seedToken = seed?.token ?? 0;
+  const sql =
+    controlledSql !== undefined
+      ? controlledSql
+      : seed && seed.token !== draft.token
+        ? seed.sql
+        : draft.sql;
+  const setSql = useCallback(
+    (next: string) => {
+      if (setControlledSql) setControlledSql(next);
+      else setDraft({ token: seedToken, sql: next });
+    },
+    [setControlledSql, seedToken]
+  );
+  const [running, setRunning] = useScopedState(connectionEpoch, false);
+  const [visibleError, setVisibleError] = useScopedState<string | null>(connectionEpoch, null);
   const [history, setHistory] = useState<string[]>(loadHistory);
-  const [result, setResult] = useState<{
-    target: string;
+  const [visibleResult, setVisibleResult] = useScopedState<{
     columns: string[];
     rows: unknown[][];
     rowCount: number;
     truncated: boolean;
     ms: number;
-  } | null>(null);
+  } | null>(connectionEpoch, null);
   const gen = useRef(0);
-  const activeQuery = useRef<{ generation: number; target: string; abort: AbortController } | null>(
+  const activeQuery = useRef<{ generation: number; epoch: number; abort: AbortController } | null>(
     null
   );
-  const renderedTarget = useRef(connectionIdentity);
-  if (renderedTarget.current !== connectionIdentity) {
-    renderedTarget.current = connectionIdentity;
+  useLayoutEffect(() => {
     gen.current++;
     activeQuery.current?.abort.abort();
     activeQuery.current = null;
-  }
-  useEffect(() => {
-    gen.current++;
-    activeQuery.current?.abort.abort();
-    activeQuery.current = null;
-    setRunningTarget(null);
-    setError(null);
-    setResult(null);
     return () => {
       // oxlint-disable-next-line react/exhaustive-deps -- the shared generation ref invalidates this request on cleanup
       gen.current++;
       activeQuery.current?.abort.abort();
       activeQuery.current = null;
     };
-  }, [connectionIdentity]);
-
-  const running = runningTarget === connectionIdentity;
-  const visibleError = error?.target === connectionIdentity ? error.message : null;
-  const visibleResult = result?.target === connectionIdentity ? result : null;
+  }, [connectionEpoch]);
 
   const run = async (text = sql, persist = true) => {
     const query = text.trim();
-    if (!query || activeQuery.current?.target === connectionIdentity) return;
+    if (!query || activeQuery.current?.epoch === connectionEpoch) return;
+    if (activeQuery.current && activeQuery.current.epoch !== connectionEpoch) {
+      activeQuery.current.abort.abort();
+      activeQuery.current = null;
+    }
     const my = ++gen.current;
     const target = connectionIdentity;
+    const myEpoch = connectionEpoch;
     const controller = new AbortController();
-    activeQuery.current = { generation: my, target, abort: controller };
-    setRunningTarget(target);
-    setError(null);
+    activeQuery.current = { generation: my, epoch: myEpoch, abort: controller };
+    setRunning(true);
+    setVisibleError(null);
+    const isStillCurrent = () =>
+      my === gen.current &&
+      currentControlConnectionEpoch() === myEpoch &&
+      dbConnectionIdentity(useConnectionStore.getState()) === target;
     try {
       const r = parseDbQueryResponse(await bq.db.query(text, controller.signal));
-      if (my !== gen.current || dbConnectionIdentity(useConnectionStore.getState()) !== target) {
-        return;
-      }
-      setResult({ ...r, target });
+      if (!isStillCurrent()) return;
+      setVisibleResult(r);
       if (persist) setHistory(pushHistory(query));
     } catch (e) {
-      if (my !== gen.current || dbConnectionIdentity(useConnectionStore.getState()) !== target) {
-        return;
-      }
-      setResult(null);
-      setError({ target, message: (e as Error).message });
+      if (!isStillCurrent()) return;
+      setVisibleResult(null);
+      setVisibleError((e as Error).message);
     } finally {
       if (activeQuery.current?.generation === my) activeQuery.current = null;
-      if (my === gen.current) setRunningTarget(null);
+      if (isStillCurrent()) setRunning(false);
     }
   };
   // Explain runs the plan but must not pollute history with the prefixed string.
@@ -169,7 +155,10 @@ export function QueryRunner({
         value={sql}
         onChange={(e) => setSql(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) run();
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            run();
+          }
         }}
         rows={3}
         spellCheck={false}

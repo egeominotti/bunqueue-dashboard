@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode, useMemo } from 'react';
 import { Card } from '@/components/ui/Card';
 import { cn } from '@/lib/cn';
 
@@ -13,14 +13,21 @@ export function Metric({ label, value, tone }: { label: string; value: number; t
   );
 }
 
-export function JsonBlock({ value, empty = 'None' }: { value: unknown; empty?: string }) {
-  if (value == null) return <p className="text-xs text-faint">{empty}</p>;
+export const JsonBlock = memo(function JsonBlock({
+  value,
+  empty = 'None',
+}: {
+  value: unknown;
+  empty?: string;
+}) {
+  const formatted = useMemo(() => (value === undefined ? null : json(value)), [value]);
+  if (formatted === null) return <p className="text-xs text-faint">{empty}</p>;
   return (
     <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-line bg-surface-2 p-3 font-mono text-xs leading-5 text-muted">
-      {json(value)}
+      {formatted}
     </pre>
   );
-}
+});
 
 export function Fact({ label, value }: { label: string; value: ReactNode }) {
   return (

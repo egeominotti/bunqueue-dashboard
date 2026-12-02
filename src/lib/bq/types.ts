@@ -38,12 +38,19 @@ export interface DbCsvExportResult {
   cap: DbExportCap;
 }
 
-export type Backoff = number | { type: 'fixed' | 'exponential'; delay: number };
+export type Backoff = number | { type: 'fixed' | 'exponential'; delay: number; maxDelay?: number };
 
-/** Safe repeat subset; pattern repeats belong to the Cron API in Bunqueue 2.9.3. */
+/** Bunqueue 2.9.23 RepeatConfig: interval (`every`) and/or cron (`pattern`). */
 export interface RepeatOptions {
-  every: number;
+  every?: number;
+  pattern?: string;
   limit?: number;
+  tz?: string;
+  startDate?: number | string;
+  endDate?: number | string;
+  immediately?: boolean;
+  offset?: number;
+  jobId?: string;
 }
 
 export interface DedupOptions {

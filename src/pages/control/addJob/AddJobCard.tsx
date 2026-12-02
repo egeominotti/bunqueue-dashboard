@@ -24,8 +24,9 @@ export function AddJobCard({
     <Card>
       <CardHeader title="Job" />
       <div className="flex flex-col gap-4">
-        <Field label="Queue">
+        <Field label="Queue" htmlFor="add-job-queue">
           <Input
+            id="add-job-queue"
             list="queue-options"
             aria-label="Queue"
             name="target-queue"

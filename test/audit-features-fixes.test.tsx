@@ -129,6 +129,10 @@ describe('Batch 3 audit regressions — workflows, flows & fleet', () => {
     const snap = await loadWorkflowOverviewSnapshot(
       {
         ...repo,
+        stats: async () => ({
+          ...emptyStats,
+          states: { ...emptyStats.states, waiting: 1, failed: 1 },
+        }),
         list: async () => ({
           ok: true,
           available: true,

@@ -77,13 +77,16 @@ async function exactBody(
   const content = new Uint8Array(expectedBytes);
   const reader = response.body.getReader();
   let used = 0;
+  let completed = false;
   try {
     for (;;) {
       signal?.throwIfAborted();
       const next = await reader.read();
-      if (next.done) break;
+      if (next.done) {
+        completed = true;
+        break;
+      }
       if (used + next.value.byteLength > expectedBytes) {
-        void reader.cancel().catch(() => undefined);
         throw new BqError(
           `Malformed database export response: body exceeds declared ${expectedBytes} bytes.`,
           200
@@ -93,6 +96,7 @@ async function exactBody(
       used += next.value.byteLength;
     }
   } finally {
+    if (!completed) void reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
   signal?.throwIfAborted();
@@ -163,7 +167,7 @@ async function responseError(
   if (text) {
     try {
       const parsed = JSON.parse(text) as { error?: unknown };
-      if (typeof parsed?.error === 'string') message = parsed.error;
+      if (typeof parsed?.error === 'string' && parsed.error) message = parsed.error;
     } catch {
       // Preserve the status fallback.
     }

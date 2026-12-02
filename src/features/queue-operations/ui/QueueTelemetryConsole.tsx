@@ -39,7 +39,8 @@ export function QueueTelemetryConsole({
     const pinnedKey = `${pinnedType}:${pinnedRange.start}:${pinnedRange.end}`;
     run(
       `Reading ${pinnedType} metrics`,
-      () => repository.metrics(queue, pinnedType, pinnedRange.start, pinnedRange.end),
+      (_isCurrent, signal) =>
+        repository.metrics(queue, pinnedType, pinnedRange.start, pinnedRange.end, signal),
       (snapshot) => setMetricsState({ key: pinnedKey, startOffset: pinnedRange.start, snapshot })
     );
   };
@@ -69,48 +70,65 @@ export function QueueTelemetryConsole({
       <p className="mt-1 mb-4 text-xs leading-5 text-faint">
         Read paged one-minute completion or failure buckets, and bound the lifecycle-event journal.
       </p>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Metric">
-          <Select
-            name="queue-sdk-metric-type"
-            value={type}
-            onChange={(event) => setType(event.target.value as 'completed' | 'failed')}
-          >
-            <option value="completed">Completed</option>
-            <option value="failed">Failed</option>
-          </Select>
-        </Field>
-        <Field label="Start bucket">
-          <Input
-            name="queue-sdk-metric-start"
-            type="number"
-            min={0}
-            max={10_000}
-            value={start}
-            onChange={(event) => setStart(event.target.value)}
-          />
-        </Field>
-        <Field label="End bucket" hint="Use -1 for all remaining buckets">
-          <Input
-            name="queue-sdk-metric-end"
-            type="number"
-            min={-1}
-            max={10_000}
-            value={end}
-            onChange={(event) => setEnd(event.target.value)}
-          />
-        </Field>
-      </div>
-      <Button className="mt-3" size="sm" disabled={!range || Boolean(busy)} onClick={load}>
-        Read metrics
-      </Button>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (range && !busy) load();
+        }}
+      >
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Metric">
+            <Select
+              name="queue-sdk-metric-type"
+              value={type}
+              onChange={(event) => setType(event.target.value as 'completed' | 'failed')}
+            >
+              <option value="completed">Completed</option>
+              <option value="failed">Failed</option>
+            </Select>
+          </Field>
+          <Field label="Start bucket">
+            <Input
+              name="queue-sdk-metric-start"
+              type="number"
+              min={0}
+              max={10_000}
+              step={1}
+              aria-invalid={!range}
+              value={start}
+              onChange={(event) => setStart(event.target.value)}
+            />
+          </Field>
+          <Field label="End bucket" hint="Use -1 for all remaining buckets">
+            <Input
+              name="queue-sdk-metric-end"
+              type="number"
+              min={-1}
+              max={10_000}
+              step={1}
+              aria-invalid={!range}
+              value={end}
+              onChange={(event) => setEnd(event.target.value)}
+            />
+          </Field>
+        </div>
+        <Button type="submit" className="mt-3" size="sm" disabled={!range || Boolean(busy)}>
+          Read metrics
+        </Button>
+      </form>
       {!range && (
         <p role="alert" className="mt-2 text-xs text-danger">
           Use integer buckets from 0 to 10000; end must be -1 or at least start.
         </p>
       )}
       {metrics && <MetricSummary metrics={metrics.snapshot} startOffset={metrics.startOffset} />}
-      <div className="mt-5 flex flex-wrap items-end gap-3 border-t border-line pt-4">
+      <form
+        className="mt-5 flex flex-wrap items-end gap-3 border-t border-line pt-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (maxLength !== null && !busy) trim();
+        }}
+      >
         <div className="min-w-48 flex-1">
           <Field label="Retain lifecycle events" hint="0 clears the queue journal">
             <Input
@@ -118,20 +136,30 @@ export function QueueTelemetryConsole({
               type="number"
               min={0}
               max={1_000_000}
+              step={1}
+              aria-invalid={maxLength === null}
               value={retention}
-              onChange={(event) => setRetention(event.target.value)}
+              onChange={(event) => {
+                setRetention(event.target.value);
+                setTrimReceipt('');
+              }}
             />
           </Field>
         </div>
         <Button
+          type="submit"
           variant="warning"
           size="sm"
           disabled={maxLength === null || Boolean(busy)}
-          onClick={trim}
         >
           Trim journal
         </Button>
-      </div>
+      </form>
+      {maxLength === null && (
+        <p role="alert" className="mt-2 text-xs text-danger">
+          Retain lifecycle events must be a whole number from 0 to 1000000.
+        </p>
+      )}
       {trimReceipt && (
         <p role="status" className="mt-3 text-xs text-success">
           {trimReceipt}

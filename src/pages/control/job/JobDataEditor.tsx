@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { FLOW_METADATA_KEYS } from '@/lib/bq/jobPayload';
 import type { JobFull } from '@/lib/bqTypes';
+import { parseJobData } from '../addJob/data';
 
 /**
  * The inspector's single Data surface: an editable JSON view of the job's
@@ -41,15 +43,25 @@ export function JobDataEditor({
   }, [data]);
 
   const save = () => {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch (e) {
-      setParseError(`Invalid JSON: ${(e as Error).message}`);
+    if (!editable || busy) return;
+    const parsed = parseJobData(text);
+    if (!parsed.ok) {
+      setParseError(parsed.msg);
       return;
     }
+    if (parsed.data !== null && typeof parsed.data === 'object' && !Array.isArray(parsed.data)) {
+      const reserved = FLOW_METADATA_KEYS.filter((key) =>
+        Object.hasOwn(parsed.data as Record<string, unknown>, key)
+      );
+      if (reserved.length > 0) {
+        setParseError(
+          `Job data must not contain broker-owned flow metadata: ${reserved.join(', ')}`
+        );
+        return;
+      }
+    }
     setParseError(null);
-    onSave(parsed);
+    onSave(parsed.data);
   };
 
   return (
@@ -68,8 +80,10 @@ export function JobDataEditor({
         aria-label="Job data JSON"
         name="job-data-json"
         value={text}
-        onChange={(e) => setText(e.target.value)}
-        readOnly={!editable}
+        onChange={(e) => {
+          if (editable && !busy) setText(e.target.value);
+        }}
+        readOnly={!editable || busy}
         spellCheck={false}
         rows={8}
         className="w-full resize-y rounded-lg border border-line bg-surface-2 p-3 font-mono text-xs text-fg placeholder:text-faint focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/30"
@@ -94,14 +108,6 @@ export function canEditJobData(state: string | undefined): boolean {
   return state === 'waiting' || state === 'prioritized' || state === 'delayed';
 }
 
-const FLOW_DATA_KEYS = [
-  '__parentId',
-  '__parentQueue',
-  '__childrenIds',
-  '__flowParentId',
-  '__flowParentIds',
-] as const;
-
 /**
  * v2.9.3's UpdateJobData replaces the complete payload. FlowProducer stores
  * topology in reserved data keys as well as the public parent/children fields,
@@ -120,7 +126,7 @@ export function jobDataReadOnlyReason(
     data !== null &&
     typeof data === 'object' &&
     !Array.isArray(data) &&
-    FLOW_DATA_KEYS.some((key) => Object.hasOwn(data, key));
+    FLOW_METADATA_KEYS.some((key) => Object.hasOwn(data, key));
   if (job.parentId || (job.childrenIds?.length ?? 0) > 0 || hasReservedFlowData) {
     return 'Data is read-only for Flow jobs because Bunqueue v2.9.3 replaces the full payload and would remove structural metadata.';
   }

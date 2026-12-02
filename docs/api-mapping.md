@@ -222,11 +222,12 @@ plus path/existence/size/WAL/SHM/mtime evidence from `/control/status`.
 - **`backoffConfig`** is `{ type: 'fixed'|'exponential', delay, maxDelay? } |
   null`. `null` doesn't mean "no backoff", it means the job used the plain
   numeric `backoff` field with the server's default strategy (exponential,
-  `job.backoff * 2^attemptsMade`, ±50% jitter, capped at 1h). v2.9.3 accepts
-  both numeric and structured backoff inputs. One upstream readback caveat:
-  SQLite's list-row serializer currently restores `backoffConfig` and the
-  deduplication detail fields as defaults, so `/jobs/list` can omit those
-  details even though `GET /jobs/:id` still reports the live job accurately.
+  `job.backoff * 2^attemptsMade`, ±50% jitter, capped at 1h). Bunqueue 2.9.23
+  accepts numeric and structured `{ type, delay, maxDelay? }` backoff inputs
+  (including in Cron `jobOptions.backoff`), and SQLite's list-row serializer
+  decodes `extended_options` so `/jobs/list` restores `backoffConfig`, `repeat`,
+  `stallTimeout`, `stackTraceLimit`, and deduplication fields alongside
+  `GET /jobs/:id`.
 - Job `delay` is **milliseconds, relative**; timestamps are ms.
 
 ## Strict mode: `{ ok: false }` on HTTP 200
@@ -278,7 +279,7 @@ are Promote, Pause and Resume; DLQ retry and completed-job requeue are absent.
 
 | Action | Method · Path | Body |
 | --- | --- | --- |
-| Add job | `POST /queues/:q/jobs` | `{ name?, data, priority?, delay?, maxAttempts?, backoff?, timeout?, jobId?, removeOnComplete?, removeOnFail?, durable?, ttl?, uniqueKey?, lifo?, tags?, groupId?, dependsOn?, repeat? }` → `{ ok, id }`. `name` defaults to `default` and is separate from user `data`. The upstream single route does not forward 2.9.3 `groupMaxSize`; when that field is set the Dashboard deliberately uses the bulk route even for one job, preventing a silent admission-limit drop. The dashboard accepts only interval repeat `{ every, limit? }`: v2.9.3's continuation path treats `pattern` as `every ?? 0`, so cron expressions must use `/crons`. The client validates and sends one captured JSON representation, preventing mutable getters or root `toJSON()` from changing repeat, IDs, dependencies or topology after preflight |
+| Add job | `POST /queues/:q/jobs` | `{ name?, data, priority?, delay?, maxAttempts?, backoff?, timeout?, jobId?, removeOnComplete?, removeOnFail?, durable?, ttl?, uniqueKey?, lifo?, tags?, groupId?, dependsOn?, repeat? }` → `{ ok, id }`. `name` defaults to `default` and is separate from user `data`. The upstream single route does not forward `groupMaxSize`, `stallTimeout`, `dedup`, or `stackTraceLimit`; when any of those fields is set the Dashboard deliberately uses the bulk route even for one job, preventing silent option drops. Bunqueue 2.9.23 supports both interval (`every`) and cron (`pattern`) repeats plus `limit`, `tz`, `startDate`, `endDate`, `immediately`, `offset`, and `jobId` (while rejecting `jobId`/`customId` or `dependsOn` combined with `repeat`). The client validates and sends one captured JSON representation, preventing mutable getters or root `toJSON()` from changing repeat, backoff, IDs, dependencies or topology after preflight |
 | Add bulk | `POST /queues/:q/jobs/bulk` | `{ jobs: JobInput[] }` → `{ ok, ids }`; the domain shape calls a custom id `customId`, so the client translates dashboard `jobId` before sending. Bulk spec mode preserves all single-add fields plus 2.9.3 `groupMaxSize`, grouped priority (`0..2097151`), `stallTimeout`, `dedup`, `stackTraceLimit` and `timestamp`. It rejects `parentId`, `childrenIds` and the four dependency-failure flags, which require atomic Flow creation, as well as the persisted compatibility fields `keepLogs`, `sizeLimit`, `debounceId` and `debounceTtl`, which v2.9.3 does not enforce as enqueue controls. The dashboard incrementally serializes at most 10,000 jobs, caps the exact translated JSON envelope at 64 MiB, validates repeat/ID/dependency/topology safety from those captured fragments, and sends the same string so getters or `toJSON()` cannot create a second-pass bypass |
 | Update data | `PUT /jobs/:id/data` | `{ data }` |
 | Change priority | `PUT /jobs/:id/priority` | `{ priority, lifo? }` |

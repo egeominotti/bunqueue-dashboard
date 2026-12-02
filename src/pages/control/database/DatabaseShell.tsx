@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState, ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
@@ -17,6 +18,7 @@ export function DatabaseShell({ db }: { db: DatabaseController }) {
   const {
     anyTruncated,
     colMeta,
+    connectionEpoch,
     cycleSort,
     data,
     dbMissing,
@@ -26,6 +28,7 @@ export function DatabaseShell({ db }: { db: DatabaseController }) {
     exportPage,
     exportTable,
     filter,
+    filterResetCount,
     info,
     infoError,
     msg,
@@ -45,16 +48,26 @@ export function DatabaseShell({ db }: { db: DatabaseController }) {
     setDetailSelection,
     setFilter,
     setPage,
-    setSql,
     setTab,
     sort,
-    sql,
+    sqlSeed,
     tab,
     tables,
     tablesError,
     tablesLoading,
     visibleRowsError,
   } = db;
+
+  const handleRowClick = useCallback(
+    (index: number) => {
+      if (!data) return;
+      const selection = createDbDetailSelection(data, index);
+      if (selection && requestModal('database-row')) {
+        setDetailSelection(selection);
+      }
+    },
+    [data, requestModal, setDetailSelection]
+  );
 
   return (
     <div
@@ -196,12 +209,11 @@ export function DatabaseShell({ db }: { db: DatabaseController }) {
 
                 {tab === 'data' && selected && (
                   <FilterBar
-                    key={selected}
+                    key={`${connectionEpoch}:${selected}:${filterResetCount}`}
                     columns={data?.columns ?? schema?.columns.map((c) => c.name) ?? []}
                     filter={filter}
                     onChange={(f) => {
                       setFilter(f);
-                      setPage(0);
                       setDetailSelection(null);
                     }}
                   />
@@ -250,12 +262,7 @@ export function DatabaseShell({ db }: { db: DatabaseController }) {
                       colMeta={colMeta}
                       sort={sort}
                       onSort={cycleSort}
-                      onRowClick={(i) => {
-                        const selection = createDbDetailSelection(data, i);
-                        if (selection && requestModal('database-row')) {
-                          setDetailSelection(selection);
-                        }
-                      }}
+                      onRowClick={handleRowClick}
                       dimmed={rowsLoading}
                     />
                     {anyTruncated && (
@@ -277,7 +284,7 @@ export function DatabaseShell({ db }: { db: DatabaseController }) {
                   </>
                 )}
 
-                <QueryRunner sql={sql} setSql={setSql} editorRef={editorRef} />
+                <QueryRunner seed={sqlSeed} editorRef={editorRef} />
               </>
             )}
           </div>

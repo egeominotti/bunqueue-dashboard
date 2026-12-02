@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { getBaseUrl, useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 
 const activeLocks = new Map<string, symbol>();
@@ -74,10 +74,12 @@ export function useServerActionGuard(ownerKey: string): {
   const generation = useRef(0);
   const scope = useRef(scopeKey);
 
-  if (scope.current !== scopeKey) {
-    scope.current = scopeKey;
-    generation.current += 1;
-  }
+  useLayoutEffect(() => {
+    if (scope.current !== scopeKey) {
+      scope.current = scopeKey;
+      generation.current += 1;
+    }
+  }, [scopeKey]);
 
   useEffect(() => {
     mounted.current = true;

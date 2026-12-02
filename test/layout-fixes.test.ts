@@ -166,6 +166,7 @@ describe('Copilot modal in AppLayout', () => {
         )
       );
 
+      await settle(15);
       const trigger = host.querySelector<HTMLButtonElement>('[aria-label="Open Copilot"]');
       act(() => trigger?.click());
       await settle(30);

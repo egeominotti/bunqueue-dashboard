@@ -1,11 +1,11 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { layoutDag } from '@/lib/flowLayout';
 import { FLOW_LAYOUT } from '../domain/flowConstants';
 import type { Graph } from '../domain/flowSnapshot';
 import { FlowCanvas } from './FlowCanvas';
 import { FlowInspector } from './FlowInspector';
 
-export function FlowWorkspace({
+export const FlowWorkspace = memo(function FlowWorkspace({
   graph,
   selected,
   onSelect,
@@ -24,4 +24,4 @@ export function FlowWorkspace({
       <FlowInspector graph={graph} selected={selected} />
     </div>
   );
-}
+});

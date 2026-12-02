@@ -39,7 +39,7 @@ function csvCell(value: unknown): string {
   } else {
     throw new Error('Database export produced an unsupported SQLite value');
   }
-  const safe = textual && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  const safe = textual && (/^[\t\r\n]/.test(text) || /^\s*[=+\-@]/.test(text)) ? `'${text}` : text;
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
@@ -127,21 +127,27 @@ export function dbExportCsv(
       safeIntegers(statement);
 
       const encoder = new TextEncoder();
-      let buffer = new Uint8Array(Math.min(64 * 1024, maxBytes));
+      const CHUNK_SIZE = 64 * 1024;
+      const chunks: Uint8Array[] = [];
+      let current = new Uint8Array(Math.min(CHUNK_SIZE, maxBytes));
+      let chunkUsed = 0;
       let used = 0;
       const append = (text: string): boolean => {
-        const encoded = encoder.encode(text);
-        const needed = used + encoded.byteLength;
-        if (needed > maxBytes) return false;
-        if (needed > buffer.byteLength) {
-          let nextCapacity = Math.max(buffer.byteLength, 1024);
-          while (nextCapacity < needed) nextCapacity *= 2;
-          const grown = new Uint8Array(Math.min(nextCapacity, maxBytes));
-          grown.set(buffer.subarray(0, used));
-          buffer = grown;
+        const byteLength = Buffer.byteLength(text, 'utf8');
+        if (used + byteLength > maxBytes) return false;
+        if (byteLength > current.byteLength - chunkUsed) {
+          if (chunkUsed > 0) {
+            chunks.push(current.subarray(0, chunkUsed));
+            chunkUsed = 0;
+          }
+          const remaining = maxBytes - used;
+          current = new Uint8Array(
+            byteLength > CHUNK_SIZE ? byteLength : Math.min(CHUNK_SIZE, remaining)
+          );
         }
-        buffer.set(encoded, used);
-        used = needed;
+        encoder.encodeInto(text, current.subarray(chunkUsed));
+        chunkUsed += byteLength;
+        used += byteLength;
         return true;
       };
       if (!append(columns.map(csvCell).join(','))) {
@@ -169,7 +175,22 @@ export function dbExportCsv(
       } finally {
         iterator.return?.();
       }
-      const content = buffer.slice(0, used);
+      if (chunkUsed > 0) chunks.push(current.subarray(0, chunkUsed));
+      let content: Uint8Array<ArrayBuffer>;
+      if (
+        chunks.length === 1 &&
+        chunks[0].byteOffset === 0 &&
+        chunks[0].buffer.byteLength === used
+      ) {
+        content = chunks[0] as Uint8Array<ArrayBuffer>;
+      } else {
+        const combined = Buffer.concat(chunks, used);
+        content =
+          combined.byteOffset === 0 && combined.buffer.byteLength === used
+            ? new Uint8Array(combined.buffer as ArrayBuffer, 0, used)
+            : new Uint8Array(combined);
+      }
+      chunks.length = 0;
       return { table: name, content, rowCount, bytes: content.byteLength, cap };
     });
     return snapshot.deferred();

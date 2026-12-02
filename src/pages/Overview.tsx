@@ -5,10 +5,10 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { StatCard } from '@/components/ui/StatCard';
 import { api } from '@/lib/api';
 import { errorRate, formatBytes, formatNumber, formatPercent, formatUptime } from '@/lib/format';
-import type { OverviewResponse } from '@/lib/types';
 import { usePolledData } from '@/lib/usePolledData';
+import { type ClassicOverviewData, parseClassicOverview } from './classicPayloads';
 
-const EMPTY: OverviewResponse = {
+const EMPTY: ClassicOverviewData = {
   ok: false,
   stats: {
     waiting: 0,
@@ -29,11 +29,13 @@ const EMPTY: OverviewResponse = {
   workers: { total: 0, active: 0, list: [], truncated: false },
   crons: { total: 0, list: [], truncated: false },
   storage: {},
-  timestamp: 0,
 };
 
 export function Overview() {
-  const { data, error, loading, refetch } = usePolledData(() => api.overview(), []);
+  const { data, error, loading, refetch } = usePolledData(
+    async (signal) => parseClassicOverview(await api.overview(signal)),
+    []
+  );
 
   if (loading && !data && !error) return <LoadingState label="Loading overview…" />;
   if (error && !data) {
@@ -46,7 +48,7 @@ export function Overview() {
   }
 
   const { stats, throughput, memory, workers, crons, storage } = data ?? EMPTY;
-  const rate = errorRate(stats.totalCompleted, stats.totalFailed) ?? 0;
+  const rate = errorRate(stats.totalCompleted, stats.totalFailed);
   const diskKnown = typeof storage.diskFull === 'boolean';
 
   return (
@@ -75,8 +77,8 @@ export function Overview() {
         />
         <StatCard
           label="Error Rate"
-          value={formatPercent(rate)}
-          tone={rate > 0.05 ? 'red' : 'green'}
+          value={rate == null ? '—' : formatPercent(rate)}
+          tone={rate == null ? 'default' : rate > 0.05 ? 'red' : 'green'}
         />
       </div>
 

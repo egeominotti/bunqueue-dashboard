@@ -1,13 +1,14 @@
+import type { Database } from 'bun:sqlite';
 import {
   bigintCell,
   boundRowid,
   buildFilter,
   ident,
   isTruncated,
+  jsonCell,
   knownTable,
   openDb,
   safeIntegers,
-  sanitize,
 } from './core';
 import {
   MAX_FULL_CELL,
@@ -19,20 +20,27 @@ import {
   type DbTableInfo,
 } from './types';
 
-/** All user tables with row + column counts. */
-export function dbTables(path: string): DbTableInfo[] {
+/** All user tables with row + column counts from a single SQLite snapshot. */
+export function dbTables(
+  path: string,
+  options: Readonly<{ afterList?: () => void }> = {}
+): DbTableInfo[] {
   const db = openDb(path);
   try {
-    const tables = db
-      .query(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
-      )
-      .all() as { name: string }[];
-    return tables.map(({ name }) => {
-      const { c } = db.query(`SELECT COUNT(*) AS c FROM ${ident(name)}`).get() as { c: number };
-      const columns = db.query(`PRAGMA table_info(${ident(name)})`).all();
-      return { name, rows: c, columns: columns.length };
+    const snapshot = db.transaction((): DbTableInfo[] => {
+      const tables = db
+        .query(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        )
+        .all() as { name: string }[];
+      options.afterList?.();
+      return tables.map(({ name }) => {
+        const { c } = db.query(`SELECT COUNT(*) AS c FROM ${ident(name)}`).get() as { c: number };
+        const columns = db.query(`PRAGMA table_info(${ident(name)})`).all();
+        return { name, rows: c, columns: columns.length };
+      });
     });
+    return snapshot.deferred();
   } finally {
     db.close();
   }
@@ -74,41 +82,60 @@ export function dbRows(
         .get(...(params as [])) as { c: number };
       options.afterCount?.();
 
-      let rowids: (DbRowId | null)[] = [];
-      let rawRows: unknown[][];
+      const aliases = columns.map((_, index) => `__bq_c${index}`);
+      const projection = columns
+        .map((column, index) => `${ident(column)} AS ${ident(aliases[index])}`)
+        .join(', ');
+      let statement: ReturnType<Database['query']>;
+      let withRowid = true;
       try {
-        const statement = db.query(
-          `SELECT rowid AS __rid, * FROM ${ident(name)}${clause}${order} LIMIT ? OFFSET ?`
+        statement = db.query(
+          `SELECT rowid AS "__bq_rid", ${projection} FROM ${ident(name)}${clause}${order} LIMIT ? OFFSET ?`
         );
-        safeIntegers(statement);
-        const rows = statement.values(...(params as []), boundedLimit, boundedOffset) as unknown[][];
-        rowids = rows.map((row) =>
-          typeof row[0] === 'bigint'
-            ? bigintCell(row[0])
-            : typeof row[0] === 'number' && Number.isSafeInteger(row[0])
-              ? row[0]
-              : null
-        );
-        rawRows = rows.map((row) => row.slice(1));
       } catch {
-        const statement = db.query(
-          `SELECT * FROM ${ident(name)}${clause}${order} LIMIT ? OFFSET ?`
+        withRowid = false;
+        statement = db.query(
+          `SELECT ${projection} FROM ${ident(name)}${clause}${order} LIMIT ? OFFSET ?`
         );
-        safeIntegers(statement);
-        rawRows = statement.values(
-          ...(params as []),
-          boundedLimit,
-          boundedOffset
-        ) as unknown[][];
-        rowids = rawRows.map(() => null);
+      }
+      safeIntegers(statement);
+      const rowids: (DbRowId | null)[] = [];
+      const rows: unknown[][] = [];
+      const truncatedCells: boolean[][] = [];
+      for (const record of statement.iterate(
+        ...(params as []),
+        boundedLimit,
+        boundedOffset
+      ) as IterableIterator<Record<string, unknown>>) {
+        if (withRowid) {
+          const rid = record.__bq_rid;
+          rowids.push(
+            typeof rid === 'bigint'
+              ? bigintCell(rid)
+              : typeof rid === 'number' && Number.isSafeInteger(rid)
+                ? rid
+                : null
+          );
+        } else {
+          rowids.push(null);
+        }
+        const sanitizedRow = new Array<unknown>(aliases.length);
+        const truncatedRow = new Array<boolean>(aliases.length);
+        for (let i = 0; i < aliases.length; i++) {
+          const cell = record[aliases[i]];
+          sanitizedRow[i] = jsonCell(cell);
+          truncatedRow[i] = isTruncated(cell);
+        }
+        rows.push(sanitizedRow);
+        truncatedCells.push(truncatedRow);
       }
 
       return {
         table: name,
         columns,
-        rows: sanitize(rawRows),
+        rows,
         rowids,
-        truncatedCells: rawRows.map((row) => row.map(isTruncated)),
+        truncatedCells,
         total,
         limit: boundedLimit,
         offset: boundedOffset,

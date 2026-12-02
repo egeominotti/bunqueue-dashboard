@@ -11,11 +11,22 @@ const REFRESH_OPTIONS = [
   ['10000', '10 seconds'],
 ] as const;
 
+function formatCustomRefresh(ms: number): string {
+  if (ms % 1000 === 0) {
+    const seconds = ms / 1000;
+    return `${seconds} ${seconds === 1 ? 'second' : 'seconds'} (custom)`;
+  }
+  return `${ms} ms (custom)`;
+}
+
 export function AppearanceCard() {
   const refreshMs = useConnectionStore((s) => s.refreshMs);
   const setRefreshMs = useConnectionStore((s) => s.setRefreshMs);
   const theme = useThemeStore((s) => s.theme);
   const setTheme = useThemeStore((s) => s.setTheme);
+  const hasPreset = REFRESH_OPTIONS.some(([value]) => Number(value) === refreshMs);
+  const customRefresh =
+    !hasPreset && Number.isFinite(refreshMs) && refreshMs > 0 ? String(refreshMs) : null;
   return (
     <Card>
       <CardHeader title="Appearance & refresh" />
@@ -43,6 +54,9 @@ export function AppearanceCard() {
                 {label}
               </option>
             ))}
+            {customRefresh && (
+              <option value={customRefresh}>{formatCustomRefresh(refreshMs)}</option>
+            )}
           </Select>
         </Field>
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { EmptyState, OfflineBanner } from '@/components/ui/feedback';
 import { SegmentedControl, Select } from '@/components/ui/form';
@@ -43,15 +43,29 @@ export function Logs() {
   const connKey = useConnectionStore(
     (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
   );
-  const [queue, setQueue] = useState(ALL);
   const [status, setStatus] = useState<StatusFilter>('all');
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(0);
+  const filterKey = `${status}\u0000${search}`;
+  const [view, setView] = useState({ conn: connKey, queue: ALL, page: 0, filterKey });
 
-  useEffect(() => {
-    setQueue(ALL);
-    setPage(0);
-  }, [connKey]);
+  const sameConn = view.conn === connKey;
+  const queue = sameConn ? view.queue : ALL;
+  const page = sameConn && view.filterKey === filterKey ? view.page : 0;
+
+  const setQueue = useCallback(
+    (nextQueue: string) => setView({ conn: connKey, queue: nextQueue, page: 0, filterKey }),
+    [connKey, filterKey]
+  );
+  const setPage = useCallback(
+    (nextPage: number) =>
+      setView((prev) => ({
+        conn: connKey,
+        queue: prev.conn === connKey ? prev.queue : ALL,
+        page: nextPage,
+        filterKey,
+      })),
+    [connKey, filterKey]
+  );
 
   const {
     data: qs,
@@ -66,22 +80,35 @@ export function Logs() {
     error: streamError,
   } = useActivityStream(queue === ALL ? undefined : queue);
 
+  const queueOptions = useMemo(() => {
+    const list = qs?.queues ?? [];
+    const missing = queue !== ALL && !list.some((q) => q.name === queue);
+    return (
+      <>
+        <option value={ALL}>All Queues</option>
+        {missing && <option value={queue}>{queue}</option>}
+        {list.map((q) => (
+          <option key={q.name} value={q.name}>
+            {q.name}
+          </option>
+        ))}
+      </>
+    );
+  }, [qs, queue]);
+
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
     return events.filter((e) => {
       if (status !== 'all' && e.status !== status) return false;
       if (!term) return true;
       return (
+        (e.event ?? '').toLowerCase().includes(term) ||
         (e.jobId ?? '').toLowerCase().includes(term) ||
         (e.name ?? '').toLowerCase().includes(term) ||
         (e.queue ?? '').toLowerCase().includes(term)
       );
     });
   }, [events, status, search]);
-
-  // Reset to first page when filters change.
-  // Reset the view whenever the active filters change.
-  useEffect(() => setPage(0), [queue, status, search]);
 
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE));
   const safePage = Math.min(page, pageCount - 1);
@@ -126,24 +153,19 @@ export function Logs() {
             autoComplete="off"
             onChange={(e) => setQueue(e.target.value)}
           >
-            <option value={ALL}>All Queues</option>
-            {(qs?.queues ?? []).map((q) => (
-              <option key={q.name} value={q.name}>
-                {q.name}
-              </option>
-            ))}
+            {queueOptions}
           </Select>
         </div>
         <SegmentedControl options={STATUS} value={status} onChange={setStatus} />
         <div className="relative ml-auto min-w-56 flex-1 md:max-w-xs">
           <IconSearch className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
           <input
-            aria-label="Search by job name or ID"
+            aria-label="Search by event, queue, or job ID"
             name="classic-activity-search"
             autoComplete="off"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by job name or ID…"
+            placeholder="Search by event, queue, or job ID…"
             className="h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm text-fg placeholder:text-faint focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/30"
           />
         </div>
@@ -210,7 +232,7 @@ export function Logs() {
       )}
 
       <Pagination
-        page={page}
+        page={safePage}
         pageSize={PAGE}
         total={rows.length}
         onPageChange={setPage}

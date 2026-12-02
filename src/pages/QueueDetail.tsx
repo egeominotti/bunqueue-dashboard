@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
@@ -18,56 +18,34 @@ import {
 } from '@/lib/format';
 import type { Job } from '@/lib/types';
 import { usePolledData } from '@/lib/usePolledData';
+import { useScopedState } from '@/lib/useScopedState';
 import { assertSuccessfulMutationResponse, useServerActionGuard } from '@/lib/useServerActionGuard';
 import { jobDataName } from './jobs/classicJobsData';
 import { QueueConfig } from './queue/QueueConfig';
-import { EMPTY_QUEUE_DETAIL, RECENT_STATES } from './queue/queueDetailData';
+import { EMPTY_QUEUE_DETAIL, loadClassicQueueDetail } from './queue/queueDetailData';
 
 export function QueueDetail() {
   const { name = '' } = useParams();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const actionGuard = useServerActionGuard(`classic-queue:${name}`);
-  // scopeKey is the route and connection lifecycle boundary.
-  useEffect(() => {
-    setBusy(null);
-    setActionError(null);
-  }, [actionGuard.scopeKey]);
+  const [scopeEpoch, setScopeEpoch] = useState(() => ({ key: actionGuard.scopeKey, id: 0 }));
+  if (scopeEpoch.key !== actionGuard.scopeKey) {
+    setScopeEpoch({ key: actionGuard.scopeKey, id: scopeEpoch.id + 1 });
+  }
+  const stateScope = scopeEpoch.key === actionGuard.scopeKey ? scopeEpoch.id : scopeEpoch.id + 1;
+  const [busy, setBusy] = useScopedState<string | null>(stateScope, null);
+  const [actionError, setActionError] = useScopedState<string | null>(stateScope, null);
 
   const fetcher = useCallback(
-    async (signal: AbortSignal) => {
-      const summary = await bq.queuesSummary(signal);
-      if (!summary.some((queue) => queue.name === name)) {
-        return {
-          exists: false as const,
-          detail: null,
-          jobs: [] as Job[],
-          recentJobsError: null as string | null,
-        };
-      }
-      const [detail, recentJobs] = await Promise.all([
-        api.queueDetail(name, false, signal),
-        api
-          .jobsList(name, { states: RECENT_STATES, limit: 12 }, signal)
-          .then((result) => ({ jobs: result.jobs ?? [], error: null as string | null }))
-          .catch((recentError: unknown) => ({
-            jobs: [] as Job[],
-            error: (recentError as Error).message || 'Unknown error',
-          })),
-      ]);
-      if (detail.ok !== true || detail.name !== name) {
-        throw new Error(`Malformed queue detail response for "${name}"`);
-      }
-      return {
-        exists: true as const,
-        detail,
-        jobs: recentJobs.jobs,
-        recentJobsError: recentJobs.error,
-      };
-    },
+    (signal: AbortSignal) => loadClassicQueueDetail(name, signal),
     [name]
   );
   const { data, error, loading, refetch } = usePolledData(fetcher, [name]);
+
+  const d = data?.exists === true ? data : EMPTY_QUEUE_DETAIL;
+  const recent = useMemo(
+    () => [...d.jobs].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)),
+    [d.jobs]
+  );
 
   const run = async (label: string, fn: () => Promise<unknown>, confirmMsg?: string) => {
     if (confirmMsg && !window.confirm(confirmMsg)) return;
@@ -123,11 +101,10 @@ export function QueueDetail() {
     );
   }
 
-  const d = data?.exists === true ? data : EMPTY_QUEUE_DETAIL;
   const { detail } = d;
   const c = detail.counts;
   const rate = errorRate(c.completed ?? 0, c.failed ?? 0);
-  const recent = [...d.jobs].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+  const liveOk = !error && !d.recentJobsError;
 
   return (
     <div>
@@ -148,7 +125,7 @@ export function QueueDetail() {
                 label={detail.paused ? 'Paused' : 'Active'}
                 tone={detail.paused ? 'amber' : 'green'}
               />
-              <StatusDot label={error ? 'Stale' : 'Live'} tone={error ? 'amber' : 'green'} />
+              <StatusDot label={liveOk ? 'Live' : 'Stale'} tone={liveOk ? 'green' : 'amber'} />
             </div>
           </div>
         </div>
@@ -188,8 +165,13 @@ export function QueueDetail() {
       )}
       <p className="mb-4 text-xs text-warning">{FLOW_DELETION_UNAVAILABLE}</p>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-7">
         <StatCard label="Waiting" value={formatNumber(c.waiting)} tone="amber" />
+        <StatCard
+          label="Paused"
+          value={formatNumber(c.paused)}
+          tone={c.paused ? 'amber' : 'default'}
+        />
         <StatCard label="Active" value={formatNumber(c.active)} tone="blue" />
         <StatCard label="Completed" value={formatNumber(c.completed)} tone="green" />
         <StatCard
@@ -203,6 +185,16 @@ export function QueueDetail() {
           value={rate == null ? '—' : formatPercent(rate)}
           tone={rate == null ? 'default' : rate > 0.05 ? 'red' : 'green'}
         />
+        {c.prioritized > 0 && (
+          <StatCard label="Prioritized" value={formatNumber(c.prioritized)} tone="accent" />
+        )}
+        {c['waiting-children'] > 0 && (
+          <StatCard
+            label="Waiting Children"
+            value={formatNumber(c['waiting-children'])}
+            tone="default"
+          />
+        )}
       </div>
 
       <div className="mt-8">
@@ -229,8 +221,13 @@ export function QueueDetail() {
             <tbody>
               {d.recentJobsError ? (
                 <tr>
-                  <td colSpan={5} className="px-5 py-12 text-center text-sm text-danger">
-                    Could not load recent jobs — {d.recentJobsError}. Retry the page.
+                  <td colSpan={5} className="px-5 py-10 text-center text-sm text-danger">
+                    <div className="flex flex-col items-center gap-2">
+                      <span>Could not load recent jobs — {d.recentJobsError}.</span>
+                      <Button size="sm" onClick={refetch}>
+                        Retry
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ) : recent.length === 0 ? (

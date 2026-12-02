@@ -73,7 +73,8 @@ export function parseFrame(raw: string): SseFrame | null {
   let id: string | undefined;
   const dataLines: string[] = [];
 
-  for (const line of raw.split('\n')) {
+  for (const rawLine of raw.split(/\r\n|\n|\r/)) {
+    const line = rawLine;
     if (!line || line.startsWith(':')) continue; // comment / heartbeat
     const idx = line.indexOf(':');
     const field = idx === -1 ? line : line.slice(0, idx);
@@ -205,6 +206,8 @@ export async function streamEvents(
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
+    let scanFrom = 0;
+    let pendingCr = false;
     let eof = false;
 
     try {
@@ -215,40 +218,40 @@ export async function streamEvents(
           break;
         }
         armIdle(); // bytes arrived — restart the idle deadline
-        buffer += decoder.decode(value, { stream: true });
+        let chunk = decoder.decode(value, { stream: true });
+        if (!chunk) continue;
+        if (pendingCr) {
+          pendingCr = false;
+          if (chunk.startsWith('\n')) chunk = chunk.slice(1);
+        }
+        if (chunk.endsWith('\r')) pendingCr = true;
+        const normalized = chunk.replace(/\r\n?/g, '\n');
+        const prevLen = buffer.length;
+        buffer += normalized;
 
-        // Frames are separated by a blank line (\n\n). Tolerate \r\n too. Take the
-        // EARLIEST boundary each pass — a naive `\n\n || \r\n\r\n` short-circuit
-        // could pick a later \n\n over an earlier \r\n\r\n and merge two frames.
+        // Normalize CR/CRLF line endings incrementally so \n\n, \r\n\r\n,
+        // mixed \n\r\n, and \r\r all reduce to \n\n with O(N) total scanning.
         let cursor = 0;
+        let searchPos = Math.max(0, Math.min(scanFrom, prevLen > 0 ? prevLen - 1 : 0));
         while (true) {
-          const lf = buffer.indexOf('\n\n', cursor);
-          const crlf = buffer.indexOf('\r\n\r\n', cursor);
-          let sep: number;
-          let width: number;
-          if (lf !== -1 && (crlf === -1 || lf <= crlf)) {
-            sep = lf;
-            width = 2;
-          } else if (crlf !== -1) {
-            sep = crlf;
-            width = 4;
-          } else {
+          const sep = buffer.indexOf('\n\n', Math.max(cursor, searchPos));
+          if (sep === -1) {
             if (buffer.length - cursor > SSE_MAX_FRAME_CHARS) {
               throw new Error(`SSE frame exceeds the ${SSE_MAX_FRAME_CHARS}-character limit`);
             }
             break;
           }
-          // Check before slicing/parsing so a delimited oversized frame cannot
-          // evade the incomplete-buffer cap merely by appending `\n\n`.
           if (sep - cursor > SSE_MAX_FRAME_CHARS) {
             throw new Error(`SSE frame exceeds the ${SSE_MAX_FRAME_CHARS}-character limit`);
           }
           const raw = buffer.slice(cursor, sep);
-          cursor = sep + width;
-          const frame = parseFrame(raw.replace(/\r/g, ''));
+          cursor = sep + 2;
+          searchPos = cursor;
+          const frame = parseFrame(raw);
           if (frame) onFrame(frame);
         }
         if (cursor > 0) buffer = buffer.slice(cursor);
+        scanFrom = Math.max(0, buffer.length - 1);
       }
     } finally {
       if (!eof) void reader.cancel().catch(() => undefined);

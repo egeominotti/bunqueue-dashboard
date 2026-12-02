@@ -3,13 +3,16 @@ import { useControlConnectionEpoch } from '@/lib/controlConnectionEpoch';
 import { depthTrend } from '@/lib/useThroughputSeries';
 import { DEPTH_SAMPLE_MS, MAX_DEPTH_POINTS } from './model';
 
-interface QueueDepthCounts {
+export interface QueueDepthCounts {
   waiting?: number;
   prioritized?: number;
   active?: number;
   delayed?: number;
   'waiting-children'?: number;
+  paused?: number;
 }
+
+const monoNow = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 export function useQueueDepth(name: string, counts?: QueueDepthCounts | null) {
   const connectionEpoch = useControlConnectionEpoch();
@@ -24,16 +27,23 @@ export function useQueueDepth(name: string, counts?: QueueDepthCounts | null) {
     currentDepthRef.current = null;
     const hidden = () => globalThis.document?.hidden ?? false;
     let interval: ReturnType<typeof setInterval> | null = null;
+    let lastSampleAt = 0;
     const sample = () => {
       const value = currentDepthRef.current;
-      if (value != null) {
-        setSeries((current) => ({
+      if (value == null) return;
+      const now = monoNow();
+      const gap = lastSampleAt > 0 && now - lastSampleAt > 4 * DEPTH_SAMPLE_MS;
+      lastSampleAt = now;
+      setSeries((current) => {
+        const prior = !gap && current.scope === scope ? current.values : [];
+        if (prior.length >= MAX_DEPTH_POINTS && prior.every((entry) => entry === value)) {
+          return current;
+        }
+        return {
           scope,
-          values: [...(current.scope === scope ? current.values : []), value].slice(
-            -MAX_DEPTH_POINTS
-          ),
-        }));
-      }
+          values: [...prior, value].slice(-MAX_DEPTH_POINTS),
+        };
+      });
     };
     const start = () => {
       if (interval === null) interval = setInterval(sample, DEPTH_SAMPLE_MS);
@@ -69,7 +79,8 @@ export function useQueueDepth(name: string, counts?: QueueDepthCounts | null) {
       (counts.prioritized ?? 0) +
       (counts.active ?? 0) +
       (counts.delayed ?? 0) +
-      (counts['waiting-children'] ?? 0);
+      (counts['waiting-children'] ?? 0) +
+      (counts.paused ?? 0);
   }, [counts, scope]);
 
   const depth = series.scope === scope ? series.values : [];

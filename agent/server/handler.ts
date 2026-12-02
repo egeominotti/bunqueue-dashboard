@@ -49,6 +49,9 @@ export function createFetchHandler(
     options.managedProxyUrl
   );
   const shutdownAbort = new AbortController();
+  const effectiveShutdownSignal = options.shutdownSignal
+    ? AbortSignal.any([shutdownAbort.signal, options.shutdownSignal])
+    : shutdownAbort.signal;
   const json = (body: unknown, status: number, origin: string | null) =>
     responseOf({ body, status }, origin, allowedOrigins);
 
@@ -87,7 +90,7 @@ export function createFetchHandler(
         allowedOrigins,
         controlTarget,
         managedTargetPolicy,
-        shutdownAbort.signal
+        effectiveShutdownSignal
       );
       return responseOf(result, origin, allowedOrigins);
     } catch (error) {

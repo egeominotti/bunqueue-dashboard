@@ -38,3 +38,9 @@ export interface StatusSnapshot {
   config: ServerConfig;
   runningConfig: ServerConfig | null;
 }
+
+export interface TlsReloadResult {
+  ok: true;
+  reloaded: true;
+  signal: 'SIGHUP';
+}

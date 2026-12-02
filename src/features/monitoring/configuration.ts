@@ -89,17 +89,42 @@ export function prometheusAlertRules(input: MonitoringInput): string {
     ['BunqueueStorageDegraded', `bunqueue_storage_degraded${selector} == 1`, '1m', 'critical'],
     ['BunqueueDiskFull', `bunqueue_storage_disk_full${selector} == 1`, '1m', 'critical'],
   ];
-  return [
-    'groups:',
-    '  - name: "bunqueue-native-examples"',
-    '    rules:',
-    ...examples.flatMap(([alert, expr, duration, severity]) => [
+  const operational = [
+    [
+      'BunqueueBackupConsecutiveFailures',
+      `bunqueue_backup_consecutive_failures${selector} >= 3`,
+      '5m',
+      'critical',
+    ],
+    [
+      'BunqueueBackupFailures',
+      `increase(bunqueue_backup_failures_total${selector}[15m]) > 0`,
+      '5m',
+      'warning',
+    ],
+    [
+      'BunqueueQueueMetricsOmitted',
+      `bunqueue_queue_metrics_omitted${selector} > 0`,
+      '5m',
+      'warning',
+    ],
+  ];
+  const formatRules = (rules: string[][]) =>
+    rules.flatMap(([alert, expr, duration, severity]) => [
       `      - alert: ${JSON.stringify(alert)}`,
       `        expr: ${JSON.stringify(expr)}`,
       `        for: ${JSON.stringify(duration)}`,
       '        labels:',
       `          severity: ${JSON.stringify(severity)}`,
-    ]),
+    ]);
+  return [
+    'groups:',
+    '  - name: "bunqueue-native-examples"',
+    '    rules:',
+    ...formatRules(examples),
+    '  - name: "bunqueue-operational-examples"',
+    '    rules:',
+    ...formatRules(operational),
     '',
   ].join('\n');
 }

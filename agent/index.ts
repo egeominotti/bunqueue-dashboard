@@ -44,6 +44,7 @@ installAgentShutdown(handle, { stopAccepting });
 const server = Bun.serve({
   port: PORT,
   hostname: '127.0.0.1',
+  idleTimeout: 130,
   fetch: handle,
 });
 stopAccepting.push(() => server.stop());

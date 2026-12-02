@@ -16,6 +16,9 @@ const DIALOG_FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
+const EMPTY_FULL: Record<string, unknown> = {};
+const EMPTY_ERRORS: Record<string, string> = {};
+
 export function RowDetailDrawer({
   table,
   columns,
@@ -31,13 +34,24 @@ export function RowDetailDrawer({
   truncated: boolean[];
   onClose: () => void;
 }) {
+  // Stable key of the truncated columns in this immutable row selection.
+  const truncatedKey = JSON.stringify(columns.filter((_, i) => truncated[i]));
+  const rowScope = `${table}\u0000${String(rowid ?? '')}\u0000${truncatedKey}`;
   // Full values for cells the grid truncated, lazy-fetched by rowid.
-  const [full, setFull] = useState<Record<string, unknown>>({});
-  const [loadErrors, setLoadErrors] = useState<Record<string, string>>({});
+  const [cellState, setCellState] = useState<{
+    scope: string;
+    full: Record<string, unknown>;
+    loadErrors: Record<string, string>;
+  }>({ scope: rowScope, full: EMPTY_FULL, loadErrors: EMPTY_ERRORS });
+  const full = cellState.scope === rowScope ? cellState.full : EMPTY_FULL;
+  const loadErrors = cellState.scope === rowScope ? cellState.loadErrors : EMPTY_ERRORS;
   const panelRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     const invoker = document.activeElement as HTMLElement | null;
@@ -92,11 +106,7 @@ export function RowDetailDrawer({
     };
   }, []);
 
-  // Stable key of the truncated columns in this immutable row selection.
-  const truncatedKey = JSON.stringify(columns.filter((_, i) => truncated[i]));
   useEffect(() => {
-    setFull({});
-    setLoadErrors({});
     const cols = JSON.parse(truncatedKey) as string[];
     if (rowid == null || cols.length === 0) return;
     const controller = new AbortController();
@@ -107,17 +117,31 @@ export function RowDetailDrawer({
           if (!r || typeof r !== 'object' || !Object.hasOwn(r, 'value')) {
             throw new Error('Malformed full-cell response.');
           }
-          if (!controller.signal.aborted) setFull((current) => ({ ...current, [col]: r.value }));
+          if (!controller.signal.aborted) {
+            setCellState((prev) => {
+              const base =
+                prev.scope === rowScope
+                  ? prev
+                  : { scope: rowScope, full: EMPTY_FULL, loadErrors: EMPTY_ERRORS };
+              return { ...base, full: { ...base.full, [col]: r.value } };
+            });
+          }
         } catch (error) {
           if (!controller.signal.aborted) {
             const message = error instanceof Error ? error.message : String(error);
-            setLoadErrors((current) => ({ ...current, [col]: message.slice(0, 300) }));
+            setCellState((prev) => {
+              const base =
+                prev.scope === rowScope
+                  ? prev
+                  : { scope: rowScope, full: EMPTY_FULL, loadErrors: EMPTY_ERRORS };
+              return { ...base, loadErrors: { ...base.loadErrors, [col]: message.slice(0, 300) } };
+            });
           }
         }
       })
     );
     return () => controller.abort();
-  }, [table, rowid, truncatedKey]);
+  }, [table, rowid, truncatedKey, rowScope]);
 
   const formattedEntries = useMemo(
     () =>

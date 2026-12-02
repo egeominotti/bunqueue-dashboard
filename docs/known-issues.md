@@ -81,14 +81,12 @@ Resolving the remaining mutation items completely requires generation/state/
 topology-conditional APIs, flow-aware retry reconstruction, and create-only
 cron semantics in Bunqueue itself.
 
-## Historical MCP TCP worker ID (Bunqueue 2.9.4)
+## Historical MCP TCP worker ID (fixed in Bunqueue 2.9.23)
 
 In Bunqueue 2.9.4, the public MCP `register_worker` tool could return `success: true` and worker ID
-`"0"` while the real broker stores a different ID. A heartbeat with the returned
-ID then reports `success: false`. Read the worker registry and match a unique
-name and queues before heartbeat/unregister; inspect the JSON success field,
-not only MCP `isError`. The managed browser regression verifies the real ID,
-heartbeat, dashboard display and removal. See [MCP setup](/guide/mcp).
+`"0"` while the real broker stored a different ID. Bunqueue 2.9.23 fixed the TCP adapter to read
+`data.workerId` and fail explicitly if absent. The managed browser regression continues verifying
+the real ID, heartbeat, dashboard display and removal. See [MCP setup](/guide/mcp).
 
 ## Documentation direct URLs (fixed in 0.0.45)
 

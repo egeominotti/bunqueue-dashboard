@@ -5,6 +5,11 @@ import {
   getAuthHeaders,
   getBaseUrl,
 } from '@/components/dashboard/stores/connectionStore';
+import {
+  SAFE_DEFAULT_BASE_URL,
+  safeTarget,
+  safeToken,
+} from '@/components/dashboard/stores/connectionTarget';
 export { resolveAgentBase, SAFE_AGENT_BASE } from '@/components/dashboard/stores/connectionTarget';
 import type { JobFull } from '../bqTypes';
 import { opaqueHttpPathSegment } from '../upstreamPaths';
@@ -33,7 +38,8 @@ export async function call<T>(
   strict = true,
   authScope: 'server' | 'agent' = 'server',
   acceptedStatuses: readonly number[] = [],
-  timeoutMs = requestTimeoutMs
+  timeoutMs = requestTimeoutMs,
+  responseFormat: 'json' | 'text' = 'json'
 ): Promise<T> {
   const deadline = AbortSignal.timeout(timeoutMs);
   const signal = init?.signal ? AbortSignal.any([init.signal, deadline]) : deadline;
@@ -53,7 +59,7 @@ export async function call<T>(
   } catch (error) {
     if (
       (deadline.aborted && !init?.signal?.aborted) ||
-      (error as { name?: string } | null)?.name === 'TimeoutError'
+      (!init?.signal?.aborted && (error as { name?: string } | null)?.name === 'TimeoutError')
     ) {
       throw new BqError('Request timed out', 0);
     }
@@ -91,6 +97,7 @@ export async function call<T>(
     if (deadline.aborted && !init?.signal?.aborted) throw new BqError('Request timed out', 0);
     throw error;
   }
+  if (responseFormat === 'text') return text as T;
   if (!text) return undefined as T;
   let data: T;
   try {
@@ -113,7 +120,8 @@ export const srv = <T>(
   init?: RequestInit,
   strict = true,
   acceptedStatuses: readonly number[] = [],
-  timeoutMs = requestTimeoutMs
+  timeoutMs = requestTimeoutMs,
+  responseFormat: 'json' | 'text' = 'json'
 ): Promise<T> =>
   call<T>(
     getBaseUrl(),
@@ -123,7 +131,8 @@ export const srv = <T>(
     strict,
     'server',
     acceptedStatuses,
-    timeoutMs
+    timeoutMs,
+    responseFormat
   );
 
 export const getAgentBase = () => getAgentBaseUrl();
@@ -153,10 +162,12 @@ const serverHeaders = new WeakMap<ServerRequestTarget, Readonly<Record<string, s
 const agentHeaders = new WeakMap<AgentRequestTarget, Readonly<Record<string, string>>>();
 
 export function captureServerRequestTarget(profile?: ConnectionProfileTarget): ServerRequestTarget {
-  const target = Object.freeze({ baseUrl: profile?.baseUrl ?? getBaseUrl() });
+  const baseUrl = profile ? safeTarget(profile.baseUrl, SAFE_DEFAULT_BASE_URL) : getBaseUrl();
+  const target = Object.freeze({ baseUrl });
+  const normalizedToken = profile ? safeToken(profile.token) : '';
   const headers = profile
-    ? profile.token
-      ? { Authorization: `Bearer ${profile.token}` }
+    ? normalizedToken
+      ? { Authorization: `Bearer ${normalizedToken}` }
       : {}
     : getAuthHeaders();
   serverHeaders.set(target, Object.freeze({ ...headers }));

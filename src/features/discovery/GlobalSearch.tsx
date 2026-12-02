@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { LoadingState } from '@/components/ui/feedback';
@@ -10,9 +11,16 @@ import { useDiscovery } from './useDiscovery';
 
 export function GlobalSearch() {
   const [params, setParams] = useSearchParams();
-  const query = queryFromSearch(params.toString());
+  const searchKey = params.toString();
+  const query = useMemo(() => queryFromSearch(searchKey), [searchKey]);
   const { report, loading, reload } = useDiscovery(query);
-  const change = (next: typeof query) => setParams(queryToSearch(next), { replace: true });
+  const change = (next: typeof query) => {
+    const normalized =
+      next.state && next.state !== 'failed' && next.state !== 'dlq'
+        ? { ...next, includeDlq: undefined }
+        : next;
+    setParams(queryToSearch(normalized), { replace: true });
+  };
   const loadView = (next: typeof query) => setParams(queryToSearch(next));
   return (
     <div className="space-y-4">

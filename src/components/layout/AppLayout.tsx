@@ -3,17 +3,23 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { AlertEngine } from '@/components/AlertEngine';
 import { AuthGate } from '@/components/AuthGate';
 import { CommandPalette } from '@/components/CommandPalette';
-import { Copilot } from '@/components/copilot/Copilot';
 import {
   mayRestoreModalFocus,
   useGlobalModalStore,
 } from '@/components/dashboard/stores/globalModalStore';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { PageSkeleton } from '@/components/ui/feedback';
 import { Toaster } from '@/components/ui/Toaster';
 import { cn } from '@/lib/cn';
+import { retryableLazy } from '@/lib/retryableLazy';
 import { useRouteScrollReset } from '@/lib/useRouteScrollReset';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+
+// Pure: default builds drop the Copilot shell and copilotStore completely.
+const Copilot = /* @__PURE__ */ retryableLazy(() =>
+  import('@/components/copilot/Copilot').then((m) => ({ default: m.Copilot }))
+);
 
 export function AppLayout() {
   // Mobile nav drawer state is owned directly by globalModalStore so a higher-
@@ -28,6 +34,14 @@ export function AppLayout() {
   const closeNav = useCallback(() => {
     releaseModal('mobile-navigation');
   }, [releaseModal]);
+  const handleMenu = useCallback(
+    (opener: HTMLButtonElement) => {
+      if (requestModal('mobile-navigation')) {
+        navOpenerRef.current = opener;
+      }
+    },
+    [requestModal]
+  );
 
   // <main> owns the scroll (the document itself never scrolls). React Router
   // cannot restore a nested scroll container for us, so cached lazy routes used
@@ -164,14 +178,7 @@ export function AppLayout() {
           inert={activeModal !== null ? true : undefined}
           aria-hidden={activeModal !== null || undefined}
         >
-          <Topbar
-            navOpen={navVisible}
-            onMenu={(opener) => {
-              if (requestModal('mobile-navigation')) {
-                navOpenerRef.current = opener;
-              }
-            }}
-          />
+          <Topbar navOpen={navVisible} onMenu={handleMenu} />
           <main
             ref={mainRef}
             id="main"
@@ -184,7 +191,7 @@ export function AppLayout() {
               navVisible ? 'overflow-hidden' : 'overflow-y-auto'
             )}
           >
-            <Suspense fallback={<div className="p-2 text-sm text-muted">Loading…</div>}>
+            <Suspense fallback={<PageSkeleton />}>
               {/* Page-scoped boundary: a crashing page keeps the shell alive and
                   the error clears on ANY navigation (resetKey = location.key —
                   pathname alone would miss re-clicking the same nav item and
@@ -205,7 +212,9 @@ export function AppLayout() {
             inert={activeModal !== null && activeModal !== 'copilot' ? true : undefined}
             aria-hidden={(activeModal !== null && activeModal !== 'copilot') || undefined}
           >
-            <Copilot />
+            <Suspense fallback={null}>
+              <Copilot />
+            </Suspense>
           </div>
         )}
         <Toaster />

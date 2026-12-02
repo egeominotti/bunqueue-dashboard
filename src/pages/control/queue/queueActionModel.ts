@@ -60,6 +60,12 @@ export function rateLimitArgs(
   };
 }
 
+export function isPositiveWhole(raw: string): boolean {
+  if (!raw.trim()) return false;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) && value > 0;
+}
+
 export function concurrencyArgs(raw: string): { value: number; valid: boolean } {
   const value = Number(raw);
   return {

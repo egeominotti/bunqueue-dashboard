@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
@@ -12,6 +12,7 @@ import { FLOW_BULK_RETRY_UNAVAILABLE, FLOW_DELETION_UNAVAILABLE } from '@/lib/fl
 import { formatNumber, formatRelativeTime } from '@/lib/format';
 import type { DlqEntry } from '@/lib/types';
 import { usePolledData } from '@/lib/usePolledData';
+import { parseClassicDlqPage } from './classicPayloads';
 import { discoverAllQueues, jobDataName } from './Jobs';
 
 const PAGE_SIZE = 25;
@@ -22,7 +23,7 @@ function validQueueCount(value: unknown): value is number {
 
 // Classic pages share the same bounded, strict pagination walk as Jobs. DLQ
 // additionally consumes the summary counters, so validate every merged row
-// before publishing anything to the selector/default-selection effect.
+// before publishing anything to the selector.
 export async function discoverAllDlqQueues(signal?: AbortSignal) {
   const result = await discoverAllQueues(signal);
   if (
@@ -45,13 +46,7 @@ export function Dlq() {
   const connKey = useConnectionStore(
     (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
   );
-  const [queue, setQueue] = useState<string>('');
-  const [page, setPage] = useState(0);
-
-  useEffect(() => {
-    setQueue('');
-    setPage(0);
-  }, [connKey]);
+  const [selection, setSelection] = useState({ conn: connKey, queue: '', page: 0 });
 
   const {
     data: qs,
@@ -60,18 +55,43 @@ export function Dlq() {
     refetch: refetchQueues,
   } = usePolledData((signal) => discoverAllDlqQueues(signal), [], { intervalMs: 30000 });
 
-  // Default the selected queue to the first one that has DLQ entries.
-  useEffect(() => {
-    if (queue || !qs?.queues?.length) return;
-    const withDlq = qs.queues.find((q) => q.dlq > 0) ?? qs.queues[0];
-    setQueue(withDlq.name);
+  const sameConn = selection.conn === connKey;
+  const chosenQueue = sameConn ? selection.queue : '';
+  const defaultQueue = qs?.queues?.length
+    ? (qs.queues.find((q) => q.dlq > 0) ?? qs.queues[0]).name
+    : '';
+  const queue = chosenQueue || defaultQueue;
+  const page = sameConn ? selection.page : 0;
+
+  const setPage = useCallback(
+    (nextPage: number) =>
+      setSelection((prev) => ({
+        conn: connKey,
+        queue: prev.conn === connKey ? prev.queue : queue,
+        page: nextPage,
+      })),
+    [connKey, queue]
+  );
+
+  const queueOptions = useMemo(() => {
+    const list = qs?.queues ?? [];
+    const missing = Boolean(queue) && !list.some((q) => q.name === queue);
+    return (
+      <>
+        {missing && <option value={queue}>{queue}</option>}
+        {list.map((q) => (
+          <option key={q.name} value={q.name}>
+            {q.name} {q.dlq ? `(${q.dlq})` : ''}
+          </option>
+        ))}
+      </>
+    );
   }, [qs, queue]);
 
   const fetcher = useCallback(
     async (signal: AbortSignal) => {
       if (!queue) return { entries: [] as DlqEntry[], total: 0 };
-      const res = await api.dlq(queue, PAGE_SIZE, page * PAGE_SIZE, signal);
-      return { entries: res.entries ?? [], total: res.total ?? res.entries?.length ?? 0 };
+      return parseClassicDlqPage(await api.dlq(queue, PAGE_SIZE, page * PAGE_SIZE, signal));
     },
     [queue, page]
   );
@@ -116,16 +136,9 @@ export function Dlq() {
             aria-label="Queue"
             name="classic-dlq-queue"
             autoComplete="off"
-            onChange={(e) => {
-              setQueue(e.target.value);
-              setPage(0);
-            }}
+            onChange={(e) => setSelection({ conn: connKey, queue: e.target.value, page: 0 })}
           >
-            {(qs?.queues ?? []).map((q) => (
-              <option key={q.name} value={q.name}>
-                {q.name} {q.dlq ? `(${q.dlq})` : ''}
-              </option>
-            ))}
+            {queueOptions}
           </Select>
         </div>
         <div className="w-40">

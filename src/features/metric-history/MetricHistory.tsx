@@ -1,10 +1,14 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useInRouterContext, useSearchParams } from 'react-router-dom';
+import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { Button } from '@/components/ui/Button';
 import { LoadingState } from '@/components/ui/feedback';
 import { Field, Input, SegmentedControl } from '@/components/ui/form';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { bq } from '@/lib/bq';
 import { queueHttpPathError } from '@/lib/upstreamPaths';
 import {
+  buildTimelinePaths,
   HISTORY_WINDOWS,
   type HistoryView,
   type HistoryWindow,
@@ -15,12 +19,67 @@ import {
 import { useMetricHistory } from './useMetricHistory';
 
 export function MetricHistory({ initialQueue = '' }: { initialQueue?: string }) {
+  const inRouter = useInRouterContext();
+  return inRouter ? (
+    <MetricHistoryFromRouter initialQueue={initialQueue} />
+  ) : (
+    <MetricHistoryBody initialQueue={initialQueue} />
+  );
+}
+
+function MetricHistoryFromRouter({ initialQueue }: { initialQueue: string }) {
+  const [params] = useSearchParams();
+  const routeQueue = params.get('queue')?.trim() ?? '';
+  const resolved = initialQueue || routeQueue;
+  return <MetricHistoryBody key={resolved} initialQueue={resolved} />;
+}
+
+function MetricHistoryBody({ initialQueue = '' }: { initialQueue?: string }) {
   const [draft, setDraft] = useState(initialQueue);
   const [queue, setQueue] = useState(initialQueue);
   const [window, setWindow] = useState<HistoryWindow>('1h');
+  const connKey = useConnectionStore(
+    (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
+  );
+  const [queueOptions, setQueueOptions] = useState<{ scope: string; names: string[] }>({
+    scope: '',
+    names: [],
+  });
+  const suggestionsAbort = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
   const { view, error, loading, reload } = useMetricHistory(queue, window);
   const trimmedDraft = draft.trim();
   const invalid = trimmedDraft ? queueHttpPathError(trimmedDraft) : null;
+  const errorId = useId();
+  const listId = useId();
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      suggestionsAbort.current?.abort();
+      suggestionsAbort.current = null;
+    };
+  }, [connKey]);
+
+  const loadQueueSuggestions = () => {
+    if (queueOptions.scope === connKey || suggestionsAbort.current) return;
+    const scope = connKey;
+    const controller = new AbortController();
+    suggestionsAbort.current = controller;
+    void bq
+      .queuesSummary(controller.signal)
+      .then((summary) => {
+        if (!mountedRef.current || controller.signal.aborted) return;
+        setQueueOptions({ scope, names: summary.map((item) => item.name) });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (suggestionsAbort.current === controller) suggestionsAbort.current = null;
+      });
+  };
+
+  const suggestedQueues = queueOptions.scope === connKey ? queueOptions.names : [];
   return (
     <div className="space-y-4">
       <PageHeader
@@ -43,10 +102,20 @@ export function MetricHistory({ initialQueue = '' }: { initialQueue?: string }) 
           <Field label="Queue name">
             <Input
               name="metric-history-queue"
+              list={listId}
+              autoComplete="off"
               value={draft}
+              aria-invalid={invalid ? true : undefined}
+              aria-describedby={invalid ? errorId : undefined}
+              onFocus={loadQueueSuggestions}
               onChange={(event) => setDraft(event.target.value)}
             />
           </Field>
+          <datalist id={listId}>
+            {suggestedQueues.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
         </div>
         <Button type="submit" disabled={!draft.trim() || Boolean(invalid)}>
           Load history
@@ -59,7 +128,7 @@ export function MetricHistory({ initialQueue = '' }: { initialQueue?: string }) 
         />
       </form>
       {invalid && (
-        <p role="alert" className="text-sm text-danger">
+        <p id={errorId} role="alert" className="text-sm text-danger">
           {invalid}
         </p>
       )}
@@ -154,29 +223,7 @@ function Summary({
 }
 
 const Timeline = memo(function Timeline({ view }: { view: HistoryView }) {
-  const paths = useMemo(() => {
-    let maximum = 1;
-    for (const cell of view.cells) {
-      if (cell.completed !== null && cell.completed > maximum) maximum = cell.completed;
-      if (cell.failed !== null && cell.failed > maximum) maximum = cell.failed;
-    }
-    const count = view.cells.length;
-    if (count === 0) return { completed: '', failed: '' };
-    const step = 1000 / count;
-    const completedParts: string[] = [];
-    const failedParts: string[] = [];
-    for (let index = 0; index < count; index += 1) {
-      const cell = view.cells[index];
-      const x = index * step;
-      if (cell.completed !== null) {
-        completedParts.push(`M${x},${100 - (cell.completed / maximum) * 95}h${step}`);
-      }
-      if (cell.failed !== null) {
-        failedParts.push(`M${x},${100 - (cell.failed / maximum) * 95}h${step}`);
-      }
-    }
-    return { completed: completedParts.join(' '), failed: failedParts.join(' ') };
-  }, [view]);
+  const paths = useMemo(() => buildTimelinePaths(view.cells), [view.cells]);
   return (
     <div className="rounded-xl border border-line bg-surface p-4">
       <div className="mb-3 flex gap-5 text-xs">
@@ -197,6 +244,7 @@ const Timeline = memo(function Timeline({ view }: { view: HistoryView }) {
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
+          vectorEffect="non-scaling-stroke"
           className="text-accent"
         />
         <path
@@ -205,6 +253,7 @@ const Timeline = memo(function Timeline({ view }: { view: HistoryView }) {
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
+          vectorEffect="non-scaling-stroke"
           className="text-danger"
         />
       </svg>

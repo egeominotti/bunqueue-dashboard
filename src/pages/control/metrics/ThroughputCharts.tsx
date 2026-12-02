@@ -5,12 +5,26 @@ import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/format';
 import { depthTrend, type useThroughputSeries } from '@/lib/useThroughputSeries';
 
-const X_LABELS = ['-60s', '-45s', '-30s', '-15s', 'now'];
+function throughputXLabels(sampleCount: number): string[] {
+  const span = Math.max(1, sampleCount - 1);
+  if (span < 4) {
+    return [...Array.from({ length: span }, (_, index) => `-${span - index}s`), 'now'];
+  }
+  return [
+    `-${span}s`,
+    `-${Math.round(span * 0.75)}s`,
+    `-${Math.round(span * 0.5)}s`,
+    `-${Math.round(span * 0.25)}s`,
+    'now',
+  ];
+}
 
 export function ThroughputCharts({ series }: { series: ReturnType<typeof useThroughputSeries> }) {
   const throughput = series.latest?.throughput;
   const trend = depthTrend(series.depth);
   const depthNow = series.depth.length ? series.depth[series.depth.length - 1] : null;
+  const throughputLabels = throughputXLabels(series.push.length);
+  const depthLabels = throughputXLabels(series.depth.length);
   const fallback = (title: string) =>
     series.error ? (
       <EmptyState title={`${title} unavailable`} hint={series.error.message} />
@@ -37,7 +51,7 @@ export function ThroughputCharts({ series }: { series: ReturnType<typeof useThro
           fallback('Live throughput')
         ) : (
           <AreaChart
-            xLabels={X_LABELS}
+            xLabels={throughputLabels}
             series={[
               { label: 'Pushed', color: '#ec4899', points: series.push, area: true },
               { label: 'Completed', color: '#34d399', points: series.complete },
@@ -81,7 +95,7 @@ export function ThroughputCharts({ series }: { series: ReturnType<typeof useThro
           fallback('Queue depth')
         ) : (
           <AreaChart
-            xLabels={X_LABELS}
+            xLabels={depthLabels}
             ariaLabel="queue depth chart"
             series={[
               {
@@ -102,7 +116,8 @@ function Legend({ color, label, value }: { color: string; label: string; value: 
   return (
     <span className="flex items-center gap-1.5">
       <span className="size-2 rounded-full" style={{ background: color }} />
-      {label} <span className="text-fg">{value.toFixed(1)}/s</span>
+      {label}{' '}
+      <span className="text-fg">{Number.isFinite(value) ? `${value.toFixed(1)}/s` : '—'}</span>
     </span>
   );
 }

@@ -1,5 +1,7 @@
 import { Card, CardHeader } from '@/components/ui/Card';
-import { Field, Input, Select, Toggle } from '@/components/ui/form';
+import { Field, Input, Select } from '@/components/ui/form';
+import { AddJobAdvancedSection } from './AddJobAdvancedSection';
+import { NumberField, ToggleRow } from './AddJobFields';
 import type { AddJobFormValues, SetAddJobValue } from './formModel';
 import { MAX_DELAY_MS, MAX_DURATION_MS, MAX_GROUP_PRIORITY } from './options';
 
@@ -83,6 +85,16 @@ export function AddJobOptionsCard({
           </Select>
         </Field>
         <NumberField
+          label="Backoff max delay (ms)"
+          hint="cap for fixed/exponential"
+          name="backoff-max-delay"
+          value={values.backoffMaxDelay}
+          min={0}
+          max={MAX_DURATION_MS}
+          placeholder="—"
+          onChange={(value) => setValue('backoffMaxDelay', value)}
+        />
+        <NumberField
           label="Timeout (ms)"
           name="timeout"
           value={values.timeout}
@@ -132,162 +144,7 @@ export function AddJobOptionsCard({
           onChange={(checked) => setValue('lifo', checked)}
         />
       </div>
-      <AdvancedOptions values={values} setValue={setValue} />
+      <AddJobAdvancedSection values={values} setValue={setValue} />
     </Card>
-  );
-}
-
-function AdvancedOptions({
-  values,
-  setValue,
-}: {
-  values: AddJobFormValues;
-  setValue: SetAddJobValue;
-}) {
-  return (
-    <div className="mt-4 border-t border-line pt-4">
-      <div className="mb-3 text-[11px] uppercase tracking-wider text-faint">Advanced</div>
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-        <TextField
-          label="Tags"
-          hint="comma-separated"
-          name="tags"
-          value={values.tags}
-          placeholder="email, urgent"
-          onChange={(value) => setValue('tags', value)}
-        />
-        <TextField
-          label="Group ID"
-          name="group-id"
-          value={values.groupId}
-          placeholder="—"
-          onChange={(value) => setValue('groupId', value)}
-        />
-        <NumberField
-          label="Group max size"
-          hint="Atomic pending-job cap (2.9.3)"
-          name="group-max-size"
-          value={values.groupMaxSize}
-          min={1}
-          max={Number.MAX_SAFE_INTEGER}
-          placeholder="—"
-          onChange={(value) => setValue('groupMaxSize', value)}
-        />
-        <TextField
-          label="Unique key"
-          hint="dedup key"
-          name="unique-key"
-          value={values.uniqueKey}
-          placeholder="—"
-          onChange={(value) => setValue('uniqueKey', value)}
-        />
-        <TextField
-          label="Depends on"
-          hint="parent job ids, comma-separated"
-          name="depends-on"
-          value={values.dependsOn}
-          placeholder="job-id-1, job-id-2"
-          onChange={(value) => setValue('dependsOn', value)}
-        />
-        <div className="col-span-2 md:col-span-3">
-          <Field
-            label="Repeat policy (JSON)"
-            hint='v2.9.3-safe form: e.g. {"every":60000,"limit":10}. Use Cron Manager for cron patterns.'
-          >
-            <textarea
-              name="repeat-policy"
-              value={values.repeatText}
-              onChange={(event) => setValue('repeatText', event.target.value)}
-              rows={2}
-              spellCheck={false}
-              placeholder='{"every": 60000}'
-              className="w-full rounded-lg border border-line bg-surface-2 px-3 py-2 font-mono text-xs text-fg placeholder:text-faint focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/30"
-            />
-          </Field>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function TextField({
-  label,
-  hint,
-  name,
-  value,
-  placeholder,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  name: string;
-  value: string;
-  placeholder: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Field label={label} hint={hint}>
-      <Input
-        name={name}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-      />
-    </Field>
-  );
-}
-
-function NumberField({
-  label,
-  hint,
-  name,
-  value,
-  min,
-  max,
-  placeholder,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  name: string;
-  value: string;
-  min: number;
-  max: number;
-  placeholder: string;
-  disabled?: boolean;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Field label={label} hint={hint}>
-      <Input
-        type="number"
-        min={min}
-        max={max}
-        step={1}
-        name={name}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        disabled={disabled}
-      />
-    </Field>
-  );
-}
-
-function ToggleRow({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <Toggle checked={checked} onChange={onChange} label={label} />
-      <span className="font-mono text-xs text-muted">{label}</span>
-    </div>
   );
 }

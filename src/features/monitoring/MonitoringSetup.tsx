@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getBaseUrl, useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { Button } from '@/components/ui/Button';
-import { CopyButton } from '@/components/ui/CopyButton';
 import { Field, Input } from '@/components/ui/form';
+import { IconCheck, IconClose, IconCopy } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { downloadFile } from '@/lib/exportFile';
 import { prometheusAlertRules, prometheusScrapeConfig } from './configuration';
@@ -60,15 +60,18 @@ function ExportEditor({ endpoint }: { endpoint: string }) {
   const [url, setUrl] = useState(endpoint);
   const [jobName, setJobName] = useState('bunqueue');
   const [bearerTokenFile, setBearerTokenFile] = useState(false);
+  const errorId = useId();
   let scrape = '';
   let alerts = '';
   let error = '';
+  let errorField: 'url' | 'jobName' | null = null;
   try {
     const input = { url, jobName, bearerTokenFile };
     scrape = prometheusScrapeConfig(input);
     alerts = prometheusAlertRules(input);
   } catch (cause) {
     error = cause instanceof Error ? cause.message : 'Invalid monitoring configuration.';
+    errorField = /job name/i.test(error) ? 'jobName' : 'url';
   }
   return (
     <section className="space-y-4 rounded-xl border border-line bg-surface p-4 text-sm text-muted">
@@ -81,12 +84,20 @@ function ExportEditor({ endpoint }: { endpoint: string }) {
         label="Prometheus scrape URL"
         hint="Use an HTTP(S) URL reachable from the Prometheus server. The browser proxy or localhost may not be reachable externally; edit this URL for your deployment."
       >
-        <Input name="scrape-url" value={url} onChange={(event) => setUrl(event.target.value)} />
+        <Input
+          name="scrape-url"
+          value={url}
+          aria-invalid={errorField === 'url' ? true : undefined}
+          aria-describedby={errorField === 'url' ? errorId : undefined}
+          onChange={(event) => setUrl(event.target.value)}
+        />
       </Field>
       <Field label="Scrape job name" hint="Prometheus adds this job label to the scraped metrics.">
         <Input
           name="scrape-job-name"
           value={jobName}
+          aria-invalid={errorField === 'jobName' ? true : undefined}
+          aria-describedby={errorField === 'jobName' ? errorId : undefined}
           onChange={(event) => setJobName(event.target.value)}
         />
       </Field>
@@ -105,7 +116,7 @@ function ExportEditor({ endpoint }: { endpoint: string }) {
         access roles outside the dashboard; Bunqueue uses bearer tokens, not dashboard roles.
       </p>
       {error ? (
-        <p role="alert" className="text-danger">
+        <p id={errorId} role="alert" className="text-danger">
           {error}
         </p>
       ) : (
@@ -134,6 +145,87 @@ function ExportEditor({ endpoint }: { endpoint: string }) {
   );
 }
 
+function CopyConfigButton({ value, label }: { value: string; label: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
+
+  const copy = async () => {
+    let ok = false;
+    if (navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(value);
+        ok = true;
+      } catch {
+        // Fall through to legacy textarea copy path below.
+      }
+    }
+    if (!mounted.current) return;
+    if (!ok) {
+      const previous = document.activeElement as HTMLElement | null;
+      const area = document.createElement('textarea');
+      try {
+        area.value = value;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      } finally {
+        area.remove();
+        previous?.focus?.();
+      }
+    }
+    if (!mounted.current) return;
+    setState(ok ? 'copied' : 'failed');
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      if (mounted.current) setState('idle');
+    }, 1500);
+  };
+
+  const accessibleLabel =
+    state === 'copied'
+      ? `Copied ${label}`
+      : state === 'failed'
+        ? `Copy failed for ${label}`
+        : `Copy ${label}`;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={copy}
+        aria-label={accessibleLabel}
+        title={accessibleLabel}
+        className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        {state === 'copied' ? (
+          <IconCheck className="size-3.5 text-success" />
+        ) : state === 'failed' ? (
+          <IconClose className="size-3.5 text-danger" />
+        ) : (
+          <IconCopy className="size-3.5" />
+        )}
+      </button>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {state === 'idle' ? '' : accessibleLabel}
+      </span>
+    </>
+  );
+}
+
 function Export({
   title,
   filename,
@@ -150,7 +242,7 @@ function Export({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-medium text-fg">{title}</h3>
         <div className="flex items-center gap-2">
-          <CopyButton value={content} />
+          <CopyConfigButton value={content} label={title} />
           <Button
             size="sm"
             onClick={() => downloadFile(filename, content, 'application/yaml;charset=utf-8')}

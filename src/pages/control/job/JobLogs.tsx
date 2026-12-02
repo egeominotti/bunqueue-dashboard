@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getBaseUrl, useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { BqError } from '@/lib/bq';
 import { opaqueHttpPathSegment } from '@/lib/upstreamPaths';
+import { useScopedState } from '@/lib/useScopedState';
 import {
   currentLogTarget,
   type LogLevel,
@@ -12,6 +13,8 @@ import {
 } from './jobLogsTransport';
 import { JobLogsView } from './JobLogsView';
 
+const EMPTY_LOGS: unknown[] = [];
+
 /**
  * Job logs viewer + writer. Reads `GET /jobs/:id/logs` (bq.jobLogs), appends
  * lines via `POST /jobs/:id/logs` (bq.addJobLog) and wipes them via
@@ -21,13 +24,15 @@ import { JobLogsView } from './JobLogsView';
 export function JobLogs({ jobId }: { jobId: string }) {
   const connectionBaseUrl = useConnectionStore((state) => state.baseUrl);
   const connectionToken = useConnectionStore((state) => state.token);
-  const [logs, setLogs] = useState<unknown[]>([]);
-  const [count, setCount] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState('');
+  const [targetSeq, setTargetSeq] = useState(0);
+  const scopeKey = `${jobId}\u0000${connectionBaseUrl}\u0000${connectionToken}\u0000${targetSeq}`;
+  const [logs, setLogs] = useScopedState<unknown[]>(scopeKey, EMPTY_LOGS);
+  const [count, setCount] = useScopedState(scopeKey, 0);
+  const [loading, setLoading] = useScopedState(scopeKey, true);
+  const [error, setError] = useScopedState<string | null>(scopeKey, null);
+  const [message, setMessage] = useScopedState(scopeKey, '');
   const [level, setLevel] = useState<LogLevel>('info');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useScopedState(scopeKey, false);
 
   // State alone cannot close React's same-tick click window. These refs are the
   // operation mutexes and generation ownership for reads and non-idempotent
@@ -58,12 +63,6 @@ export function JobLogs({ jobId }: { jobId: string }) {
       mutationAbort.current = null;
       mutationBusy.current = false;
       draftRevision.current += 1;
-      setLogs([]);
-      setCount(0);
-      setLoading(false);
-      setError(null);
-      setMessage('');
-      setBusy(false);
     };
 
     // Zustand subscriptions run synchronously with setState, before an old
@@ -71,10 +70,10 @@ export function JobLogs({ jobId }: { jobId: string }) {
     const unsubscribe = useConnectionStore.subscribe((next, previous) => {
       if (next.baseUrl === previous.baseUrl && next.token === previous.token) return;
       invalidateForTargetChange();
+      setTargetSeq((seq) => seq + 1);
     });
 
-    // A reused component with a new job id is a new lifecycle too. Clear any
-    // previous job's rows before the auto-load below starts.
+    // A reused component with a new job id is a new lifecycle too.
     invalidateForTargetChange();
 
     return () => {
@@ -91,7 +90,7 @@ export function JobLogs({ jobId }: { jobId: string }) {
     };
   }, [jobId]);
 
-  const load = useCallback(
+  const fetchLogs = useCallback(
     async (options?: { acceptedLabel?: string; target?: LogTarget }): Promise<boolean> => {
       loadAbort.current?.abort();
       const controller = new AbortController();
@@ -117,8 +116,6 @@ export function JobLogs({ jobId }: { jobId: string }) {
         !controller.signal.aborted &&
         sameLogTarget(target, currentLogTarget());
 
-      setLoading(true);
-      setError(null);
       try {
         const response = await logRequest<unknown>(
           target,
@@ -128,6 +125,7 @@ export function JobLogs({ jobId }: { jobId: string }) {
         );
         const snapshot = parseLogSnapshot(response);
         if (!isCurrent()) return false;
+        setError(null);
         setLogs(snapshot.logs);
         setCount(snapshot.count);
         return true;
@@ -147,12 +145,21 @@ export function JobLogs({ jobId }: { jobId: string }) {
         }
       }
     },
-    [jobId, connectionBaseUrl, connectionToken]
+    [jobId, connectionBaseUrl, connectionToken, setCount, setError, setLoading, setLogs]
+  );
+
+  const load = useCallback(
+    async (options?: { acceptedLabel?: string; target?: LogTarget }): Promise<boolean> => {
+      setLoading(true);
+      setError(null);
+      return fetchLogs(options);
+    },
+    [fetchLogs, setError, setLoading]
   );
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void fetchLogs();
+  }, [fetchLogs]);
 
   const mutate = async (
     init: RequestInit,

@@ -1,17 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { toast } from '@/components/dashboard/stores/toastStore';
 import { Button } from '@/components/ui/Button';
 import { ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
-import { IconPause, IconPlay, IconSearch } from '@/components/ui/icons';
+import { IconPause, IconPlay } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
+import { SearchInput } from '@/components/ui/SearchInput';
 import { StatCard } from '@/components/ui/StatCard';
 import { bq } from '@/lib/bq';
 import type { QueueSummaryFull } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/format';
 import { settledPool } from '@/lib/promisePool';
+import { usePageShortcuts } from '@/lib/usePageShortcuts';
 import { usePolledData } from '@/lib/usePolledData';
+import { useScopedState } from '@/lib/useScopedState';
 import { assertSuccessfulMutationResponse, useServerActionGuard } from '@/lib/useServerActionGuard';
 import { type QueueSortKey, QueuesTable } from './queues/QueuesTable';
 
@@ -19,6 +22,8 @@ const FANOUT_LIMIT = 6;
 
 const PAGE_SIZE = 15;
 const EMPTY_QUEUES: QueueSummaryFull[] = [];
+const EMPTY_BUSY: Set<string> = new Set();
+const NAME_COLLATOR = new Intl.Collator(undefined);
 
 /**
  * All queues with per-state counts and inline pause/resume. Backed by a single
@@ -28,25 +33,28 @@ const EMPTY_QUEUES: QueueSummaryFull[] = [];
  */
 export function QueuesOverview() {
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(0);
-  const [busy, setBusy] = useState<Set<string>>(new Set());
-  const [bulkBusy, setBulkBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [sortCol, setSortCol] = useState<QueueSortKey | null>(null);
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
   // Filters, sorting, and pagination are only different views of the same queue
   // registry. Keep one action scope so changing the view cannot unlock a second
   // pause-all/resume-all fan-out while the first is still in flight.
   const actionGuard = useServerActionGuard('queues-overview');
+  const [busy, setBusy] = useScopedState<Set<string>>(actionGuard.scopeKey, EMPTY_BUSY);
+  const [bulkBusy, setBulkBusy] = useScopedState(actionGuard.scopeKey, false);
+  const [msg, setMsg] = useScopedState<{ ok: boolean; text: string } | null>(
+    actionGuard.scopeKey,
+    null
+  );
+  const [pageState, setPageState] = useState(() => ({ scopeKey: actionGuard.scopeKey, page: 0 }));
+  const page = pageState.scopeKey === actionGuard.scopeKey ? pageState.page : 0;
+  const setPage = useCallback(
+    (nextPage: number) => setPageState({ scopeKey: actionGuard.scopeKey, page: nextPage }),
+    [actionGuard.scopeKey]
+  );
 
-  // scopeKey is the connection and rendered-view lifecycle boundary.
-  useEffect(() => {
-    setBusy(new Set());
-    setBulkBusy(false);
-    setMsg(null);
-  }, [actionGuard.scopeKey]);
-
-  const { data, error, loading, refetch } = usePolledData(() => bq.queuesSummary(), []);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const { data, error, loading, refetch } = usePolledData((signal) => bq.queuesSummary(signal), []);
+  usePageShortcuts({ searchRef, onRefresh: refetch });
   const all = data ?? EMPTY_QUEUES;
 
   // Header click cycles desc → asc → off (back to the alphabetical default).
@@ -65,13 +73,14 @@ export function QueuesOverview() {
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     const list = term ? all.filter((q) => q.name.toLowerCase().includes(term)) : all;
-    // Alphabetical base sort; the numeric re-sort is stable, so ties keep name order.
-    const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name));
-    if (sortCol) {
-      const dir = sortDir === 'desc' ? -1 : 1;
-      sorted.sort((a, b) => dir * (a.counts[sortCol] - b.counts[sortCol]));
-    }
-    return sorted;
+    const dir = sortDir === 'desc' ? -1 : 1;
+    return [...list].sort((a, b) => {
+      if (sortCol) {
+        const diff = dir * (a.counts[sortCol] - b.counts[sortCol]);
+        if (diff !== 0) return diff;
+      }
+      return NAME_COLLATOR.compare(a.name, b.name);
+    });
   }, [all, search, sortCol, sortDir]);
 
   const totals = useMemo(
@@ -232,21 +241,20 @@ export function QueuesOverview() {
         />
       </div>
 
-      <div className="relative mb-4 max-w-sm">
-        <IconSearch className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
-        <input
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(0);
-          }}
-          placeholder="Search queues…"
-          aria-label="Filter queues"
-          name="queue-filter"
-          autoComplete="off"
-          className="h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm text-fg placeholder:text-faint focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/30"
-        />
-      </div>
+      <SearchInput
+        inputRef={searchRef}
+        value={search}
+        onChange={(value) => {
+          setSearch(value);
+          setPage(0);
+        }}
+        placeholder="Search queues…"
+        aria-label="Filter queues"
+        clearLabel="Clear queue filter"
+        name="queue-filter"
+        autoComplete="off"
+        wrapperClassName="mb-4 max-w-sm"
+      />
 
       {msg && (
         <div role="status" className={cn('mb-3 text-sm', msg.ok ? 'text-success' : 'text-danger')}>
@@ -268,7 +276,7 @@ export function QueuesOverview() {
       />
 
       <Pagination
-        page={safePage}
+        page={page}
         pageSize={PAGE_SIZE}
         total={filtered.length}
         onPageChange={setPage}

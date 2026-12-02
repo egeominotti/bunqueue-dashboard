@@ -5,7 +5,7 @@ import type {
   AlertQueueRow,
   AlertSummaryRow,
 } from './alertEngineTransport';
-import { bq } from './bq';
+import { serverInfoApi } from './bq/serverApi';
 
 export interface Breach {
   ruleId: string;
@@ -29,6 +29,27 @@ const QUEUE_PAGE_SIZE = 500;
 const MAX_QUEUE_PAGES = 21;
 const alertCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+export function sameBreaches(a: readonly Breach[], b: readonly Breach[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      x.ruleId !== y.ruleId ||
+      x.ruleName !== y.ruleName ||
+      x.metricLabel !== y.metricLabel ||
+      x.operator !== y.operator ||
+      x.threshold !== y.threshold ||
+      x.value !== y.value ||
+      x.queue !== y.queue ||
+      x.at !== y.at
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 export function compareAlertMetric(value: number, op: Operator, threshold: number): boolean {
   if (op === '>=') return value >= threshold;
@@ -110,39 +131,90 @@ const pct = (completed: number, failed: number): number | null => {
 // `waiting`; both are ready backlog (OverviewPro sums them the same way).
 const ready = (row: AlertSummaryRow): number => row.counts.waiting + row.counts.prioritized;
 
-export function alertMetricValue(rule: AlertRule, ctx: AlertMetricContext): number | null {
+export interface AlertMetricIndex {
+  summaryByQueue: Map<string, AlertSummaryRow> | null;
+  queuesByQueue: Map<string, AlertQueueRow> | null;
+  totalWaiting: number | null;
+  totalFailed: number | null;
+  totalCompleted: number | null;
+  totalDlq: number | null;
+  maxP99: number | null;
+}
+
+export function createAlertMetricIndex(ctx: AlertMetricContext): AlertMetricIndex {
+  let summaryByQueue: Map<string, AlertSummaryRow> | null = null;
+  let totalWaiting: number | null = null;
+  let totalFailed: number | null = null;
+  let totalCompleted: number | null = null;
+  if (ctx.summary) {
+    summaryByQueue = new Map();
+    totalWaiting = 0;
+    totalFailed = 0;
+    totalCompleted = 0;
+    for (const row of ctx.summary) {
+      summaryByQueue.set(row.name, row);
+      totalWaiting += ready(row);
+      totalFailed += row.counts.failed;
+      totalCompleted += row.counts.completed;
+    }
+  }
+  let queuesByQueue: Map<string, AlertQueueRow> | null = null;
+  let totalDlq: number | null = null;
+  if (ctx.queues) {
+    queuesByQueue = new Map();
+    totalDlq = 0;
+    for (const row of ctx.queues) {
+      queuesByQueue.set(row.name, row);
+      totalDlq += row.dlq ?? 0;
+    }
+  }
+  let maxP99: number | null = null;
+  const percentiles = ctx.overview?.latency?.percentiles;
+  if (percentiles) {
+    for (const item of Object.values(percentiles)) {
+      if (Number.isFinite(item.p99) && (maxP99 === null || item.p99 > maxP99)) maxP99 = item.p99;
+    }
+  }
+  return {
+    summaryByQueue,
+    queuesByQueue,
+    totalWaiting,
+    totalFailed,
+    totalCompleted,
+    totalDlq,
+    maxP99,
+  };
+}
+
+export function alertMetricValue(
+  rule: AlertRule,
+  ctx: AlertMetricContext | AlertMetricIndex
+): number | null {
+  const index = 'summaryByQueue' in ctx ? ctx : createAlertMetricIndex(ctx);
   const queue = rule.queue.trim();
   if (rule.metric === 'waiting' || rule.metric === 'failed') {
-    if (!ctx.summary) return null;
-    const count = rule.metric === 'waiting' ? ready : (row: AlertSummaryRow) => row.counts.failed;
+    if (!index.summaryByQueue) return null;
     if (queue) {
-      const row = ctx.summary.find((item) => item.name === queue);
-      return row ? count(row) : null;
+      const row = index.summaryByQueue.get(queue);
+      if (!row) return null;
+      return rule.metric === 'waiting' ? ready(row) : row.counts.failed;
     }
-    return ctx.summary.reduce((sum, row) => sum + count(row), 0);
+    return rule.metric === 'waiting' ? index.totalWaiting : index.totalFailed;
   }
   if (rule.metric === 'dlq') {
-    if (!ctx.queues) return null;
-    if (queue) return ctx.queues.find((row) => row.name === queue)?.dlq ?? null;
-    return ctx.queues.reduce((sum, row) => sum + (row.dlq ?? 0), 0);
+    if (!index.queuesByQueue) return null;
+    if (queue) return index.queuesByQueue.get(queue)?.dlq ?? null;
+    return index.totalDlq;
   }
   if (rule.metric === 'error_rate') {
-    if (!ctx.summary) return null;
+    if (!index.summaryByQueue) return null;
     if (queue) {
-      const row = ctx.summary.find((item) => item.name === queue);
+      const row = index.summaryByQueue.get(queue);
       return row ? pct(row.counts.completed, row.counts.failed) : null;
     }
-    return pct(
-      ctx.summary.reduce((sum, row) => sum + row.counts.completed, 0),
-      ctx.summary.reduce((sum, row) => sum + row.counts.failed, 0)
-    );
+    return pct(index.totalCompleted ?? 0, index.totalFailed ?? 0);
   }
-  const percentiles = ctx.overview?.latency?.percentiles;
-  if (!percentiles) return null;
-  const values = Object.values(percentiles)
-    .map((item) => item.p99)
-    .filter(Number.isFinite);
-  return values.length ? Math.max(...values) : null;
+  return index.maxP99;
 }
 
 function parseQueuePage(value: unknown, offset: number, expectedTotal: number | null) {
@@ -177,7 +249,9 @@ function parseQueuePage(value: unknown, offset: number, expectedTotal: number | 
   return { queues, total };
 }
 
-export async function allQueues(client: AlertQueueClient = bq): Promise<AlertQueueRow[] | null> {
+export async function allQueues(
+  client: AlertQueueClient = serverInfoApi
+): Promise<AlertQueueRow[] | null> {
   try {
     const rows: AlertQueueRow[] = [];
     const names = new Set<string>();

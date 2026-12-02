@@ -59,7 +59,16 @@ describe('S3 operation target ownership', () => {
       });
     });
     heldStatus.resolve(statusResponse());
-    await waitFor(() => transport.targets().includes('https://server-b.invalid/api'));
+    await waitFor(() =>
+      transport.targets().some((t) => {
+        try {
+          const u = new URL(t);
+          return u.origin === 'https://server-b.invalid' && u.pathname === '/api';
+        } catch {
+          return false;
+        }
+      })
+    );
 
     expect(transport.records.some((record) => record.url.pathname === '/backup/restore')).toBe(
       false
@@ -70,7 +79,7 @@ describe('S3 operation target ownership', () => {
           record.url.pathname === '/backup/list' &&
           record.url.searchParams.get('target') === 'https://server-a.invalid/api'
       ).length
-    ).toBeGreaterThanOrEqual(2);
+    ).toBe(1);
     for (const record of transport.records.filter(
       (item) => item.url.searchParams.get('target') === 'https://server-a.invalid/api'
     )) {

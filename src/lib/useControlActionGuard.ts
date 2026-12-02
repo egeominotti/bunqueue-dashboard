@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { currentControlConnectionEpoch, useControlConnectionEpoch } from './controlConnectionEpoch';
 
 const activeLocks = new Map<string, symbol>();
@@ -21,10 +21,12 @@ export function useControlActionGuard(ownerKey: string): {
   const generation = useRef(0);
   const scope = useRef(scopeKey);
 
-  if (scope.current !== scopeKey) {
-    scope.current = scopeKey;
-    generation.current += 1;
-  }
+  useLayoutEffect(() => {
+    if (scope.current !== scopeKey) {
+      scope.current = scopeKey;
+      generation.current += 1;
+    }
+  }, [scopeKey]);
 
   useEffect(() => {
     mounted.current = true;

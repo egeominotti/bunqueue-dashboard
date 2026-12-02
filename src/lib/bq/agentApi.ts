@@ -88,6 +88,10 @@ export const controlApi = {
   start: () => agentRequest<ServerStatus>('/control/start', { method: 'POST' }),
   stop: () => agentRequest<ServerStatus>('/control/stop', { method: 'POST' }),
   restart: () => agentRequest<ServerStatus>('/control/restart', { method: 'POST' }),
+  reloadTls: () =>
+    agentRequest<{ ok: boolean; reloaded: boolean; signal: string }>('/control/reload-tls', {
+      method: 'POST',
+    }),
   logs: (signal?: AbortSignal) =>
     agentRequest<{ lines: ServerLogLine[] }>('/control/logs', withSignal(signal)),
   getConfig: (signal?: AbortSignal) =>

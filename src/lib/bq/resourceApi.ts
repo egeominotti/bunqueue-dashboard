@@ -15,6 +15,11 @@ const withSignal = (signal?: AbortSignal): RequestInit | undefined =>
 export const resourceApi = {
   crons: (signal?: AbortSignal) =>
     srv<{ ok: boolean; crons: CronFull[] }>('/crons', withSignal(signal)),
+  cronDetail: (name: string, signal?: AbortSignal) =>
+    srv<{ ok: boolean; cron: CronFull }>(
+      `/crons/${decodedHttpPathSegment(name, 'Cron name', 256)}`,
+      withSignal(signal)
+    ),
   createCron: (cron: CreateCronBody) => srv('/crons', body('POST', cron)),
   deleteCron: (name: string) =>
     srv(`/crons/${decodedHttpPathSegment(name, 'Cron name', 256)}`, { method: 'DELETE' }),

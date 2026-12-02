@@ -14,7 +14,7 @@ const dateFmt = new Intl.DateTimeFormat('it-IT', {
 /** 14608 → "14.608". Non-finite → "0". */
 export function formatNumber(n: number | undefined | null): string {
   if (n == null || !Number.isFinite(n)) return '0';
-  return numberFmt.format(n);
+  return numberFmt.format(n === 0 ? 0 : n);
 }
 
 /** 0.0123 (fraction) → "1.23%". `digits` controls decimals. */
@@ -78,7 +78,7 @@ export function formatDuration(ms: number | undefined | null): string {
 export function jobDuration(startedAt?: number, completedAt?: number): number | undefined {
   if (startedAt == null || completedAt == null) return undefined;
   const d = completedAt - startedAt;
-  return d >= 0 ? d : undefined;
+  return Number.isFinite(d) && d >= 0 ? d : undefined;
 }
 
 /** Uptime seconds → "3d 4h 12m". */
@@ -118,7 +118,7 @@ export function formatCompact(n: number | undefined | null): string {
 export function formatMs(v: number | undefined | null): string {
   if (v == null || !Number.isFinite(v) || v < 0) return '—';
   if (v >= 1000) return `${(v / 1000).toFixed(2)}s`;
-  const digits = v < 10 ? 1 : 0;
+  const digits = v < 9.95 ? 1 : 0;
   // 999.6 rounds to "1000" at 0 decimals — promote to seconds so it reads "1.00s".
   if (Number(v.toFixed(digits)) >= 1000) return `${(v / 1000).toFixed(2)}s`;
   return `${v.toFixed(digits)}ms`;
@@ -139,7 +139,7 @@ export function stripAnsi(s: string): string {
 
 /** Bytes → "1.4 GB". */
 export function formatBytes(bytes: number | undefined | null): string {
-  if (bytes == null || !Number.isFinite(bytes)) return '—';
+  if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return '—';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let v = bytes;
   let i = 0;

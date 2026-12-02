@@ -62,12 +62,12 @@ export class ProcessLogs {
             start = newline + 1;
             if (line.trim() && isCurrent()) this.push(name, line);
           }
-          if (start > 0) buffer = buffer.slice(start);
-          while (buffer.length > MAX_LINE) {
+          while (buffer.length - start > MAX_LINE) {
             if (!isCurrent()) return;
-            this.push(name, buffer.slice(0, MAX_LINE));
-            buffer = buffer.slice(MAX_LINE);
+            this.push(name, buffer.slice(start, start + MAX_LINE));
+            start += MAX_LINE;
           }
+          if (start > 0) buffer = buffer.slice(start);
         }
       } catch {
         // Stream closed or explicitly cancelled.

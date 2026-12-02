@@ -1,4 +1,4 @@
-import type { AddJobBody } from '@/lib/bq';
+import type { AddJobBody, BulkJobBody, DedupOptions } from '@/lib/bq';
 import { FLOW_METADATA_KEYS } from '@/lib/bq/jobPayload';
 import type { JobFull } from '@/lib/bqTypes';
 
@@ -27,14 +27,15 @@ export interface CloneJobState {
         | 'ttl'
         | 'tags'
         | 'groupId'
-      >
+      > &
+        Pick<BulkJobBody, 'stallTimeout' | 'stackTraceLimit' | 'dedup'>
     > & {
       /**
        * The source job's retry STRATEGY, kept alongside the numeric `backoff`
        * (which stays a plain delay for the form field) so a clone of an
        * exponential job isn't silently downgraded to a flat retry.
        */
-      backoffConfig?: { type: 'fixed' | 'exponential'; delay: number };
+      backoffConfig?: { type: 'fixed' | 'exponential'; delay: number; maxDelay?: number };
     };
   };
 }
@@ -50,6 +51,28 @@ function cloneableData(data: unknown): unknown {
   return copy;
 }
 
+function extractCloneDedup(job: JobFull): DedupOptions | undefined {
+  const rawDedup =
+    job.dedup && typeof job.dedup === 'object' && !Array.isArray(job.dedup)
+      ? (job.dedup as DedupOptions)
+      : undefined;
+  const ttl =
+    typeof job.deduplicationTtl === 'number'
+      ? job.deduplicationTtl
+      : typeof rawDedup?.ttl === 'number'
+        ? rawDedup.ttl
+        : undefined;
+  const extend = job.deduplicationExtend === true || rawDedup?.extend === true ? true : undefined;
+  const replace =
+    job.deduplicationReplace === true || rawDedup?.replace === true ? true : undefined;
+  if (ttl === undefined && !extend && !replace) return undefined;
+  return {
+    ...(ttl !== undefined ? { ttl } : {}),
+    ...(extend ? { extend: true } : {}),
+    ...(replace ? { replace: true } : {}),
+  };
+}
+
 /** Build the router-state clone payload from a loaded job (options carried when present). */
 export function buildCloneState(job: JobFull): CloneJobState {
   const options: CloneJobState['clone']['options'] = {};
@@ -57,7 +80,13 @@ export function buildCloneState(job: JobFull): CloneJobState {
   if (typeof job.maxAttempts === 'number') options.maxAttempts = job.maxAttempts;
   if (typeof job.backoff === 'number') options.backoff = job.backoff;
   if (job.backoffConfig && typeof job.backoffConfig.delay === 'number') {
-    options.backoffConfig = { type: job.backoffConfig.type, delay: job.backoffConfig.delay };
+    options.backoffConfig = {
+      type: job.backoffConfig.type,
+      delay: job.backoffConfig.delay,
+      ...(typeof job.backoffConfig.maxDelay === 'number'
+        ? { maxDelay: job.backoffConfig.maxDelay }
+        : {}),
+    };
     // The strategy's own delay is the authoritative one for the form.
     if (typeof options.backoff !== 'number') options.backoff = job.backoffConfig.delay;
   }
@@ -67,6 +96,10 @@ export function buildCloneState(job: JobFull): CloneJobState {
   if (typeof job.ttl === 'number') options.ttl = job.ttl;
   if (Array.isArray(job.tags) && job.tags.length) options.tags = [...job.tags];
   if (typeof job.groupId === 'string' && job.groupId) options.groupId = job.groupId;
+  if (typeof job.stallTimeout === 'number') options.stallTimeout = job.stallTimeout;
+  if (typeof job.stackTraceLimit === 'number') options.stackTraceLimit = job.stackTraceLimit;
+  const dedup = extractCloneDedup(job);
+  if (dedup) options.dedup = dedup;
   return {
     clone: {
       queue: job.queue ?? '',

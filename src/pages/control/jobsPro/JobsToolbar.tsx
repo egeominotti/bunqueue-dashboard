@@ -1,6 +1,7 @@
+import type { RefObject } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/form';
-import { IconSearch } from '@/components/ui/icons';
+import { SearchInput } from '@/components/ui/SearchInput';
 import type { QueueSummaryFull } from '@/lib/bqTypes';
 import { JOB_STATUSES, type JobStatusFilter, selectionLabel } from './model';
 
@@ -9,6 +10,7 @@ export function JobsToolbar({
   summary,
   status,
   search,
+  searchRef,
   selectedTotal,
   selectedVisible,
   canPromote,
@@ -17,11 +19,13 @@ export function JobsToolbar({
   onStatus,
   onSearch,
   onPromote,
+  onClearSelection,
 }: {
   queue: string;
   summary: QueueSummaryFull[];
   status: JobStatusFilter;
   search: string;
+  searchRef?: RefObject<HTMLInputElement | null>;
   selectedTotal: number;
   selectedVisible: number;
   canPromote: boolean;
@@ -30,6 +34,7 @@ export function JobsToolbar({
   onStatus: (status: JobStatusFilter) => void;
   onSearch: (search: string) => void;
   onPromote: () => void;
+  onClearSelection: () => void;
 }) {
   return (
     <>
@@ -66,18 +71,17 @@ export function JobsToolbar({
             ))}
           </Select>
         </div>
-        <div className="relative ml-auto min-w-56 flex-1 md:max-w-xs">
-          <IconSearch className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
-          <input
-            value={search}
-            onChange={(event) => onSearch(event.target.value)}
-            placeholder="Filter this page by ID or name…"
-            aria-label="Filter by job ID or name"
-            name="jobs-id-filter"
-            autoComplete="off"
-            className="h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm text-fg placeholder:text-faint focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/30"
-          />
-        </div>
+        <SearchInput
+          inputRef={searchRef}
+          value={search}
+          onChange={onSearch}
+          placeholder="Filter this page by ID or name…"
+          aria-label="Filter by job ID or name"
+          clearLabel="Clear job filter"
+          name="jobs-id-filter"
+          autoComplete="off"
+          wrapperClassName="ml-auto min-w-56 flex-1 md:max-w-xs"
+        />
       </div>
       {selectedTotal > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface-2 px-4 py-2 text-sm">
@@ -93,6 +97,9 @@ export function JobsToolbar({
                 : 'No actions apply to the selected job states.'}
             </span>
           )}
+          <Button size="sm" variant="ghost" disabled={bulkBusy} onClick={onClearSelection}>
+            Clear selection
+          </Button>
         </div>
       )}
     </>

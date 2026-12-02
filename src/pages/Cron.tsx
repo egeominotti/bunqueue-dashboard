@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { IconButton } from '@/components/ui/Button';
 import { EmptyState, ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { IconCron, IconTrash } from '@/components/ui/icons';
@@ -7,41 +8,41 @@ import { Pagination } from '@/components/ui/Pagination';
 import { api } from '@/lib/api';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { usePolledData } from '@/lib/usePolledData';
+import { useScopedState } from '@/lib/useScopedState';
 import { assertSuccessfulMutationResponse, useServerActionGuard } from '@/lib/useServerActionGuard';
+import { parseClassicCrons } from './classicPayloads';
 
-interface Cron {
-  name: string;
-  queue?: string;
-  schedule?: string | null;
-  repeatEvery?: number | null;
-  nextRun?: number;
-  executions?: number;
-  timezone?: string;
-}
+const PAGE_SIZE = 15;
+const EMPTY_REMOVING: Set<string> = new Set();
 
 export function Cron() {
-  const { data, error, loading, refetch } = usePolledData((signal) => api.crons(signal), []);
+  const connKey = useConnectionStore(
+    (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
+  );
+  const { data, error, loading, refetch } = usePolledData(
+    async (signal) => parseClassicCrons(await api.crons(signal)),
+    []
+  );
 
-  const crons = ((data?.crons ?? []) as Cron[]).slice();
-  const [page, setPage] = useState(0);
-  const PAGE_SIZE = 15;
+  const crons = data?.crons ?? [];
+  const [pageState, setPageState] = useState({ conn: connKey, page: 0 });
+  const page = pageState.conn === connKey ? pageState.page : 0;
+  const setPage = useCallback(
+    (next: number) => setPageState({ conn: connKey, page: next }),
+    [connKey]
+  );
   const pageCount = Math.max(1, Math.ceil(crons.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<string | null>(null);
   const actionGuard = useServerActionGuard('classic-cron');
-  // scopeKey is the connection lifecycle boundary.
-  useEffect(() => {
-    setActionError(null);
-    setRemoving(null);
-  }, [actionGuard.scopeKey]);
+  const [actionError, setActionError] = useScopedState<string | null>(actionGuard.scopeKey, null);
+  const [removing, setRemoving] = useScopedState<Set<string>>(actionGuard.scopeKey, EMPTY_REMOVING);
 
   const remove = async (name: string) => {
     if (!window.confirm(`Delete cron "${name}"?`)) return;
     const lease = actionGuard.begin(`delete:${name}`);
     if (!lease) return;
     setActionError(null);
-    setRemoving(name);
+    setRemoving((current) => new Set(current).add(name));
     try {
       const response = await api.deleteCron(name);
       assertSuccessfulMutationResponse(response, 'Delete cron');
@@ -52,7 +53,13 @@ export function Cron() {
         setActionError(`Delete failed: ${(actionFailure as Error).message}`);
       }
     } finally {
-      if (lease.finish()) setRemoving(null);
+      if (lease.finish()) {
+        setRemoving((current) => {
+          const next = new Set(current);
+          next.delete(name);
+          return next;
+        });
+      }
     }
   };
 
@@ -116,8 +123,8 @@ export function Cron() {
                     </td>
                     <td className="px-5 py-3 text-right">
                       <IconButton
-                        aria-label="Delete cron"
-                        disabled={removing !== null}
+                        aria-label={`Delete cron ${c.name}`}
+                        disabled={removing.has(c.name)}
                         onClick={() => remove(c.name)}
                       >
                         <IconTrash className="size-3.5" />
@@ -129,7 +136,7 @@ export function Cron() {
             </table>
           </div>
           <Pagination
-            page={page}
+            page={safePage}
             pageSize={PAGE_SIZE}
             total={crons.length}
             onPageChange={setPage}

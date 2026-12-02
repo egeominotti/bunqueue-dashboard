@@ -76,7 +76,7 @@ async function request<T>(
     // A blown deadline surfaces as the normal error type (status 0 — no response).
     if (
       (deadline.aborted && !init?.signal?.aborted) ||
-      (e as { name?: string } | null)?.name === 'TimeoutError'
+      (!init?.signal?.aborted && (e as { name?: string } | null)?.name === 'TimeoutError')
     ) {
       throw new ApiError('Request timed out', 0);
     }

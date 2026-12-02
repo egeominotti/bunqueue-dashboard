@@ -1,37 +1,99 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { IconWorkers } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
+import { SearchInput } from '@/components/ui/SearchInput';
 import { StatCard } from '@/components/ui/StatCard';
 import { bq } from '@/lib/bq';
+import type { WorkerFull } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/format';
+import { usePageShortcuts } from '@/lib/usePageShortcuts';
 import { usePolledData } from '@/lib/usePolledData';
+import { useScopedState } from '@/lib/useScopedState';
 import { assertSuccessfulMutationResponse, useServerActionGuard } from '@/lib/useServerActionGuard';
 import { STALE_EXPLAINER, type Sort, type SortKey, WorkersTable } from './workers/WorkersTable';
 
 const PAGE_SIZE = 100;
+const EMPTY_WORKERS: WorkerFull[] = [];
+const EMPTY_BUSY_IDS: Set<string> = new Set();
+type WorkersData = Awaited<ReturnType<typeof bq.workers>>['data'];
+const EMPTY_QUARANTINED: NonNullable<WorkersData['quarantinedWorkers']> = [];
+
+function readConcurrencySlots(stats: unknown, workers: WorkerFull[]): number {
+  if (stats && typeof stats === 'object' && !Array.isArray(stats)) {
+    const slots = (stats as { concurrencySlots?: unknown }).concurrencySlots;
+    if (typeof slots === 'number' && Number.isFinite(slots)) return slots;
+  }
+  return workers.reduce((total, w) => total + (w.status === 'active' ? w.concurrency : 0), 0);
+}
 
 export function WorkersPro() {
+  const searchRef = useRef<HTMLInputElement>(null);
   const { data, error, loading, refetch } = usePolledData(async (signal) => {
     const r = await bq.workers(signal);
     return r.data;
   }, []);
-  const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [sort, setSort] = useState<Sort | null>(null);
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(0);
+  usePageShortcuts({ searchRef, onRefresh: refetch });
   const actionGuard = useServerActionGuard('workers-pro');
+  const [busyIds, setBusyIds] = useScopedState<Set<string>>(actionGuard.scopeKey, EMPTY_BUSY_IDS);
+  const [msg, setMsg] = useScopedState<{ ok: boolean; text: string } | null>(
+    actionGuard.scopeKey,
+    null
+  );
+  const [sort, setSort] = useState<Sort | null>(null);
+  const [search, setSearch] = useScopedState(actionGuard.scopeKey, '');
 
-  // scopeKey is the connection lifecycle boundary.
-  useEffect(() => {
-    setBusyIds(new Set());
-    setMsg(null);
-    setPage(0);
-    setSearch('');
-  }, [actionGuard.scopeKey]);
+  const workers = data?.workers ?? EMPTY_WORKERS;
+  const quarantinedWorkers = data?.quarantinedWorkers ?? EMPTY_QUARANTINED;
+  const concurrencySlots = useMemo(
+    () => readConcurrencySlots(data?.stats, workers),
+    [data?.stats, workers]
+  );
+  const { activeWorkers, staleWorkers, activeJobs } = useMemo(() => {
+    let active = 0;
+    let jobs = 0;
+    for (const worker of workers) {
+      if (worker.status === 'active') active += 1;
+      jobs += worker.activeJobs ?? 0;
+    }
+    return { activeWorkers: active, staleWorkers: workers.length - active, activeJobs: jobs };
+  }, [workers]);
+
+  const sorted = useMemo(
+    () =>
+      sort
+        ? [...workers].sort((a, b) => {
+            const va = sort.key === 'failed' ? (a.failedJobs ?? 0) : (a.lastSeen ?? 0);
+            const vb = sort.key === 'failed' ? (b.failedJobs ?? 0) : (b.lastSeen ?? 0);
+            return sort.dir === 'asc' ? va - vb : vb - va;
+          })
+        : workers,
+    [workers, sort]
+  );
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return term
+      ? sorted.filter((worker) =>
+          [worker.name, worker.id, worker.hostname, worker.status, ...worker.queues].some((value) =>
+            value.toLowerCase().includes(term)
+          )
+        )
+      : sorted;
+  }, [sorted, search]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const maxPage = Math.max(0, pageCount - 1);
+  const [page, setPage] = useScopedState(actionGuard.scopeKey, 0);
+  if (page > maxPage) setPage(maxPage);
+  const safePage = Math.min(page, maxPage);
+  const rows = useMemo(
+    () => filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE),
+    [filtered, safePage]
+  );
 
   if (loading && !data && !error) return <LoadingState label="Loading workers…" />;
   if (error && !data) {
@@ -43,39 +105,17 @@ export function WorkersPro() {
     );
   }
 
-  const workers = data?.workers ?? [];
-  const quarantinedWorkers = data?.quarantinedWorkers ?? [];
-  const sorted = sort
-    ? [...workers].sort((a, b) => {
-        const va = sort.key === 'failed' ? (a.failedJobs ?? 0) : (a.lastSeen ?? 0);
-        const vb = sort.key === 'failed' ? (b.failedJobs ?? 0) : (b.lastSeen ?? 0);
-        return sort.dir === 'asc' ? va - vb : vb - va;
-      })
-    : workers;
-  const term = search.trim().toLowerCase();
-  const filtered = term
-    ? sorted.filter((worker) =>
-        [worker.name, worker.id, worker.hostname, worker.status, ...worker.queues].some((value) =>
-          value.toLowerCase().includes(term)
-        )
-      )
-    : sorted;
-  const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
-  const rows = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
   const toggleSort = (key: SortKey) => {
     setPage(0);
     setSort((s) =>
       s?.key === key ? { key, dir: s.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' }
     );
   };
-  const activeWorkers = workers.filter((w) => w.status === 'active').length;
-  const staleWorkers = workers.length - activeWorkers;
-  const activeJobs = workers.reduce((sum, w) => sum + (w.activeJobs ?? 0), 0);
 
   const removeStaleRegistration = async (id: string) => {
     if (
       !window.confirm(
-        `Remove the stale registry record for worker "${id}"? This does not stop the worker process. Continue only after confirming that process is stopped; Bunqueue v2.9.3 workers do not automatically re-register after their heartbeat record is removed.`
+        `Remove the stale registry record for worker "${id}"? This does not stop the worker process. Continue only after confirming that process is stopped; Bunqueue v2.9.23 workers do not automatically re-register after their heartbeat record is removed.`
       )
     )
       return;
@@ -117,7 +157,7 @@ export function WorkersPro() {
         />
       )}
 
-      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-5">
+      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         <StatCard
           label="Total"
           value={formatNumber(workers.length + quarantinedWorkers.length)}
@@ -132,6 +172,7 @@ export function WorkersPro() {
             compact
           />
         </div>
+        <StatCard label="Concurrency Slots" value={formatNumber(concurrencySlots)} compact />
         <StatCard label="Active Jobs" value={formatNumber(activeJobs)} tone="blue" compact />
         <StatCard
           label="Quarantined"
@@ -145,7 +186,7 @@ export function WorkersPro() {
         <div role="alert" className="mb-4 rounded-lg border border-danger/30 bg-danger/5 p-4">
           <p className="text-sm font-medium text-danger">
             {quarantinedWorkers.length} worker registration(s) contain values accepted by Bunqueue
-            2.9.3 but unsafe to render. Healthy workers remain available below.
+            2.9.23 but unsafe to render. Healthy workers remain available below.
           </p>
           <p className="mt-1 text-xs text-muted">
             Their status and active-job count are unknown, so this dashboard will not offer the
@@ -162,29 +203,29 @@ export function WorkersPro() {
       )}
 
       {msg && (
-        <div className={cn('mb-3 text-sm', msg.ok ? 'text-success' : 'text-danger')}>
+        <div
+          role={msg.ok ? 'status' : 'alert'}
+          className={cn('mb-3 text-sm', msg.ok ? 'text-success' : 'text-danger')}
+        >
           {msg.text}
         </div>
       )}
 
       {workers.length > 0 && (
-        <div className="mb-4">
-          <input
-            aria-label="Search workers"
-            name="workers-search"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(0);
-            }}
-            onInput={(event) => {
-              setSearch(event.currentTarget.value);
-              setPage(0);
-            }}
-            placeholder="Search workers, queues or hosts…"
-            className="h-9 w-full max-w-sm rounded-lg border border-line bg-surface px-3 text-sm text-fg placeholder:text-faint focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/30"
-          />
-        </div>
+        <SearchInput
+          inputRef={searchRef}
+          aria-label="Search workers"
+          clearLabel="Clear worker search"
+          name="workers-search"
+          autoComplete="off"
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(0);
+          }}
+          placeholder="Search workers, queues or hosts…"
+          wrapperClassName="mb-4 max-w-sm"
+        />
       )}
 
       {workers.length === 0 ? (
@@ -202,6 +243,17 @@ export function WorkersPro() {
           icon={<IconWorkers />}
           title="No workers match your search"
           hint="Try a different name, ID, queue, host, or status."
+          action={
+            <Button
+              size="sm"
+              onClick={() => {
+                setSearch('');
+                setPage(0);
+              }}
+            >
+              Clear search
+            </Button>
+          }
         />
       ) : (
         <>
@@ -213,7 +265,7 @@ export function WorkersPro() {
             onRemove={(id) => void removeStaleRegistration(id)}
           />
           <Pagination
-            page={page}
+            page={safePage}
             pageSize={PAGE_SIZE}
             total={filtered.length}
             onPageChange={setPage}

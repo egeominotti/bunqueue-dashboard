@@ -13,4 +13,5 @@ export type {
   ServerConfig,
   Status,
   StatusSnapshot,
+  TlsReloadResult,
 } from './manager/types';

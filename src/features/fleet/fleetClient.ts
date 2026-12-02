@@ -1,5 +1,6 @@
 import {
   captureConnectionProfileTarget,
+  type ConnectionProfile,
   type ConnectionProfileTarget,
 } from '@/components/dashboard/stores/connectionStore';
 import type { ServerStatus } from '@/lib/bqTypes';
@@ -14,13 +15,14 @@ export interface FleetEndpointHealth {
 }
 
 export interface FleetNodeSnapshot {
-  target: ConnectionProfileTarget;
+  target: ConnectionProfile;
   server: FleetEndpointHealth;
   agent: FleetEndpointHealth & { status?: ServerStatus };
 }
 
 type LifecycleAction = 'start' | 'stop' | 'restart';
 const REQUEST_TIMEOUT_MS = 7_500;
+export const LIFECYCLE_TIMEOUT_MS = 30_000;
 
 function asRecord(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -45,9 +47,10 @@ async function requestRecord(
   token: string,
   signal?: AbortSignal,
   init?: RequestInit,
-  acceptedStatuses: readonly number[] = []
+  acceptedStatuses: readonly number[] = [],
+  timeoutMs = REQUEST_TIMEOUT_MS
 ): Promise<{ response: Response; body: Record<string, unknown> }> {
-  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(timeoutMs);
   const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const headers = new Headers(init?.headers);
   if (token) headers.set('Authorization', `Bearer ${token}`);
@@ -133,7 +136,14 @@ export async function probeFleetNode(
     probeServer(target, signal),
     probeAgent(target, signal),
   ]);
-  return { target, server, agent };
+  // Strip bearer credentials before publishing into React state or caches.
+  const profile: ConnectionProfile = {
+    id: target.id,
+    name: target.name,
+    baseUrl: target.baseUrl,
+    agentBaseUrl: target.agentBaseUrl,
+  };
+  return { target: profile, server, agent };
 }
 
 export async function probeFleet(
@@ -153,16 +163,24 @@ export async function probeFleet(
 export async function runFleetLifecycle(
   profileId: string,
   action: LifecycleAction,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  expectedAgentBaseUrl?: string
 ): Promise<ServerStatus> {
   const target = captureConnectionProfileTarget(profileId);
   if (!target) throw new Error(`Unknown Bunqueue connection profile: ${profileId}`);
+  if (expectedAgentBaseUrl !== undefined && target.agentBaseUrl !== expectedAgentBaseUrl) {
+    throw new Error(
+      `Control agent target mismatch for ${target.name}; refresh Fleet before retrying.`
+    );
+  }
   const { body } = await requestRecord(
     target.agentBaseUrl,
     `/control/${action}`,
     target.agentToken,
     signal,
-    { method: 'POST' }
+    { method: 'POST' },
+    [],
+    LIFECYCLE_TIMEOUT_MS
   );
   if (!validStatus(body)) throw new Error('Malformed control agent response');
   return body;

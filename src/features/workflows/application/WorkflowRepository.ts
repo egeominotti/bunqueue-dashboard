@@ -54,12 +54,28 @@ export async function loadWorkflowOverviewSnapshot(
   limit: number,
   signal?: AbortSignal
 ): Promise<WorkflowSnapshot> {
-  const [stats, ...pages] = await Promise.all([
-    repository.stats(signal),
-    ...ATTENTION_STATES.map((state) =>
+  const stats = await repository.stats(signal);
+  const activeStates = stats.available
+    ? ATTENTION_STATES.filter((state) => (stats.states[state] ?? 0) > 0)
+    : [];
+  if (activeStates.length === 0) {
+    return {
+      stats,
+      page: {
+        ok: stats.ok ?? true,
+        available: stats.available,
+        executions: [],
+        total: 0,
+        limit,
+        offset: 0,
+      },
+    };
+  }
+  const pages = await Promise.all(
+    activeStates.map((state) =>
       repository.list({ kind: 'active', state, limit, offset: 0 }, signal)
-    ),
-  ]);
+    )
+  );
   const deduped = new Map<string, WorkflowExecutionSummary>();
   for (const page of pages) {
     for (const execution of page.executions) {

@@ -1,10 +1,25 @@
 import { demoBackupResponse } from './backups';
-import { DEMO_CONFIG, demoControlLogs, demoStatus, demoWorkers } from './control';
+import {
+  DEMO_CONFIG,
+  demoControlLogs,
+  demoQueueWorkers,
+  demoReloadTls,
+  demoStatus,
+  demoWorkers,
+} from './control';
 import { DB_INFO, DB_TABLES, dbSchema } from './databaseFixtures';
 import { dbRows } from './databaseView';
 import { demoFlowResponse } from './flows';
 import { DEMO_JOB_POOL, demoJobForId, retagDemoJob } from './jobs';
-import { demoMutationResponse, F, type Json } from './shared';
+import {
+  demoCronDetail,
+  demoHeapStats,
+  demoMetrics,
+  demoMutationResponse,
+  demoQueuePriorityCounts,
+  F,
+  type Json,
+} from './shared';
 import { demoWorkflowResponse } from './workflows';
 
 export const API_ROOTS = new Set([
@@ -40,9 +55,19 @@ function nonNegativeInt(raw: string | null, fallback: number): number {
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
+function safeDecode(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 function demoQueueResponse(segments: string[], search: string): Json | null {
   if (segments[0] !== 'queues' || !segments[1]) return null;
-  const queue = decodeURIComponent(segments[1]);
+  const queue = safeDecode(segments[1]);
+  if (segments[2] === 'workers') return demoQueueWorkers(queue);
+  if (segments[2] === 'priority-counts') return demoQueuePriorityCounts(queue);
   if (segments[2] === 'counts') {
     if (F[`counts_${queue}`]) return F[`counts_${queue}`];
     if (queue.startsWith('bq-dashboard-benchmark-')) {
@@ -110,8 +135,8 @@ function demoQueueResponse(segments: string[], search: string): Json | null {
     wanted.length === 0 ||
     wanted.includes(String(state)) ||
     (wanted.includes('waiting') && state === 'prioritized');
-  const jobs = DEMO_JOB_POOL.filter((job) => matches(job.state)).map((job, index) =>
-    retagDemoJob(job, queue, index)
+  const jobs = DEMO_JOB_POOL.flatMap((job, poolIndex) =>
+    matches(job.state) ? [retagDemoJob(job, queue, poolIndex)] : []
   );
   return {
     ok: true,
@@ -145,11 +170,12 @@ function demoDashboardQueues(search: string): Json {
 
 function demoJobResponse(segments: string[]): Json | null {
   if (segments[0] !== 'jobs' || !segments[1]) return null;
-  const id = decodeURIComponent(segments[1]);
   if (segments[1] === 'custom' && segments[2]) {
-    const customId = decodeURIComponent(segments[2]);
+    const customId = safeDecode(segments[2]);
     return { ok: true, job: demoJobForId(`demo-custom:${customId}`) };
   }
+  // Opaque /jobs/:id matches Bunqueue v2.9.3 raw pathname lookup (never URL-decoded).
+  const id = segments[1];
   if (segments[2] === 'result') {
     return { ok: true, id, result: { sent: true, provider: 'demo' } };
   }
@@ -175,7 +201,7 @@ function demoDatabaseResponse(segments: string[], search: string): Json | null {
   if (segments[1] === 'info') return DB_INFO;
   if (segments[1] === 'tables' && !segments[2]) return DB_TABLES;
   if (segments[1] !== 'tables' || !segments[2]) return null;
-  const table = decodeURIComponent(segments[2]);
+  const table = safeDecode(segments[2]);
   if (segments[3] === 'schema') return dbSchema(table);
   if (segments[3] === 'cell') return { ok: true, value: 'demo cell value' };
   return dbRows(table, search);
@@ -191,6 +217,7 @@ export function demoApiResponse(
   const segments = clean.split('/').filter(Boolean);
 
   if (segments[0] === 'control') {
+    if (segments[1] === 'reload-tls' && method === 'POST') return demoReloadTls();
     if (segments[1] === 'logs') return demoControlLogs();
     if (segments[1] === 'config') return { ...DEMO_CONFIG, configRevision: 1 };
     return demoStatus();
@@ -201,34 +228,10 @@ export function demoApiResponse(
   if (method !== 'GET') return demoMutationResponse(clean, segments, requestBody);
 
   if (clean === '/workers') return demoWorkers();
+  if (clean === '/healthz' || clean === '/live') return { ok: true, status: 'OK' };
   if (clean === '/ready') return { ok: true, ready: true };
-  if (clean === '/metrics') {
-    const stats = F.stats.stats as Record<string, number>;
-    return {
-      ok: true,
-      metrics: {
-        totalPushed: stats.totalPushed,
-        totalPulled: stats.totalPulled,
-        totalCompleted: stats.totalCompleted,
-        totalFailed: stats.totalFailed,
-      },
-    };
-  }
-  if (clean === '/heapstats') {
-    return {
-      ok: true,
-      memory: { heapUsed: 94, heapTotal: 150, rss: 181 },
-      heap: { objectCount: 486_204, protectedCount: 1284, globalCount: 312 },
-      collections: {},
-      topObjectTypes: [
-        { type: 'Structure', count: 42_118 },
-        { type: 'Object', count: 31_064 },
-        { type: 'Function', count: 18_902 },
-        { type: 'string', count: 12_447 },
-        { type: 'Array', count: 8021 },
-      ],
-    };
-  }
+  if (clean === '/metrics') return demoMetrics();
+  if (clean === '/heapstats') return demoHeapStats();
 
   if (clean === '/dashboard/queues') return demoDashboardQueues(search);
 
@@ -259,8 +262,11 @@ export function demoApiResponse(
     '/dlq/stats': 'dlqStats',
   };
   if (exact[clean]) return F[exact[clean]];
+  if (segments[0] === 'crons' && segments[1] && !segments[2]) {
+    return demoCronDetail(safeDecode(segments[1]));
+  }
   if (segments[0] === 'dashboard' && segments[1] === 'queues' && segments[2]) {
-    const queue = decodeURIComponent(segments[2]);
+    const queue = safeDecode(segments[2]);
     return F[`detail_${queue}`] ?? F.detail_emails;
   }
   return (

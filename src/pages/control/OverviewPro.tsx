@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/Card';
 import { ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatCard } from '@/components/ui/StatCard';
-import { bq } from '@/lib/bq';
+import { serverInfoApi } from '@/lib/bq/serverApi';
 import { cn } from '@/lib/cn';
 import {
   errorRate,
@@ -20,7 +20,7 @@ import { usePolledData } from '@/lib/usePolledData';
 import {
   assertRenderableOverview,
   EMPTY_OVERVIEW,
-  type QueueHealth,
+  projectOverviewSnapshot,
   WAITING_AMBER_THRESHOLD,
 } from './overview/model';
 import { QueueMetric, RecentActivity, SectionHeading } from './overview/OverviewSections';
@@ -32,46 +32,39 @@ export function OverviewPro() {
   const connKey = useConnectionStore(
     (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
   );
-  // Wall-clock time of the last poll that succeeded, mirrored into state only
-  // when entering degraded mode so healthy steady polls never re-render.
+  // Wall-clock time of the last poll that succeeded, mirrored into state inside
+  // the error path so React batches it with usePolledData's setError (zero
+  // 1-frame "last updated never" flash and zero re-renders on steady polls).
+  const mountedRef = useRef(true);
   const lastOkRef = useRef<{ scope: string; at: number } | null>(null);
   const [staleSince, setStaleSince] = useState<{ scope: string; at: number } | null>(null);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const { data, error, loading, refetch } = usePolledData(
     async (signal) => {
-      const [overview, summary] = await Promise.all([
-        bq.overview({ signal }),
-        bq.queuesSummary(signal),
-      ]);
-      assertRenderableOverview(overview);
-      const details: QueueHealth[] = [...summary]
-        .sort(
-          (a, b) =>
-            (b.counts?.failed ?? 0) - (a.counts?.failed ?? 0) ||
-            (b.counts?.waiting ?? 0) +
-              (b.counts?.prioritized ?? 0) -
-              ((a.counts?.waiting ?? 0) + (a.counts?.prioritized ?? 0))
-        )
-        .slice(0, 6)
-        .map((q) => ({ name: q.name, paused: q.paused, counts: q.counts }));
-      const failedTotal = summary.reduce((a, q) => a + (q.counts?.failed ?? 0), 0);
-      const readyTotal = summary.reduce(
-        (total, q) => total + q.counts.waiting + q.counts.prioritized,
-        0
-      );
-      lastOkRef.current = { scope: connKey, at: Date.now() };
-      return { overview, queuesTotal: summary.length, details, failedTotal, readyTotal };
+      try {
+        const [overview, summary] = await Promise.all([
+          serverInfoApi.overview({ signal }),
+          serverInfoApi.queuesSummary(signal),
+        ]);
+        assertRenderableOverview(overview);
+        lastOkRef.current = { scope: connKey, at: Date.now() };
+        return projectOverviewSnapshot(overview, summary);
+      } catch (failure) {
+        if (!signal.aborted && mountedRef.current) {
+          setStaleSince(lastOkRef.current?.scope === connKey ? lastOkRef.current : null);
+        }
+        throw failure;
+      }
     },
     [connKey]
   );
-
-  useEffect(() => {
-    if (error) {
-      setStaleSince(lastOkRef.current?.scope === connKey ? lastOkRef.current : null);
-    } else {
-      setStaleSince(null);
-    }
-  }, [error, connKey]);
 
   if (loading && !data && !error) return <LoadingState label="Loading overview…" />;
   if (error && !data) {
@@ -91,7 +84,7 @@ export function OverviewPro() {
   const rate = errorRate(stats.completed, failedTotal);
   const host = baseUrl === '/api' ? 'localhost:6790' : baseUrl.replace(/^https?:\/\//, '');
   // stats.uptime from /dashboard is milliseconds; formatUptime expects seconds.
-  const uptime = stats.uptime ? formatUptime(stats.uptime / 1000) : '—';
+  const uptime = stats.uptime == null ? '—' : formatUptime(stats.uptime / 1000);
   const ram = formatBytes(memory.rss * 1024 * 1024);
   // A truthy `error` means the latest poll failed; we keep rendering the last
   // known (or empty) data instead of a blocking error screen.
@@ -171,12 +164,14 @@ export function OverviewPro() {
           value={formatNumber(failedTotal)}
           tone={failedTotal ? 'red' : 'default'}
           hint="recorded across queues"
+          to="/failures"
         />
         <StatCard
           label="DLQ"
           value={formatNumber(stats.dlq)}
           tone={stats.dlq ? 'red' : 'default'}
           hint="dead-lettered jobs"
+          to="/dlq"
         />
       </div>
 
@@ -184,13 +179,20 @@ export function OverviewPro() {
           banner above; the old API Keys card carried no operational signal. */}
       <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         <StatCard label="Completed" value={formatNumber(stats.completed)} tone="green" compact />
-        <StatCard label="Active" value={formatNumber(stats.active)} tone="blue" compact />
+        <StatCard
+          label="Active"
+          value={formatNumber(stats.active)}
+          tone="blue"
+          compact
+          to="/jobs?status=active"
+        />
         <StatCard
           label="Ready backlog"
           value={formatNumber(readyTotal)}
           tone={readyTotal > WAITING_AMBER_THRESHOLD ? 'amber' : 'default'}
           hint="waiting + prioritized"
           compact
+          to="/jobs?status=waiting"
         />
         <StatCard
           label="Push/sec"
@@ -211,6 +213,7 @@ export function OverviewPro() {
           value={formatNumber(queuesTotal)}
           hint={`${crons.total} cron active`}
           compact
+          to="/queues"
         />
       </div>
 
@@ -227,7 +230,7 @@ export function OverviewPro() {
               <Link
                 key={qd.name}
                 to={`/queues/${encodeURIComponent(qd.name)}`}
-                className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-line-strong"
+                className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span className="truncate font-mono text-sm font-medium text-accent">
@@ -237,7 +240,7 @@ export function OverviewPro() {
                     className={cn(
                       'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium',
                       qd.paused
-                        ? 'bg-orange-500/10 text-orange-400'
+                        ? 'bg-orange-500/10 text-orange-400 light:text-orange-700'
                         : 'bg-emerald-500/10 text-success'
                     )}
                   >
@@ -246,8 +249,16 @@ export function OverviewPro() {
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-faint">
                   <QueueMetric label="W" value={qd.counts?.waiting} tone="text-warning" />
-                  <QueueMetric label="P" value={qd.counts?.prioritized} tone="text-orange-400" />
-                  <QueueMetric label="A" value={qd.counts?.active} tone="text-blue-400" />
+                  <QueueMetric
+                    label="P"
+                    value={qd.counts?.prioritized}
+                    tone="text-orange-400 light:text-orange-700"
+                  />
+                  <QueueMetric
+                    label="A"
+                    value={qd.counts?.active}
+                    tone="text-blue-400 light:text-blue-700"
+                  />
                   <QueueMetric label="C" value={qd.counts?.completed} tone="text-success" />
                   <QueueMetric label="F" value={qd.counts?.failed} tone="text-danger" />
                 </div>

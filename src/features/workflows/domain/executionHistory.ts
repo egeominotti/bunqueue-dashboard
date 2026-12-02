@@ -65,6 +65,15 @@ function stepHistory(name: string, step: WorkflowStepRecord): ExecutionHistoryIt
       status: step.status,
       category: 'step',
     });
+  } else if (step.startedAt === undefined) {
+    items.push({
+      id: `step:${name}:${step.status}`,
+      at: undefined,
+      title: `Step ${step.status}: ${name}`,
+      detail: step.error ?? (step.attempts ? `Attempt ${step.attempts}` : undefined),
+      status: step.status,
+      category: 'step',
+    });
   }
   if (step.compensation) {
     items.push({

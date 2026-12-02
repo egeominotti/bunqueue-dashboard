@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { CopyButton } from '@/components/ui/CopyButton';
@@ -46,7 +47,7 @@ function DemoCta() {
 }
 
 /** Bottom-of-sidebar identity/connection card (mirrors the reference layout). */
-export function SidebarFooter() {
+export const SidebarFooter = memo(function SidebarFooter() {
   const baseUrl = useConnectionStore((s) => s.baseUrl);
   const profiles = useConnectionStore((s) => s.profiles);
   const activeProfileId = useConnectionStore((s) => s.activeProfileId);
@@ -78,4 +79,4 @@ export function SidebarFooter() {
       </div>
     </>
   );
-}
+});

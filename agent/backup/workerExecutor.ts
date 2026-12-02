@@ -1,5 +1,5 @@
 import type { BackupOperation } from './runner';
-import type { BackupWorkerReply, BackupWorkerRequest } from './workerProtocol';
+import type { BackupWorkerRequest } from './workerProtocol';
 
 export function executeBackupWorker(
   workerUrl: string,
@@ -26,9 +26,24 @@ export function executeBackupWorker(
         )
       );
     signal.addEventListener('abort', abort, { once: true });
-    worker.onmessage = ({ data }: MessageEvent<BackupWorkerReply>) => {
-      if (data.ok) finish(() => resolve(data.result));
-      else finish(() => reject(new Error(data.error)));
+    worker.onmessage = ({ data }: MessageEvent<unknown>) => {
+      if (data === null || typeof data !== 'object') {
+        finish(() => reject(new Error('Embedded backup worker returned a malformed reply')));
+        return;
+      }
+      const reply = data as { ok?: unknown; result?: unknown; error?: unknown };
+      if (reply.ok === true) finish(() => resolve(reply.result));
+      else {
+        finish(() =>
+          reject(
+            new Error(
+              typeof reply.error === 'string' && reply.error
+                ? reply.error
+                : 'Embedded backup worker returned a malformed reply'
+            )
+          )
+        );
+      }
     };
     worker.onerror = (event) => {
       event.preventDefault();
@@ -41,6 +56,12 @@ export function executeBackupWorker(
       finish(() => reject(new Error('Embedded backup worker exited unexpectedly')));
     });
     const request: BackupWorkerRequest = { operation, key };
-    worker.postMessage(request);
+    try {
+      worker.postMessage(request);
+    } catch (error) {
+      finish(() =>
+        reject(error instanceof Error ? error : new Error('Failed to post backup worker request'))
+      );
+    }
   });
 }

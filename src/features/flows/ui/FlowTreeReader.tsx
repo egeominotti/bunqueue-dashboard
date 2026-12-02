@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import type { FlowOperationsRepository, FlowTarget } from '../application/FlowOperationsRepository';
 import { flowStateStyle } from '../domain/flowConstants';
 import { bqFlowOperationsRepository } from '../infrastructure/bqFlowOperationsRepository';
@@ -22,7 +22,7 @@ interface TreeRow {
   level: number;
 }
 
-export function FlowTreeReader({
+export const FlowTreeReader = memo(function FlowTreeReader({
   repository = bqFlowOperationsRepository,
   target,
   onTargetChange,
@@ -95,7 +95,7 @@ export function FlowTreeReader({
       {request.result && <TreeResult loaded={request.result} />}
     </section>
   );
-}
+});
 
 function LimitField({
   label,

@@ -1,5 +1,6 @@
 import { getBaseUrl } from '@/components/dashboard/stores/connectionStore';
 import { agentRequest } from '@/lib/bq';
+import { decodedHttpPathSegment } from '@/lib/upstreamPaths';
 import type {
   WorkflowControlRepository,
   WorkflowRuntimeStatus,
@@ -34,15 +35,24 @@ export const bqWorkflowControlRepository: WorkflowControlRepository = {
       )
     ).run,
   signal: async (executionId, event, payload) => {
-    await result(`/workflows/${encodeURIComponent(executionId)}/signal`, post({ event, payload }));
+    await result(
+      `/workflows/${decodedHttpPathSegment(executionId, 'Workflow execution id')}/signal`,
+      post({ event, payload })
+    );
   },
   recover: async () =>
     (await result<{ recovered: ReturnTypeShape }>('/workflows/recover', post())).recovered,
   resumeCompensation: async (executionId) => {
-    await result(`/workflows/${encodeURIComponent(executionId)}/resume-compensation`, post());
+    await result(
+      `/workflows/${decodedHttpPathSegment(executionId, 'Workflow execution id')}/resume-compensation`,
+      post()
+    );
   },
   abandonCompensation: async (executionId) => {
-    await result(`/workflows/${encodeURIComponent(executionId)}/abandon-compensation`, post());
+    await result(
+      `/workflows/${decodedHttpPathSegment(executionId, 'Workflow execution id')}/abandon-compensation`,
+      post()
+    );
   },
   archive: async (maxAgeMs, states) =>
     (await result<{ affected: number }>('/workflows/archive', post({ maxAgeMs, states }))).affected,

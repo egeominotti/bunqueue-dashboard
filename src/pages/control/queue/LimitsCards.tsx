@@ -3,7 +3,12 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Field, Input, Select } from '@/components/ui/form';
 import { bq } from '@/lib/bq';
-import { concurrencyArgs, type RunAction, rateLimitArgs } from './queueActionModel';
+import {
+  concurrencyArgs,
+  isPositiveWhole,
+  type RunAction,
+  rateLimitArgs,
+} from './queueActionModel';
 
 export function LimitsCards({
   queue,
@@ -47,6 +52,7 @@ export function LimitsCards({
                 max={Number.MAX_SAFE_INTEGER}
                 step={1}
                 name="rate-limit"
+                aria-invalid={rateLimit.trim() !== '' && !isPositiveWhole(rateLimit)}
                 value={rateLimit}
                 onChange={(event) => setRateLimit(event.target.value)}
                 placeholder="max per window"
@@ -61,6 +67,7 @@ export function LimitsCards({
                 max={Number.MAX_SAFE_INTEGER}
                 step={1}
                 name="rate-duration"
+                aria-invalid={rateDuration.trim() !== '' && !isPositiveWhole(rateDuration)}
                 value={rateDuration}
                 onChange={(event) => setRateDuration(event.target.value)}
                 placeholder="60000"
@@ -87,6 +94,9 @@ export function LimitsCards({
                 max={Number.MAX_SAFE_INTEGER}
                 step={1}
                 name="rate-ttl"
+                aria-invalid={
+                  rateTtlMode === 'expires' && rateTtl.trim() !== '' && !isPositiveWhole(rateTtl)
+                }
                 disabled={rateTtlMode === 'permanent'}
                 value={rateTtl}
                 onChange={(event) => setRateTtl(event.target.value)}
@@ -167,6 +177,7 @@ export function LimitsCards({
                 max={Number.MAX_SAFE_INTEGER}
                 step={1}
                 name="concurrency"
+                aria-invalid={concurrency.trim() !== '' && !concurrencyInput.valid}
                 value={concurrency}
                 onChange={(event) => setConcurrency(event.target.value)}
                 placeholder="max in-flight"

@@ -1,10 +1,11 @@
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { CopyButton } from '@/components/ui/CopyButton';
 import { LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatCard } from '@/components/ui/StatCard';
-import { api } from '@/lib/api';
 import { bq } from '@/lib/bq';
+import { cn } from '@/lib/cn';
 import { formatBytes, formatUptime } from '@/lib/format';
 import { usePolledData } from '@/lib/usePolledData';
 import {
@@ -49,11 +50,15 @@ export function Diagnostics() {
       capture(bq.health(signal)),
       capture(bq.storage(signal)),
       capture(bq.stats({ signal })),
-      capture(api.healthz(signal)),
-      capture(api.live(signal)),
-      capture(api.ready(signal)),
-      capture(api.metrics(signal)),
+      capture(bq.healthz(signal)),
+      capture(bq.live(signal)),
+      capture(bq.ready(signal)),
+      capture(bq.metricsJson(signal)),
     ]);
+    const probes = [health, storage, stats, healthz, live, ready, metrics];
+    if (probes.every((probe) => probe.value === null)) {
+      throw new Error(probes.find((probe) => probe.error)?.error ?? 'All diagnostic probes failed');
+    }
     return {
       health: health.value,
       storage: storage.value,
@@ -152,8 +157,16 @@ export function Diagnostics() {
         <StatCard label="Uptime" value={formatUptime(h?.uptime)} compact />
         <StatCard
           label="Disk"
-          value={!diskKnown ? 'Unavailable' : disk.diskFull ? 'Full' : 'Healthy'}
-          tone={!diskKnown || disk.diskFull ? 'red' : 'green'}
+          value={
+            !diskKnown
+              ? 'Unavailable'
+              : disk.diskFull
+                ? 'Full'
+                : disk.error
+                  ? 'Degraded'
+                  : 'Healthy'
+          }
+          tone={!diskKnown || disk.diskFull || Boolean(disk.error) ? 'red' : 'green'}
           compact
         />
       </div>
@@ -169,6 +182,10 @@ export function Diagnostics() {
             }
           />
           <dl className="divide-y divide-line text-sm">
+            <Row
+              k="TCP clients"
+              v={h?.connections?.tcp == null ? '—' : String(h.connections.tcp)}
+            />
             <Row
               k="WebSocket clients"
               v={h?.connections?.ws == null ? '—' : String(h.connections.ws)}
@@ -212,15 +229,55 @@ export function Diagnostics() {
             />
             <Mini k="RSS" v={h?.memory ? formatBytes(h.memory.rss * 1024 * 1024) : '—'} />
           </div>
-          {gcMsg && <p className="mt-3 text-xs text-muted">{gcMsg}</p>}
+          {gcMsg && (
+            <p
+              role={gcMsg.ok ? 'status' : 'alert'}
+              className={cn('mt-3 text-xs', gcMsg.ok ? 'text-success' : 'text-danger')}
+            >
+              {gcMsg.text}
+            </p>
+          )}
         </Card>
       </div>
 
       <EndpointDiagnostics snapshot={d} />
+      <CliDiagnosticsCard />
       <HeapPanel heap={heap} busy={heapBusy} onLoad={loadHeap} />
       <PrometheusPanel />
       <TotalsPanel stats={st} />
     </div>
+  );
+}
+
+function CliDiagnosticsCard() {
+  return (
+    <Card className="mt-6">
+      <CardHeader title="CLI diagnostics" />
+      <p className="mb-3 text-xs text-muted">
+        Run Bunqueue 2.9.23 built-in CLI diagnostics directly on the server host or inside
+        containers.
+      </p>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="rounded-lg border border-line bg-surface-2 px-3 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <code className="font-mono text-xs text-fg">bunqueue doctor --json</code>
+            <CopyButton value="bunqueue doctor --json" />
+          </div>
+          <p className="mt-1 text-xs text-faint">
+            Inspect config, TLS, storage, and runtime health as machine-readable JSON.
+          </p>
+        </div>
+        <div className="rounded-lg border border-line bg-surface-2 px-3 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <code className="font-mono text-xs text-fg">bunqueue healthcheck</code>
+            <CopyButton value="bunqueue healthcheck" />
+          </div>
+          <p className="mt-1 text-xs text-faint">
+            HTTP container health probe (defaults to HTTP_PORT; exits non-zero when unhealthy).
+          </p>
+        </div>
+      </div>
+    </Card>
   );
 }
 

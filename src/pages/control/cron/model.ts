@@ -1,8 +1,9 @@
-import type { CreateCronBody, CronJobOptions } from '@/lib/bq';
+import type { CreateCronBody } from '@/lib/bq';
 import { nextCronRuns } from '@/lib/cronPreview';
 import { decodedHttpPathError } from '@/lib/upstreamPaths';
 import { parseJobData } from '../addJob/data';
 import { queueNameError } from '../addJob/options';
+import { buildCronJobOptions, parseOptionalWhole } from './jobOptions';
 
 export const MAX_DELAY_MS = 365 * 24 * 60 * 60 * 1000;
 export const MAX_DURATION_MS = 24 * 60 * 60 * 1000;
@@ -28,6 +29,8 @@ export interface CronFormValues {
   dedupReplace: boolean;
   jobMaxAttempts: string;
   jobBackoff: string;
+  jobBackoffType?: '' | 'fixed' | 'exponential';
+  jobBackoffMaxDelay?: string;
   jobTimeout: string;
   jobDelay: string;
   jobStallTimeout: string;
@@ -114,20 +117,6 @@ export function everyPreview(raw: string): string | null {
     }
   }
   return null;
-}
-
-function parseOptionalWhole(
-  raw: string,
-  label: string,
-  min: number,
-  max: number
-): { ok: true; value?: number } | { ok: false; msg: string } {
-  if (!raw.trim()) return { ok: true };
-  const value = Number(raw);
-  if (!Number.isSafeInteger(value) || value < min || value > max) {
-    return { ok: false, msg: `${label} must be a whole number from ${min} to ${max}` };
-  }
-  return { ok: true, value };
 }
 
 export function buildCronBody(
@@ -235,54 +224,8 @@ export function buildCronBody(
     };
   }
 
-  const checks: Array<{
-    raw: string;
-    label: string;
-    min: number;
-    max: number;
-    key: keyof Pick<
-      CronJobOptions,
-      'maxAttempts' | 'backoff' | 'timeout' | 'delay' | 'stallTimeout'
-    >;
-  }> = [
-    {
-      raw: values.jobMaxAttempts,
-      label: 'Spawned-job max attempts',
-      min: 1,
-      max: 1000,
-      key: 'maxAttempts',
-    },
-    {
-      raw: values.jobBackoff,
-      label: 'Spawned-job backoff',
-      min: 0,
-      max: MAX_DURATION_MS,
-      key: 'backoff',
-    },
-    {
-      raw: values.jobTimeout,
-      label: 'Spawned-job timeout',
-      min: 0,
-      max: MAX_DURATION_MS,
-      key: 'timeout',
-    },
-    { raw: values.jobDelay, label: 'Spawned-job delay', min: 0, max: MAX_DELAY_MS, key: 'delay' },
-    {
-      raw: values.jobStallTimeout,
-      label: 'Spawned-job stall timeout',
-      min: 0,
-      max: MAX_DURATION_MS,
-      key: 'stallTimeout',
-    },
-  ];
-  const jobOptions: CronJobOptions = {};
-  for (const check of checks) {
-    const parsed = parseOptionalWhole(check.raw, check.label, check.min, check.max);
-    if (!parsed.ok) return parsed;
-    if (parsed.value !== undefined) jobOptions[check.key] = parsed.value;
-  }
-  if (values.jobRemoveOnComplete) jobOptions.removeOnComplete = true;
-  if (values.jobRemoveOnFail) jobOptions.removeOnFail = true;
-  if (Object.keys(jobOptions).length) body.jobOptions = jobOptions;
+  const jobOptions = buildCronJobOptions(values);
+  if (!jobOptions.ok) return jobOptions;
+  if (jobOptions.jobOptions) body.jobOptions = jobOptions.jobOptions;
   return { ok: true, body };
 }

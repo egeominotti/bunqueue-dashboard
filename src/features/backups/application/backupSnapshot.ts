@@ -21,12 +21,17 @@ export async function loadBackupSnapshot(
   // The restore context uses independent control/database endpoints. Start it
   // beside the serial status/list pair without holding the runner afterwards.
   const runnerSnapshot = await coordinator.run(async () => {
-    const context = settle(() => repository.restoreContext());
+    signal.throwIfAborted();
+    const context = settle(() => repository.restoreContext(signal));
     const status = await settle(() =>
-      repository.status().then((result) => parseBackupStatus(result.data))
+      repository.status(signal).then((result) => parseBackupStatus(result.data))
     );
+    if (signal.aborted) {
+      void context;
+      signal.throwIfAborted();
+    }
     const list = await settle(() =>
-      repository.list().then((result) => parseBackupList(result.data))
+      repository.list(signal).then((result) => parseBackupList(result.data))
     );
     return { context, list, status };
   }, signal);

@@ -5,15 +5,27 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { LoadingState } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { DiscoveryFilters } from './DiscoveryFilters';
-import { InspectJob, ScanCoverage } from './DiscoveryResults';
+import {
+  discoveryRowKey,
+  formatObservedTimestamp,
+  InspectJob,
+  inspectRowKey,
+  ScanCoverage,
+  useInspectJobAction,
+} from './DiscoveryResults';
 import { groupFailures } from './failureGroups';
 import { queryFromSearch, queryToSearch } from './savedViews';
 import { useDiscovery } from './useDiscovery';
 
 export function FailureDiagnostics() {
   const [params, setParams] = useSearchParams();
-  const query = { ...queryFromSearch(params.toString()), state: 'failed', includeDlq: true };
+  const searchKey = params.toString();
+  const query = useMemo(
+    () => ({ ...queryFromSearch(searchKey), state: 'failed', includeDlq: true }),
+    [searchKey]
+  );
   const { report, loading, reload } = useDiscovery(query);
+  const { errorState, onInspect } = useInspectJobAction();
   const groups = useMemo(() => groupFailures(report?.rows ?? []), [report?.rows]);
   return (
     <div className="space-y-4">
@@ -45,16 +57,22 @@ export function FailureDiagnostics() {
           )}
           <p className="mt-2 text-sm text-muted">
             Profiles: {group.profiles.join(', ')} · Queues: {group.queues.join(', ')} · Last
-            observed failure:{' '}
-            {group.lastObservedAt === undefined
-              ? 'Unknown'
-              : new Date(group.lastObservedAt).toLocaleString()}
+            observed failure: {formatObservedTimestamp(group.lastObservedAt)}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
             Example jobs:{' '}
-            {group.examples.map((row) => (
-              <InspectJob key={JSON.stringify([row.source.id, row.queue, row.job.id])} row={row} />
-            ))}
+            {group.examples.map((row) => {
+              const inspectKey = inspectRowKey(row);
+              return (
+                <InspectJob
+                  key={discoveryRowKey(row)}
+                  row={row}
+                  rowKey={inspectKey}
+                  error={errorState?.key === inspectKey ? errorState.message : ''}
+                  onInspect={onInspect}
+                />
+              );
+            })}
           </div>
         </Card>
       ))}

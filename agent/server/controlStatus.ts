@@ -1,3 +1,4 @@
+import { open } from 'node:fs/promises';
 import {
   managedPostgresNamespace,
   managedPostgresTarget,
@@ -85,6 +86,36 @@ export async function statusWithHealth(
   };
 }
 
+interface CachedCaPem {
+  path: string;
+  mtimeMs: number;
+  size: number;
+  pem: string;
+}
+
+let cachedCaPem: CachedCaPem | null = null;
+
+/** Cache CA PEM reads keyed by (path, mtimeMs, size) across status polls without TOCTOU. */
+export async function readCachedCaPem(caFile: string): Promise<string> {
+  const handle = await open(caFile, 'r');
+  try {
+    const stats = await handle.stat();
+    if (
+      cachedCaPem &&
+      cachedCaPem.path === caFile &&
+      cachedCaPem.mtimeMs === stats.mtimeMs &&
+      cachedCaPem.size === stats.size
+    ) {
+      return cachedCaPem.pem;
+    }
+    const pem = await handle.readFile('utf8');
+    cachedCaPem = { path: caFile, mtimeMs: stats.mtimeMs, size: stats.size, pem };
+    return pem;
+  } finally {
+    await handle.close();
+  }
+}
+
 /**
  * Bunqueue serves HTTPS on its HTTP port once server TLS is configured, so the
  * probe follows the same TLS resolution (and private CA) as the agent's TCP
@@ -101,7 +132,7 @@ async function fetchManagedHealth(
     tls = undefined;
   }
   const caFile = typeof tls === 'object' ? tls.caFile : undefined;
-  const ca = caFile ? await Bun.file(caFile).text() : undefined;
+  const ca = caFile ? await readCachedCaPem(caFile) : undefined;
   return fetch(`${tls ? 'https' : 'http'}://127.0.0.1:${config.httpPort}/health`, {
     signal: AbortSignal.timeout(1500),
     ...(ca ? { tls: { ca } } : {}),

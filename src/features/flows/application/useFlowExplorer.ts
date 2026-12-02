@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { getBaseUrl, useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { BqError, captureServerRequestTarget } from '@/lib/bq';
 import { isDemo } from '@/lib/demo/isDemo';
+import { useScopedState } from '@/lib/useScopedState';
 import { DEMO_FLOW_ROOT } from '../domain/flowConstants';
 import type { Graph } from '../domain/flowSnapshot';
 import {
@@ -18,7 +19,7 @@ import {
   patchFlowSearchParams,
   readFlowUrlState,
 } from '../domain/flowUrlState';
-import { pushRecentFlow, type RecentFlow, readRecentFlows } from '../domain/recentFlows';
+import { pushRecentFlow, readRecentFlows } from '../domain/recentFlows';
 
 interface LoadedFlow {
   seed: string;
@@ -38,19 +39,36 @@ export function useFlowExplorer() {
   const baseUrl = useConnectionStore((state) => state.baseUrl);
   const token = useConnectionStore((state) => state.token);
   const targetBaseUrl = getBaseUrl();
-  const [input, setInput] = useState(rootParam);
-  const [snapshot, setSnapshot] = useState<LoadedFlow | null>(null);
-  const [loading, setLoading] = useState(Boolean(rootParam));
-  const [error, setError] = useState<Error | null>(null);
-  const [recent, setRecent] = useState<RecentFlow[]>(() =>
-    readRecentFlows(targetBaseUrl, token.length === 0)
+  const [connectionSeq, setConnectionSeq] = useState(0);
+  const [invalidSeed, setInvalidSeed] = useState<{ scope: string; seed: string } | null>(null);
+  const loadScope = `${baseUrl}\u0000${token}\u0000${connectionSeq}\u0000${urlState.mode}\u0000${rootParam}`;
+  const activeInvalidSeed = invalidSeed?.scope === loadScope ? invalidSeed.seed : null;
+  const effectiveSeed = activeInvalidSeed ?? rootParam;
+  const effectiveScope = `${loadScope}\u0000${activeInvalidSeed ?? ''}`;
+  const defaultLoading =
+    urlState.mode === 'explore' && activeInvalidSeed === null && Boolean(rootParam.trim());
+  const defaultError = useMemo(() => {
+    if (!activeInvalidSeed) return null;
+    const message = flowJobIdError(activeInvalidSeed);
+    return message ? new FlowSnapshotError(message) : null;
+  }, [activeInvalidSeed]);
+  const recentScope = `${targetBaseUrl}\u0000${token}\u0000${connectionSeq}`;
+  const initialRecent = useMemo(
+    () => (token ? [] : readRecentFlows(targetBaseUrl, true)),
+    [targetBaseUrl, token]
   );
-  const recentRef = useRef(recent);
-  recentRef.current = recent;
+
+  const [input, setInput] = useScopedState(effectiveScope, effectiveSeed);
+  const [snapshot, setSnapshot] = useScopedState<LoadedFlow | null>(effectiveScope, null);
+  const [loading, setLoading] = useScopedState(effectiveScope, defaultLoading);
+  const [error, setError] = useScopedState<Error | null>(effectiveScope, defaultError);
+  const [recent, setRecent] = useScopedState(recentScope, initialRecent);
+  const recentRef = useRef(initialRecent);
   const requestId = useRef(0);
   const activeRequest = useRef<AbortController | null>(null);
   const mounted = useRef(false);
   const connectionIdentity = useRef(currentConnectionIdentity());
+  const lastAttemptedSeed = useRef(rootParam);
   const graph = snapshot?.seed === rootParam ? snapshot.graph : null;
   const selected = graph
     ? urlState.node && graph.jobs.has(urlState.node)
@@ -65,7 +83,7 @@ export function useFlowExplorer() {
     [fallbackRoot, setParams]
   );
 
-  const load = useCallback(
+  const fetchFlow = useCallback(
     async (seed: string) => {
       const live = useConnectionStore.getState();
       if (live.baseUrl !== baseUrl || live.token !== token) return;
@@ -73,14 +91,8 @@ export function useFlowExplorer() {
       activeRequest.current = null;
       const mine = ++requestId.current;
       const id = seed.trim();
-      setSnapshot(null);
-      setError(null);
-      if (!id) return setLoading(false);
-      const idError = flowJobIdError(id);
-      if (idError) {
-        setError(new FlowSnapshotError(idError));
-        return setLoading(false);
-      }
+      lastAttemptedSeed.current = id;
+      if (!id) return;
       const target = captureServerRequestTarget();
       const expectedConnection = currentConnectionIdentity();
       const controller = new AbortController();
@@ -90,7 +102,6 @@ export function useFlowExplorer() {
         mine === requestId.current &&
         !controller.signal.aborted &&
         expectedConnection === currentConnectionIdentity();
-      setLoading(true);
       try {
         const options: FlowTraversalOptions = { target, signal: controller.signal };
         const root = await resolveFlowRoot(id, options);
@@ -105,6 +116,7 @@ export function useFlowExplorer() {
           limitations,
         });
         if (!isCurrent()) return;
+        setError(null);
         setSnapshot({ seed: id, graph: next, defaultSelected: root.id });
         if (next.jobs.size > 1) {
           const updated = pushRecentFlow(
@@ -124,7 +136,30 @@ export function useFlowExplorer() {
         if (isCurrent()) setLoading(false);
       }
     },
-    [baseUrl, token]
+    [baseUrl, setError, setLoading, setRecent, setSnapshot, token]
+  );
+
+  const load = useCallback(
+    async (seed: string) => {
+      const live = useConnectionStore.getState();
+      if (live.baseUrl !== baseUrl || live.token !== token) return;
+      activeRequest.current?.abort();
+      activeRequest.current = null;
+      const id = seed.trim();
+      lastAttemptedSeed.current = id;
+      setSnapshot(null);
+      setError(null);
+      const idError = id ? flowJobIdError(id) : null;
+      if (!id || idError) {
+        requestId.current += 1;
+        if (idError) setError(new FlowSnapshotError(idError));
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      await fetchFlow(id);
+    },
+    [baseUrl, fetchFlow, setError, setLoading, setSnapshot, token]
   );
 
   useEffect(() => {
@@ -134,13 +169,15 @@ export function useFlowExplorer() {
       const next = currentConnectionIdentity();
       if (next === connectionIdentity.current) return;
       connectionIdentity.current = next;
+      const state = useConnectionStore.getState();
+      recentRef.current = state.token ? [] : readRecentFlows(getBaseUrl(), true);
+      lastAttemptedSeed.current = '';
       requestId.current += 1;
       activeRequest.current?.abort();
       activeRequest.current = null;
       if (!mounted.current) return;
-      setSnapshot(null);
-      setError(null);
-      setLoading(false);
+      setInvalidSeed(null);
+      setConnectionSeq((seq) => seq + 1);
     });
     return () => {
       mounted.current = false;
@@ -150,10 +187,10 @@ export function useFlowExplorer() {
     };
   }, []);
 
-  useEffect(
-    () => setRecent(token ? [] : readRecentFlows(targetBaseUrl, true)),
-    [targetBaseUrl, token]
-  );
+  useEffect(() => {
+    recentRef.current = initialRecent;
+  }, [initialRecent]);
+
   useEffect(() => {
     const next = { ...urlState };
     if (graph && (!next.node || !graph.jobs.has(next.node))) {
@@ -162,36 +199,59 @@ export function useFlowExplorer() {
     const canonical = flowSearchParams(next).toString();
     if (canonical !== serializedParams) setParams(canonical, { replace: true });
   }, [graph, serializedParams, setParams, snapshot?.defaultSelected, urlState]);
+
   useEffect(() => {
-    setInput(rootParam);
-    if (urlState.mode !== 'explore') {
+    if (urlState.mode !== 'explore' || activeInvalidSeed !== null || !rootParam.trim()) {
+      if (urlState.mode === 'explore') lastAttemptedSeed.current = activeInvalidSeed ?? '';
       activeRequest.current?.abort();
       activeRequest.current = null;
-      setLoading(false);
       return;
     }
-    void load(rootParam);
-  }, [rootParam, urlState.mode, load]);
+    void fetchFlow(rootParam);
+  }, [activeInvalidSeed, fetchFlow, rootParam, urlState.mode]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const id = input.trim();
     if (!id) return;
     if (flowJobIdError(id)) return void load(id);
-    if (id === rootParam) void load(id);
+    setInvalidSeed(null);
+    if (id === rootParam && activeInvalidSeed === null) void load(id);
     else updateUrl({ root: id, mode: 'explore', node: null });
   };
   const openRecent = (root: string) => {
-    setInput(root);
-    if (flowJobIdError(root)) return void load(root);
-    const reloadCurrent = root === rootParam;
-    updateUrl({ root, mode: 'explore', node: null });
-    if (reloadCurrent) void load(root);
+    const id = root.trim();
+    if (flowJobIdError(id)) {
+      if (urlState.mode !== 'explore') {
+        lastAttemptedSeed.current = id;
+        setInvalidSeed({
+          scope: `${baseUrl}\u0000${token}\u0000${connectionSeq}\u0000explore\u0000${fallbackRoot}`,
+          seed: id,
+        });
+        updateUrl({ root: '', mode: 'explore', node: null });
+        return;
+      }
+      setInput(id);
+      return void load(id);
+    }
+    setInvalidSeed(null);
+    setInput(id);
+    const reloadCurrent =
+      id === rootParam && urlState.mode === 'explore' && activeInvalidSeed === null;
+    updateUrl({ root: id, mode: 'explore', node: null });
+    if (reloadCurrent) void load(id);
   };
+  const retry = useCallback(
+    () => void load(lastAttemptedSeed.current || rootParam || input),
+    [input, load, rootParam]
+  );
   const setMode = (mode: FlowToolMode) => updateUrl({ mode });
-  const setSelected = (node: string) => {
-    if (graph?.jobs.has(node)) updateUrl({ node });
-  };
+  const setSelected = useCallback(
+    (node: string) => {
+      if (graph?.jobs.has(node)) updateUrl({ node });
+    },
+    [graph, updateUrl]
+  );
   return {
     input,
     setInput,
@@ -205,6 +265,7 @@ export function useFlowExplorer() {
     error,
     recent,
     load,
+    retry,
     submit,
     openRecent,
   };

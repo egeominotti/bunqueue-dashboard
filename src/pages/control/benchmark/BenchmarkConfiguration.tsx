@@ -1,4 +1,4 @@
-import type { ChangeEvent } from 'react';
+import { type ChangeEvent, memo } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Field, Input, SegmentedControl, Toggle } from '@/components/ui/form';
@@ -7,7 +7,7 @@ import { formatNumber } from '@/lib/format';
 import { LIMITS } from './engine';
 import { BENCHMARK_MODES, type BenchmarkDraft, type BenchmarkNumKey } from './pageModel';
 
-export function BenchmarkConfiguration({
+export const BenchmarkConfiguration = memo(function BenchmarkConfiguration({
   draft,
   active,
   cleaning,
@@ -199,7 +199,7 @@ export function BenchmarkConfiguration({
       </div>
     </Card>
   );
-}
+});
 
 function ToggleRow({
   label,

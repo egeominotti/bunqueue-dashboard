@@ -1,6 +1,6 @@
 import { bq } from '@/lib/bq';
 import { call, serverHeadersFor } from '@/lib/bq/transport';
-import type { QueuesResponse } from '@/lib/types';
+import type { QueueDetailResponse, QueuesResponse } from '@/lib/types';
 import { isDlqConfig, isStallConfig } from './configModel';
 
 export const COUNT_KEYS = [
@@ -141,6 +141,17 @@ export function assertQueueDetail(value: unknown, expectedQueue: string): void {
   }
 }
 
+export function stripVolatileQueueDetail(detail: QueueDetailResponse) {
+  return {
+    name: detail.name,
+    paused: detail.paused,
+    counts: detail.counts,
+    priorityCounts: detail.priorityCounts ?? {},
+  };
+}
+
+export type StableQueueDetail = ReturnType<typeof stripVolatileQueueDetail>;
+
 export function readStallConfig(value: unknown) {
   if (!isRecord(value) || value.ok !== true || !isStallConfig(value.config))
     throw new Error('Malformed /stall-config response.');
@@ -151,6 +162,20 @@ export function readDlqConfig(value: unknown) {
   if (!isRecord(value) || value.ok !== true || !isDlqConfig(value.config))
     throw new Error('Malformed /dlq-config response.');
   return value.config;
+}
+
+export async function fetchQueueConfigs(queue: string, signal?: AbortSignal) {
+  const [stall, dlq] = await Promise.all([
+    bq
+      .getStallConfig(queue, signal)
+      .then(readStallConfig)
+      .catch(() => null),
+    bq
+      .getDlqConfig(queue, signal)
+      .then(readDlqConfig)
+      .catch(() => null),
+  ]);
+  return { queue, stall, dlq };
 }
 
 export function actionResultCount(value: unknown): number | undefined {

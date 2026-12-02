@@ -1,11 +1,10 @@
-import { useState } from 'react';
-import { METRIC_LABELS, useAlertsStore } from '@/components/dashboard/stores/alertsStore';
+import { useCallback, useState } from 'react';
+import { type AlertRule, useAlertsStore } from '@/components/dashboard/stores/alertsStore';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
-import { Button, IconButton } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState, OfflineBanner } from '@/components/ui/feedback';
-import { Toggle } from '@/components/ui/form';
-import { IconCheck, IconTrash } from '@/components/ui/icons';
+import { IconCheck } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { formatRelativeTime } from '@/lib/format';
 import {
@@ -13,6 +12,7 @@ import {
   enableNotifications,
   useAlertRuntimeStore,
 } from '@/lib/useAlertEngine';
+import { AlertRulesTable } from './alerts/AlertRulesTable';
 import { RuleForm } from './alerts/RuleForm';
 
 export type { AlertRuleDraft } from './alerts/model';
@@ -25,7 +25,10 @@ function initialPermission(): NotificationPermission | 'unsupported' {
 }
 
 export function Alerts() {
-  const { rules, addRule, removeRule, toggleRule } = useAlertsStore();
+  const rules = useAlertsStore((s) => s.rules);
+  const addRule = useAlertsStore((s) => s.addRule);
+  const removeRule = useAlertsStore((s) => s.removeRule);
+  const toggleRule = useAlertsStore((s) => s.toggleRule);
   const runtimeBreaches = useAlertRuntimeStore((s) => s.breaching);
   const runtimeStatus = useAlertRuntimeStore((s) => s.status);
   const runtimeError = useAlertRuntimeStore((s) => s.error);
@@ -46,6 +49,13 @@ export function Alerts() {
   const requestPermission = async () => {
     setPermission(await enableNotifications());
   };
+
+  const handleDeleteRule = useCallback(
+    (rule: AlertRule) => {
+      if (window.confirm(`Delete alert rule "${rule.name}"?`)) removeRule(rule.id);
+    },
+    [removeRule]
+  );
 
   return (
     <div>
@@ -96,7 +106,7 @@ export function Alerts() {
         />
       )}
 
-      <div className="mb-6 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-400/90">
+      <div className="mb-6 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-warning">
         Rules are evaluated in this browser while a tab is open (even backgrounded), raising an
         in-app toast and — if enabled — a desktop notification. bunqueue OSS has no alerting
         backend, so email/webhook/slack delivery still needs your own monitoring or hosted bunqueue
@@ -167,61 +177,7 @@ export function Alerts() {
             </Card>
           </div>
         )}
-        {rules.length === 0 ? (
-          <EmptyState
-            title="No alert rules"
-            hint="Create a rule to be notified when a threshold is crossed."
-          />
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-faint">
-                  <th className="px-5 py-3 font-medium">Rule</th>
-                  <th className="px-5 py-3 font-medium">Condition</th>
-                  <th className="px-5 py-3 font-medium">Queue</th>
-                  <th className="px-5 py-3 font-medium">Delivery</th>
-                  <th className="px-5 py-3 font-medium">Status</th>
-                  <th className="w-12 px-5 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {rules.map((r) => (
-                  <tr key={r.id} className="border-b border-line last:border-0">
-                    <td className="px-5 py-3 font-medium text-fg">{r.name}</td>
-                    <td className="px-5 py-3 text-muted">
-                      {METRIC_LABELS[r.metric]} {r.operator}{' '}
-                      <span className="font-semibold text-accent">{r.threshold}</span>
-                    </td>
-                    <td className="px-5 py-3 text-muted">{r.queue || 'All queues'}</td>
-                    <td className="px-5 py-3">
-                      <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs text-muted">
-                        Browser
-                      </span>
-                    </td>
-                    <td className="px-5 py-3">
-                      <Toggle
-                        checked={r.enabled}
-                        onChange={() => toggleRule(r.id)}
-                        label="Enabled"
-                      />
-                    </td>
-                    <td className="px-5 py-3 text-right">
-                      <IconButton
-                        aria-label={`Delete rule ${r.name}`}
-                        onClick={() =>
-                          window.confirm(`Delete alert rule "${r.name}"?`) && removeRule(r.id)
-                        }
-                      >
-                        <IconTrash className="size-3.5" />
-                      </IconButton>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <AlertRulesTable rules={rules} onToggle={toggleRule} onDelete={handleDeleteRule} />
       </section>
     </div>
   );

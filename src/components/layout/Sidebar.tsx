@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom';
+import { memo, useEffect, useRef } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useThemeStore } from '@/components/dashboard/stores/themeStore';
 import {
   IconAlerts,
@@ -21,6 +22,7 @@ import {
   IconWorkers,
 } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
+import { useAlertRuntimeStore } from '@/lib/useAlertEngine';
 import { ConnectionBadge } from './ConnectionBadge';
 import { SidebarFooter } from './SidebarFooter';
 
@@ -98,7 +100,20 @@ export const NAV: NavGroup[] = [
   },
 ];
 
-function ThemeToggle() {
+const AlertBreachBadge = memo(function AlertBreachBadge() {
+  const count = useAlertRuntimeStore((s) => s.breaching.length);
+  if (count === 0) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full border border-danger/30 bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-danger tnum"
+    >
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+});
+
+const ThemeToggle = memo(function ThemeToggle() {
   const theme = useThemeStore((s) => s.theme);
   const toggle = useThemeStore((s) => s.toggle);
   const dark = theme === 'dark';
@@ -106,15 +121,74 @@ function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      className="mx-3 mb-3 flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+      className="mx-3 mb-3 flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       {dark ? <IconSun className="size-4" /> : <IconMoon className="size-4" />}
       {dark ? 'Light Mode' : 'Dark Mode'}
     </button>
   );
-}
+});
 
-export function Sidebar({
+const SidebarNav = memo(function SidebarNav({ open }: { open: boolean }) {
+  const { pathname } = useLocation();
+  const navRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const active = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (typeof active?.scrollIntoView === 'function') {
+      active.scrollIntoView({ block: 'nearest' });
+    }
+  }, [pathname, open]);
+
+  return (
+    <nav
+      ref={navRef}
+      aria-label="Primary"
+      className="flex-1 overscroll-contain overflow-y-auto px-3 pb-4"
+    >
+      {NAV.map((group) => (
+        <div key={group.section ?? 'root'} className="mb-4">
+          {group.section && (
+            <div className="px-2 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-wider text-faint">
+              {group.section}
+            </div>
+          )}
+          <div className="flex flex-col gap-0.5">
+            {group.items.map(({ to, label, icon: IconComp, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  cn(
+                    'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                    isActive
+                      ? 'bg-surface-2 text-fg'
+                      : 'text-muted hover:bg-surface-2/60 hover:text-fg'
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-accent" />
+                    )}
+                    <IconComp className="size-[18px] shrink-0" />
+                    <span className="truncate">{label}</span>
+                    {to === '/alerts' && <AlertBreachBadge />}
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </div>
+        </div>
+      ))}
+    </nav>
+  );
+});
+
+export const Sidebar = memo(function Sidebar({
   open = false,
   blocked = false,
   onClose,
@@ -160,45 +234,7 @@ export function Sidebar({
           </span>
         </div>
 
-        <nav className="flex-1 overscroll-contain overflow-y-auto px-3 pb-4">
-          {NAV.map((group) => (
-            <div key={group.section ?? 'root'} className="mb-4">
-              {group.section && (
-                <div className="px-2 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-wider text-faint">
-                  {group.section}
-                </div>
-              )}
-              <div className="flex flex-col gap-0.5">
-                {group.items.map(({ to, label, icon: IconComp, end }) => (
-                  <NavLink
-                    key={to}
-                    to={to}
-                    end={end}
-                    className={({ isActive }) =>
-                      cn(
-                        'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
-                        isActive
-                          ? 'bg-surface-2 text-fg'
-                          : 'text-muted hover:bg-surface-2/60 hover:text-fg'
-                      )
-                    }
-                  >
-                    {({ isActive }) => (
-                      <>
-                        {isActive && (
-                          <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-accent" />
-                        )}
-                        <IconComp className="size-[18px] shrink-0" />
-                        <span className="truncate">{label}</span>
-                      </>
-                    )}
-                  </NavLink>
-                ))}
-              </div>
-            </div>
-          ))}
-        </nav>
+        <SidebarNav open={open} />
 
         <ConnectionBadge />
         <ThemeToggle />
@@ -206,4 +242,4 @@ export function Sidebar({
       </div>
     </>
   );
-}
+});

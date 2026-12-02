@@ -86,12 +86,18 @@ export function BulkJobsCard({
           <span className="text-faint">Nothing parsed yet.</span>
         )}
       </div>
-      {!parseError && parsedCount > 0 && !validation.ok && (
-        <p role="alert" className="mt-2 text-xs text-danger">
-          Import blocked — {validation.msg}. Fix the spec or switch to “raw” when the whole object
-          is job data.
-        </p>
-      )}
+      {!parseError &&
+        parsedCount > 0 &&
+        parsedCount <= MAX_JOBS &&
+        !validation.ok &&
+        validation.msg && (
+          <p role="alert" className="mt-2 text-xs text-danger">
+            Import blocked — {validation.msg}.
+            {values.mode === 'spec'
+              ? ' Fix the spec or switch to “raw” when the whole object is job data.'
+              : ''}
+          </p>
+        )}
     </Card>
   );
 }

@@ -1,5 +1,17 @@
+import type { FlowJob, FlowOpts, FlowStep } from 'bunqueue/client';
 import type { FlowJobTarget, FlowMutationOperation } from './types';
 import { readLimitedJsonBody } from '../server/jsonBody';
+
+export type FlowCreateOperation =
+  | { operation: 'add'; flow: FlowJob; options?: FlowOpts }
+  | { operation: 'addBulk'; flows: FlowJob[] }
+  | { operation: 'addChain'; steps: FlowStep[] }
+  | { operation: 'addBulkThen'; parallel: FlowStep[]; final: FlowStep }
+  | { operation: 'addTree'; root: FlowStep };
+
+export type FlowParentResultRequest =
+  | { operation: 'getParentResult'; parentId: string }
+  | { operation: 'getParentResults'; parentIds: string[] };
 
 const MAX_PROGRESS_JSON_BYTES = 65_536;
 const MAX_PROGRESS_DEPTH = 32;
@@ -35,7 +47,7 @@ export function validateParentIds(value: unknown): asserts value is string[] {
 export function validateMutationPayload(
   operation: FlowMutationOperation,
   payload: Record<string, unknown>
-): void {
+): FlowProgressWireValue | undefined {
   const keys: Partial<Record<FlowMutationOperation, readonly string[]>> = {
     updateData: ['data'],
     updateProgress: ['progress', 'message'],
@@ -50,7 +62,7 @@ export function validateMutationPayload(
   if (operation === 'updateData' && !Object.hasOwn(payload, 'data')) {
     throw new Error('Flow updateData requires data');
   }
-  if (operation === 'updateProgress') validateProgress(payload);
+  if (operation === 'updateProgress') return normalizeFlowProgressPayload(payload);
   if (
     operation === 'log' &&
     (typeof payload.message !== 'string' || payload.message.length > 65_536)
@@ -69,6 +81,7 @@ export function validateMutationPayload(
   if (operation === 'clearLogs' && payload.keepLogs !== undefined) {
     boundedInteger(payload.keepLogs, 'keepLogs', 1_000_000);
   }
+  return undefined;
 }
 
 export function asFlowRecord(value: unknown): Record<string, unknown> {
@@ -104,7 +117,7 @@ export function assertNoFlowBody(request: Request): void {
 }
 
 export function assertFlowBodySize(value: unknown): void {
-  if (JSON.stringify(value).length > MAX_FLOW_BODY_BYTES) {
+  if ((JSON.stringify(value) ?? '').length > MAX_FLOW_BODY_BYTES) {
     throw new Error('Flow request exceeds 1 MiB');
   }
 }
@@ -135,10 +148,6 @@ export function normalizeFlowProgressPayload(
     throw new Error(`Flow progress object must encode to at most ${MAX_PROGRESS_JSON_BYTES} bytes`);
   }
   return { progress: 0, message };
-}
-
-function validateProgress(payload: Record<string, unknown>): void {
-  normalizeFlowProgressPayload(payload);
 }
 
 function optionalProgressMessage(value: unknown): string | undefined {
@@ -227,4 +236,31 @@ function boundedInteger(value: unknown, label: string, maximum: number): void {
   if (!Number.isSafeInteger(value) || (value as number) < 0 || (value as number) > maximum) {
     throw new Error(`Flow ${label} must be an integer from 0 to ${maximum}`);
   }
+}
+
+export function parseFlowCreateRequest(input: unknown): FlowCreateOperation {
+  const request = asFlowRecord(input);
+  switch (request.operation) {
+    case 'add': assertExactFlowKeys(request, ['operation', 'flow', 'options'], 'create'); break;
+    case 'addBulk': assertExactFlowKeys(request, ['operation', 'flows'], 'create'); break;
+    case 'addChain': assertExactFlowKeys(request, ['operation', 'steps'], 'create'); break;
+    case 'addBulkThen': assertExactFlowKeys(request, ['operation', 'parallel', 'final'], 'create'); break;
+    case 'addTree': assertExactFlowKeys(request, ['operation', 'root'], 'create'); break;
+    default: throw new Error('Unknown FlowProducer create operation');
+  }
+  return request as unknown as FlowCreateOperation;
+}
+
+export function parseFlowParentResultRequest(input: unknown): FlowParentResultRequest {
+  const request = asFlowRecord(input);
+  if (request.operation === 'getParentResult') {
+    assertExactFlowKeys(request, ['operation', 'parentId'], 'parent result');
+    validateParentIds([request.parentId]);
+  } else if (request.operation === 'getParentResults') {
+    assertExactFlowKeys(request, ['operation', 'parentIds'], 'parent result');
+    validateParentIds(request.parentIds);
+  } else {
+    throw new Error('Unknown FlowProducer parent result operation');
+  }
+  return request as unknown as FlowParentResultRequest;
 }

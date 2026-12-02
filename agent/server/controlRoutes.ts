@@ -58,6 +58,13 @@ export async function routeControlRequest(
       return { status: 200, body: await statusWithHealth(manager, controlTarget) };
     });
   }
+  if (pathname === '/control/reload-tls' && method === 'POST') {
+    assertManagedControl(controlTarget);
+    return coordinated(lifecycle, async () => ({
+      status: 200,
+      body: manager.reloadTls(),
+    }));
+  }
   if (pathname === '/control/config' && method === 'GET') {
     return { status: 200, body: configSnapshot(manager) };
   }

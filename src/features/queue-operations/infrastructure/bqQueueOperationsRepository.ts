@@ -134,7 +134,7 @@ export function parseMetrics(value: unknown): QueueMetricsSnapshot {
     !integerAtLeast(meta.prevCount, 0) ||
     !integerAtLeast(metrics.count, 0) ||
     !Array.isArray(metrics.data) ||
-    metrics.data.length > 10_080 ||
+    metrics.data.length > 100_001 ||
     !metrics.data.every((entry) => integerAtLeast(entry, 0))
   ) {
     throw malformed('Queue metrics');

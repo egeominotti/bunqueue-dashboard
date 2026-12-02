@@ -19,6 +19,10 @@ function toSafeWhole(value: number | string, min: number): number | null {
   return Number.isSafeInteger(number) && number >= min ? number : null;
 }
 
+export function isNonNegativeWhole(value: number | string): boolean {
+  return toSafeWhole(value, 0) !== null;
+}
+
 export type StallDraft = Omit<StallConfig, 'stallInterval' | 'maxStalls' | 'gracePeriod'> & {
   stallInterval: number | string;
   maxStalls: number | string;

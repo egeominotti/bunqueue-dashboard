@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import type { WorkflowExecutionsPage, WorkflowStats, WorkflowStoreKind } from '@/lib/bqTypes';
 import type { WorkflowControlRepository } from '../application/WorkflowControlRepository';
 import type { WorkflowRepository } from '../application/WorkflowRepository';
@@ -41,6 +42,7 @@ function ExecutionExplorer({
   onSelect,
   onPage,
 }: WorkspaceProps) {
+  const selectLink = useCallback((id: string) => onSelect({ id, source: 'link' }), [onSelect]);
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(390px,0.8fr)_minmax(0,1.4fr)]">
       <ExecutionList
@@ -57,7 +59,7 @@ function ExecutionExplorer({
           repository={repository}
           id={selected.id}
           kind={kind}
-          onSelect={(id) => onSelect({ id, source: 'link' })}
+          onSelect={selectLink}
         />
       )}
     </div>

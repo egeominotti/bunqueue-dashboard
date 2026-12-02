@@ -203,7 +203,13 @@ export function demoWorkflowResponse(segments: string[], search: string, method:
   const params = new URLSearchParams(search);
   const source = params.get('kind') === 'archive' ? ARCHIVED : ACTIVE;
   if (segments[1]) {
-    const execution = source.find((item) => item.id === decodeURIComponent(segments[1]));
+    let targetId = segments[1];
+    try {
+      targetId = decodeURIComponent(segments[1]);
+    } catch {
+      /* keep raw malformed segment */
+    }
+    const execution = source.find((item) => item.id === targetId);
     return execution
       ? { ok: true, execution }
       : { ok: false, error: 'Workflow execution not found' };

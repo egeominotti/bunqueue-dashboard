@@ -53,7 +53,9 @@ export function jsonSafeWorkflowValue(value: unknown): unknown {
     seen.add(entry);
     try {
       if (entry instanceof Date) return Number.isNaN(entry.getTime()) ? null : entry.toISOString();
-      if (entry instanceof Uint8Array) return `<binary ${entry.byteLength} B>`;
+      if (ArrayBuffer.isView(entry) || entry instanceof ArrayBuffer) {
+        return `<binary ${entry.byteLength} B>`;
+      }
       if (entry instanceof Map) return mapValue(entry, visit, depth);
       if (entry instanceof Set) return [...entry].map((item) => visit(item, depth + 1));
       if (Array.isArray(entry)) return entry.map((item) => visit(item, depth + 1));

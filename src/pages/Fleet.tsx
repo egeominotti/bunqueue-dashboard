@@ -2,16 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { LoadingState } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SafeLink } from '@/components/ui/SafeLink';
+import { StatCard } from '@/components/ui/StatCard';
 import {
   type FleetNodeSnapshot,
   postgresTopologyKey,
-  probeFleet,
   runFleetLifecycle,
 } from '@/features/fleet/fleetClient';
 import { FleetNodeCard } from '@/features/fleet/FleetNodeCard';
-import { useControlConnectionEpoch } from '@/lib/controlConnectionEpoch';
-import { usePolledData } from '@/lib/usePolledData';
+import { useFleetSnapshots } from '@/features/fleet/useFleetSnapshots';
 
 function topologyGroups(nodes: readonly FleetNodeSnapshot[]) {
   const groups = new Map<string, FleetNodeSnapshot[]>();
@@ -35,33 +36,33 @@ export function Fleet() {
   const profiles = useConnectionStore((state) => state.profiles);
   const activeProfileId = useConnectionStore((state) => state.activeProfileId);
   const activateProfile = useConnectionStore((state) => state.activateProfile);
-  const connectionEpoch = useControlConnectionEpoch();
-  const profileIds = profiles.map((profile) => profile.id);
-  const profilesKey = JSON.stringify(profiles);
-  const fleetKey = `${connectionEpoch}:${profilesKey}`;
-  const { data, error, loading, refetch } = usePolledData(
-    (signal) => probeFleet(profileIds, signal),
-    [fleetKey],
-    { intervalMs: 10_000 }
-  );
+  const profilesKey = useMemo(() => JSON.stringify(profiles), [profiles]);
+  const { data, error, loading, refetch } = useFleetSnapshots(profilesKey);
   const [busy, setBusy] = useState<Record<string, string>>({});
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const busyRef = useRef<Set<string>>(new Set());
+  const actionControllers = useRef<Map<string, AbortController>>(new Map());
   const mounted = useRef(true);
   const actionGeneration = useRef(0);
   const topology = useMemo(() => topologyGroups(data ?? []), [data]);
 
   useEffect(() => {
     mounted.current = true;
+    const busyIds = busyRef.current;
+    const controllers = actionControllers.current;
     return () => {
       mounted.current = false;
       actionGeneration.current += 1;
-      busyRef.current.clear();
+      for (const controller of controllers.values()) controller.abort();
+      controllers.clear();
+      busyIds.clear();
     };
   }, []);
 
   useEffect(() => {
     actionGeneration.current += 1;
+    for (const controller of actionControllers.current.values()) controller.abort();
+    actionControllers.current.clear();
     busyRef.current.clear();
     setBusy({});
     setActionErrors({});
@@ -79,24 +80,35 @@ export function Fleet() {
       return;
     }
     const generation = actionGeneration.current;
+    const controller = new AbortController();
     busyRef.current.add(id);
+    actionControllers.current.set(id, controller);
     setBusy((current) => ({ ...current, [id]: action }));
     setActionErrors((current) => ({ ...current, [id]: '' }));
     try {
-      await runFleetLifecycle(id, action);
+      await runFleetLifecycle(id, action, controller.signal, snapshot.target.agentBaseUrl);
       if (mounted.current && generation === actionGeneration.current) await refetch();
     } catch (failure) {
-      if (mounted.current && generation === actionGeneration.current) {
+      if (
+        mounted.current &&
+        generation === actionGeneration.current &&
+        !controller.signal.aborted
+      ) {
         setActionErrors((current) => ({ ...current, [id]: (failure as Error).message }));
       }
     } finally {
-      busyRef.current.delete(id);
-      if (mounted.current && generation === actionGeneration.current) {
-        setBusy((current) => {
-          const next = { ...current };
-          delete next[id];
-          return next;
-        });
+      if (actionControllers.current.get(id) === controller) {
+        actionControllers.current.delete(id);
+      }
+      if (generation === actionGeneration.current) {
+        busyRef.current.delete(id);
+        if (mounted.current) {
+          setBusy((current) => {
+            const next = { ...current };
+            delete next[id];
+            return next;
+          });
+        }
       }
     }
   };
@@ -106,30 +118,32 @@ export function Fleet() {
       <PageHeader
         title="Fleet"
         description="Operate every Bunqueue broker and verify shared PostgreSQL topology."
-        actions={<Button onClick={() => void refetch()}>Refresh all</Button>}
+        actions={
+          <>
+            <SafeLink
+              to="/settings"
+              className="inline-flex h-9 items-center rounded-lg border border-line px-3 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Manage nodes
+            </SafeLink>
+            <Button onClick={() => void refetch()}>Refresh all</Button>
+          </>
+        }
       />
 
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Card>
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-faint">
-            Configured nodes
-          </div>
-          <div className="mt-1 text-2xl font-bold text-fg">{profiles.length}</div>
-        </Card>
-        <Card>
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-faint">
-            Healthy APIs
-          </div>
-          <div className="mt-1 text-2xl font-bold text-fg">
-            {(data ?? []).filter((node) => node.server.healthy).length}/{profiles.length}
-          </div>
-        </Card>
-        <Card>
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-faint">
-            PostgreSQL clusters
-          </div>
-          <div className="mt-1 text-2xl font-bold text-fg">{topology.length}</div>
-        </Card>
+        <StatCard label="Configured nodes" value={profiles.length} compact />
+        <StatCard
+          label="Healthy APIs"
+          value={
+            !data
+              ? `—/${profiles.length}`
+              : `${data.filter((node) => node.server.healthy).length}/${profiles.length}`
+          }
+          tone={!data ? 'default' : data.every((node) => node.server.healthy) ? 'green' : 'amber'}
+          compact
+        />
+        <StatCard label="PostgreSQL clusters" value={topology.length} compact />
       </div>
 
       {error && (
@@ -163,7 +177,7 @@ export function Fleet() {
       )}
 
       {loading && !data ? (
-        <Card>Checking every Bunqueue node…</Card>
+        <LoadingState label="Checking every Bunqueue node…" />
       ) : (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {(data ?? []).map((snapshot) => (

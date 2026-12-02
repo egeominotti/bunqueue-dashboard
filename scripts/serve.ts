@@ -35,9 +35,12 @@ export { createServeHandler } from './serveHandler';
 export {
   agentSubUrl,
   apiTokenOk,
+  downstreamHeaders,
   isLoopbackBind,
   isLoopbackHost,
   isRemoteBridgeRequest,
+  isSameOriginRequest,
+  normalizeHostForProtocol,
   prefixCssAssetUrls,
   prepareRuntimeIndexHtml,
   RESPONSE_SECURITY_HEADERS,
@@ -47,6 +50,7 @@ export {
   resolveServeAllowedHosts,
   stripBasePath,
   type ServeHandlerOptions,
+  type ServeRequestServer,
   withSecurityHeaders,
 } from './servePolicy';
 
@@ -104,6 +108,7 @@ async function main(): Promise<void> {
   const backupRunner = new BunqueueBackupRunner();
   const queueRuntime = new QueueOperationsRuntime();
   const lifecycle = new AgentLifecycleGate();
+  const proxyShutdown = new AbortController();
   const localAgentHandle = createFetchHandler(
     mgr,
     {
@@ -113,6 +118,7 @@ async function main(): Promise<void> {
       controlTarget,
       managedProxyPath,
       managedProxyUrl: api,
+      shutdownSignal: proxyShutdown.signal,
     },
     workflowRuntime,
     backupRunner,
@@ -129,15 +135,16 @@ async function main(): Promise<void> {
       controlTarget,
       managedProxyPath,
       managedProxyUrl: api,
+      shutdownSignal: proxyShutdown.signal,
     },
     workflowRuntime,
     backupRunner,
     queueRuntime,
     lifecycle
   );
-  const proxyShutdown = new AbortController();
   const stopAccepting: Array<() => unknown | Promise<unknown>> = [
     () => proxyShutdown.abort(new Error('Dashboard is shutting down')),
+    () => remoteAgentHandle.beginShutdown(),
   ];
   // Register before opening listeners so no startup window uses default signal handling.
   installAgentShutdown(localAgentHandle, { stopAccepting });
@@ -146,6 +153,7 @@ async function main(): Promise<void> {
   const agentServer = Bun.serve({
     port: agentPort,
     hostname: '127.0.0.1',
+    idleTimeout: 130,
     fetch: localAgentHandle,
     error: onError,
   });
@@ -154,6 +162,7 @@ async function main(): Promise<void> {
   const dashboardServer = Bun.serve({
     port,
     hostname: host,
+    idleTimeout: 130,
     fetch: createServeHandler({
       api,
       indexHtml,

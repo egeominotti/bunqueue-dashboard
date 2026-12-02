@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { bq } from '@/lib/bq';
+import { useScopedState } from '@/lib/useScopedState';
 
 export function JobChildren({ jobId }: { jobId: string }) {
   const connKey = useConnectionStore(
     (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
   );
-  const [open, setOpen] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [values, setValues] = useState<unknown>(undefined);
-  const [error, setError] = useState<string | null>(null);
+  const scopeKey = `${jobId}\u0000${connKey}`;
+  const [open, setOpen] = useScopedState(scopeKey, false);
+  const [loaded, setLoaded] = useScopedState(scopeKey, false);
+  const [loading, setLoading] = useScopedState(scopeKey, false);
+  const [values, setValues] = useScopedState<unknown>(scopeKey, undefined);
+  const [error, setError] = useScopedState<string | null>(scopeKey, null);
   const abortRef = useRef<AbortController | null>(null);
   const genRef = useRef(0);
 
@@ -20,16 +22,12 @@ export function JobChildren({ jobId }: { jobId: string }) {
     genRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
-    setLoaded(false);
-    setLoading(false);
-    setValues(undefined);
-    setError(null);
     return () => {
       genRef.current += 1;
       abortRef.current?.abort();
       abortRef.current = null;
     };
-  }, [jobId, connKey]);
+  }, [scopeKey]);
 
   const load = async () => {
     abortRef.current?.abort();
@@ -76,9 +74,16 @@ export function JobChildren({ jobId }: { jobId: string }) {
       <CardHeader
         title="Child values"
         action={
-          <Button size="sm" variant="ghost" onClick={toggle}>
-            {open ? 'Hide' : 'Show'}
-          </Button>
+          <div className="flex items-center gap-2">
+            {open && !loading && (
+              <Button size="sm" variant="ghost" onClick={() => void load()}>
+                Refresh
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" onClick={toggle}>
+              {open ? 'Hide' : 'Show'}
+            </Button>
+          </div>
         }
       />
       {!open ? (
@@ -86,7 +91,12 @@ export function JobChildren({ jobId }: { jobId: string }) {
       ) : loading ? (
         <p className="text-xs text-faint">Loading child values…</p>
       ) : error ? (
-        <p className="text-xs text-danger">{error}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-xs text-danger">{error}</p>
+          <Button size="sm" onClick={() => void load()}>
+            Retry
+          </Button>
+        </div>
       ) : count === 0 ? (
         <p className="text-xs text-faint">No child values available.</p>
       ) : (

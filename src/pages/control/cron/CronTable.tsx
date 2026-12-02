@@ -1,3 +1,4 @@
+import { Link, useInRouterContext } from 'react-router-dom';
 import { IconButton } from '@/components/ui/Button';
 import { IconTrash } from '@/components/ui/icons';
 import { Pagination } from '@/components/ui/Pagination';
@@ -5,6 +6,21 @@ import type { CronFull } from '@/lib/bqTypes';
 import { formatDateTime, formatNumber } from '@/lib/format';
 
 export const CRON_PAGE_SIZE = 15;
+
+function CronQueueLink({ queue }: { queue: string }) {
+  const inRouter = useInRouterContext();
+  const href = `/queues/${encodeURIComponent(queue)}`;
+  const className = 'font-mono text-xs text-accent hover:underline';
+  return inRouter ? (
+    <Link to={href} className={className}>
+      {queue}
+    </Link>
+  ) : (
+    <a href={href} className={className}>
+      {queue}
+    </a>
+  );
+}
 
 export function CronTable({
   crons,
@@ -39,6 +55,12 @@ export function CronTable({
                 Schedule
               </th>
               <th scope="col" className="px-5 py-3 font-medium">
+                Timezone
+              </th>
+              <th scope="col" className="px-5 py-3 text-right font-medium">
+                Priority
+              </th>
+              <th scope="col" className="px-5 py-3 font-medium">
                 Next Run
               </th>
               <th scope="col" className="px-5 py-3 text-right font-medium">
@@ -54,16 +76,26 @@ export function CronTable({
                 className="border-b border-line last:border-0 hover:bg-surface-2/40"
               >
                 <td className="px-5 py-3 font-medium text-fg">{cron.name}</td>
-                <td className="px-5 py-3 font-mono text-xs text-muted">{cron.queue}</td>
+                <td className="px-5 py-3">
+                  <CronQueueLink queue={cron.queue} />
+                </td>
                 <td className="px-5 py-3 font-mono text-xs text-muted">
                   {cron.jobName ?? 'default'}
                 </td>
                 <td className="px-5 py-3 font-mono text-xs text-muted">
-                  {cron.schedule ?? (cron.repeatEvery ? `every ${cron.repeatEvery}ms` : '—')}
+                  {cron.schedule || (cron.repeatEvery ? `every ${cron.repeatEvery}ms` : '—')}
                 </td>
-                <td className="px-5 py-3 text-faint">{formatDateTime(cron.nextRun)}</td>
+                <td className="px-5 py-3 font-mono text-xs text-muted">{cron.timezone || '—'}</td>
                 <td className="px-5 py-3 text-right tnum text-muted">
-                  {formatNumber(cron.executions)}
+                  {cron.priority != null ? formatNumber(cron.priority) : '—'}
+                </td>
+                <td className="px-5 py-3 text-faint">
+                  {cron.nextRun > 0 ? formatDateTime(cron.nextRun) : '—'}
+                </td>
+                <td className="px-5 py-3 text-right tnum text-muted">
+                  {cron.maxLimit != null
+                    ? `${formatNumber(cron.executions)} / ${formatNumber(cron.maxLimit)}`
+                    : formatNumber(cron.executions)}
                 </td>
                 <td className="px-5 py-3 text-right">
                   <IconButton

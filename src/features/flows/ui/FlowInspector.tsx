@@ -1,8 +1,13 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/Card';
+import { CopyButton } from '@/components/ui/CopyButton';
 import type { JobFull } from '@/lib/bqTypes';
 import { MAX_FLOW_DEPTH, MAX_FLOW_NODES } from '../domain/flowConstants';
 import type { Graph } from '../domain/flowSnapshot';
+
+const FOCUS_RING =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
 export function FlowInspector({ graph, selected }: { graph: Graph; selected: string | null }) {
   const job = selected ? graph.jobs.get(selected) : undefined;
@@ -26,8 +31,11 @@ function JobFacts({ job, failure }: { job: JobFull; failure?: string }) {
     <div className="space-y-3 text-sm">
       <div>
         <div className="text-xs text-faint">Job</div>
-        <div translate="no" className="break-all font-mono text-xs text-fg">
-          {job.id}
+        <div className="mt-0.5 flex items-start gap-1.5">
+          <div translate="no" className="min-w-0 flex-1 break-all font-mono text-xs text-fg">
+            {job.id}
+          </div>
+          <CopyButton value={job.id} />
         </div>
       </div>
       {failure && (
@@ -35,15 +43,43 @@ function JobFacts({ job, failure }: { job: JobFull; failure?: string }) {
           Snapshot unavailable: {failure}
         </p>
       )}
-      <Field label="Queue" value={job.queue ?? '—'} />
+      <Field
+        label="Queue"
+        value={
+          job.queue ? (
+            <Link
+              to={`/queues/${encodeURIComponent(job.queue)}`}
+              className={`rounded text-accent hover:underline ${FOCUS_RING}`}
+            >
+              {job.queue}
+            </Link>
+          ) : (
+            '—'
+          )
+        }
+      />
       <Field label="State" value={failure ? 'unavailable' : (job.state ?? 'unknown')} />
       <Field label="Priority" value={job.priority === undefined ? '—' : String(job.priority)} />
-      <Field label="Parent" value={job.parentId ?? '—'} />
+      <Field
+        label="Parent"
+        value={
+          job.parentId ? (
+            <Link
+              to={`/job?id=${encodeURIComponent(job.parentId)}`}
+              className={`rounded font-mono text-xs text-accent hover:underline ${FOCUS_RING}`}
+            >
+              {job.parentId}
+            </Link>
+          ) : (
+            '—'
+          )
+        }
+      />
       <Field label="Children" value={failure ? '—' : String(job.childrenIds?.length ?? 0)} />
       <Field label="Depends on" value={failure ? '—' : String(job.dependsOn?.length ?? 0)} />
       <Link
         to={`/job?id=${encodeURIComponent(job.id)}`}
-        className="inline-block rounded-lg border border-line px-3 py-1.5 text-xs text-muted hover:bg-surface-2 hover:text-fg"
+        className={`inline-block rounded-lg border border-line px-3 py-1.5 text-xs text-muted hover:bg-surface-2 hover:text-fg ${FOCUS_RING}`}
       >
         Open in Job Inspector
       </Link>
@@ -123,7 +159,7 @@ function DiagnosticList({
   if (!values.length) return null;
   return (
     <details className={`mb-1 ${tone}`}>
-      <summary className="cursor-pointer">
+      <summary className={`cursor-pointer rounded ${FOCUS_RING}`}>
         {values.length} {values.length === 1 ? label : pluralLabel}
       </summary>
       <ul className="mt-1 space-y-1 pl-3">
@@ -137,7 +173,7 @@ function DiagnosticList({
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+function Field({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex min-w-0 items-start justify-between gap-2">
       <span className="shrink-0 text-xs text-faint">{label}</span>
