@@ -71,13 +71,14 @@ function isPortAvailable(port: number, host: string): Promise<boolean> {
 export async function selectAvailablePort(
   preferredPort: number,
   host: string,
-  options: { allowFallback: boolean; maxAttempts?: number }
+  options: { allowFallback: boolean; maxAttempts?: number; avoidPort?: number }
 ): Promise<PortSelection> {
   if (!options.allowFallback) return { port: preferredPort };
   const maxAttempts = Math.max(1, options.maxAttempts ?? 20);
   for (let offset = 0; offset < maxAttempts; offset++) {
     const candidate = preferredPort + offset;
     if (candidate > 65535) break;
+    if (options.avoidPort !== undefined && candidate === options.avoidPort) continue;
     if (await isPortAvailable(candidate, host)) {
       return offset === 0 ? { port: candidate } : { port: candidate, fallbackFrom: preferredPort };
     }

@@ -65,6 +65,13 @@ describe('serveRuntime', () => {
     });
     expect(ipv6Shifted.port).toBeGreaterThan(ipv6Busy.port!);
     expect(ipv6Shifted.fallbackFrom).toBe(ipv6Busy.port!);
+
+    const avoided = await selectAvailablePort(44100, '127.0.0.1', {
+      allowFallback: true,
+      avoidPort: 44100,
+    });
+    expect(avoided.port).toBeGreaterThan(44100);
+    expect(avoided.fallbackFrom).toBe(44100);
   });
 
   test('buildLoopbackOrigins includes only the resolved port and never an unrelated busy port', () => {

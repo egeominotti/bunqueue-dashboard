@@ -44,6 +44,29 @@ Security environment variables (required for LAN or reverse-proxy access):
   LOG_FORMAT=json          Emit structured NDJSON logs even on a TTY`;
 
 const PORT_RE = /^\d+$/;
+const IPV6_HOST_RE = /^\[?[0-9a-fA-F:]+\]?$/;
+const SIMPLE_HOST_RE = /^[A-Za-z0-9._-]+$/;
+
+function validateBindHost(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed || /\s/.test(trimmed) || trimmed.includes('://') || trimmed.includes('/')) {
+    throw new Error(`Invalid bind host "${raw}": expected an IP address or hostname`);
+  }
+  if (trimmed.includes(':')) {
+    const bare = trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1) : trimmed;
+    const colonCount = (bare.match(/:/g) ?? []).length;
+    if (colonCount < 2 || !IPV6_HOST_RE.test(trimmed)) {
+      throw new Error(
+        `Invalid bind host "${raw}": pass the port separately with --port instead of host:port`
+      );
+    }
+    return trimmed;
+  }
+  if (!SIMPLE_HOST_RE.test(trimmed)) {
+    throw new Error(`Invalid bind host "${raw}": expected an IP address or hostname`);
+  }
+  return trimmed;
+}
 
 function parsePort(raw: string, label: string): number {
   const trimmed = raw.trim();
@@ -199,6 +222,7 @@ export function parseServeCli(
 
     const port = portRaw ? parsePort(portRaw, 'PORT') : 8080;
     const agentPort = agentPortRaw ? parsePort(agentPortRaw, 'AGENT_PORT') : 6800;
+    const host = validateBindHost(hostRaw);
     const api = normalizeApiOrigin(apiRaw);
     const basePath = resolveBasePath(basePathRaw);
 
@@ -207,7 +231,7 @@ export function parseServeCli(
       config: {
         port,
         portExplicit,
-        host: hostRaw,
+        host,
         api,
         agentPort,
         agentPortExplicit,
