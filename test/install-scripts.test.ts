@@ -236,7 +236,7 @@ describe('production native installers', () => {
     expect(readdirSync(installDir)).toEqual([]);
   });
 
-  test('install.ps1 enforces strict mode, TLS 1.2, SHA-256, tag validation, and no GitHub API calls', () => {
+  test('install.ps1 enforces strict mode, TLS 1.2, SHA-256, tag validation, HTTPS base URL, and no GitHub API calls', () => {
     const ps1 = readFileSync(INSTALL_PS1, 'utf8');
     expect(ps1).toContain('Set-StrictMode -Version Latest');
     expect(ps1).toContain('Tls12');
@@ -244,6 +244,8 @@ describe('production native installers', () => {
     expect(ps1).toContain('SHA256');
     expect(ps1).toContain('NoModifyPath');
     expect(ps1).toContain('Uninstall');
+    expect(ps1).toContain('(?:[?#].*)?$');
+    expect(ps1).toContain('Release base URL must use https://');
     expect(ps1).not.toContain('api.github.com');
   });
 

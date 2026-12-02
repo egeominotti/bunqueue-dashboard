@@ -277,21 +277,27 @@ Press `⌘K` to jump anywhere, inspect jobs, filter live SSE logs, change limits
 
 ::: code-group
 
-```bash [Bun (recommended)]
-bunx bunqueue-dashboard
+```bash [Native binary (recommended)]
+# macOS / Linux (SHA-256 verified, no Bun required):
+curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh
+bunqueue-dashboard --open
+
+# Windows PowerShell:
+# irm https://egeominotti.github.io/bunqueue-dashboard/install.ps1 | iex
+```
+
+```bash [bunx (Bun)]
+bunx bunqueue-dashboard --open
 # http://127.0.0.1:8080 (UI + /api proxy + control agent)
 ```
 
-```bash [Standalone binary]
-# Download for macOS, Linux, or Windows from GitHub Releases:
-chmod +x bunqueue-dashboard-v*-darwin-arm64
-./bunqueue-dashboard-v*-darwin-arm64
-# http://127.0.0.1:8080 (no Bun install required)
-```
+```bash [Docker & Compose]
+docker run --rm -p 127.0.0.1:8080:80 \
+  -e BUNQUEUE_URL=http://host.docker.internal:6790 \
+  ghcr.io/egeominotti/bunqueue-dashboard:latest
 
-```bash [Docker]
-docker run --rm -p 8080:80 ghcr.io/egeominotti/bunqueue-dashboard:latest
-# http://localhost:8080 (static Caddy SPA; set URL in Settings)
+# Or start Bunqueue + Dashboard together:
+# docker compose up -d
 ```
 
 ```bash [From source]

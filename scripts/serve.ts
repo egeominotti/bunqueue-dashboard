@@ -76,10 +76,11 @@ async function main(config: ServeCliConfig): Promise<void> {
   const portSelection = await selectAvailablePort(config.port, host, {
     allowFallback: interactive && !config.portExplicit && loopbackBind,
   });
+  const port = portSelection.port;
   const agentPortSelection = await selectAvailablePort(config.agentPort, '127.0.0.1', {
     allowFallback: interactive && !config.agentPortExplicit,
+    avoidPort: port,
   });
-  const port = portSelection.port;
   const agentPort = agentPortSelection.port;
   const managedProxyPath = `${basePath}/api`;
   const controlTarget = resolveServerControlTarget(env);

@@ -115,6 +115,7 @@ describe('Docker entrypoint and proxy configuration', () => {
     for (const cfg of [baseCaddy, proxyCaddy]) {
       expect(cfg).toContain('admin off');
       expect(cfg).toContain('auto_https off');
+      expect(cfg).toContain('persist_config off');
       expect(cfg).toContain('X-Frame-Options "DENY"');
       expect(cfg).toContain('X-Content-Type-Options "nosniff"');
     }

@@ -15,6 +15,14 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.1.5] - 2026-12-02
+
+### Improved
+
+- **Strict `--host` validation and port self-collision avoidance:** `scripts/serveCli.ts` now validates `--host` (rejecting whitespace, schemes, paths, or embedded `host:port` with exit code `2`), and interactive startup avoids assigning the local control agent onto the same port selected for `--port` when `--agent-port` is unset.
+- **Installer and container hardening parity:** `install.ps1` now enforces `https://` for custom release base URLs (matching `install.sh`) and tolerates query/fragment tails on `releases/latest` redirects; both container Caddyfiles now set `persist_config off` alongside `admin off` and `auto_https off`.
+- **Docs home page install tabs:** updated `docs/index.md` ("Four ways to run it") to lead with the verified one-line native installer (`install.sh` / `install.ps1`) and runtime Docker `BUNQUEUE_URL` / Compose commands.
+
 ## [1.1.4] - 2026-12-02
 
 ### Added
@@ -1727,7 +1735,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.4...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.5...HEAD
+[1.1.5]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.1...v1.1.2

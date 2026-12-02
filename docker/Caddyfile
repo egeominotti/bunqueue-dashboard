@@ -15,6 +15,7 @@
 {
 	admin off
 	auto_https off
+	persist_config off
 }
 
 :80 {

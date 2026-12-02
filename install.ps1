@@ -17,6 +17,11 @@ $ReleaseBase = if ($env:BUNQUEUE_DASHBOARD_RELEASE_BASE_URL) {
   "https://github.com/$Repo/releases"
 }
 
+$IsLocalTestBase = ($ReleaseBase -match '^http://(127\.0\.0\.1|localhost)(:[0-9]{1,5})?(/|$)') -and ($ReleaseBase -notmatch '@')
+if (-not ($ReleaseBase -match '^https://') -and -not $IsLocalTestBase) {
+  throw "Release base URL must use https:// (got: $ReleaseBase)"
+}
+
 if (-not $InstallDir) {
   $InstallDir = Join-Path $HOME '.local\bin'
 }
@@ -57,7 +62,7 @@ function Resolve-LatestTag([string]$BaseUrl) {
   } finally {
     $response.Close()
   }
-  if (-not $location -or $location -notmatch '/releases/tag/([^?#]+)$') {
+  if (-not $location -or $location -notmatch '/releases/tag/([^?#]+)(?:[?#].*)?$') {
     throw "Could not resolve latest release tag from $BaseUrl/latest"
   }
   $resolved = $Matches[1]
