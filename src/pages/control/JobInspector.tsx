@@ -1,7 +1,8 @@
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { getBaseUrl, useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { BqError } from '@/lib/bq';
-import { createJobLookup } from './jobInspector/createJobLookup';
+import { createJobLookup, type JobLookup } from './jobInspector/createJobLookup';
 import { JobInspectorContent } from './jobInspector/JobInspectorContent';
 import { JobInspectorHeader } from './jobInspector/JobInspectorHeader';
 import { currentJobLookupTarget, sameJobLookupTarget } from './jobInspector/jobLookup';
@@ -18,12 +19,10 @@ export function JobInspector() {
   const [params, setParams] = useSearchParams();
   const connectionBaseUrl = useConnectionStore((value) => value.baseUrl);
   const connectionToken = useConnectionStore((value) => value.token);
-  const initialCustomId = params.get('custom');
-  const state = useInspectorState(initialCustomId, params.get('id'));
+  const idParam = params.get('id')?.trim() || null;
+  const customParam = params.get('custom')?.trim() || null;
+  const state = useInspectorState(customParam, idParam);
   const lookup = createJobLookup(state, setParams);
-
-  const idParam = params.get('id');
-  const customParam = params.get('custom');
   const renderedTarget = {
     // The selector triggers this render; getBaseUrl supplies canonical form.
     baseUrl: getBaseUrl(),
@@ -117,6 +116,15 @@ export function JobInspector() {
     }
   };
 
+  const lookupRef = useRef(lookup);
+  const actRef = useRef(act);
+  useLayoutEffect(() => {
+    lookupRef.current = lookup;
+    actRef.current = act;
+  });
+  const stableLookup = useCallback<JobLookup>((...args) => lookupRef.current(...args), []);
+  const stableAct = useCallback<JobAction>((...args) => actRef.current(...args), []);
+
   return (
     <div>
       <JobInspectorHeader
@@ -147,8 +155,8 @@ export function JobInspector() {
         loading={state.loading}
         notFound={state.notFound}
         busy={state.busy}
-        lookup={lookup}
-        act={act}
+        lookup={stableLookup}
+        act={stableAct}
       />
     </div>
   );

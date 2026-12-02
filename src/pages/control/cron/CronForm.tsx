@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from '@/components/dashboard/stores/toastStore';
 import { Button } from '@/components/ui/Button';
 import type { CreateCronBody } from '@/lib/bq';
+import { useScopedState } from '@/lib/useScopedState';
 import type { ServerActionLease } from '@/lib/useServerActionGuard';
 import { CronAdvancedFields } from './CronAdvancedFields';
 import { CronPrimaryFields } from './CronPrimaryFields';
@@ -34,6 +35,8 @@ const INITIAL_VALUES: CronFormValues = {
   dedupReplace: false,
   jobMaxAttempts: '',
   jobBackoff: '',
+  jobBackoffType: '',
+  jobBackoffMaxDelay: '',
   jobTimeout: '',
   jobDelay: '',
   jobStallTimeout: '',
@@ -47,29 +50,22 @@ export function CronForm({
   beginCreate,
   scopeKey,
   existingNames,
+  queueNames = [],
 }: {
   onCreate: (body: CreateCronBody, isCurrent: () => boolean) => Promise<unknown>;
   onAccepted: () => void;
   beginCreate: (name: string) => ServerActionLease | null;
   scopeKey: string;
   existingNames: ReadonlySet<string>;
+  queueNames?: string[];
 }) {
   const [values, setValues] = useState(INITIAL_VALUES);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const { on: created, fire: fireCreated, reset: resetCreated } = useTransientFlag(3000);
+  const [error, setError] = useScopedState<string | null>(scopeKey, null);
+  const [busy, setBusy] = useScopedState(scopeKey, false);
+  const { on: created, fire: fireCreated, reset: resetCreated } = useTransientFlag(3000, scopeKey);
   const setValue = <K extends keyof CronFormValues>(key: K, value: CronFormValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
-
-  // scopeKey is the lifecycle boundary.
-  /* oxlint-disable react/exhaustive-deps -- scopeKey alone defines this reset lifecycle */
-  useEffect(() => {
-    setBusy(false);
-    setError(null);
-    resetCreated();
-  }, [scopeKey]);
-  /* oxlint-enable react/exhaustive-deps */
 
   const nameConflict = existingCronNameError(values.name, existingNames);
   const submit = async () => {
@@ -119,7 +115,7 @@ export function CronForm({
         void submit();
       }}
     >
-      <CronPrimaryFields values={values} setValue={setValue} />
+      <CronPrimaryFields values={values} setValue={setValue} queueNames={queueNames} />
       <div>
         <button
           type="button"

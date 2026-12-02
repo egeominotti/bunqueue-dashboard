@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CopyButton } from '@/components/ui/CopyButton';
@@ -7,7 +7,13 @@ import { formatMs, formatNumber } from '@/lib/format';
 import { fmtRate, type RunRecord } from './engine';
 
 /** Recent runs, newest first, with copy + JSON export for comparison. */
-export function RunHistory({ history, onClear }: { history: RunRecord[]; onClear: () => void }) {
+export const RunHistory = memo(function RunHistory({
+  history,
+  onClear,
+}: {
+  history: RunRecord[];
+  onClear: () => void;
+}) {
   const json = useMemo(() => (history.length ? JSON.stringify(history, null, 2) : ''), [history]);
   if (!history.length) return null;
   const download = () => {
@@ -66,4 +72,4 @@ export function RunHistory({ history, onClear }: { history: RunRecord[]; onClear
       </div>
     </Card>
   );
-}
+});

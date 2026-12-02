@@ -13,39 +13,35 @@ import {
   formatUptime,
 } from '@/lib/format';
 import { usePolledData } from '@/lib/usePolledData';
-import { assertRenderableOverview } from './overview/model';
+import { assertRenderableOverview, floorUptimeMinutes } from './overview/model';
 
 // Defensive fallback for the render after a successful, validated poll. Initial
 // failures return an ErrorState above rather than presenting these zeroes as facts.
 const EMPTY = {
   overview: {
     stats: {
-      waiting: 0,
       active: 0,
-      delayed: 0,
       completed: 0,
-      dlq: 0,
       totalPushed: 0,
       totalPulled: 0,
-      totalCompleted: 0,
-      totalFailed: 0,
-      uptime: 0,
+      uptime: null as number | null,
     },
-    memory: { heapUsed: 0, heapTotal: 0, rss: 0 },
+    memory: { heapUsed: 0, rss: 0 },
     crons: { total: 0 },
   },
-  storage: {} as StorageStatusFlat,
+  storage: {} as Pick<StorageStatusFlat, 'diskFull' | 'error' | 'since'>,
   failedTotal: 0,
+  readyTotal: 0,
 };
 
 export function UsagePro() {
-  const { data, error, loading, refetch } = usePolledData(async () => {
+  const { data, error, loading, refetch } = usePolledData(async (signal) => {
     // /storage is the honest disk-health source ({ ok, data: { diskFull, … } });
     // the /dashboard storage blob is what the classic page misread.
     const [overview, storage, summary] = await Promise.all([
-      bq.overview(),
-      bq.storage(),
-      bq.queuesSummary(),
+      bq.overview({ signal }),
+      bq.storage(signal),
+      bq.queuesSummary(signal),
     ]);
     if (!storage?.data || typeof storage.data.diskFull !== 'boolean') {
       throw new Error('Storage status response is missing disk health data');
@@ -60,7 +56,30 @@ export function UsagePro() {
     // Failed jobs summed across queues — stats.totalFailed is a session counter
     // that zeroes on server restart, useless for a "cumulative usage" page.
     const failedTotal = summary.reduce((a, q) => a + (q.counts?.failed ?? 0), 0);
-    return { overview, storage: storage.data, failedTotal };
+    const readyTotal = summary.reduce(
+      (total, q) => total + q.counts.waiting + q.counts.prioritized,
+      0
+    );
+    return {
+      overview: {
+        stats: {
+          active: overview.stats.active,
+          completed: overview.stats.completed,
+          totalPushed: overview.stats.totalPushed,
+          totalPulled: overview.stats.totalPulled,
+          uptime: floorUptimeMinutes(overview.stats.uptime),
+        },
+        memory: { heapUsed: overview.memory.heapUsed, rss: overview.memory.rss },
+        crons: { total: overview.crons.total },
+      },
+      storage: {
+        diskFull: storage.data.diskFull,
+        error: storage.data.error,
+        since: storage.data.since,
+      },
+      failedTotal,
+      readyTotal,
+    };
   }, []);
 
   if (loading && !data && !error) return <LoadingState label="Loading usage…" />;
@@ -75,10 +94,10 @@ export function UsagePro() {
 
   const d = data ?? EMPTY;
   const { stats, memory, crons } = d.overview;
-  const { storage, failedTotal } = d;
+  const { storage, failedTotal, readyTotal } = d;
   const rate = errorRate(stats.completed, failedTotal);
   // stats.uptime from /dashboard is milliseconds; formatUptime expects seconds.
-  const uptime = stats.uptime ? formatUptime(stats.uptime / 1000) : '—';
+  const uptime = stats.uptime == null ? '—' : formatUptime(stats.uptime / 1000);
 
   return (
     <div>
@@ -101,7 +120,12 @@ export function UsagePro() {
           value={formatNumber(failedTotal)}
           tone={failedTotal ? 'red' : 'default'}
         />
-        <StatCard label="Waiting" value={formatNumber(stats.waiting)} tone="amber" />
+        <StatCard
+          label="Ready backlog"
+          value={formatNumber(readyTotal)}
+          tone="amber"
+          hint="waiting + prioritized"
+        />
         <StatCard label="Active" value={formatNumber(stats.active)} tone="blue" />
         <StatCard
           label="Error Rate"

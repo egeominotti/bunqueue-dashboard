@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { WorkflowStepRecord } from '@/lib/bqTypes';
 import { formatDateTime, formatDuration } from '@/lib/format';
@@ -113,12 +114,15 @@ function StepPayloads({ step }: { step: WorkflowStepRecord }) {
 }
 
 function Payload({ label, value }: { label: string; value: unknown }) {
+  const [open, setOpen] = useState(false);
   return (
-    <details className="mt-3">
+    <details className="mt-3" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer text-xs text-muted">{label}</summary>
-      <div className="mt-2">
-        <JsonBlock value={value} />
-      </div>
+      {open && (
+        <div className="mt-2">
+          <JsonBlock value={value} />
+        </div>
+      )}
     </details>
   );
 }

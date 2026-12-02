@@ -63,10 +63,10 @@ export function useWorkflowCommand(options: WorkflowCommandOptions) {
   actionGuardRef.current = actionGuard;
   const run = useCallback(
     async (label: string, command: () => Promise<unknown>) => {
-      const current = (runVersion: number, runConnectionEpoch: number) =>
-        mounted.current &&
-        runVersion === version.current &&
-        runConnectionEpoch === currentControlConnectionEpoch();
+      const sameConnection = (runConnectionEpoch: number) =>
+        mounted.current && runConnectionEpoch === currentControlConnectionEpoch();
+      const sameScope = (runVersion: number, runConnectionEpoch: number) =>
+        sameConnection(runConnectionEpoch) && runVersion === version.current;
       if (locked.current || connectionEpoch !== currentControlConnectionEpoch()) return;
       const persistentLease = actionGuardRef.current.begin(persistentLockKey);
       if (!persistentLease) return;
@@ -78,23 +78,25 @@ export function useWorkflowCommand(options: WorkflowCommandOptions) {
       try {
         setState({ connectionEpoch, scope: scopeKey, busy: label, error: '', receipt: null });
         const value = await command();
-        if (!current(runVersion, runConnectionEpoch)) return;
-        setState({
-          connectionEpoch,
-          scope: scopeKey,
-          busy: label,
-          error: '',
-          receipt: { label, value },
-        });
-        try {
-          onSucceeded?.(label, value);
-        } catch {
-          // Presentation feedback must never turn an applied engine command into a failure.
+        if (!sameConnection(runConnectionEpoch)) return;
+        if (sameScope(runVersion, runConnectionEpoch)) {
+          setState({
+            connectionEpoch,
+            scope: scopeKey,
+            busy: label,
+            error: '',
+            receipt: { label, value },
+          });
+          try {
+            onSucceeded?.(label, value);
+          } catch {
+            // Presentation feedback must never turn an applied engine command into a failure.
+          }
         }
         try {
           await onApplied?.();
         } catch (caught) {
-          if (current(runVersion, runConnectionEpoch)) {
+          if (sameScope(runVersion, runConnectionEpoch)) {
             setState((currentState) => ({
               ...currentState,
               error: `Command succeeded; refresh failed: ${message(caught)}`,
@@ -102,7 +104,7 @@ export function useWorkflowCommand(options: WorkflowCommandOptions) {
           }
         }
       } catch (caught) {
-        if (current(runVersion, runConnectionEpoch)) {
+        if (sameScope(runVersion, runConnectionEpoch)) {
           setState({
             connectionEpoch,
             scope: scopeKey,
@@ -129,6 +131,14 @@ export function useWorkflowCommand(options: WorkflowCommandOptions) {
     []
   );
 
+  const clearError = useCallback(
+    () =>
+      setState((currentState) =>
+        currentState.error ? { ...currentState, error: '' } : currentState
+      ),
+    []
+  );
+
   const visible = Object.is(state.scope, scopeKey) ? state : idleState(scopeKey, connectionEpoch);
   const busy = state.connectionEpoch === connectionEpoch ? state.busy : '';
   const error = visible.error;
@@ -136,8 +146,8 @@ export function useWorkflowCommand(options: WorkflowCommandOptions) {
   const succeeded = visible.receipt?.label ?? '';
 
   return useMemo(
-    () => ({ busy, error, result, succeeded, run, clearResult }),
-    [busy, error, result, succeeded, run, clearResult]
+    () => ({ busy, error, result, succeeded, run, clearResult, clearError }),
+    [busy, error, result, succeeded, run, clearResult, clearError]
   );
 }
 

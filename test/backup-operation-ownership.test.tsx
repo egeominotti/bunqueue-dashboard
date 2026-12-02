@@ -70,7 +70,7 @@ describe('S3 operation target ownership', () => {
           record.url.pathname === '/backup/list' &&
           record.url.searchParams.get('target') === 'https://server-a.invalid/api'
       ).length
-    ).toBeGreaterThanOrEqual(2);
+    ).toBe(1);
     for (const record of transport.records.filter(
       (item) => item.url.searchParams.get('target') === 'https://server-a.invalid/api'
     )) {

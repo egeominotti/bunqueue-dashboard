@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { toast } from '@/components/dashboard/stores/toastStore';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { bq } from '@/lib/bq';
 import { usePolledData } from '@/lib/usePolledData';
+import { useScopedState } from '@/lib/useScopedState';
 import { useServerActionGuard } from '@/lib/useServerActionGuard';
 import { queueNameError } from './addJob/options';
 import { acceptedBulkIds } from './addJob/responses';
@@ -10,14 +11,9 @@ import { BulkJobsCard } from './bulkAdd/BulkJobsCard';
 import { BulkTargetCard } from './bulkAdd/BulkTargetCard';
 import { MAX_JOBS } from './bulkAdd/constants';
 import type { BulkFormValues, BulkResult } from './bulkAdd/formTypes';
-import {
-  bulkInputBudgetError,
-  bulkPayloadBudgetError,
-  bulkSummary,
-  parseInput,
-} from './bulkAdd/input';
+import { bulkPayloadBudgetError, bulkSummary, parseInput } from './bulkAdd/input';
 import { useBulkFileInput } from './bulkAdd/useBulkFileInput';
-import { parseBulkDefaults, validateBulkItems } from './bulkAdd/validation';
+import { measureBulkItemData, parseBulkDefaults, validateBulkItems } from './bulkAdd/validation';
 
 export {
   asNum,
@@ -57,12 +53,12 @@ export function BulkAddJobs() {
     refetch: refetchQueues,
   } = usePolledData((signal) => bq.queues(500, 0, signal), [], { intervalMs: 30000 });
   const [values, setValues] = useState(INITIAL_VALUES);
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<BulkResult>(null);
   const actionGuard = useServerActionGuard('bulk-add-jobs');
+  const [busy, setBusy] = useScopedState(actionGuard.scopeKey, false);
+  const [result, setResult] = useScopedState<BulkResult>(actionGuard.scopeKey, null);
   const setValue = <K extends keyof BulkFormValues>(key: K, value: BulkFormValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
-  const fileInput = useBulkFileInput({
+  const { cancelPending, onFile, reading } = useBulkFileInput({
     text: values.text,
     setText: (text) => setValue('text', text),
     setResult,
@@ -70,26 +66,33 @@ export function BulkAddJobs() {
 
   // scopeKey is the connection lifecycle boundary.
   useEffect(() => {
-    setBusy(false);
-    setResult(null);
-  }, [actionGuard.scopeKey]);
+    cancelPending();
+  }, [actionGuard.scopeKey, cancelPending]);
 
-  const parsed = useMemo(() => parseInput(values.text), [values.text]);
+  const deferredText = useDeferredValue(values.text);
+  const parsed = useMemo(() => parseInput(deferredText), [deferredText]);
   const { mode, priority, maxAttempts, backoff, timeout } = values;
-  const importValidation = useMemo(() => {
-    if (parsed.error) return { ok: false as const, msg: parsed.error };
-    if (parsed.items.length > MAX_JOBS) {
-      return {
-        ok: false as const,
-        msg: `Too many jobs (${parsed.items.length}). Limit is ${MAX_JOBS}.`,
-      };
+  const defaultsValidation = useMemo(
+    () => parseBulkDefaults({ priority, maxAttempts, backoff, timeout }),
+    [priority, maxAttempts, backoff, timeout]
+  );
+  const measuredDataBytes = useMemo(
+    () =>
+      parsed.error || parsed.items.length > MAX_JOBS
+        ? undefined
+        : measureBulkItemData(parsed.items, mode),
+    [parsed.error, parsed.items, mode]
+  );
+  const itemValidation = useMemo(() => {
+    if (parsed.error || parsed.items.length > MAX_JOBS || !defaultsValidation.ok) {
+      return { ok: true as const, bodies: [] };
     }
-    const defaults = parseBulkDefaults({ priority, maxAttempts, backoff, timeout });
-    if (!defaults.ok) return defaults;
-    return validateBulkItems(parsed.items, defaults.defaults, mode);
-  }, [parsed, mode, priority, maxAttempts, backoff, timeout]);
+    return validateBulkItems(parsed.items, defaultsValidation.defaults, mode, measuredDataBytes);
+  }, [parsed.error, parsed.items, defaultsValidation, mode, measuredDataBytes]);
+  const validationOk = defaultsValidation.ok && itemValidation.ok;
 
   const submit = async () => {
+    cancelPending();
     setResult(null);
     const target = values.queue.trim();
     const invalidQueue = queueNameError(target);
@@ -97,31 +100,35 @@ export function BulkAddJobs() {
       setResult({ ok: false, msg: invalidQueue });
       return;
     }
-    const inputBudgetError = bulkInputBudgetError(values.text);
-    if (inputBudgetError) {
-      setResult({ ok: false, msg: inputBudgetError });
+    const currentParsed = deferredText === values.text ? parsed : parseInput(values.text);
+    if (currentParsed.error) {
+      setResult({ ok: false, msg: currentParsed.error });
       return;
     }
-    if (parsed.error) {
-      setResult({ ok: false, msg: parsed.error });
-      return;
-    }
-    if (parsed.items.length === 0) {
+    if (currentParsed.items.length === 0) {
       setResult({ ok: false, msg: 'Nothing to enqueue — paste a JSON array or NDJSON.' });
       return;
     }
-    if (parsed.items.length > MAX_JOBS) {
+    if (currentParsed.items.length > MAX_JOBS) {
       setResult({
         ok: false,
-        msg: `Too many jobs (${parsed.items.length}). Limit is ${MAX_JOBS}.`,
+        msg: `Too many jobs (${currentParsed.items.length}). Limit is ${MAX_JOBS}.`,
       });
       return;
     }
-    if (!importValidation.ok) {
-      setResult({ ok: false, msg: importValidation.msg });
+    if (!defaultsValidation.ok) {
+      setResult({ ok: false, msg: defaultsValidation.msg });
       return;
     }
-    const payloadError = bulkPayloadBudgetError(importValidation.bodies);
+    const currentValidation =
+      deferredText === values.text
+        ? itemValidation
+        : validateBulkItems(currentParsed.items, defaultsValidation.defaults, mode);
+    if (!currentValidation.ok) {
+      setResult({ ok: false, msg: currentValidation.msg });
+      return;
+    }
+    const payloadError = bulkPayloadBudgetError(currentValidation.bodies);
     if (payloadError) {
       setResult({ ok: false, msg: payloadError });
       return;
@@ -131,10 +138,10 @@ export function BulkAddJobs() {
     if (!lease) return;
     setBusy(true);
     try {
-      const response = await bq.addJobsBulk(target, importValidation.bodies);
-      const ids = acceptedBulkIds(response, importValidation.bodies.length);
+      const response = await bq.addJobsBulk(target, currentValidation.bodies);
+      const ids = acceptedBulkIds(response, currentValidation.bodies.length);
       if (!lease.isCurrent()) return;
-      const summary = bulkSummary(new Set(ids).size, importValidation.bodies.length, target);
+      const summary = bulkSummary(new Set(ids).size, currentValidation.bodies.length, target);
       setResult(summary);
       toast.success(summary.msg);
     } catch (caught) {
@@ -159,9 +166,9 @@ export function BulkAddJobs() {
           setValue={setValue}
           parsedCount={parsed.items.length}
           parseError={parsed.error}
-          validation={importValidation}
-          onFile={fileInput.onFile}
-          onBeforeTextChange={fileInput.cancelPending}
+          validation={itemValidation}
+          onFile={onFile}
+          onBeforeTextChange={cancelPending}
         />
         <BulkTargetCard
           values={values}
@@ -170,9 +177,11 @@ export function BulkAddJobs() {
           queueDiscoveryError={queueDiscoveryError}
           onRetryQueues={() => void refetchQueues()}
           busy={busy}
+          reading={reading}
           parsedCount={parsed.items.length}
           parseError={parsed.error}
-          validationOk={importValidation.ok}
+          validationOk={validationOk}
+          defaultsError={defaultsValidation.ok ? null : defaultsValidation.msg}
           result={result}
           onSubmit={() => void submit()}
         />

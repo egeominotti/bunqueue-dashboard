@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
 import { IconButton } from '@/components/ui/Button';
+import { CopyButton } from '@/components/ui/CopyButton';
 import { IconRefresh } from '@/components/ui/icons';
 import type { DlqEntryFull } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
 import { FLOW_BULK_RETRY_UNAVAILABLE } from '@/lib/flowMutationSafety';
-import { formatRelativeTime } from '@/lib/format';
+import { formatDateTime, formatRelativeTime } from '@/lib/format';
 
 export function DlqProTable({
   entries,
@@ -37,12 +38,15 @@ export function DlqProTable({
                 className="border-b border-line last:border-0 align-top hover:bg-surface-2/40"
               >
                 <td className="px-5 py-3">
-                  <Link
-                    to={`/job?id=${encodeURIComponent(entry.job.id)}`}
-                    className="font-mono text-xs text-accent hover:underline"
-                  >
-                    {entry.job.id}
-                  </Link>
+                  <span className="inline-flex items-center gap-1">
+                    <Link
+                      to={`/job?id=${encodeURIComponent(entry.job.id)}`}
+                      className="rounded font-mono text-xs text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    >
+                      {entry.job.id}
+                    </Link>
+                    <CopyButton value={entry.job.id} />
+                  </span>
                 </td>
                 <td className="px-5 py-3 font-mono text-xs text-muted">
                   {entry.job.name ?? 'default'}
@@ -54,23 +58,29 @@ export function DlqProTable({
                 </td>
                 <td className="max-w-md px-5 py-3 text-xs text-danger/80">
                   {entry.error ? (
-                    <button
-                      type="button"
-                      title={entry.error}
-                      aria-expanded={expanded.has(key)}
-                      onClick={() => onToggle(key)}
-                      className={cn(
-                        'block w-full break-words text-left',
-                        !expanded.has(key) && 'line-clamp-2'
-                      )}
-                    >
-                      {entry.error}
-                    </button>
+                    <div className="flex items-start gap-1">
+                      <button
+                        type="button"
+                        title={entry.error}
+                        aria-expanded={expanded.has(key)}
+                        onClick={() => onToggle(key)}
+                        className={cn(
+                          'block w-full rounded break-words text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                          !expanded.has(key) && 'line-clamp-2'
+                        )}
+                      >
+                        {entry.error}
+                      </button>
+                      {expanded.has(key) && <CopyButton value={entry.error} />}
+                    </div>
                   ) : (
                     '—'
                   )}
                 </td>
-                <td className="px-5 py-3 text-right text-faint">
+                <td
+                  className="px-5 py-3 text-right text-faint"
+                  title={formatDateTime(entry.enteredAt)}
+                >
                   {formatRelativeTime(entry.enteredAt)}
                 </td>
                 <td className="px-5 py-3 text-right">

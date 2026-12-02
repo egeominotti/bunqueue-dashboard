@@ -116,6 +116,9 @@ function sanitizeStoredEnvelope(raw: string): { hydration: string; canonical: st
   }
 }
 
+let lastS3Storage: Storage | null = null;
+let lastS3Written: string | null = null;
+
 const resilientS3Storage: StateStorage = {
   getItem(name) {
     const storage = browserStorage();
@@ -126,9 +129,17 @@ const resilientS3Storage: StateStorage = {
     } catch {
       return null;
     }
-    if (raw === null || name !== S3_STORAGE_KEY) return raw;
+    if (raw === null || name !== S3_STORAGE_KEY) {
+      if (name === S3_STORAGE_KEY) {
+        lastS3Storage = storage;
+        lastS3Written = null;
+      }
+      return raw;
+    }
     const sanitized = sanitizeStoredEnvelope(raw);
     if (!sanitized) {
+      lastS3Storage = storage;
+      lastS3Written = null;
       try {
         storage.removeItem(name);
       } catch {
@@ -139,7 +150,11 @@ const resilientS3Storage: StateStorage = {
     if (raw !== sanitized.canonical) {
       try {
         storage.setItem(name, sanitized.canonical);
+        lastS3Storage = storage;
+        lastS3Written = sanitized.canonical;
       } catch {
+        lastS3Storage = storage;
+        lastS3Written = null;
         // Never retain a legacy credential-bearing blob just because its
         // canonical replacement could not be written.
         try {
@@ -148,17 +163,29 @@ const resilientS3Storage: StateStorage = {
           // Sanitized in-memory hydration remains safe either way.
         }
       }
+    } else {
+      lastS3Storage = storage;
+      lastS3Written = sanitized.canonical;
     }
     return sanitized.hydration;
   },
   setItem(name, value) {
+    const storage = browserStorage();
+    if (!storage) return;
+    if (name === S3_STORAGE_KEY && storage === lastS3Storage && value === lastS3Written) return;
     try {
-      browserStorage()?.setItem(name, value);
+      storage.setItem(name, value);
+      if (name === S3_STORAGE_KEY) {
+        lastS3Storage = storage;
+        lastS3Written = value;
+      }
     } catch {
+      if (name === S3_STORAGE_KEY) lastS3Written = null;
       // Storage is best-effort; keep the already-applied in-memory draft.
     }
   },
   removeItem(name) {
+    if (name === S3_STORAGE_KEY) lastS3Written = null;
     try {
       browserStorage()?.removeItem(name);
     } catch {
@@ -166,6 +193,10 @@ const resilientS3Storage: StateStorage = {
     }
   },
 };
+
+function safePatchString(next: unknown, current: string, fallback: string, max: number): string {
+  return safeString(next, safeString(current, fallback, max), max);
+}
 
 export const useS3Store = create<S3State>()(
   persist(
@@ -178,10 +209,35 @@ export const useS3Store = create<S3State>()(
         set((current) => {
           const next = { ...current, ...patch };
           return {
-            ...sanitizedPersistedS3State(next),
-            accessKeyId: safeString(next.accessKeyId, '', 512),
-            secretAccessKey: safeString(next.secretAccessKey, '', 2_048),
-            sessionToken: safeString(next.sessionToken, '', 4_096),
+            endpoint: safePatchString(next.endpoint, current.endpoint, S3_DEFAULTS.endpoint, 2_048),
+            region: safePatchString(next.region, current.region, S3_DEFAULTS.region, 128),
+            bucket: safePatchString(next.bucket, current.bucket, S3_DEFAULTS.bucket, 255),
+            schedule: SCHEDULES.includes(next.schedule)
+              ? next.schedule
+              : safeSchedule(current.schedule),
+            pathPrefix: safePatchString(
+              next.pathPrefix,
+              current.pathPrefix,
+              S3_DEFAULTS.pathPrefix,
+              1_024
+            ),
+            virtualHostedStyle:
+              next.virtualHostedStyle === 'auto' ||
+              next.virtualHostedStyle === 'virtual-hosted' ||
+              next.virtualHostedStyle === 'path-style'
+                ? next.virtualHostedStyle
+                : safeAddressingStyle(current.virtualHostedStyle),
+            retention: isValidS3Retention(next.retention)
+              ? next.retention
+              : safeRetention(current.retention),
+            accessKeyId: safePatchString(next.accessKeyId, current.accessKeyId, '', 512),
+            secretAccessKey: safePatchString(
+              next.secretAccessKey,
+              current.secretAccessKey,
+              '',
+              2_048
+            ),
+            sessionToken: safePatchString(next.sessionToken, current.sessionToken, '', 4_096),
           };
         }),
     }),

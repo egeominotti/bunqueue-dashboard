@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Select } from '@/components/ui/form';
 import { IconDownload, IconRefresh } from '@/components/ui/icons';
+import { SearchInput } from '@/components/ui/SearchInput';
 import { cn } from '@/lib/cn';
 import { FLOW_BULK_RETRY_UNAVAILABLE, FLOW_DELETION_UNAVAILABLE } from '@/lib/flowMutationSafety';
 import { formatNumber } from '@/lib/format';
@@ -15,7 +16,8 @@ export function DlqSummary({
   total,
   discoveryError,
   healthy,
-  statsError,
+  hasStats,
+  statsUnavailable,
   queue,
   topReason,
   pendingRetry,
@@ -24,7 +26,8 @@ export function DlqSummary({
   total: number | null;
   discoveryError: boolean;
   healthy: boolean;
-  statsError: boolean;
+  hasStats: boolean;
+  statsUnavailable: boolean;
   queue: string;
   topReason?: string;
   pendingRetry?: number;
@@ -76,11 +79,13 @@ export function DlqSummary({
           Top Reason
         </div>
         <div className="mt-2 text-lg font-semibold text-fg">
-          {discoveryError || statsError
+          {discoveryError || statsUnavailable
             ? 'Unavailable'
-            : queue
-              ? (topReason ?? 'No failures')
-              : 'Select a queue'}
+            : !queue
+              ? 'Select a queue'
+              : !hasStats
+                ? '—'
+                : (topReason ?? 'No failures')}
         </div>
       </Card>
       <Card>
@@ -137,7 +142,7 @@ export function DlqQueueGrid({
             type="button"
             onClick={() => onSelect(item.name)}
             className={cn(
-              'rounded-lg border p-3 text-left transition-colors',
+              'rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
               queue === item.name
                 ? 'border-accent/50 bg-surface-2'
                 : 'border-line hover:border-line-strong'
@@ -207,6 +212,9 @@ export function DlqFilters({
           autoComplete="off"
         >
           <option value="all">All Reasons</option>
+          {reason !== 'all' && !reasons.includes(reason) && (
+            <option value={reason}>{reason}</option>
+          )}
           {reasons.map((item) => (
             <option key={item} value={item}>
               {item}
@@ -226,14 +234,15 @@ export function DlqFilters({
           <option value="oldest">Oldest First{pageScoped ? ' (this page)' : ''}</option>
         </Select>
       </div>
-      <input
+      <SearchInput
         value={search}
-        onChange={(event) => onSearch(event.target.value)}
+        onChange={onSearch}
         placeholder="Filter this page by job ID…"
         aria-label="Filter this page by job ID"
+        clearLabel="Clear job ID filter"
         name="dlq-job-filter"
         autoComplete="off"
-        className="h-9 min-w-40 flex-1 rounded-lg border border-line bg-surface px-3 text-sm text-fg placeholder:text-faint focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/30"
+        wrapperClassName="min-w-40 flex-1"
       />
       <Button size="sm" disabled title={FLOW_BULK_RETRY_UNAVAILABLE}>
         <IconRefresh className="size-3.5" /> Retry All

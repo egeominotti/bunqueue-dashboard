@@ -1,11 +1,4 @@
-import {
-  type Dispatch,
-  type SetStateAction,
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type Dispatch, type SetStateAction, useLayoutEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { QueueSummaryFull } from '@/lib/bqTypes';
 import {
@@ -33,51 +26,54 @@ export function useJobsView(summary: QueueSummaryFull[] | null) {
       : requestedQueue;
   const connectionEpoch = useControlConnectionEpoch();
   const listIdentity = JSON.stringify([connectionEpoch, queue, status]);
-  const listVersion = useRef({ identity: listIdentity, generation: 0 });
-  if (listVersion.current.identity !== listIdentity) {
-    listVersion.current = {
-      identity: listIdentity,
-      generation: listVersion.current.generation + 1,
-    };
-  }
-  const listGeneration = listVersion.current.generation;
+  const [listState, setListState] = useState({ identity: listIdentity, generation: 0 });
   const [pagination, setPagination] = useState({ generation: -1, page: 0 });
-  const page = pagination.generation === listGeneration ? pagination.page : 0;
-  const pageVersion = useRef({ listGeneration, page, generation: 0 });
-  if (pageVersion.current.listGeneration !== listGeneration || pageVersion.current.page !== page) {
-    pageVersion.current = { listGeneration, page, generation: pageVersion.current.generation + 1 };
-  }
-  const generation = pageVersion.current.generation;
-  const view = JSON.stringify([connectionEpoch, listGeneration, generation, queue, status, page]);
+  const [pageState, setPageState] = useState({ listGeneration: 0, page: 0, generation: 0 });
   const [selection, setSelection] = useState<{ generation: number; ids: Set<string> }>({
     generation: -1,
     ids: new Set(),
   });
+  const listGeneration =
+    listState.identity === listIdentity ? listState.generation : listState.generation + 1;
+  if (listState.identity !== listIdentity) {
+    setListState({ identity: listIdentity, generation: listGeneration });
+  }
+  const page = pagination.generation === listGeneration ? pagination.page : 0;
+  const generation =
+    pageState.listGeneration === listGeneration && pageState.page === page
+      ? pageState.generation
+      : pageState.generation + 1;
+  if (pageState.listGeneration !== listGeneration || pageState.page !== page) {
+    setPageState({ listGeneration, page, generation });
+  }
+  const latestListGen = useRef(listGeneration);
+  const latestPageGen = useRef(generation);
+  useLayoutEffect(() => {
+    latestListGen.current = listGeneration;
+    latestPageGen.current = generation;
+  }, [listGeneration, generation]);
+  const view = JSON.stringify([connectionEpoch, listGeneration, generation, queue, status, page]);
   const selected = selection.generation === generation ? selection.ids : EMPTY_SELECTION;
 
-  const setPage = useCallback(
-    (next: number) =>
-      setPagination((previous) =>
-        listVersion.current.generation === listGeneration &&
-        currentControlConnectionEpoch() === connectionEpoch
-          ? { generation: listGeneration, page: next }
-          : previous
-      ),
-    [connectionEpoch, listGeneration]
-  );
-  const setSelected: Dispatch<SetStateAction<Set<string>>> = useCallback(
-    (next) =>
-      setSelection((previous) => {
-        if (
-          pageVersion.current.generation !== generation ||
-          currentControlConnectionEpoch() !== connectionEpoch
-        )
-          return previous;
-        const current = previous.generation === generation ? previous.ids : EMPTY_SELECTION;
-        return { generation, ids: typeof next === 'function' ? next(current) : next };
-      }),
-    [connectionEpoch, generation]
-  );
+  const setPage = (next: number) => {
+    setPagination((previous) =>
+      latestListGen.current === listGeneration &&
+      currentControlConnectionEpoch() === connectionEpoch
+        ? { generation: listGeneration, page: next }
+        : previous
+    );
+  };
+  const setSelected: Dispatch<SetStateAction<Set<string>>> = (next) => {
+    setSelection((previous) => {
+      if (
+        latestPageGen.current !== generation ||
+        currentControlConnectionEpoch() !== connectionEpoch
+      )
+        return previous;
+      const current = previous.generation === generation ? previous.ids : EMPTY_SELECTION;
+      return { generation, ids: typeof next === 'function' ? next(current) : next };
+    });
+  };
 
   // Canonicalize a missing or stale URL queue after discovery, while preserving
   // other query parameters. If discovery fails, an explicit URL target remains

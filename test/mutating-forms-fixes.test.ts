@@ -26,11 +26,16 @@ describe('AddJob', () => {
     expect(resolveBackoff(undefined, '')).toEqual({ ok: true, backoff: undefined });
   });
 
-  test('a delay + strategy becomes the structured backoff', () => {
+  test('a delay + strategy becomes the structured backoff (with optional maxDelay)', () => {
     expect(resolveBackoff(1000, 'fixed')).toEqual({
       ok: true,
       backoff: { type: 'fixed', delay: 1000 },
     });
+    expect(resolveBackoff(1000, 'exponential', 60_000)).toEqual({
+      ok: true,
+      backoff: { type: 'exponential', delay: 1000, maxDelay: 60_000 },
+    });
+    expect(resolveBackoff(1000, '', 60_000).ok).toBe(false);
     expect(resolveBackoff(1000, '')).toEqual({ ok: true, backoff: 1000 });
   });
 
@@ -55,17 +60,32 @@ describe('AddJob', () => {
     );
   });
 
-  test('repeat input only accepts the v2.8.55-safe every/limit subset', () => {
+  test('repeat input accepts Bunqueue 2.9.23 pattern/every options and rejects invalid shapes', () => {
     expect(parseRepeat('')).toEqual({ ok: true, repeat: undefined });
     expect(parseRepeat('{"every":60000,"limit":3}')).toEqual({
       ok: true,
       repeat: { every: 60000, limit: 3 },
     });
-    const pattern = parseRepeat('{"pattern":"0 9 * * *"}');
-    expect(pattern.ok).toBe(false);
-    if (!pattern.ok) expect(pattern.msg).toContain('unsafe in bunqueue v2.9.3');
+    expect(
+      parseRepeat(
+        '{"pattern":"0 9 * * *","tz":"Europe/Rome","startDate":1780000000000,"endDate":1790000000000,"immediately":true,"offset":500,"jobId":"daily-eu"}'
+      )
+    ).toEqual({
+      ok: true,
+      repeat: {
+        pattern: '0 9 * * *',
+        tz: 'Europe/Rome',
+        startDate: 1_780_000_000_000,
+        endDate: 1_790_000_000_000,
+        immediately: true,
+        offset: 500,
+        jobId: 'daily-eu',
+      },
+    });
+    expect(parseRepeat('{"pattern":""}').ok).toBe(false);
     expect(parseRepeat('{"every":60000,"pattern":"0 9 * * *"}').ok).toBe(false);
-    expect(parseRepeat('{"every":60000,"startDate":123}').ok).toBe(false);
+    expect(parseRepeat('{"every":60000,"startDate":2000,"endDate":1000}').ok).toBe(false);
+    expect(parseRepeat('{"every":60000,"unknown":true}').ok).toBe(false);
     expect(parseRepeat('[]').ok).toBe(false);
     expect(parseRepeat('{"every":0}').ok).toBe(false);
     expect(parseRepeat('{"every":1.5}').ok).toBe(false);

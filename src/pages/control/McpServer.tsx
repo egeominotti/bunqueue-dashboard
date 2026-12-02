@@ -1,19 +1,24 @@
 import type { ReactNode } from 'react';
 import { Card, CardHeader } from '@/components/ui/Card';
-import { CopyButton } from '@/components/ui/CopyButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatCard } from '@/components/ui/StatCard';
-import { MCP_CATEGORIES } from './mcp/catalog';
-import { CLI_ADD, EMBEDDED_CONFIG, MCP_INSTALL, TCP_CONFIG } from './mcp/setup';
+import {
+  MCP_CATEGORIES,
+  MCP_OPT_IN_DYNAMIC_TOOLS,
+  MCP_OPT_IN_WORKFLOW_TOOLS,
+  MCP_PROMPTS,
+  MCP_RESOURCE_TEMPLATES,
+  MCP_RESOURCES,
+} from './mcp/catalog';
+import { McpCodeBlock, McpTransportSetup } from './mcp/McpTransportSetup';
+import { MCP_DOCTOR_CMD, MCP_INSTALL } from './mcp/setup';
 
 /**
  * MCP Server — a setup and reference page for bunqueue's Model Context Protocol
- * server (`bunqueue-mcp`). That server is a separate stdio process that exposes
- * the queue to AI agents (Claude Desktop, Claude Code); it is NOT part of the
- * HTTP API this dashboard drives, and it is launched by the MCP client rather
- * than managed here, so this page is a guide (what it exposes + how to connect
- * it), not a live monitor. The totals below are derived from the reference
- * arrays in this module so edits cannot leave the summary cards stale.
+ * server (`bunqueue-mcp`). That server is a separate process (stdio by default,
+ * or opt-in Streamable HTTP) exposing the queue to AI agents; it is NOT part of
+ * the HTTP admin API this dashboard drives, so this page is a setup and
+ * reference guide rather than a live monitor.
  */
 
 const CATEGORIES = MCP_CATEGORIES.map((category) => ({
@@ -22,29 +27,8 @@ const CATEGORIES = MCP_CATEGORIES.map((category) => ({
   examples: category.tools,
 }));
 
-const RESOURCES = [
-  'bunqueue://queues',
-  'bunqueue://stats',
-  'bunqueue://workers',
-  'bunqueue://crons',
-  'bunqueue://webhooks',
-];
-
-const PROMPTS = ['bunqueue_debug_queue', 'bunqueue_health_report', 'bunqueue_incident_response'];
+const RESOURCES = [...MCP_RESOURCES, ...MCP_RESOURCE_TEMPLATES];
 const TOOL_COUNT = CATEGORIES.reduce((sum, category) => sum + category.count, 0);
-
-function CodeBlock({ code }: { code: string }) {
-  return (
-    <div className="relative min-w-0 max-w-full">
-      <div className="absolute right-2 top-2">
-        <CopyButton value={code} />
-      </div>
-      <pre className="max-w-full overflow-x-auto overscroll-x-contain rounded-lg border border-line bg-surface-2 p-4 pr-12 font-mono text-xs leading-relaxed text-fg">
-        {code}
-      </pre>
-    </div>
-  );
-}
 
 function Chip({ children }: { children: ReactNode }) {
   return (
@@ -59,13 +43,13 @@ export function McpServer() {
     <div className="min-w-0 overflow-x-hidden">
       <PageHeader
         title="MCP Server"
-        description="Connect bunqueue to AI agents (Claude Desktop, Claude Code) over the Model Context Protocol."
+        description="Connect Bunqueue 2.9.23 to AI agents (Claude Desktop, Claude Code) over stdio or Streamable HTTP."
         actions={
           <a
             href="https://egeominotti.github.io/bunqueue-dashboard/docs/guide/mcp"
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Docs
           </a>
@@ -76,17 +60,19 @@ export function McpServer() {
         <p className="text-sm leading-relaxed text-muted">
           bunqueue ships a Model Context Protocol server,{' '}
           <span className="font-mono text-fg">bunqueue-mcp</span>, that lets an AI agent drive the
-          queue with tools, resources, and prompts. It is a separate{' '}
-          <span className="text-fg">stdio</span> process, launched by the MCP client (not by this
-          dashboard, and not part of the HTTP API), so this page is a setup and reference guide
+          queue with tools, resources, and prompts. It runs as a separate{' '}
+          <span className="text-fg">stdio</span> process by default or as an opt-in{' '}
+          <span className="text-fg">Streamable HTTP</span> server (
+          <Chip>BUNQUEUE_MCP_TRANSPORT=http</Chip>), so this page is a setup and reference guide
           rather than a live monitor. It needs the optional peer dependency{' '}
           <span className="font-mono text-fg">@modelcontextprotocol/sdk</span>.
         </p>
         <p className="mt-3 text-sm leading-relaxed text-warning">
           The upstream MCP includes destructive Cancel, Discard, Drain, Obliterate, DLQ Retry and
-          DLQ Purge tools. They bypass this dashboard's v2.9.3 flow-safety gates and have no atomic
-          reverse-dependency or job-generation precondition. Grant MCP write access only after
-          independently proving the workload is not flow-linked.
+          DLQ Purge tools. They bypass this dashboard's v2.9.23 flow-safety gates and have no atomic
+          reverse-dependency or job-generation precondition. Enable{' '}
+          <Chip>BUNQUEUE_MCP_CONFIRM=destructive</Chip> to guard destructive calls and grant MCP
+          write access only after independently proving the workload is not flow-linked.
         </p>
       </Card>
 
@@ -96,50 +82,58 @@ export function McpServer() {
           Create a dedicated directory, install both packages, then replace the absolute path in the
           client configuration below. TCP mode connects to the existing broker.
         </p>
-        <CodeBlock code={MCP_INSTALL} />
-        <p className="mt-3 text-sm text-warning">
-          In TCP mode, verify the register_worker response against list_workers and match the unique
-          worker name and queues before sending a heartbeat or unregistering.
-        </p>
+        <McpCodeBlock code={MCP_INSTALL} />
+      </Card>
+
+      <Card className="mb-6">
+        <CardHeader title="Safety, profiles & diagnostics (Bunqueue 2.9.23)" />
+        <dl className="grid gap-3 text-xs sm:grid-cols-2">
+          <div>
+            <dt className="mb-1">
+              <Chip>BUNQUEUE_MCP_CONFIRM=destructive</Chip>
+            </dt>
+            <dd className="text-muted">
+              Requires explicit confirmation before executing destructive queue, job, or DLQ tools.
+            </dd>
+          </div>
+          <div>
+            <dt className="mb-1">
+              <Chip>BUNQUEUE_MCP_PROFILE=agent</Chip>
+            </dt>
+            <dd className="text-muted">
+              Enables compact agent defaults including dynamic toolset disclosure (
+              <Chip>BUNQUEUE_MCP_TOOLSETS=dynamic</Chip>).
+            </dd>
+          </div>
+          <div>
+            <dt className="mb-1">
+              <Chip>BUNQUEUE_MCP_WORKFLOW_DB</Chip>
+            </dt>
+            <dd className="text-muted">
+              Points at the Workflow Engine SQLite store to register workflow inspection and signal
+              tools.
+            </dd>
+          </div>
+          <div>
+            <dt className="mb-1">
+              <Chip>{MCP_DOCTOR_CMD}</Chip>
+            </dt>
+            <dd className="text-muted">
+              Verifies package wiring, transport settings, and broker connectivity in JSON before
+              attaching an agent.
+            </dd>
+          </div>
+        </dl>
       </Card>
 
       <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <StatCard label="Tools" value={String(TOOL_COUNT)} />
         <StatCard label="Categories" value={String(CATEGORIES.length)} />
         <StatCard label="Resources" value={String(RESOURCES.length)} />
-        <StatCard label="Prompts" value={String(PROMPTS.length)} />
+        <StatCard label="Prompts" value={String(MCP_PROMPTS.length)} />
       </div>
 
-      <div className="mb-6 grid gap-4 lg:grid-cols-2">
-        <Card className="min-w-0">
-          <CardHeader title="Embedded mode (default)" />
-          <p className="mb-3 text-sm text-muted">
-            Direct SQLite access, no running server. Point <Chip>DATA_PATH</Chip> at the bunqueue
-            database file. Best for a local agent on the same machine.
-          </p>
-          <CodeBlock code={EMBEDDED_CONFIG} />
-        </Card>
-
-        <Card className="min-w-0">
-          <CardHeader title="TCP mode (remote server)" />
-          <p className="mb-3 text-sm text-muted">
-            Connect to a running bunqueue server over its TCP protocol port (<Chip>6789</Chip>,
-            distinct from the HTTP admin API on 6790). Use a <Chip>BUNQUEUE_TOKEN</Chip> if the
-            server has one.
-          </p>
-          <CodeBlock code={TCP_CONFIG} />
-        </Card>
-      </div>
-
-      <Card className="mb-6">
-        <CardHeader title="Where to put it" />
-        <p className="mb-3 text-sm text-muted">
-          Add the JSON above to your MCP client config (for Claude Desktop, its{' '}
-          <span className="font-mono text-fg">claude_desktop_config.json</span>). For Claude Code,
-          register it from the CLI:
-        </p>
-        <CodeBlock code={CLI_ADD} />
-      </Card>
+      <McpTransportSetup />
 
       <Card className="mb-6">
         <CardHeader
@@ -162,9 +156,33 @@ export function McpServer() {
           ))}
         </div>
         <p className="mt-4 text-xs text-faint">
-          Every tool name is prefixed <span className="font-mono">bunqueue_</span> (examples above
-          drop it). Counts total {TOOL_COUNT}.
+          Every default tool name is prefixed <span className="font-mono">bunqueue_</span> (examples
+          above drop it). Default inventory totals {TOOL_COUNT}.
         </p>
+
+        <div className="mt-5 grid gap-4 border-t border-line pt-4 lg:grid-cols-2">
+          <div>
+            <div className="mb-1.5 text-sm font-medium text-fg">
+              Opt-in workflow tools (<Chip>BUNQUEUE_MCP_WORKFLOW_DB</Chip>)
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {MCP_OPT_IN_WORKFLOW_TOOLS.map((tool) => (
+                <Chip key={tool}>{tool}</Chip>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="mb-1.5 text-sm font-medium text-fg">
+              Opt-in dynamic toolset tools (<Chip>BUNQUEUE_MCP_PROFILE=agent</Chip> /{' '}
+              <Chip>BUNQUEUE_MCP_TOOLSETS=dynamic</Chip>)
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {MCP_OPT_IN_DYNAMIC_TOOLS.map((tool) => (
+                <Chip key={tool}>{tool}</Chip>
+              ))}
+            </div>
+          </div>
+        </div>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -182,10 +200,10 @@ export function McpServer() {
         <Card>
           <CardHeader
             title="Prompts"
-            action={<span className="text-xs text-faint">{PROMPTS.length}</span>}
+            action={<span className="text-xs text-faint">{MCP_PROMPTS.length}</span>}
           />
           <div className="flex flex-wrap gap-2">
-            {PROMPTS.map((p) => (
+            {MCP_PROMPTS.map((p) => (
               <Chip key={p}>{p}</Chip>
             ))}
           </div>

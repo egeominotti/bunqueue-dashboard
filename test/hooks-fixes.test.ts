@@ -26,7 +26,7 @@ const overview = () => ({
     totalFailed: 1,
     uptime: 1000,
   },
-  throughput: { pushPerSec: 5, completePerSec: 4, failPerSec: 1 },
+  throughput: { pushPerSec: 5, pullPerSec: 4, completePerSec: 4, failPerSec: 1 },
 });
 
 const stats = () => ({
@@ -95,6 +95,7 @@ describe('useThroughputSeries — malformed /dashboard body', () => {
       ['active', (body) => Object.assign(body.stats, { active: null })],
       ['delayed', (body) => Object.assign(body.stats, { delayed: undefined })],
       ['pushPerSec', (body) => Object.assign(body.throughput, { pushPerSec: '5' })],
+      ['pullPerSec', (body) => Object.assign(body.throughput, { pullPerSec: null })],
       ['completePerSec', (body) => Object.assign(body.throughput, { completePerSec: null })],
       ['failPerSec', (body) => Object.assign(body.throughput, { failPerSec: undefined })],
     ];

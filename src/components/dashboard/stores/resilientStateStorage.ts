@@ -10,6 +10,8 @@ interface ResilientStorageOptions {
   sanitizeState: (value: unknown, storedVersion?: number) => unknown;
   onError?: (error: unknown) => void;
   reportMissingWrites?: boolean;
+  /** Skip synchronous localStorage writes when the serialized value is unchanged. */
+  deduplicateWrites?: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -53,6 +55,8 @@ function sanitizedEnvelope(raw: string, options: ResilientStorageOptions) {
 /** Optional localStorage durability that never lets browser policy break in-memory state. */
 export function createResilientStateStorage(options: ResilientStorageOptions): StateStorage {
   const report = (error: unknown) => options.onError?.(error);
+  let lastStorage: Storage | null = null;
+  let lastWritten: string | null = null;
   return {
     getItem(name) {
       const storage = browserStorage(options);
@@ -64,9 +68,17 @@ export function createResilientStateStorage(options: ResilientStorageOptions): S
         report(error);
         return null;
       }
-      if (raw === null || name !== options.key) return raw;
+      if (raw === null || name !== options.key) {
+        if (name === options.key) {
+          lastStorage = storage;
+          lastWritten = null;
+        }
+        return raw;
+      }
       const sanitized = sanitizedEnvelope(raw, options);
       if (!sanitized) {
+        lastStorage = storage;
+        lastWritten = null;
         try {
           storage.removeItem(name);
         } catch (error) {
@@ -77,7 +89,11 @@ export function createResilientStateStorage(options: ResilientStorageOptions): S
       if (raw !== sanitized.canonical) {
         try {
           storage.setItem(name, sanitized.canonical);
+          lastStorage = storage;
+          lastWritten = sanitized.canonical;
         } catch (error) {
+          lastStorage = storage;
+          lastWritten = null;
           report(error);
           // Historical envelopes may contain secrets. Delete rather than retain
           // them when browser policy prevents a canonical rewrite.
@@ -87,19 +103,36 @@ export function createResilientStateStorage(options: ResilientStorageOptions): S
             report(removeError);
           }
         }
+      } else {
+        lastStorage = storage;
+        lastWritten = sanitized.canonical;
       }
       return sanitized.hydration;
     },
     setItem(name, value) {
       const storage = browserStorage(options, true);
       if (!storage) return;
+      if (
+        options.deduplicateWrites &&
+        name === options.key &&
+        storage === lastStorage &&
+        value === lastWritten
+      ) {
+        return;
+      }
       try {
         storage.setItem(name, value);
+        if (name === options.key) {
+          lastStorage = storage;
+          lastWritten = value;
+        }
       } catch (error) {
+        if (name === options.key) lastWritten = null;
         report(error);
       }
     },
     removeItem(name) {
+      if (name === options.key) lastWritten = null;
       const storage = browserStorage(options);
       if (!storage) return;
       try {

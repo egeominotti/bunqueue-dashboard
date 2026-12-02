@@ -4,6 +4,9 @@ import { agentHeadersFor, call, captureAgentRequestTarget } from '@/lib/bq/trans
 import type { ServerStatus } from '@/lib/bqTypes';
 import type { BackupOperationResult, BackupRepository } from '../application/BackupRepository';
 
+/** Must exceed the agent's 120 s backup CLI COMMAND_TIMEOUT_MS. */
+export const BACKUP_TIMEOUT_MS = 125_000;
+
 interface Envelope<T> {
   ok: true;
   result: T;
@@ -41,11 +44,14 @@ function captureRepository(): BackupRepository {
   const agentTarget = captureAgentRequestTarget();
   const headers = { ...agentHeadersFor(agentTarget) };
   const request = <T>(route: string, init?: RequestInit): Promise<T> =>
-    call<T>(agentTarget.baseUrl, route, headers, init, true, 'agent');
+    call<T>(agentTarget.baseUrl, route, headers, init, true, 'agent', [], BACKUP_TIMEOUT_MS);
   return createRepository(() => serverTarget, request);
 }
 
+const backupAgentRequest: BackupAgentRequest = <T>(path: string, init?: RequestInit) =>
+  agentRequest<T>(path, init, BACKUP_TIMEOUT_MS);
+
 export const bqBackupRepository: BackupRepository = {
-  ...createRepository(getBaseUrl, agentRequest),
+  ...createRepository(getBaseUrl, backupAgentRequest),
   capture: captureRepository,
 };

@@ -7,6 +7,14 @@ import { dbExportResponse } from './databaseView';
 import { createDemoQueueOperations } from './queueOperations';
 import { jsonResponse, sseResponse } from './responses';
 
+const safeDecode = (segment: string) => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+};
+
 let installed = false;
 
 export function installDemo(): () => void {
@@ -55,7 +63,7 @@ export function installDemo(): () => void {
     if (root === 'events') {
       const segments = path.replace(/\/+$/, '').split('/').filter(Boolean);
       const queueFilter =
-        segments[1] === 'queues' && segments[2] ? decodeURIComponent(segments[2]) : undefined;
+        segments[1] === 'queues' && segments[2] ? safeDecode(segments[2]) : undefined;
       return sseResponse(init?.signal ?? request?.signal, queueFilter);
     }
     if (root === 'healthz' || root === 'live') {
@@ -69,7 +77,7 @@ export function installDemo(): () => void {
         segments[1] === 'tables' &&
         segments[3] === 'export'
       ) {
-        return dbExportResponse(decodeURIComponent(segments[2]), url.search);
+        return dbExportResponse(safeDecode(segments[2]), url.search);
       }
     }
     let requestBody: unknown;

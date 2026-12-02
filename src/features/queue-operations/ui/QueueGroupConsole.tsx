@@ -5,8 +5,16 @@ import type {
   QueueGroupSnapshot,
   QueueOperationsRepository,
 } from '../application/QueueOperationsRepository';
+import { groupValidationErrors, MAX_GROUP_LIMIT, parseGroupInputs } from './queueGroupModel';
 import { QueueGroupReadback } from './QueueGroupReadback';
 import type { QueueOperationRunner } from './QueueOperationsPanel';
+
+type GroupMutationOutcome =
+  | { kind: 'stale' }
+  | { kind: 'ok'; groupId: string; snapshot: QueueGroupSnapshot }
+  | { kind: 'readback-failed'; groupId: string; error: string };
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function QueueGroupConsole({
   queue,
@@ -33,55 +41,86 @@ export function QueueGroupConsole({
     groupId: string;
     snapshot: QueueGroupSnapshot;
   } | null>(null);
+  const [notice, setNotice] = useState('');
 
-  const id = validGroupId(groupId);
+  const parsed = parseGroupInputs({
+    groupId,
+    maxJobs,
+    maxCount,
+    start,
+    end,
+    rateMax,
+    duration,
+    concurrency,
+  });
+  const { id } = parsed;
+  const validationErrors = groupValidationErrors(parsed);
   const snapshot = readback?.groupId === groupId ? readback.snapshot : null;
-  const setSnapshot = (value: QueueGroupSnapshot) => setReadback({ groupId, snapshot: value });
-  const thresholdValue = optionalInteger(maxJobs, 0);
-  const maxCountValue = optionalInteger(maxCount, 1);
-  const pageRange = groupPageRange(start, end);
-  const readValid = Boolean(id && thresholdValue !== null && maxCountValue !== null && pageRange);
-  const rateMaxValue = positiveInteger(rateMax);
-  const durationValue = positiveInteger(duration);
-  const rateValid = rateMaxValue !== null && durationValue !== null;
-  const concurrencyValue = positiveInteger(concurrency);
-  const readGroupSnapshot = (targetId: string) =>
+
+  const readGroupSnapshot = (targetId: string, signal?: AbortSignal) =>
     repository.group(
       queue,
       targetId,
-      thresholdValue ?? undefined,
-      maxCountValue ?? undefined,
-      pageRange?.start,
-      pageRange?.end
+      parsed.thresholdValue ?? undefined,
+      parsed.maxCountValue ?? undefined,
+      parsed.pageRange?.start,
+      parsed.pageRange?.end,
+      signal
     );
+
   const mutateAndRead = (label: string, targetId: string, mutate: () => Promise<unknown>) =>
     run(
       label,
-      async (isCurrent) => {
+      async (isCurrent): Promise<GroupMutationOutcome> => {
         await mutate();
-        if (!isCurrent()) throw new Error('Queue operations target changed.');
-        return readGroupSnapshot(targetId);
+        if (!isCurrent()) return { kind: 'stale' };
+        if (!parsed.readValid) {
+          return {
+            kind: 'readback-failed',
+            groupId: targetId,
+            error: 'Fix the group read parameters to refresh the snapshot.',
+          };
+        }
+        try {
+          return { kind: 'ok', groupId: targetId, snapshot: await readGroupSnapshot(targetId) };
+        } catch (caught) {
+          return { kind: 'readback-failed', groupId: targetId, error: messageOf(caught) };
+        }
       },
-      setSnapshot,
+      (outcome) => {
+        if (outcome.kind === 'stale') return;
+        if (outcome.kind === 'ok') {
+          setReadback({ groupId: outcome.groupId, snapshot: outcome.snapshot });
+          setNotice('');
+        } else {
+          setReadback(null);
+          setNotice(`Group updated; readback failed: ${outcome.error}`);
+        }
+      },
       true
     );
+
   const read = () => {
-    if (!id || !readValid) return;
-    run('Reading group', () => readGroupSnapshot(id), setSnapshot);
+    if (!id || !parsed.readValid) return;
+    run(
+      'Reading group',
+      (_isCurrent, signal) => readGroupSnapshot(id, signal),
+      (value) => {
+        setReadback({ groupId: id, snapshot: value });
+        setNotice('');
+      }
+    );
   };
   const setRate = () => {
-    const max = positiveInteger(rateMax);
-    const milliseconds = positiveInteger(duration);
-    if (!id || max === null || milliseconds === null) return;
+    if (!id || parsed.rateMaxValue === null || parsed.durationValue === null) return;
     mutateAndRead('Setting group rate limit', id, () =>
-      repository.setGroupRateLimit(queue, id, max, milliseconds)
+      repository.setGroupRateLimit(queue, id, parsed.rateMaxValue!, parsed.durationValue!)
     );
   };
   const setConcurrencyLimit = () => {
-    const value = positiveInteger(concurrency);
-    if (!id || value === null) return;
+    if (!id || parsed.concurrencyValue === null) return;
     mutateAndRead('Setting group concurrency', id, () =>
-      repository.setGroupConcurrency(queue, id, value)
+      repository.setGroupConcurrency(queue, id, parsed.concurrencyValue!)
     );
   };
   const setPaused = (paused: boolean) => {
@@ -90,6 +129,64 @@ export function QueueGroupConsole({
       paused ? repository.pauseGroup(queue, id) : repository.resumeGroup(queue, id)
     );
   };
+
+  const fields = [
+    {
+      label: 'TTL maxJobs',
+      hint: 'Optional',
+      min: 0,
+      max: MAX_GROUP_LIMIT,
+      invalid: parsed.thresholdValue === null,
+      value: maxJobs,
+      set: setMaxJobs,
+    },
+    {
+      label: 'Groups maxCount',
+      min: 1,
+      max: MAX_GROUP_LIMIT,
+      invalid: parsed.maxCountValue === null,
+      value: maxCount,
+      set: setMaxCount,
+    },
+    {
+      label: 'Jobs start',
+      min: 0,
+      max: MAX_GROUP_LIMIT,
+      invalid: !parsed.pageRange,
+      value: start,
+      set: setStart,
+    },
+    {
+      label: 'Jobs end',
+      hint: 'Inclusive; max 100',
+      min: 0,
+      max: MAX_GROUP_LIMIT,
+      invalid: !parsed.pageRange,
+      value: end,
+      set: setEnd,
+    },
+    {
+      label: 'Rate max',
+      min: 1,
+      invalid: parsed.rateMaxValue === null,
+      value: rateMax,
+      set: setRateMax,
+    },
+    {
+      label: 'Duration (ms)',
+      min: 1,
+      invalid: parsed.durationValue === null,
+      value: duration,
+      set: setDuration,
+    },
+    {
+      label: 'Concurrency',
+      min: 1,
+      invalid: parsed.concurrencyValue === null,
+      value: concurrency,
+      set: setConcurrency,
+    },
+  ];
 
   return (
     <section className="xl:col-span-2" aria-labelledby="queue-groups-title">
@@ -101,91 +198,42 @@ export function QueueGroupConsole({
           <Input
             value={groupId}
             maxLength={256}
+            aria-invalid={!id}
             onChange={(event) => {
               setGroupId(event.target.value);
               setReadback(null);
+              setNotice('');
             }}
           />
         </Field>
-        <Field label="TTL maxJobs" hint="Optional">
-          <Input
-            type="number"
-            min={0}
-            value={maxJobs}
-            onChange={(event) => setMaxJobs(event.target.value)}
-          />
-        </Field>
-        <Field label="Groups maxCount">
-          <Input
-            type="number"
-            min={1}
-            value={maxCount}
-            onChange={(event) => setMaxCount(event.target.value)}
-          />
-        </Field>
-        <Field label="Jobs start">
-          <Input
-            type="number"
-            min={0}
-            max={1_000_000}
-            value={start}
-            onChange={(event) => setStart(event.target.value)}
-          />
-        </Field>
-        <Field label="Jobs end" hint="Inclusive; max 100">
-          <Input
-            type="number"
-            min={0}
-            max={1_000_000}
-            value={end}
-            onChange={(event) => setEnd(event.target.value)}
-          />
-        </Field>
-        <Field label="Rate max">
-          <Input
-            type="number"
-            min={1}
-            value={rateMax}
-            onChange={(event) => setRateMax(event.target.value)}
-          />
-        </Field>
-        <Field label="Duration (ms)">
-          <Input
-            type="number"
-            min={1}
-            value={duration}
-            onChange={(event) => setDuration(event.target.value)}
-          />
-        </Field>
-        <Field label="Concurrency">
-          <Input
-            type="number"
-            min={1}
-            value={concurrency}
-            onChange={(event) => setConcurrency(event.target.value)}
-          />
-        </Field>
+        {fields.map((field) => (
+          <Field key={field.label} label={field.label} hint={field.hint}>
+            <Input
+              type="number"
+              min={field.min}
+              max={field.max}
+              step={1}
+              aria-invalid={field.invalid}
+              value={field.value}
+              onChange={(event) => field.set(event.target.value)}
+            />
+          </Field>
+        ))}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button size="sm" disabled={Boolean(busy) || !readValid} onClick={read}>
+        <Button size="sm" disabled={Boolean(busy) || !parsed.readValid} onClick={read}>
           Read group
         </Button>
-        <Button size="sm" disabled={Boolean(busy) || !id || !rateValid} onClick={setRate}>
+        <Button size="sm" disabled={Boolean(busy) || !id || !parsed.rateValid} onClick={setRate}>
           Set rate limit
         </Button>
         <Button
           size="sm"
           disabled={Boolean(busy) || !id}
           onClick={() =>
-            run(
-              'Clearing group rate limit',
-              async (isCurrent) => {
-                await repository.removeGroupRateLimit(queue, id!);
-                if (!isCurrent()) throw new Error('Queue operations target changed.');
-                return readGroupSnapshot(id!);
-              },
-              setSnapshot,
-              true
+            id &&
+            mutateAndRead('Clearing group rate limit', id, () =>
+              repository.removeGroupRateLimit(queue, id)
             )
           }
         >
@@ -193,7 +241,7 @@ export function QueueGroupConsole({
         </Button>
         <Button
           size="sm"
-          disabled={Boolean(busy) || !id || concurrencyValue === null}
+          disabled={Boolean(busy) || !id || parsed.concurrencyValue === null}
           onClick={setConcurrencyLimit}
         >
           Set concurrency
@@ -216,74 +264,26 @@ export function QueueGroupConsole({
           size="sm"
           disabled={Boolean(busy) || !id}
           onClick={() =>
-            run(
-              'Clearing group concurrency',
-              async (isCurrent) => {
-                await repository.removeGroupConcurrency(queue, id!);
-                if (!isCurrent()) throw new Error('Queue operations target changed.');
-                return readGroupSnapshot(id!);
-              },
-              setSnapshot,
-              true
+            id &&
+            mutateAndRead('Clearing group concurrency', id, () =>
+              repository.removeGroupConcurrency(queue, id)
             )
           }
         >
           Clear concurrency
         </Button>
       </div>
-      {!id && (
-        <p role="alert" className="mt-3 text-xs text-danger">
-          Group ID must contain 1–256 characters and no NUL.
+      {validationErrors.map((error) => (
+        <p key={error} role="alert" className="mt-3 text-xs text-danger">
+          {error}
         </p>
-      )}
-      {(thresholdValue === null || maxCountValue === null) && (
-        <p role="alert" className="mt-3 text-xs text-danger">
-          TTL maxJobs must be a non-negative integer and Groups maxCount must be at least 1.
-        </p>
-      )}
-      {!pageRange && (
-        <p role="alert" className="mt-3 text-xs text-danger">
-          Group job range must be an inclusive page of 1–100 jobs with whole indexes from 0 to
-          1000000.
-        </p>
-      )}
-      {!rateValid && (
-        <p role="alert" className="mt-3 text-xs text-danger">
-          Rate max and duration must be positive whole numbers.
-        </p>
-      )}
-      {concurrencyValue === null && (
-        <p role="alert" className="mt-3 text-xs text-danger">
-          Concurrency must be a positive whole number.
+      ))}
+      {notice && (
+        <p role="alert" className="mt-3 text-xs text-warning">
+          {notice}
         </p>
       )}
       {snapshot && <QueueGroupReadback snapshot={snapshot} />}
     </section>
   );
 }
-
-const validGroupId = (value: string) =>
-  value.length >= 1 && value.length <= 256 && !value.includes('\0') ? value : null;
-const positiveInteger = (value: string) => {
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-};
-const optionalInteger = (value: string, minimum: number) => {
-  if (!value.trim()) return undefined;
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed >= minimum ? parsed : null;
-};
-const groupPageRange = (start: string, end: string) => {
-  const first = optionalInteger(start, 0);
-  const last = optionalInteger(end, 0);
-  return first !== null &&
-    first !== undefined &&
-    first <= 1_000_000 &&
-    last !== null &&
-    last !== undefined &&
-    last <= 1_000_000 &&
-    last >= first &&
-    last - first < 100
-    ? { start: first, end: last }
-    : null;
-};

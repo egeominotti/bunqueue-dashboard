@@ -1,22 +1,42 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from '@/components/dashboard/stores/toastStore';
 import { bq } from '@/lib/bq';
 import { useControlActionGuard } from '@/lib/useControlActionGuard';
 import type { HeapStats } from './DiagnosticsPanels';
+
+export interface GcFeedback {
+  ok: boolean;
+  text: string;
+}
 
 export function useDiagnosticActions(refetch: () => Promise<void>) {
   const actionGuard = useControlActionGuard('diagnostics');
   const [pingState, setPingState] = useState<{ scope: string; value: string | null } | null>(null);
   const ping = pingState?.scope === actionGuard.scopeKey ? pingState.value : null;
   const pingGeneration = useRef(0);
+  const pingAbort = useRef<AbortController | null>(null);
+  const heapAbort = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      pingAbort.current?.abort();
+      pingAbort.current = null;
+      heapAbort.current?.abort();
+      heapAbort.current = null;
+    };
+  }, [actionGuard.scopeKey]);
+
   const doPing = async () => {
     const sequence = ++pingGeneration.current;
     const lease = actionGuard.begin(`ping:${sequence}`);
     if (!lease) return;
+    pingAbort.current?.abort();
+    const controller = new AbortController();
+    pingAbort.current = controller;
     setPingState({ scope: actionGuard.scopeKey, value: '…' });
     const t0 = performance.now();
     try {
-      await bq.ping();
+      await bq.ping(controller.signal);
       if (lease.isCurrent() && pingGeneration.current === sequence) {
         setPingState({
           scope: actionGuard.scopeKey,
@@ -24,17 +44,18 @@ export function useDiagnosticActions(refetch: () => Promise<void>) {
         });
       }
     } catch {
-      if (lease.isCurrent() && pingGeneration.current === sequence) {
+      if (!controller.signal.aborted && lease.isCurrent() && pingGeneration.current === sequence) {
         setPingState({ scope: actionGuard.scopeKey, value: 'unreachable' });
       }
     } finally {
+      if (pingAbort.current === controller) pingAbort.current = null;
       lease.finish();
     }
   };
 
   const [gcState, setGcState] = useState<{
     busy: boolean;
-    message: string | null;
+    message: GcFeedback | null;
     scope: string;
   } | null>(null);
   const gcBusy = gcState?.scope === actionGuard.scopeKey && gcState.busy;
@@ -46,19 +67,26 @@ export function useDiagnosticActions(refetch: () => Promise<void>) {
     try {
       const result = await bq.gc();
       if (!lease.isCurrent()) return;
-      const freed = result.before.rss - result.after.rss;
+      const beforeRss = result?.before?.rss;
+      const afterRss = result?.after?.rss;
+      if (typeof beforeRss !== 'number' || typeof afterRss !== 'number') {
+        throw new Error('Server returned malformed GC memory metrics');
+      }
+      const freed = beforeRss - afterRss;
       const text =
-        freed > 0
-          ? `Freed ${freed} MB (RSS ${result.before.rss}→${result.after.rss})`
-          : 'No memory reclaimed';
-      setGcState({ busy: true, message: text, scope: actionGuard.scopeKey });
+        freed > 0 ? `Freed ${freed} MB (RSS ${beforeRss}→${afterRss})` : 'No memory reclaimed';
+      setGcState({ busy: true, message: { ok: true, text }, scope: actionGuard.scopeKey });
       toast.success('Memory compacted', text);
       void refetch();
     } catch (error) {
       if (!lease.isCurrent()) return;
       const message = (error as Error).message;
       toast.error('GC failed', message);
-      setGcState({ busy: true, message, scope: actionGuard.scopeKey });
+      setGcState({
+        busy: true,
+        message: { ok: false, text: message },
+        scope: actionGuard.scopeKey,
+      });
     } finally {
       if (lease.finish()) {
         setGcState((current) =>
@@ -78,13 +106,23 @@ export function useDiagnosticActions(refetch: () => Promise<void>) {
   const loadHeap = async () => {
     const lease = actionGuard.begin('heap');
     if (!lease) return;
-    setHeapState({ busy: true, scope: actionGuard.scopeKey, value: null });
+    heapAbort.current?.abort();
+    const controller = new AbortController();
+    heapAbort.current = controller;
+    setHeapState((current) => ({
+      busy: true,
+      scope: actionGuard.scopeKey,
+      value: current?.scope === actionGuard.scopeKey ? current.value : null,
+    }));
     try {
-      const value = await bq.heapStats();
+      const value = await bq.heapStats(controller.signal);
       if (lease.isCurrent()) setHeapState({ busy: true, scope: actionGuard.scopeKey, value });
     } catch (error) {
-      if (lease.isCurrent()) toast.error('Heap stats failed', (error as Error).message);
+      if (!controller.signal.aborted && lease.isCurrent()) {
+        toast.error('Heap stats failed', (error as Error).message);
+      }
     } finally {
+      if (heapAbort.current === controller) heapAbort.current = null;
       if (lease.finish()) {
         setHeapState((current) =>
           current?.scope === actionGuard.scopeKey ? { ...current, busy: false } : current

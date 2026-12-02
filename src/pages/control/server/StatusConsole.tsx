@@ -21,6 +21,7 @@ interface Props {
   onStart: () => void;
   onStop: () => void;
   onRestart: () => void;
+  onReloadTls?: () => void;
 }
 
 const STATE_META: Record<string, { label: string; tone: string; dot: string }> = {
@@ -68,6 +69,15 @@ function Vital({
  * Mission-control console for the bunqueue server process: live state readout,
  * power controls, and an instrument cluster of vitals — the page's focal point.
  */
+function isSafeHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export function StatusConsole({
   status,
   agentBase,
@@ -78,6 +88,7 @@ export function StatusConsole({
   onStart,
   onStop,
   onRestart,
+  onReloadTls,
 }: Props) {
   const state = status?.status ?? 'stopped';
   const external = status?.managementMode === 'external';
@@ -94,8 +105,18 @@ export function StatusConsole({
 
   const cfg = status?.runningConfig ?? status?.config ?? null;
   const httpPort = cfg?.httpPort ?? 6790;
-  const serverBase = external ? (status?.externalUrl ?? '—') : `http://localhost:${httpPort}`;
+  const env = cfg?.extraEnv ?? {};
+  const tlsReloadable = Boolean(env.TLS_CERT_FILE?.trim() && env.TLS_KEY_FILE?.trim());
+  const tlsEnabled = Boolean(
+    env.TLS_CERT_FILE?.trim() ||
+    env.TLS_KEY_FILE?.trim() ||
+    env.BUNQUEUE_AGENT_TCP_TLS?.trim() === 'true' ||
+    env.BUNQUEUE_AGENT_TCP_CA_FILE?.trim()
+  );
+  const scheme = tlsEnabled ? 'https' : 'http';
+  const serverBase = external ? (status?.externalUrl ?? '—') : `${scheme}://localhost:${httpPort}`;
   const healthEndpoint = serverBase === '—' ? '—' : `${serverBase}/health`;
+  const healthHref = isSafeHttpUrl(healthEndpoint) ? healthEndpoint : null;
 
   return (
     <section className="mb-6 overflow-hidden rounded-xl border border-line bg-surface">
@@ -178,6 +199,16 @@ export function StatusConsole({
             <Button disabled={transitioning || stale} onClick={onRestart}>
               <IconRefresh className="size-4" /> Restart
             </Button>
+            {running && tlsReloadable && onReloadTls && (
+              <Button
+                variant="ghost"
+                disabled={transitioning || stale}
+                onClick={onReloadTls}
+                title="Send SIGHUP to reload TLS certificates without restarting"
+              >
+                Reload TLS
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -205,14 +236,18 @@ export function StatusConsole({
         <Vital label={external ? 'Health target' : 'API endpoint'} title={healthEndpoint}>
           {serverBase !== '—' ? (
             <span className="flex items-center gap-1.5">
-              <a
-                href={healthEndpoint}
-                target="_blank"
-                rel="noreferrer"
-                className="truncate text-accent hover:underline"
-              >
-                {serverBase}
-              </a>
+              {healthHref ? (
+                <a
+                  href={healthHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="truncate text-accent hover:underline"
+                >
+                  {serverBase}
+                </a>
+              ) : (
+                <span className="truncate text-muted">{serverBase}</span>
+              )}
               <CopyButton value={serverBase} />
             </span>
           ) : (

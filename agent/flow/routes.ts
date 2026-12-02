@@ -14,7 +14,11 @@ import {
   readFlow,
   waitForFlowJob,
 } from './service';
-import type { FlowInspectOperation, FlowMutationOperation } from './types';
+import type {
+  FlowDependenciesOptions,
+  FlowInspectOperation,
+  FlowMutationOperation,
+} from './types';
 
 export interface FlowOperationsPort {
   create: typeof createFlow;
@@ -133,15 +137,23 @@ export async function routeFlowRequest(
   }
   const match = pathname.match(/^\/flows\/jobs\/([^/]+)\/([^/]+)$/);
   if (!match) return null;
-  const query = exactQuery(
-    request.url,
-    operationFromPath(pathname) === 'waitUntilFinished'
+  const operation = match[2];
+  const allowedQuery =
+    operation === 'waitUntilFinished'
       ? ['queueName', 'target', 'ttl']
-      : ['queueName', 'target']
-  );
+      : method === 'GET' && operation === 'getDependencies'
+        ? [
+            'queueName',
+            'target',
+            'processedCursor',
+            'processedCount',
+            'unprocessedCursor',
+            'unprocessedCount',
+          ]
+        : ['queueName', 'target'];
+  const query = exactQuery(request.url, allowedQuery);
   assertManagedTarget(query, config, dependencies.targetPolicy);
   const target = { id: decodeSegment(match[1], 'job id'), queueName: required(query, 'queueName') };
-  const operation = match[2];
   if (method === 'GET' && operation === 'waitUntilFinished') {
     const ttl = requiredInteger(query, 'ttl', 1, 60_000);
     const signal = dependencies.shutdownSignal
@@ -154,9 +166,15 @@ export async function routeFlowRequest(
     );
   }
   if (method === 'GET' && INSPECTIONS.has(operation as FlowInspectOperation)) {
+    const depOptions = operation === 'getDependencies' ? parseDependenciesOptions(query) : undefined;
     return success(
       await admitted(query, config, serverRunning, dependencies, ({ config: current }) =>
-        operations(dependencies).inspect(current, target, operation as FlowInspectOperation)
+        operations(dependencies).inspect(
+          current,
+          target,
+          operation as FlowInspectOperation,
+          depOptions
+        )
       )
     );
   }
@@ -208,10 +226,6 @@ function isFlowRoute(pathname: string, method: string): boolean {
   );
 }
 
-function operationFromPath(pathname: string): string {
-  return pathname.slice(pathname.lastIndexOf('/') + 1);
-}
-
 function success(value: unknown): FlowRouteResponse {
   return { status: 200, body: { ok: true, result: value } };
 }
@@ -231,12 +245,27 @@ function required(query: URLSearchParams, key: string): string {
   return value;
 }
 
-function optionalInteger(query: URLSearchParams, key: string): number | undefined {
+function pageSlice(query: URLSearchParams, prefix: 'processed' | 'unprocessed') {
+  const cursor = optionalInteger(query, `${prefix}Cursor`, Number.MAX_SAFE_INTEGER);
+  const count = optionalInteger(query, `${prefix}Count`, 1000);
+  if (cursor === undefined && count === undefined) return undefined;
+  return { ...(cursor !== undefined ? { cursor } : {}), ...(count !== undefined ? { count } : {}) };
+}
+
+function parseDependenciesOptions(query: URLSearchParams): FlowDependenciesOptions | undefined {
+  const processed = pageSlice(query, 'processed');
+  const unprocessed = pageSlice(query, 'unprocessed');
+  if (!processed && !unprocessed) return undefined;
+  return { ...(processed ? { processed } : {}), ...(unprocessed ? { unprocessed } : {}) };
+}
+
+function optionalInteger(query: URLSearchParams, key: string, max = 500): number | undefined {
   const raw = query.get(key);
   if (raw === null) return undefined;
   if (!/^\d+$/.test(raw)) throw new Error(`Flow ${key} must be a non-negative integer`);
   const value = Number(raw);
-  if (!Number.isSafeInteger(value) || value > 500) throw new Error(`Flow ${key} must be at most 500`);
+  if (!Number.isSafeInteger(value)) throw new Error(`Flow ${key} must be a safe integer`);
+  if (value > max) throw new Error(`Flow ${key} must be at most ${max}`);
   return value;
 }
 

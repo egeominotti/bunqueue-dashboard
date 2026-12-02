@@ -10,9 +10,35 @@ describe('BulkAddJobs', () => {
   test('spec validation blocks silent option loss and invalid relationships', () => {
     expect(validateBulkItems([{ data: {}, unexpected: true }], {}, 'spec').ok).toBe(false);
     expect(validateBulkItems([{ data: {}, priority: 1.5 }], {}, 'spec').ok).toBe(false);
-    expect(validateBulkItems([{ data: {}, repeat: { pattern: '0 9 * * *' } }], {}, 'spec').ok).toBe(
-      false
-    );
+    expect(validateBulkItems([{ data: {}, repeat: { pattern: '' } }], {}, 'spec').ok).toBe(false);
+    expect(
+      validateBulkItems([{ data: {}, repeat: { every: 1000, extra: true } }], {}, 'spec').ok
+    ).toBe(false);
+    expect(
+      validateBulkItems([{ data: {}, customId: 'conflict', repeat: { every: 1000 } }], {}, 'spec')
+        .ok
+    ).toBe(false);
+    expect(
+      validateBulkItems(
+        [{ data: {}, dependsOn: ['p-1'], repeat: { pattern: '0 9 * * *' } }],
+        {},
+        'spec'
+      ).ok
+    ).toBe(false);
+    expect(
+      validateBulkItems(
+        [{ data: {}, backoff: { type: 'exponential', delay: 1000, maxDelay: 86_400_001 } }],
+        {},
+        'spec'
+      ).ok
+    ).toBe(false);
+    expect(
+      validateBulkItems(
+        [{ data: {}, backoff: { type: 'exponential', delay: 1000, maxDelay: -1 } }],
+        {},
+        'spec'
+      ).ok
+    ).toBe(false);
     expect(
       validateBulkItems(
         [{ data: {}, uniqueKey: 'u', dedup: { ttl: 1000, typo: true } }],
@@ -65,12 +91,25 @@ describe('BulkAddJobs', () => {
           priority: '5',
           customId: 99,
           uniqueKey: 'order-99',
-          repeat: { every: 1000, limit: 2 },
+          backoff: { type: 'exponential', delay: 500, maxDelay: 60_000 },
           dedup: { ttl: 5000, replace: true },
           dependsOn: ['external-parent'],
           stallTimeout: 30_000,
           stackTraceLimit: 25,
           timestamp: 123456789,
+        },
+        {
+          data: { digest: true },
+          repeat: {
+            pattern: '0 9 * * *',
+            limit: 10,
+            tz: 'Europe/Rome',
+            startDate: 1_780_000_000_000,
+            endDate: 1_790_000_000_000,
+            immediately: true,
+            offset: 250,
+            jobId: 'digest-eu',
+          },
         },
       ],
       {},
@@ -83,12 +122,25 @@ describe('BulkAddJobs', () => {
         priority: 5,
         jobId: '99',
         uniqueKey: 'order-99',
-        repeat: { every: 1000, limit: 2 },
+        backoff: { type: 'exponential', delay: 500, maxDelay: 60_000 },
         dedup: { ttl: 5000, replace: true },
         dependsOn: ['external-parent'],
         stallTimeout: 30_000,
         stackTraceLimit: 25,
         timestamp: 123456789,
+      });
+      expect(parsed.bodies[1]).toMatchObject({
+        data: { digest: true },
+        repeat: {
+          pattern: '0 9 * * *',
+          limit: 10,
+          tz: 'Europe/Rome',
+          startDate: 1_780_000_000_000,
+          endDate: 1_790_000_000_000,
+          immediately: true,
+          offset: 250,
+          jobId: 'digest-eu',
+        },
       });
     }
   });

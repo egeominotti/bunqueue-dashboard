@@ -1,3 +1,5 @@
+import type { RepeatOptions } from './bq/types';
+
 export interface JobFull {
   id: string;
   queue?: string;
@@ -30,6 +32,16 @@ export interface JobFull {
   dependsOn?: string[];
   tags?: string[];
   groupId?: string | null;
+  cronName?: string | null;
+  uniqueKey?: string | null;
+  stallTimeout?: number | null;
+  lifo?: boolean;
+  durable?: boolean;
+  manuallyParked?: boolean;
+  repeat?: (RepeatOptions & { count?: number }) | null;
+  deduplicationTtl?: number | null;
+  deduplicationExtend?: boolean;
+  deduplicationReplace?: boolean;
   removeOnComplete?: boolean;
   removeOnFail?: boolean;
   lastHeartbeat?: number;
@@ -131,6 +143,18 @@ export interface WorkerFull {
   uptime: number;
 }
 
+export interface QueueWorkerFull {
+  id: string;
+  name: string;
+  queues: string[];
+  concurrency: number;
+  registeredAt: number;
+  lastSeen: number;
+  activeJobs: number;
+  processedJobs: number;
+  failedJobs: number;
+}
+
 export interface CronFull {
   name: string;
   /** Name assigned to every job spawned by this scheduler. */
@@ -142,6 +166,7 @@ export interface CronFull {
   executions: number;
   maxLimit: number | null;
   timezone: string | null;
+  priority?: number;
   uniqueKey?: string | null;
   dedup?: { ttl?: number; extend?: boolean; replace?: boolean } | null;
   skipMissedOnRestart?: boolean;
@@ -149,7 +174,7 @@ export interface CronFull {
   preventOverlap?: boolean;
   jobOptions?: {
     maxAttempts?: number;
-    backoff?: number | { type: 'fixed' | 'exponential'; delay: number };
+    backoff?: number | { type: 'fixed' | 'exponential'; delay: number; maxDelay?: number };
     timeout?: number;
     delay?: number;
     stallTimeout?: number;

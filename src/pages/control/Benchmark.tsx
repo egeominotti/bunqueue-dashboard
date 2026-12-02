@@ -1,4 +1,4 @@
-import { type ChangeEvent, useEffect, useState } from 'react';
+import { type ChangeEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { Button } from '@/components/ui/Button';
 import { IconPause, IconPlay } from '@/components/ui/icons';
@@ -24,7 +24,7 @@ import {
 } from './benchmark/pageModel';
 import { RunHistory } from './benchmark/RunHistory';
 import { useBenchmark } from './benchmark/useBenchmark';
-import { useBenchmarkOperations } from './benchmark/useBenchmarkOperations';
+import { benchmarkConnectionKey, useBenchmarkOperations } from './benchmark/useBenchmarkOperations';
 
 export function Benchmark() {
   const [dedicatedQueue] = useState(sessionBenchmarkQueue);
@@ -33,13 +33,35 @@ export function Benchmark() {
   );
   const benchmark = useBenchmark();
   const currentServer = useConnectionStore((state) => state.baseUrl);
+  const serverConnectionKey = useConnectionStore(benchmarkConnectionKey);
   const [runTarget, setRunTarget] = useState<PinnedBenchmarkTarget | null>(null);
+  const [cleaning, setCleaning] = useState(false);
 
-  const setField = <K extends keyof BenchmarkDraft>(key: K, value: BenchmarkDraft[K]) =>
-    setDraft((current) => ({ ...current, [key]: value }));
-  const numberInput = (key: BenchmarkNumKey) => (event: ChangeEvent<HTMLInputElement>) =>
-    setField(key, event.target.value);
-  const applyPreset = (preset: Partial<RunConfig>) =>
+  const { phase, live, summary, history } = benchmark;
+  const active =
+    phase === 'preflight' || phase === 'running' || phase === 'draining' || phase === 'stopping';
+
+  // Drop stale pinned target once idle after a server/profile/token change.
+  const effectiveRunTarget =
+    runTarget && (active || cleaning || runTarget.connectionKey === serverConnectionKey)
+      ? runTarget
+      : null;
+
+  if (runTarget && !effectiveRunTarget) {
+    setRunTarget(null);
+  }
+
+  const setField = useCallback(
+    <K extends keyof BenchmarkDraft>(key: K, value: BenchmarkDraft[K]) =>
+      setDraft((current) => ({ ...current, [key]: value })),
+    []
+  );
+  const numberInput = useCallback(
+    (key: BenchmarkNumKey) => (event: ChangeEvent<HTMLInputElement>) =>
+      setField(key, event.target.value),
+    [setField]
+  );
+  const applyPreset = useCallback((preset: Partial<RunConfig>) => {
     setDraft((current) => {
       const next: BenchmarkDraft = { ...current };
       for (const [key, value] of Object.entries(preset)) {
@@ -49,6 +71,7 @@ export function Benchmark() {
       }
       return next;
     });
+  }, []);
 
   const [pollQueue, setPollQueue] = useState(dedicatedQueue);
   useEffect(() => {
@@ -56,26 +79,36 @@ export function Benchmark() {
     return () => clearTimeout(timeout);
   }, [draft.queue]);
 
-  const pollBaseUrl = runTarget?.target.baseUrl ?? currentServer;
+  const pollBaseUrl = effectiveRunTarget?.target.baseUrl ?? currentServer;
   const { data: counts, error: countsError } = usePolledData(
-    () => (runTarget ? runTarget.client.counts(pollQueue) : bq.counts(pollQueue)),
-    [pollQueue, runTarget],
+    (signal) =>
+      effectiveRunTarget
+        ? bq.createServerTargetClient(effectiveRunTarget.target, signal).counts(pollQueue)
+        : bq.counts(pollQueue, signal),
+    [pollQueue, effectiveRunTarget],
     { intervalMs: 1000 }
   );
   const queueCounts = counts?.counts ?? null;
   const operations = useBenchmarkOperations({
     benchmark,
+    cleaning,
+    setCleaning,
     counts: queueCounts,
     dedicatedQueue,
     draft,
     pollQueue,
-    runTarget,
+    runTarget: effectiveRunTarget,
     setRunTarget,
   });
 
-  const { phase, live, summary, history } = benchmark;
-  const active =
-    phase === 'preflight' || phase === 'running' || phase === 'draining' || phase === 'stopping';
+  const cleanupRef = useRef(operations.cleanup);
+  useLayoutEffect(() => {
+    cleanupRef.current = operations.cleanup;
+  }, [operations.cleanup]);
+  const handleClean = useCallback(() => {
+    void cleanupRef.current();
+  }, []);
+
   const shown = benchmark.runCfg ?? toBenchmarkConfig(draft);
   const shownTotal = clampInt(shown.total, 1, LIMITS.total);
   const shownWorkers = clampInt(shown.workers, 0, LIMITS.workers);
@@ -138,7 +171,7 @@ export function Benchmark() {
             type="button"
             disabled={active}
             onClick={() => applyPreset(PRESETS[name])}
-            className="rounded-md border border-line bg-surface-2 px-2.5 py-1 text-xs text-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-40"
+            className="rounded-md border border-line bg-surface-2 px-2.5 py-1 text-xs text-muted transition-colors hover:border-line-strong hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
           >
             {name}
           </button>
@@ -153,7 +186,7 @@ export function Benchmark() {
           cleanResult={operations.cleanResult}
           setField={setField}
           numberInput={numberInput}
-          onClean={() => void operations.cleanup()}
+          onClean={handleClean}
         />
         <BenchmarkResults
           heading={heading}
@@ -173,7 +206,7 @@ export function Benchmark() {
       <BenchmarkQueueCounts
         pollQueue={pollQueue}
         pollBaseUrl={pollBaseUrl}
-        pinned={Boolean(runTarget)}
+        pinned={Boolean(effectiveRunTarget)}
         counts={queueCounts}
         error={countsError}
       />

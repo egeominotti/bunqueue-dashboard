@@ -60,6 +60,7 @@ export function RuleForm({
   };
   return (
     <form
+      noValidate
       className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5"
       onSubmit={(event) => {
         event.preventDefault();
@@ -89,7 +90,7 @@ export function RuleForm({
           aria-describedby={invalid('metric') ? errorId : undefined}
           onChange={(event) => {
             setMetric(event.target.value as Metric);
-            setError(null);
+            onEdit();
           }}
         >
           {ALERT_METRICS.map((item) => (
@@ -107,7 +108,7 @@ export function RuleForm({
           aria-describedby={invalid('operator') ? errorId : undefined}
           onChange={(event) => {
             setOperator(event.target.value as Operator);
-            setError(null);
+            onEdit();
           }}
         >
           {ALERT_OPERATORS.map((item) => (
@@ -130,7 +131,7 @@ export function RuleForm({
           aria-describedby={invalid('threshold') ? errorId : undefined}
           onChange={(event) => {
             setThreshold(event.target.value);
-            setError(null);
+            onEdit();
           }}
           placeholder={METRIC_UNITS[metric].placeholder}
         />
@@ -144,12 +145,12 @@ export function RuleForm({
           autoComplete="off"
           spellCheck={false}
           maxLength={256}
-          value={queue}
+          value={metric === 'p99_latency' ? '' : queue}
           aria-invalid={invalid('queue')}
           aria-describedby={invalid('queue') ? errorId : undefined}
           onChange={(event) => {
             setQueue(event.target.value);
-            setError(null);
+            onEdit();
           }}
           disabled={metric === 'p99_latency'}
           placeholder={metric === 'p99_latency' ? 'Global' : 'All queues'}
@@ -157,12 +158,7 @@ export function RuleForm({
         />
       </Field>
       <div className="col-span-full">
-        <Button
-          type="submit"
-          variant="accent"
-          disabled={!name.trim() || !threshold.trim()}
-          onClick={save}
-        >
+        <Button type="submit" variant="accent" disabled={!name.trim() || !threshold.trim()}>
           Save rule
         </Button>
         {error && (

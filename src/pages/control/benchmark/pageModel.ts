@@ -22,6 +22,7 @@ export type BenchmarkNumKey =
 export type BenchmarkDraft = Omit<RunConfig, BenchmarkNumKey> & Record<BenchmarkNumKey, string>;
 
 export interface PinnedBenchmarkTarget {
+  connectionKey: string;
   target: ServerRequestTarget;
   client: ServerTargetClient;
 }

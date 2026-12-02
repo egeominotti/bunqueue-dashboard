@@ -32,3 +32,13 @@ export interface FlowJobTarget {
   id: string;
   queueName: string;
 }
+
+export interface FlowDependenciesPageOption {
+  cursor?: number;
+  count?: number;
+}
+
+export interface FlowDependenciesOptions {
+  processed?: FlowDependenciesPageOption;
+  unprocessed?: FlowDependenciesPageOption;
+}

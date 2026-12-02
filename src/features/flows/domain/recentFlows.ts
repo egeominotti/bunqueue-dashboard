@@ -1,4 +1,5 @@
 import { MAX_FLOW_NODES } from './flowConstants';
+import { flowJobIdError } from './flowSnapshot';
 
 const RECENT_KEY = 'bq-dash-recent-flows';
 const RECENT_MAX = 8;
@@ -18,19 +19,27 @@ export function readRecentFlows(target: string, persist: boolean): RecentFlow[] 
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(recentFlowsStorageKey(target)) ?? '[]');
     if (!Array.isArray(raw)) return [];
-    return raw
-      .filter(
-        (item): item is RecentFlow =>
-          typeof (item as RecentFlow)?.root === 'string' &&
-          (item as RecentFlow).root.length > 0 &&
-          (item as RecentFlow).root.length <= 1024 &&
-          Number.isSafeInteger((item as RecentFlow)?.nodes) &&
-          (item as RecentFlow).nodes > 1 &&
-          (item as RecentFlow).nodes <= MAX_FLOW_NODES &&
-          Number.isFinite((item as RecentFlow)?.at) &&
-          (item as RecentFlow).at >= 0
-      )
-      .slice(0, RECENT_MAX);
+    const seen = new Set<string>();
+    const valid: RecentFlow[] = [];
+    for (const item of raw) {
+      const candidate = item as RecentFlow | null | undefined;
+      if (
+        typeof candidate?.root !== 'string' ||
+        flowJobIdError(candidate.root) !== null ||
+        seen.has(candidate.root) ||
+        !Number.isSafeInteger(candidate.nodes) ||
+        candidate.nodes <= 1 ||
+        candidate.nodes > MAX_FLOW_NODES ||
+        !Number.isFinite(candidate.at) ||
+        candidate.at < 0
+      ) {
+        continue;
+      }
+      seen.add(candidate.root);
+      valid.push(candidate);
+      if (valid.length >= RECENT_MAX) break;
+    }
+    return valid;
   } catch {
     return [];
   }

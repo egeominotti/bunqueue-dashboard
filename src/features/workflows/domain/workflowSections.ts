@@ -58,7 +58,8 @@ export const WORKFLOW_SECTIONS: Readonly<Record<string, WorkflowSection>> = {
 };
 
 export function workflowSectionFor(pathname: string): WorkflowSection {
-  return WORKFLOW_SECTIONS[pathname] ?? WORKFLOW_SECTIONS['/workflows'];
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+  return WORKFLOW_SECTIONS[normalized] ?? WORKFLOW_SECTIONS['/workflows'];
 }
 
 export interface WorkflowSelection {

@@ -10,7 +10,7 @@ export async function executeBackupProcess(
   signal: AbortSignal
 ): Promise<unknown> {
   signal.throwIfAborted();
-  const bun = Bun.which('bun');
+  const bun = Bun.which('bun') ?? (process.execPath || null);
   if (!bun) throw new Error('The Bun executable is required to run Bunqueue backup commands');
   const child = Bun.spawn(
     [

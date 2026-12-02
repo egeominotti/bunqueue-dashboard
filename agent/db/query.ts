@@ -1,5 +1,5 @@
 import type { Database } from 'bun:sqlite';
-import { ident, openDb, safeIntegers, sanitize, translateDbError } from './core';
+import { ident, jsonCell, openDb, safeIntegers, translateDbError } from './core';
 import { MAX_ROWS, type DbQueryResult } from './types';
 
 const READ_ONLY_LEAD = /^(?:SELECT|WITH|EXPLAIN|VALUES|PRAGMA)\b/;
@@ -41,19 +41,20 @@ export function dbQuery(path: string, sql: string): DbQueryResult {
   try {
     const started = performance.now();
     let statement: ReturnType<Database['query']>;
+    let columns: string[];
     try {
       statement = db.query(trimmed);
+      columns = statement.columnNames;
+      const hasDuplicateNames = new Set(columns).size !== columns.length;
+      if (statement.declaredTypes.length > columns.length || hasDuplicateNames) {
+        const disambiguated = disambiguateColumns(db, trimmed);
+        if (disambiguated) {
+          statement = disambiguated.stmt;
+          columns = disambiguated.cols;
+        }
+      }
     } catch (error) {
       throw translateDbError(error);
-    }
-    let columns = statement.columnNames;
-    const hasDuplicateNames = new Set(columns).size !== columns.length;
-    if (statement.columnTypes.length > columns.length || hasDuplicateNames) {
-      const disambiguated = disambiguateColumns(db, trimmed);
-      if (disambiguated) {
-        statement = disambiguated.stmt;
-        columns = disambiguated.cols;
-      }
     }
     safeIntegers(statement);
     const rows: unknown[][] = [];
@@ -64,7 +65,7 @@ export function dbQuery(path: string, sql: string): DbQueryResult {
           truncated = true;
           break;
         }
-        rows.push(columns.map((column) => row[column]));
+        rows.push(columns.map((column) => jsonCell(row[column])));
       }
     } catch (error) {
       throw translateDbError(error);
@@ -72,7 +73,7 @@ export function dbQuery(path: string, sql: string): DbQueryResult {
     const milliseconds = performance.now() - started;
     return {
       columns,
-      rows: sanitize(rows),
+      rows,
       rowCount: rows.length,
       truncated,
       ms: Math.round(milliseconds * 10) / 10,

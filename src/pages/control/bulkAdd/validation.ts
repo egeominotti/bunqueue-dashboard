@@ -1,7 +1,8 @@
 import type { BulkJobBody } from '@/lib/bq';
+import { validateRepeatObject } from '@/lib/bq/repeatValidation';
 import { opaqueHttpIdError } from '@/lib/upstreamPaths';
 import { MAX_JOB_DATA_BYTES, MAX_JOB_DATA_CHARS, utf8ByteLength } from '../addJob/data';
-import { MAX_GROUP_PRIORITY, parseRepeat } from '../addJob/options';
+import { MAX_GROUP_PRIORITY } from '../addJob/options';
 import {
   asBackoff,
   asNum,
@@ -67,7 +68,7 @@ function specOptionError(raw: Record<string, unknown>): string | null {
   if (raw.backoff !== undefined) {
     const backoff = asBackoff(raw.backoff);
     if (backoff === undefined) {
-      return 'backoff must be a number or {"type":"fixed|exponential","delay":number} with no extra keys';
+      return 'backoff must be a number or {"type":"fixed|exponential","delay":number,"maxDelay"?:number} with no extra keys';
     }
     const error = numericError(
       typeof backoff === 'number' ? backoff : backoff.delay,
@@ -76,13 +77,23 @@ function specOptionError(raw: Record<string, unknown>): string | null {
       MAX_DURATION_MS
     );
     if (error) return error;
+    if (typeof backoff === 'object' && backoff.maxDelay !== undefined) {
+      const maxDelayError = numericError(backoff.maxDelay, 'backoff maxDelay', 0, MAX_DURATION_MS);
+      if (maxDelayError) return maxDelayError;
+    }
   }
 
   if (raw.repeat !== undefined) {
     const repeatObject = asPlainObject<Record<string, unknown>>(raw.repeat);
     if (!repeatObject) return 'repeat must be an object';
-    const repeat = parseRepeat(JSON.stringify(repeatObject));
-    if (!repeat.ok) return repeat.msg;
+    const repeat = validateRepeatObject(repeatObject);
+    if (!repeat.ok) return repeat.error;
+    if (asStr(raw.jobId) !== undefined || asStr(raw.customId) !== undefined) {
+      return 'repeat jobs cannot use jobId/customId; use repeat.jobId instead';
+    }
+    if (Array.isArray(raw.dependsOn) && raw.dependsOn.length > 0) {
+      return 'repeat jobs cannot participate in dependsOn relationships';
+    }
   }
   if (raw.dedup !== undefined) {
     const dedup = parseDedup(raw.dedup);
@@ -175,7 +186,9 @@ export function bulkDependencyError(bodies: BulkJobBody[]): string | null {
       const dependency = deps[top.next++];
       if (!byId.has(dependency)) continue;
       const depState = state.get(dependency);
-      if (depState === 1) return `dependency cycle detected in this batch (involving "${start}")`;
+      if (depState === 1) {
+        return `dependency cycle detected in this batch (involving "${dependency}")`;
+      }
       if (depState === undefined) {
         state.set(dependency, 1);
         stack.push({ id: dependency, next: 0 });
@@ -185,10 +198,50 @@ export function bulkDependencyError(bodies: BulkJobBody[]): string | null {
   return null;
 }
 
+function measureItemDataBytes(data: unknown, index: number): number | string {
+  let encoded: string | undefined;
+  try {
+    encoded = JSON.stringify(data);
+  } catch {
+    return `Job ${index + 1}: data must be JSON serializable`;
+  }
+  if (encoded === undefined) {
+    return `Job ${index + 1}: data must be JSON serializable`;
+  }
+  if (encoded.length > MAX_JOB_DATA_CHARS) {
+    return `Job ${index + 1}: data exceeds the 10 MiB UTF-8 limit`;
+  }
+  const encodedBytes = utf8ByteLength(encoded, MAX_JOB_DATA_BYTES);
+  if (encodedBytes > MAX_JOB_DATA_BYTES) {
+    return `Job ${index + 1}: data exceeds the 10 MiB UTF-8 limit`;
+  }
+  return encodedBytes;
+}
+
+/** Precomputes per-item serialized data byte counts (or error strings) independent of defaults. */
+export function measureBulkItemData(items: unknown[], mode: ParseMode): Array<number | string> {
+  const entries: Array<number | string> = [];
+  let totalDataBytes = 0;
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index];
+    const data = mode === 'spec' && isJobSpec(item) ? item.data : item;
+    const measured = measureItemDataBytes(data, index);
+    entries.push(measured);
+    if (typeof measured === 'string') continue;
+    totalDataBytes += measured;
+    if (totalDataBytes > MAX_BULK_PAYLOAD_BYTES) {
+      entries[index] = 'Combined job data exceeds the 64 MiB import safety limit';
+      break;
+    }
+  }
+  return entries;
+}
+
 export function validateBulkItems(
   items: unknown[],
   defaults: BulkDefaults,
-  mode: ParseMode
+  mode: ParseMode,
+  measuredDataBytes?: ReadonlyArray<number | string>
 ): { ok: true; bodies: BulkJobBody[] } | { ok: false; msg: string } {
   if (items.length > MAX_JOBS) {
     return { ok: false, msg: `Too many jobs (${items.length}). Limit is ${MAX_JOBS}.` };
@@ -209,23 +262,12 @@ export function validateBulkItems(
     if (body.groupMaxSize !== undefined && body.groupId === undefined) {
       return { ok: false, msg: `Job ${index + 1}: groupMaxSize requires groupId` };
     }
-    let encoded: string | undefined;
-    try {
-      encoded = JSON.stringify(body.data);
-    } catch {
-      return { ok: false, msg: `Job ${index + 1}: data must be JSON serializable` };
-    }
-    if (encoded === undefined) {
-      return { ok: false, msg: `Job ${index + 1}: data must be JSON serializable` };
-    }
-    if (encoded.length > MAX_JOB_DATA_CHARS) {
-      return { ok: false, msg: `Job ${index + 1}: data exceeds the 10 MiB UTF-8 limit` };
-    }
-    const encodedBytes = utf8ByteLength(encoded, MAX_JOB_DATA_BYTES);
-    if (encodedBytes > MAX_JOB_DATA_BYTES) {
-      return { ok: false, msg: `Job ${index + 1}: data exceeds the 10 MiB UTF-8 limit` };
-    }
-    totalDataBytes += encodedBytes;
+    const measured =
+      measuredDataBytes !== undefined && index < measuredDataBytes.length
+        ? measuredDataBytes[index]
+        : measureItemDataBytes(body.data, index);
+    if (typeof measured === 'string') return { ok: false, msg: measured };
+    totalDataBytes += measured;
     if (totalDataBytes > MAX_BULK_PAYLOAD_BYTES) {
       return { ok: false, msg: 'Combined job data exceeds the 64 MiB import safety limit' };
     }

@@ -1,8 +1,8 @@
-import manifest from '../../../package.json';
+import { dependencies } from '../../../package.json';
 import type { Json } from './shared';
 
 export const DEMO_CONFIG = {
-  command: `bunx bunqueue@${manifest.dependencies.bunqueue} start`,
+  command: `bunx bunqueue@${dependencies.bunqueue} start`,
   httpPort: 6790,
   tcpPort: 6791,
   dataPath: './data/bunqueue.db',
@@ -18,7 +18,7 @@ export const demoStatus = (): Json => ({
   startedAt: Date.now() - 3_600_000,
   exitCode: null,
   healthy: true,
-  version: manifest.dependencies.bunqueue,
+  version: dependencies.bunqueue,
   config: DEMO_CONFIG,
   runningConfig: DEMO_CONFIG,
   db: {
@@ -87,10 +87,66 @@ export const demoWorkers = (): Json => {
           uptime: 7_800_000,
         },
       ],
-      stats: { total: 3, active: 2, totalProcessed: 1683, totalFailed: 7, activeJobs: 2 },
+      stats: {
+        total: 3,
+        active: 2,
+        totalProcessed: 1683,
+        totalFailed: 7,
+        activeJobs: 2,
+        concurrencySlots: 14,
+      },
     },
   };
 };
+
+export const demoQueueWorkers = (queue: string): Json => {
+  const payload = demoWorkers().data as {
+    workers: Array<{
+      id: string;
+      name: string;
+      queues: string[];
+      concurrency: number;
+      status: string;
+      registeredAt: number;
+      lastSeen: number;
+      activeJobs: number;
+      processedJobs: number;
+      failedJobs: number;
+    }>;
+  };
+  const workers = payload.workers
+    .filter((worker) => worker.status === 'active' && worker.queues.includes(queue))
+    .map(
+      ({
+        id,
+        name,
+        queues,
+        concurrency,
+        registeredAt,
+        lastSeen,
+        activeJobs,
+        processedJobs,
+        failedJobs,
+      }) => ({
+        id,
+        name,
+        queues,
+        concurrency,
+        registeredAt,
+        lastSeen,
+        activeJobs,
+        processedJobs,
+        failedJobs,
+      })
+    );
+  return { ok: true, workers };
+};
+
+export const demoReloadTls = (): Json => ({
+  ok: true,
+  reloaded: true,
+  signal: 'SIGHUP',
+});
 
 export const demoControlLogs = (): Json => {
   const now = Date.now();
@@ -103,12 +159,7 @@ export const demoControlLogs = (): Json => {
   return {
     lines: [
       line(1, 8000, 'sys', `starting: ${DEMO_CONFIG.command}`),
-      line(
-        2,
-        7800,
-        'stdout',
-        `bunqueue v${manifest.dependencies.bunqueue} — HTTP :6790, TCP :6791`
-      ),
+      line(2, 7800, 'stdout', `bunqueue v${dependencies.bunqueue} — HTTP :6790, TCP :6791`),
       line(3, 7600, 'stdout', 'SQLite ready (WAL) at ./data/bunqueue.db'),
       line(4, 5000, 'stdout', 'worker registered: image-processing'),
       line(5, 1200, 'stdout', 'health ok — 4 queues, 34 jobs'),

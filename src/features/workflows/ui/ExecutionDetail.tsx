@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -16,7 +17,7 @@ const TABS: Array<{ id: WorkflowDetailTab; label: string }> = [
   { id: 'payloads', label: 'Payloads' },
 ];
 
-export function ExecutionDetail({
+export const ExecutionDetail = memo(function ExecutionDetail({
   repository,
   id,
   kind,
@@ -36,7 +37,7 @@ export function ExecutionDetail({
       onSelect={onSelect}
     />
   );
-}
+});
 
 function ExecutionDetailContent({
   repository,

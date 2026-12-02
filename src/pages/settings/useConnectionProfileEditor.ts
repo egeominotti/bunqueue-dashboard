@@ -1,35 +1,83 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MAX_CONNECTION_PROFILES } from '@/components/dashboard/stores/connectionProfiles';
 import {
   BASE_URL_ERROR,
   normalizeBaseUrl,
   useConnectionStore,
 } from '@/components/dashboard/stores/connectionStore';
+import { useScopedState } from '@/lib/useScopedState';
 import { fetchHealthWithTimeout, fetchJsonWithTimeout } from './health';
 
 type Notice = { ok: boolean; msg: string } | null;
+const NAME_REQUIRED_ERROR = 'Node name is required.';
 
 export function useConnectionProfileEditor() {
-  const connection = useConnectionStore();
-  const [name, setName] = useState('');
-  const [url, setUrl] = useState('');
-  const [agentUrl, setAgentUrl] = useState('');
-  const [tok, setTok] = useState('');
-  const [agentTok, setAgentTok] = useState('');
-  const [testing, setTesting] = useState<'server' | 'agent' | null>(null);
-  const [result, setResult] = useState<Notice>(null);
-  const [urlError, setUrlError] = useState<string | null>(null);
-  const [agentUrlError, setAgentUrlError] = useState<string | null>(null);
-  const [saveNotice, setSaveNotice] = useState<Notice>(null);
+  const profiles = useConnectionStore((s) => s.profiles);
+  const activeProfileId = useConnectionStore((s) => s.activeProfileId);
+  const baseUrl = useConnectionStore((s) => s.baseUrl);
+  const agentBaseUrl = useConnectionStore((s) => s.agentBaseUrl);
+  const token = useConnectionStore((s) => s.token);
+  const agentToken = useConnectionStore((s) => s.agentToken);
+  const saveConnection = useConnectionStore((s) => s.saveConnection);
+  const addProfile = useConnectionStore((s) => s.addProfile);
+  const activateStoredProfile = useConnectionStore((s) => s.activateProfile);
+  const removeProfile = useConnectionStore((s) => s.removeProfile);
+
+  const activeProfile = profiles.find((candidate) => candidate.id === activeProfileId);
+  const storedName = activeProfile?.name ?? 'Bunqueue';
+  const draftScope = JSON.stringify([
+    activeProfileId,
+    storedName,
+    baseUrl,
+    agentBaseUrl,
+    token,
+    agentToken,
+  ]);
+
+  const [name, setName] = useScopedState(draftScope, storedName);
+  const [url, setUrl] = useScopedState(draftScope, baseUrl);
+  const [agentUrl, setAgentUrl] = useScopedState(draftScope, agentBaseUrl);
+  const [tok, setTok] = useScopedState(draftScope, token);
+  const [agentTok, setAgentTok] = useScopedState(draftScope, agentToken);
+  const [testing, setTesting] = useScopedState<'server' | 'agent' | null>(draftScope, null);
+  const [result, setResult] = useScopedState<Notice>(draftScope, null);
+  const [nameError, setNameError] = useScopedState<string | null>(draftScope, null);
+  const [urlError, setUrlError] = useScopedState<string | null>(draftScope, null);
+  const [agentUrlError, setAgentUrlError] = useScopedState<string | null>(draftScope, null);
+  const [noticeState, setNoticeState] = useState<{ profileId: string; notice: Notice } | null>(
+    null
+  );
+  const saveNotice = noticeState?.profileId === activeProfileId ? noticeState.notice : null;
   const mounted = useRef(true);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const isDirty =
+    name !== storedName ||
+    url !== baseUrl ||
+    agentUrl !== agentBaseUrl ||
+    tok !== token ||
+    agentTok !== agentToken;
+
   const clearSaveNotice = useCallback(() => {
     if (noticeTimer.current !== null) clearTimeout(noticeTimer.current);
     noticeTimer.current = null;
-    if (mounted.current) setSaveNotice(null);
+    if (mounted.current) setNoticeState(null);
   }, []);
+  const showSaveNotice = useCallback(
+    (notice: NonNullable<Notice>, profileId = activeProfileId) => {
+      clearSaveNotice();
+      setNoticeState({ profileId, notice });
+      noticeTimer.current = setTimeout(() => {
+        noticeTimer.current = null;
+        if (mounted.current) {
+          setNoticeState((prev) => (prev?.profileId === profileId ? null : prev));
+        }
+      }, 4000);
+    },
+    [activeProfileId, clearSaveNotice]
+  );
   const invalidateTest = useCallback(() => {
     generation.current += 1;
     controller.current?.abort(new DOMException('Connection test superseded', 'AbortError'));
@@ -38,11 +86,12 @@ export function useConnectionProfileEditor() {
       setTesting(null);
       setResult(null);
     }
-  }, []);
+  }, [setResult, setTesting]);
   const edit = useCallback(() => {
+    setNameError(null);
     invalidateTest();
     clearSaveNotice();
-  }, [clearSaveNotice, invalidateTest]);
+  }, [clearSaveNotice, invalidateTest, setNameError]);
 
   useEffect(() => {
     mounted.current = true;
@@ -54,33 +103,11 @@ export function useConnectionProfileEditor() {
     };
   }, []);
 
-  const prevProfileId = useRef(connection.activeProfileId);
   useEffect(() => {
-    const profile = connection.profiles.find(
-      (candidate) => candidate.id === connection.activeProfileId
-    );
-    setName(profile?.name ?? 'Bunqueue');
-    setUrl(connection.baseUrl);
-    setAgentUrl(connection.agentBaseUrl);
-    setTok(connection.token);
-    setAgentTok(connection.agentToken);
-    setUrlError(null);
-    setAgentUrlError(null);
-    invalidateTest();
-    if (prevProfileId.current !== connection.activeProfileId) {
-      prevProfileId.current = connection.activeProfileId;
-      clearSaveNotice();
-    }
-  }, [
-    clearSaveNotice,
-    connection.activeProfileId,
-    connection.agentBaseUrl,
-    connection.baseUrl,
-    connection.profiles,
-    connection.token,
-    connection.agentToken,
-    invalidateTest,
-  ]);
+    generation.current += 1;
+    controller.current?.abort(new DOMException('Connection test superseded', 'AbortError'));
+    controller.current = null;
+  }, [draftScope]);
 
   const identity = () => {
     const current = useConnectionStore.getState();
@@ -159,50 +186,76 @@ export function useConnectionProfileEditor() {
 
   const save = () => {
     invalidateTest();
+    const trimmedName = name.trim();
     const server = normalizeBaseUrl(url);
     const agent = normalizeBaseUrl(agentUrl);
+    setNameError(trimmedName ? null : NAME_REQUIRED_ERROR);
     setUrlError(server ? null : BASE_URL_ERROR);
     setAgentUrlError(agent ? null : BASE_URL_ERROR);
-    if (!server || !agent) return;
-    const outcome = connection.saveConnection({
-      name,
+    if (!trimmedName || !server || !agent) return;
+    const outcome = saveConnection({
+      name: trimmedName,
       baseUrl: server,
       agentBaseUrl: agent,
       token: tok,
       agentToken: agentTok,
     });
-    clearSaveNotice();
-    setSaveNotice({
+    showSaveNotice({
       ok: outcome.persisted,
       msg: outcome.persisted
         ? 'Saved ✓'
         : `Saved for this session only — browser storage unavailable${outcome.error ? `: ${outcome.error}` : '.'}`,
     });
-    noticeTimer.current = setTimeout(() => mounted.current && setSaveNotice(null), 4000);
+  };
+
+  const confirmDiscardIfDirty = () =>
+    !isDirty || window.confirm('Discard unsaved changes to this node?');
+
+  const activateProfile = (id: string) => {
+    if (id === activeProfileId) return;
+    if (!confirmDiscardIfDirty()) return;
+    activateStoredProfile(id);
   };
 
   const add = () => {
+    if (profiles.length >= MAX_CONNECTION_PROFILES) return;
+    if (!confirmDiscardIfDirty()) return;
     edit();
-    connection.addProfile({
-      name: `Bunqueue ${connection.profiles.length + 1}`,
+    const outcome = addProfile({
+      name: `Bunqueue ${profiles.length + 1}`,
       baseUrl: 'http://localhost:6790',
       agentBaseUrl: 'http://localhost:6800',
       token: '',
       agentToken: '',
     });
+    if (!outcome.id) {
+      showSaveNotice({ ok: false, msg: outcome.error ?? 'Could not add connection profile.' });
+      return;
+    }
+    if (!outcome.persisted) {
+      showSaveNotice(
+        {
+          ok: false,
+          msg: `Added for this session only — browser storage unavailable${outcome.error ? `: ${outcome.error}` : '.'}`,
+        },
+        outcome.id
+      );
+    }
   };
 
   const remove = () => {
-    const profile = connection.profiles.find(
-      (candidate) => candidate.id === connection.activeProfileId
-    );
+    const profile = profiles.find((candidate) => candidate.id === activeProfileId);
     if (!profile || !window.confirm(`Remove connection profile "${profile.name}"?`)) return;
     clearSaveNotice();
-    connection.removeProfile(profile.id);
+    removeProfile(profile.id);
   };
 
   return {
-    ...connection,
+    profiles,
+    activeProfileId,
+    atProfileLimit: profiles.length >= MAX_CONNECTION_PROFILES,
+    isDirty,
+    activateProfile,
     name,
     setName,
     url,
@@ -215,6 +268,7 @@ export function useConnectionProfileEditor() {
     setAgentTok,
     testing,
     result,
+    nameError,
     urlError,
     agentUrlError,
     saveNotice,

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
+import { useScopedState } from '@/lib/useScopedState';
 import {
   currentServerActionIdentity,
   type ServerActionLease,
@@ -32,14 +33,12 @@ export function useConfigSaveGuard(ownerKey: string) {
   const { scopeKey, begin } = useServerActionGuard(ownerKey);
   const active = useRef<ServerActionLease | null>(null);
   const savedTimer = useRef<number | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useScopedState(scopeKey, false);
+  const [saved, setSaved] = useScopedState(scopeKey, false);
 
-  // scopeKey intentionally acts as the reset trigger.
+  // scopeKey intentionally acts as the reset trigger for refs and timers.
   useEffect(() => {
     active.current = null;
-    setSaving(false);
-    setSaved(false);
     if (savedTimer.current !== null) {
       window.clearTimeout(savedTimer.current);
       savedTimer.current = null;
@@ -50,8 +49,6 @@ export function useConfigSaveGuard(ownerKey: string) {
       if (nextIdentity === connectionIdentity) return;
       connectionIdentity = nextIdentity;
       active.current = null;
-      setSaving(false);
-      setSaved(false);
       if (savedTimer.current !== null) {
         window.clearTimeout(savedTimer.current);
         savedTimer.current = null;
@@ -59,7 +56,10 @@ export function useConfigSaveGuard(ownerKey: string) {
     });
     return () => {
       active.current = null;
-      if (savedTimer.current !== null) window.clearTimeout(savedTimer.current);
+      if (savedTimer.current !== null) {
+        window.clearTimeout(savedTimer.current);
+        savedTimer.current = null;
+      }
       unsubscribe();
     };
   }, [scopeKey]);

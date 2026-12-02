@@ -32,9 +32,9 @@ describe('native metric history bridge bounds', () => {
     expect(() => groupJobsRange(new URLSearchParams('start=1000001'))).toThrow();
   });
 
-  test('accepts 10080 parsed buckets and rejects 10081 without relaxing group parsing', async () => {
+  test('accepts 100001 parsed buckets and rejects 100002 without relaxing group parsing', async () => {
     const realFetch = globalThis.fetch;
-    let length = 10080;
+    let length = 100_001;
     globalThis.fetch = (async () =>
       Response.json({
         ok: true,
@@ -63,11 +63,11 @@ describe('native metric history bridge bounds', () => {
       })) as typeof fetch;
     try {
       expect(
-        (await bqQueueOperationsRepository.metrics('orders', 'completed', 0, 10079)).data
-      ).toHaveLength(10080);
-      length = 10081;
+        (await bqQueueOperationsRepository.metrics('orders', 'completed', 0, -1)).data
+      ).toHaveLength(100_001);
+      length = 100_002;
       await expect(
-        bqQueueOperationsRepository.metrics('orders', 'completed', 0, 10080)
+        bqQueueOperationsRepository.metrics('orders', 'completed', 0, -1)
       ).rejects.toThrow('Malformed Queue metrics response');
       await expect(bqQueueOperationsRepository.group('orders', 'tenant')).rejects.toThrow(
         'Malformed Queue group response'

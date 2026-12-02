@@ -4,35 +4,22 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { StatCard } from '@/components/ui/StatCard';
 import { api } from '@/lib/api';
 import { formatBytes, formatNumber } from '@/lib/format';
-import type { OverviewResponse } from '@/lib/types';
 import { usePolledData } from '@/lib/usePolledData';
+import { type ClassicMetricsData, parseClassicMetrics } from './classicPayloads';
 
-const EMPTY: OverviewResponse = {
-  ok: false,
-  stats: {
-    waiting: 0,
-    active: 0,
-    delayed: 0,
-    completed: 0,
-    dlq: 0,
-    totalPushed: 0,
-    totalPulled: 0,
-    totalCompleted: 0,
-    totalFailed: 0,
-    uptime: 0,
-  },
+const EMPTY: ClassicMetricsData = {
+  stats: { totalPushed: 0, totalPulled: 0, totalCompleted: 0, totalFailed: 0 },
   throughput: { pushPerSec: 0, pullPerSec: 0, completePerSec: 0, failPerSec: 0 },
   latency: { averages: {}, percentiles: {} },
   memory: { heapUsed: 0, heapTotal: 0, rss: 0 },
   collections: {},
-  workers: { total: 0, active: 0, list: [], truncated: false },
-  crons: { total: 0, list: [], truncated: false },
-  storage: {},
-  timestamp: 0,
 };
 
 export function Metrics() {
-  const { data, error, loading, refetch } = usePolledData(() => api.overview(), []);
+  const { data, error, loading, refetch } = usePolledData(
+    async (signal) => parseClassicMetrics(await api.overview(signal)),
+    []
+  );
 
   if (loading && !data && !error) return <LoadingState label="Loading metrics…" />;
   if (error && !data) {
@@ -47,14 +34,13 @@ export function Metrics() {
   const { stats, throughput, latency, memory, collections } = data ?? EMPTY;
 
   // Percentiles are nested per-operation ({ push: { p50, p95, p99 }, … }).
-  // Flatten to "push p95" → value so the flat KvList can render real numbers
-  // instead of "[object Object]ms".
+  // Flatten to "push p95" → value so the flat KvList renders real numbers.
   const flatPercentiles: Record<string, number> = {};
   for (const [op, p] of Object.entries(latency.percentiles ?? {})) {
     if (p && typeof p === 'object') {
-      flatPercentiles[`${op} p50`] = p.p50;
-      flatPercentiles[`${op} p95`] = p.p95;
-      flatPercentiles[`${op} p99`] = p.p99;
+      if (typeof p.p50 === 'number' && Number.isFinite(p.p50)) flatPercentiles[`${op} p50`] = p.p50;
+      if (typeof p.p95 === 'number' && Number.isFinite(p.p95)) flatPercentiles[`${op} p95`] = p.p95;
+      if (typeof p.p99 === 'number' && Number.isFinite(p.p99)) flatPercentiles[`${op} p99`] = p.p99;
     }
   }
 
@@ -148,8 +134,14 @@ function KvList({ record, suffix }: { record: Record<string, number>; suffix?: s
         <div key={k} className="flex items-center justify-between py-2 text-sm">
           <dt className="font-mono text-xs text-muted">{k}</dt>
           <dd className="tnum font-medium text-fg">
-            {typeof v === 'number' ? formatNumber(Math.round(v * 100) / 100) : String(v)}
-            {suffix && <span className="ml-1 text-xs text-faint">{suffix}</span>}
+            {typeof v === 'number' && Number.isFinite(v) ? (
+              <>
+                {formatNumber(Math.round(v * 100) / 100)}
+                {suffix && <span className="ml-1 text-xs text-faint">{suffix}</span>}
+              </>
+            ) : (
+              '—'
+            )}
           </dd>
         </div>
       ))}

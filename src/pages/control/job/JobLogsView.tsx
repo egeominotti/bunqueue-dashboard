@@ -1,4 +1,4 @@
-import type { MutableRefObject } from 'react';
+import { type MutableRefObject, useMemo } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Input, Select } from '@/components/ui/form';
@@ -22,6 +22,10 @@ interface JobLogsViewProps {
 
 export function JobLogsView(props: JobLogsViewProps) {
   const { logs, count, loading, busy, error, message, level, draftRevision } = props;
+  const formattedLogs = useMemo(
+    () => logs.map((line) => (typeof line === 'string' ? line : JSON.stringify(line))),
+    [logs]
+  );
   return (
     <Card>
       <CardHeader
@@ -48,13 +52,13 @@ export function JobLogsView(props: JobLogsViewProps) {
         <p className="text-xs text-faint">No log lines recorded for this job.</p>
       ) : (
         <ol className="flex max-h-64 flex-col gap-1 overflow-auto rounded-lg bg-surface-2 p-3">
-          {logs.map((line, index) => (
+          {formattedLogs.map((line, index) => (
             <li
               // oxlint-disable-next-line react/no-array-index-key -- append-only server log, stable order
               key={index}
               className="whitespace-pre-wrap break-words font-mono text-xs text-muted"
             >
-              {typeof line === 'string' ? line : JSON.stringify(line)}
+              {line}
             </li>
           ))}
         </ol>

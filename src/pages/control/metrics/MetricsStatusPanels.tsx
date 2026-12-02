@@ -1,14 +1,35 @@
+import { memo } from 'react';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { cn } from '@/lib/cn';
 import { formatCompact, formatNumber, formatPercent, formatUptime } from '@/lib/format';
 import type { useThroughputSeries } from '@/lib/useThroughputSeries';
 
-export function MetricsStatusPanels({
+type StatsProp = NonNullable<ReturnType<typeof useThroughputSeries>['latest']>['stats'] | undefined;
+
+function sameStatusPanels(
+  prev: { rate: number | null; stats: StatsProp },
+  next: { rate: number | null; stats: StatsProp }
+): boolean {
+  if (!Object.is(prev.rate, next.rate)) return false;
+  if (prev.stats === next.stats) return true;
+  if (!prev.stats || !next.stats) return false;
+  return (
+    prev.stats.waiting === next.stats.waiting &&
+    prev.stats.active === next.stats.active &&
+    prev.stats.delayed === next.stats.delayed &&
+    prev.stats.dlq === next.stats.dlq &&
+    prev.stats.totalPushed === next.stats.totalPushed &&
+    prev.stats.totalPulled === next.stats.totalPulled &&
+    formatUptime(prev.stats.uptime / 1000) === formatUptime(next.stats.uptime / 1000)
+  );
+}
+
+export const MetricsStatusPanels = memo(function MetricsStatusPanels({
   rate,
   stats,
 }: {
   rate: number | null;
-  stats: NonNullable<ReturnType<typeof useThroughputSeries>['latest']>['stats'] | undefined;
+  stats: StatsProp;
 }) {
   return (
     <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -81,7 +102,7 @@ export function MetricsStatusPanels({
       </Card>
     </div>
   );
-}
+}, sameStatusPanels);
 
 function Rate({
   value,

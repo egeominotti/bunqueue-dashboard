@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { EmptyState, ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { IconWorkers } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -8,6 +9,7 @@ import { api } from '@/lib/api';
 import { formatNumber, formatRelativeTime } from '@/lib/format';
 import type { OverviewResponse } from '@/lib/types';
 import { usePolledData } from '@/lib/usePolledData';
+import { parseClassicWorkers } from './classicPayloads';
 
 const PAGE_SIZE = 20;
 
@@ -16,8 +18,19 @@ const EMPTY: Pick<OverviewResponse, 'workers'> = {
 };
 
 export function Workers() {
-  const { data, error, loading, refetch } = usePolledData((signal) => api.overview(signal), []);
-  const [page, setPage] = useState(0);
+  const connKey = useConnectionStore(
+    (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
+  );
+  const { data, error, loading, refetch } = usePolledData(
+    async (signal) => parseClassicWorkers(await api.overview(signal)),
+    []
+  );
+  const [pageState, setPageState] = useState({ conn: connKey, page: 0 });
+  const page = pageState.conn === connKey ? pageState.page : 0;
+  const setPage = useCallback(
+    (next: number) => setPageState({ conn: connKey, page: next }),
+    [connKey]
+  );
 
   if (loading && !data && !error) return <LoadingState label="Loading workers…" />;
   if (error && !data) {
@@ -109,7 +122,7 @@ export function Workers() {
       )}
 
       <Pagination
-        page={page}
+        page={safePage}
         pageSize={PAGE_SIZE}
         total={workers.list.length}
         onPageChange={setPage}

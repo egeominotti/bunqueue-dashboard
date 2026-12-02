@@ -1,17 +1,39 @@
+import { memo } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Pagination } from '@/components/ui/Pagination';
+import { SafeLink } from '@/components/ui/SafeLink';
 import type { QueueSummaryFull } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
-import { formatNumber } from '@/lib/format';
+import { formatMs, formatNumber } from '@/lib/format';
 import type { useThroughputSeries } from '@/lib/useThroughputSeries';
 
 const OPS = ['push', 'pull', 'ack'] as const;
 const P99_WARN_MS = 100;
 
-export function OperationLatency({
+type LatencyProp =
+  | NonNullable<ReturnType<typeof useThroughputSeries>['latest']>['latency']
+  | undefined;
+
+function sameLatency(prev: { latency: LatencyProp }, next: { latency: LatencyProp }): boolean {
+  if (prev.latency === next.latency) return true;
+  if (!prev.latency || !next.latency) return false;
+  for (const op of OPS) {
+    if (!Object.is(prev.latency.averages?.[`${op}Ms`], next.latency.averages?.[`${op}Ms`])) {
+      return false;
+    }
+    const a = prev.latency.percentiles?.[op];
+    const b = next.latency.percentiles?.[op];
+    if (!Object.is(a?.p50, b?.p50) || !Object.is(a?.p95, b?.p95) || !Object.is(a?.p99, b?.p99)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export const OperationLatency = memo(function OperationLatency({
   latency,
 }: {
-  latency: NonNullable<ReturnType<typeof useThroughputSeries>['latest']>['latency'] | undefined;
+  latency: LatencyProp;
 }) {
   return (
     <Card className="mb-6" padded={false}>
@@ -62,9 +84,9 @@ export function OperationLatency({
       </div>
     </Card>
   );
-}
+}, sameLatency);
 
-export function PerQueueMetrics({
+export const PerQueueMetrics = memo(function PerQueueMetrics({
   rows,
   total,
   page,
@@ -111,13 +133,20 @@ export function PerQueueMetrics({
                   key={queue.name}
                   className="border-b border-line last:border-0 hover:bg-surface-2/40"
                 >
-                  <td className="px-5 py-3 font-mono text-xs text-accent">{queue.name}</td>
+                  <td className="px-5 py-3 font-mono text-xs text-accent">
+                    <SafeLink
+                      to={`/queues/${encodeURIComponent(queue.name)}`}
+                      className="rounded hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    >
+                      {queue.name}
+                    </SafeLink>
+                  </td>
                   <td className="px-5 py-3">
                     <span
                       className={cn(
                         'rounded-full px-2 py-0.5 text-[11px] font-medium',
                         queue.paused
-                          ? 'bg-orange-500/10 text-orange-400'
+                          ? 'bg-orange-500/10 text-orange-400 light:text-orange-700'
                           : 'bg-emerald-500/10 text-success'
                       )}
                     >
@@ -127,10 +156,10 @@ export function PerQueueMetrics({
                   <td className="px-5 py-3 text-right tnum text-warning">
                     {formatNumber(queue.counts.waiting)}
                   </td>
-                  <td className="px-5 py-3 text-right tnum text-orange-400">
+                  <td className="px-5 py-3 text-right tnum text-orange-400 light:text-orange-700">
                     {formatNumber(queue.counts.prioritized)}
                   </td>
-                  <td className="px-5 py-3 text-right tnum text-blue-400">
+                  <td className="px-5 py-3 text-right tnum text-blue-400 light:text-blue-700">
                     {formatNumber(queue.counts.active)}
                   </td>
                   <td className="px-5 py-3 text-right tnum text-success">
@@ -156,9 +185,4 @@ export function PerQueueMetrics({
       </div>
     </Card>
   );
-}
-
-function formatMs(value: number | undefined): string {
-  if (value == null || !Number.isFinite(value)) return '—';
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)}ms`;
-}
+});

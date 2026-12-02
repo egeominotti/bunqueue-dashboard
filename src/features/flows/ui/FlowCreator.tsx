@@ -72,6 +72,10 @@ export function FlowCreator({
     }
     if (!payload || typeof payload !== 'object' || Array.isArray(payload))
       return request.reject('The definition must be a JSON object.');
+    if (Object.hasOwn(payload, 'operation'))
+      return request.reject(
+        'Remove the "operation" property from the definition; choose the FlowProducer method above.'
+      );
     const pinnedOperation = operation;
     await request.run(
       pinnedOperation,

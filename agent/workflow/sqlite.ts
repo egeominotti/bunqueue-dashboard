@@ -28,8 +28,20 @@ export function openWorkflowDatabase(path: string): Database {
     );
   }
   try {
-    return new Database(path, { readonly: true });
+    const db = new Database(path, { readonly: true });
+    try {
+      db.run('PRAGMA busy_timeout = 2000');
+    } catch (error) {
+      db.close();
+      throw error;
+    }
+    return db;
   } catch (error) {
+    if (!existsSync(path)) {
+      throw new MissingDbError(
+        `Database not found at "${path}" — configure the Workflow Engine dataPath and start it once.`
+      );
+    }
     throw new Error(`Could not open workflow database: ${(error as Error).message}`);
   }
 }

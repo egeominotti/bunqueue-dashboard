@@ -26,6 +26,6 @@ export function withoutActed(selected: Set<string>, actedIds: string[]): Set<str
 
 export function priorityLabel(priority = 0) {
   if (priority >= 10) return { text: 'HIGH', className: 'text-warning' };
-  if (priority >= 1) return { text: 'MEDIUM', className: 'text-blue-400' };
+  if (priority >= 1) return { text: 'MEDIUM', className: 'text-blue-400 light:text-blue-700' };
   return { text: 'LOW', className: 'text-faint' };
 }

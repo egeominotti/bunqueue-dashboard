@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/form';
-import { type AddWebhookBody, WEBHOOK_EVENTS } from '@/lib/bq';
+import { type AddWebhookBody, bq, WEBHOOK_EVENTS } from '@/lib/bq';
+import { useScopedState } from '@/lib/useScopedState';
 import {
   assertSuccessfulMutationResponse,
   type ServerActionLease,
@@ -23,14 +24,42 @@ export function WebhookForm({
   const [queue, setQueue] = useState('');
   const [secret, setSecret] = useState('');
   const [events, setEvents] = useState<string[]>(['job.completed', 'job.failed']);
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useScopedState<string | null>(scopeKey, null);
+  const [busy, setBusy] = useScopedState(scopeKey, false);
+  const [queueSuggestions, setQueueSuggestions] = useState<{ scope: string; names: string[] }>({
+    scope: '',
+    names: [],
+  });
+  const listId = useId();
+  const suggestAbort = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
 
-  // scopeKey is the connection lifecycle boundary.
   useEffect(() => {
-    setBusy(false);
-    setErr(null);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      suggestAbort.current?.abort();
+      suggestAbort.current = null;
+    };
   }, [scopeKey]);
+
+  const loadQueueSuggestions = () => {
+    if (queueSuggestions.scope === scopeKey || suggestAbort.current) return;
+    const scope = scopeKey;
+    const controller = new AbortController();
+    suggestAbort.current = controller;
+    void bq
+      .queuesSummary(controller.signal)
+      .then((summary) => {
+        if (!mounted.current || controller.signal.aborted) return;
+        setQueueSuggestions({ scope, names: summary.map((item) => item.name) });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (suggestAbort.current === controller) suggestAbort.current = null;
+      });
+  };
+  const suggestedQueues = queueSuggestions.scope === scopeKey ? queueSuggestions.names : [];
 
   const toggle = (event: string) =>
     setEvents((current) =>
@@ -43,7 +72,10 @@ export function WebhookForm({
     const built = buildWebhookBody(url, events, queue, secret);
     if (!built.ok) return setErr(built.msg);
     const lease = beginAdd();
-    if (!lease) return;
+    if (!lease) {
+      setErr('Another webhook change is already in progress. Wait for it to finish and try again.');
+      return;
+    }
     setBusy(true);
     try {
       const response = await onAdd(built.body);
@@ -82,16 +114,25 @@ export function WebhookForm({
             />
           </Field>
         </div>
-        <Field label="Queue (optional)">
-          <Input
-            value={queue}
-            onChange={(event) => setQueue(event.target.value)}
-            name="webhook-queue"
-            maxLength={256}
-            autoComplete="off"
-            placeholder="all queues"
-          />
-        </Field>
+        <div>
+          <Field label="Queue (optional)">
+            <Input
+              value={queue}
+              list={listId}
+              onFocus={loadQueueSuggestions}
+              onChange={(event) => setQueue(event.target.value)}
+              name="webhook-queue"
+              maxLength={256}
+              autoComplete="off"
+              placeholder="all queues"
+            />
+          </Field>
+          <datalist id={listId}>
+            {suggestedQueues.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        </div>
         <Field label="Secret (optional)">
           <Input
             type="password"
@@ -113,8 +154,8 @@ export function WebhookForm({
             onClick={() => toggle(event)}
             className={
               events.includes(event)
-                ? 'rounded-full bg-accent/15 px-3 py-1 text-xs font-medium text-accent'
-                : 'rounded-full border border-line px-3 py-1 text-xs font-medium text-muted hover:text-fg'
+                ? 'rounded-full bg-accent/15 px-3 py-1 font-mono text-xs font-medium text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+                : 'rounded-full border border-line px-3 py-1 font-mono text-xs font-medium text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
             }
           >
             {event}
@@ -125,7 +166,11 @@ export function WebhookForm({
         <Button type="submit" variant="accent" size="sm" disabled={busy}>
           {busy ? 'Adding…' : 'Add webhook'}
         </Button>
-        {err && <span className="text-xs text-danger">{err}</span>}
+        {err && (
+          <span role="alert" className="text-xs text-danger">
+            {err}
+          </span>
+        )}
       </div>
     </form>
   );

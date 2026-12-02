@@ -51,7 +51,7 @@ export function ConnectionBadge() {
         value={activeProfileId}
         onChange={(event) => activateProfile(event.target.value)}
         title={`${profiles.length} configured node${profiles.length === 1 ? '' : 's'} · ${baseUrl}`}
-        className="min-w-0 flex-1 truncate bg-transparent text-[11px] font-medium text-muted outline-none"
+        className="min-w-0 flex-1 truncate rounded bg-transparent text-[11px] font-medium text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         {profiles.map((profile) => (
           <option key={profile.id} value={profile.id}>

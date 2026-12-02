@@ -111,6 +111,9 @@ export function DlqToolbar({
           onChange={(event) => onReason(event.target.value)}
         >
           <option value="all">All reasons</option>
+          {reason !== 'all' && !reasons.includes(reason) && (
+            <option value={reason}>{reason}</option>
+          )}
           {reasons.map((item) => (
             <option key={item} value={item}>
               {item} ({byReason[item]})

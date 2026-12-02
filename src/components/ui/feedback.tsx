@@ -32,6 +32,34 @@ export function LoadingState({ label = 'Loading…' }: { label?: string }) {
   );
 }
 
+export function SkeletonBlock({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn('animate-pulse motion-reduce:animate-none rounded-lg bg-surface-2', className)}
+    />
+  );
+}
+
+export function PageSkeleton({ label = 'Loading…' }: { label?: string }) {
+  return (
+    <div role="status" aria-live="polite" aria-atomic="true" className="space-y-6 py-1">
+      <span className="sr-only">{label}</span>
+      <div className="space-y-2" aria-hidden="true">
+        <SkeletonBlock className="h-7 w-48" />
+        <SkeletonBlock className="h-4 w-72 max-w-full" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden="true">
+        <SkeletonBlock className="h-24 rounded-xl border border-line" />
+        <SkeletonBlock className="h-24 rounded-xl border border-line" />
+        <SkeletonBlock className="h-24 rounded-xl border border-line" />
+        <SkeletonBlock className="h-24 rounded-xl border border-line" />
+      </div>
+      <SkeletonBlock className="h-56 w-full rounded-xl border border-line" />
+    </div>
+  );
+}
+
 export function EmptyState({
   icon,
   title,

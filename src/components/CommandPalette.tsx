@@ -7,26 +7,29 @@ import {
   useState,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import {
   mayRestoreModalFocus,
   useGlobalModalStore,
 } from '@/components/dashboard/stores/globalModalStore';
 import { useThemeStore } from '@/components/dashboard/stores/themeStore';
-import { NAV } from '@/components/layout/Sidebar';
+import {
+  buildPaletteCommands,
+  commandShortcutHint,
+  filterPaletteCommands,
+  type PaletteCommand,
+} from './commandPaletteCommands';
 
 /**
- * Global command palette (Cmd/Ctrl-K). Fuzzy-searches every navigation
- * destination (sourced from the sidebar NAV, so it stays in sync) plus a few
- * actions, and jumps there. Fully keyboard-driven: ↑/↓ to move, ↵ to run, esc
- * to close. Mounted once in AppLayout. Opens on the hotkey or a
+ * Global command palette (Cmd/Ctrl-K). Multi-token searches every navigation
+ * destination (sourced from the sidebar NAV, so it stays in sync), configured
+ * nodes, direct jump targets, and actions. Fully keyboard-driven: ↑/↓ to move,
+ * ↵ to run, esc to close. Mounted once in AppLayout. Opens on the hotkey or a
  * `command-palette:open` window event (dispatched by the Topbar trigger).
  */
 
-type Command = { id: string; label: string; hint: string; run: () => void };
-
-const DOCS_URL = 'https://egeominotti.github.io/bunqueue-dashboard/docs/';
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href]:not([tabindex="-1"]), button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([tabindex="-1"]), select:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
 
 function isolateSiblings(modalRoot: HTMLElement): () => void {
   const parent = modalRoot.parentElement;
@@ -60,7 +63,7 @@ export function CommandPalette() {
   // Open on Cmd/Ctrl-K or a window event; the hotkey also toggles it closed.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         const modal = useGlobalModalStore.getState();
         if (modal.active === 'command-palette') modal.release('command-palette');
@@ -85,37 +88,34 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
   const [active, setActive] = useState(0);
   const navigate = useNavigate();
   const toggleTheme = useThemeStore((s) => s.toggle);
+  const profiles = useConnectionStore((s) => s.profiles);
+  const activeProfileId = useConnectionStore((s) => s.activeProfileId);
+  const activateProfile = useConnectionStore((s) => s.activateProfile);
+  const copilotEnabled = import.meta.env.VITE_ENABLE_COPILOT === '1';
+  const shortcut = commandShortcutHint();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  const commands = useMemo<Command[]>(() => {
-    const nav: Command[] = NAV.flatMap((group) =>
-      group.items.map((item) => ({
-        id: `nav:${item.to}`,
-        label: item.label,
-        hint: group.section ?? 'Home',
-        run: () => navigate(item.to),
-      }))
-    );
-    const actions: Command[] = [
-      { id: 'act:theme', label: 'Toggle theme (dark / light)', hint: 'Action', run: toggleTheme },
-      {
-        id: 'act:docs',
-        label: 'Open documentation',
-        hint: 'Action',
-        run: () => window.open(DOCS_URL, '_blank', 'noopener'),
-      },
-    ];
-    return [...nav, ...actions];
-  }, [navigate, toggleTheme]);
+  const commands = useMemo(
+    () =>
+      buildPaletteCommands({
+        navigate,
+        toggleTheme,
+        profiles,
+        activeProfileId,
+        activateProfile,
+        copilotEnabled,
+      }),
+    [navigate, toggleTheme, profiles, activeProfileId, activateProfile, copilotEnabled]
+  );
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return commands;
-    return commands.filter((c) => `${c.label} ${c.hint}`.toLowerCase().includes(q));
-  }, [commands, query]);
+  const filtered = useMemo(
+    () => filterPaletteCommands(commands, query, navigate),
+    [commands, query, navigate]
+  );
+  const activeIdx = Math.min(active, Math.max(0, filtered.length - 1));
 
   // Focus input on mount, keep keyboard focus inside, isolate siblings in
   // standalone embeds, and restore opener focus on unmount.
@@ -143,11 +143,12 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
       }
       const first = items[0];
       const last = items[items.length - 1];
-      const activeElement = document.activeElement;
-      if (e.shiftKey && (activeElement === first || !dialog.contains(activeElement))) {
+      const activeElement = document.activeElement as HTMLElement | null;
+      const inCycle = activeElement !== null && items.includes(activeElement);
+      if (e.shiftKey && (!inCycle || activeElement === first)) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && (activeElement === last || !dialog.contains(activeElement))) {
+      } else if (!e.shiftKey && (!inCycle || activeElement === last)) {
         e.preventDefault();
         first.focus();
       }
@@ -165,16 +166,19 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
 
   // Keep the highlighted row visible while arrowing.
   useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>(`[data-idx="${active}"]`)?.scrollIntoView({
-      block: 'nearest',
-    });
-  }, [active]);
+    const item = listRef.current?.querySelector<HTMLElement>(`[data-idx="${activeIdx}"]`);
+    if (typeof item?.scrollIntoView === 'function') {
+      item.scrollIntoView({ block: 'nearest' });
+    }
+  }, [activeIdx]);
 
   const exec = useCallback(
-    (c: Command | undefined) => {
+    (c: PaletteCommand | undefined) => {
       if (!c) return;
-      c.run();
+      // Release the command-palette modal slot first so commands that open
+      // another modal surface (such as Copilot) can claim focus cleanly.
       close();
+      c.run();
     },
     [close]
   );
@@ -190,8 +194,9 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
       e.preventDefault();
       setActive((i) => Math.max(i - 1, 0));
     } else if (e.key === 'Enter') {
+      if (e.nativeEvent.isComposing) return;
       e.preventDefault();
-      exec(filtered[active]);
+      exec(filtered[activeIdx]);
     }
   };
 
@@ -223,15 +228,17 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
             setActive(0); // reset the highlight to the top on each keystroke
           }}
           onKeyDown={onKeyDown}
-          placeholder="Search pages and actions…"
+          placeholder="Search pages, nodes, jobs, queues, or actions…"
           aria-label="Search pages and actions"
           aria-autocomplete="list"
           aria-expanded="true"
           aria-controls="command-palette-results"
-          aria-activedescendant={filtered[active] ? `command-palette-option-${active}` : undefined}
+          aria-activedescendant={
+            filtered[activeIdx] ? `command-palette-option-${activeIdx}` : undefined
+          }
           autoComplete="off"
           name="command-palette-search"
-          className="w-full border-b border-line bg-transparent px-4 py-3 text-sm text-fg outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50"
+          className="w-full border-b border-line bg-transparent px-4 py-3 text-sm text-fg placeholder:text-faint focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
         />
         <div
           ref={listRef}
@@ -251,13 +258,13 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
                 type="button"
                 id={`command-palette-option-${i}`}
                 role="option"
-                aria-selected={i === active}
+                aria-selected={i === activeIdx}
                 tabIndex={-1}
                 data-idx={i}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => exec(c)}
                 className={`flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm transition-colors ${
-                  i === active ? 'bg-accent/15 text-fg' : 'text-muted'
+                  i === activeIdx ? 'bg-accent/15 text-fg' : 'text-muted'
                 }`}
               >
                 <span className="truncate">{c.label}</span>
@@ -268,7 +275,7 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
         </div>
         <div className="flex items-center justify-between border-t border-line px-4 py-2 text-xs text-faint">
           <span>↑↓ navigate · ↵ open · esc close</span>
-          <span className="font-mono">⌘K</span>
+          <span className="font-mono">{shortcut}</span>
         </div>
       </div>
     </div>

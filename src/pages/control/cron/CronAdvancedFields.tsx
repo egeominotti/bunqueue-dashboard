@@ -1,4 +1,4 @@
-import { Field, Input, Toggle } from '@/components/ui/form';
+import { Field, Input, Select, Toggle } from '@/components/ui/form';
 import { type CronFormValues, MAX_DELAY_MS, MAX_DURATION_MS, type SetCronFormValue } from './model';
 
 export function CronAdvancedFields({
@@ -113,7 +113,7 @@ export function CronAdvancedFields({
         <div className="mb-2 text-[11px] uppercase tracking-wider text-faint">
           Spawned-job options
         </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <NumberField
             label="Max attempts"
             name="cron-job-max-attempts"
@@ -131,6 +131,31 @@ export function CronAdvancedFields({
             max={MAX_DURATION_MS}
             placeholder="1000"
             onChange={(value) => setValue('jobBackoff', value)}
+          />
+          <Field label="Backoff strategy">
+            <Select
+              name="cron-job-backoff-strategy"
+              value={values.jobBackoffType ?? ''}
+              onChange={(event) =>
+                setValue(
+                  'jobBackoffType',
+                  event.target.value as NonNullable<CronFormValues['jobBackoffType']>
+                )
+              }
+            >
+              <option value="">flat</option>
+              <option value="fixed">fixed</option>
+              <option value="exponential">exponential</option>
+            </Select>
+          </Field>
+          <NumberField
+            label="Backoff max delay (ms)"
+            name="cron-job-backoff-max-delay"
+            value={values.jobBackoffMaxDelay ?? ''}
+            min={0}
+            max={MAX_DURATION_MS}
+            placeholder="—"
+            onChange={(value) => setValue('jobBackoffMaxDelay', value)}
           />
           <NumberField
             label="Timeout (ms)"

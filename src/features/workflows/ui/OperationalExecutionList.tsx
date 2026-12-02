@@ -1,9 +1,15 @@
+import { memo, useMemo } from 'react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { WorkflowExecutionSummary } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
 import { formatDateTime, formatDuration, formatRelativeTime } from '@/lib/format';
 import type { WorkflowSelection } from '../domain/workflowSections';
-import { systemWorkflowClock, useWorkflowNow, type WorkflowClock } from './WorkflowDetailState';
+import {
+  createMultiplexedWorkflowClock,
+  systemWorkflowClock,
+  useWorkflowNow,
+  type WorkflowClock,
+} from './WorkflowDetailState';
 import { WorkflowPagination } from './WorkflowPagination';
 
 export type OperationalListMode = 'waiting' | 'compensation' | 'archive';
@@ -29,7 +35,7 @@ export function OperationalExecutionList({
   onPage: (offset: number) => void;
   clock?: WorkflowClock;
 }) {
-  const now = useWorkflowNow(clock, mode === 'waiting');
+  const rowClock = useMemo(() => createMultiplexedWorkflowClock(clock), [clock]);
   return (
     <div>
       <section className="overflow-x-auto rounded-lg border border-line bg-surface">
@@ -67,7 +73,11 @@ export function OperationalExecutionList({
                   <MiddleValue mode={mode} row={row} />
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 text-right text-xs text-muted">
-                  {lastValue(mode, row, now)}
+                  {mode === 'waiting' ? (
+                    <WaitingElapsedCell since={row.updatedAt} clock={rowClock} />
+                  ) : (
+                    staticLastValue(mode, row)
+                  )}
                 </td>
               </tr>
             ))}
@@ -85,6 +95,17 @@ export function OperationalExecutionList({
   );
 }
 
+const WaitingElapsedCell = memo(function WaitingElapsedCell({
+  since,
+  clock,
+}: {
+  since: number;
+  clock: WorkflowClock;
+}) {
+  const now = useWorkflowNow(clock, true);
+  return <>{formatDuration(Math.max(0, now - since))}</>;
+});
+
 const middleHeading = (mode: OperationalListMode) => {
   if (mode === 'waiting') return 'Resume node';
   if (mode === 'compensation') return 'Recovery state';
@@ -100,8 +121,7 @@ function MiddleValue({ mode, row }: { mode: OperationalListMode; row: WorkflowEx
   return <StatusBadge status={row.state} />;
 }
 
-function lastValue(mode: OperationalListMode, row: WorkflowExecutionSummary, now: number) {
+function staticLastValue(mode: 'compensation' | 'archive', row: WorkflowExecutionSummary) {
   if (mode === 'archive') return row.archivedAt ? formatDateTime(row.archivedAt) : 'Unavailable';
-  if (mode === 'waiting') return formatDuration(Math.max(0, now - row.updatedAt));
   return formatRelativeTime(row.updatedAt);
 }

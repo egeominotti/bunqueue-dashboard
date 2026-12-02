@@ -11,9 +11,11 @@ export function BulkTargetCard({
   queueDiscoveryError,
   onRetryQueues,
   busy,
+  reading = false,
   parsedCount,
   parseError,
   validationOk,
+  defaultsError,
   result,
   onSubmit,
 }: {
@@ -23,9 +25,11 @@ export function BulkTargetCard({
   queueDiscoveryError: Error | null;
   onRetryQueues: () => void;
   busy: boolean;
+  reading?: boolean;
   parsedCount: number;
   parseError: string | null;
   validationOk: boolean;
+  defaultsError?: string | null;
   result: BulkResult;
   onSubmit: () => void;
 }) {
@@ -33,8 +37,9 @@ export function BulkTargetCard({
     <Card>
       <CardHeader title="Target & defaults" />
       <div className="flex flex-col gap-4">
-        <Field label="Queue">
+        <Field label="Queue" htmlFor="bulk-add-queue">
           <Input
+            id="bulk-add-queue"
             list="bulk-queue-options"
             aria-label="Queue"
             name="bulk-target-queue"
@@ -101,11 +106,17 @@ export function BulkTargetCard({
             onChange={(value) => setValue('timeout', value)}
           />
         </div>
+        {defaultsError && (
+          <p role="alert" className="-mt-1 text-xs text-danger">
+            {defaultsError}
+          </p>
+        )}
         <div className="flex items-center gap-3">
           <Button
             variant="accent"
             disabled={
               busy ||
+              reading ||
               parsedCount === 0 ||
               parsedCount > MAX_JOBS ||
               parseError != null ||

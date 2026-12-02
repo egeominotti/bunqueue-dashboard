@@ -1,8 +1,11 @@
-import { type Dispatch, type SetStateAction, useEffect, useState } from 'react';
+import { type Dispatch, type SetStateAction, useState } from 'react';
 import { toast } from '@/components/dashboard/stores/toastStore';
 import type { JobFull } from '@/lib/bqTypes';
+import { useScopedState } from '@/lib/useScopedState';
 import { assertSuccessfulMutationResponse, useServerActionGuard } from '@/lib/useServerActionGuard';
 import { withoutActed } from './model';
+
+const EMPTY_BUSY_IDS: Set<string> = new Set();
 
 export function useJobMutations({
   queue,
@@ -19,17 +22,18 @@ export function useJobMutations({
   setSelected: Dispatch<SetStateAction<Set<string>>>;
   refetch: () => unknown;
 }) {
-  const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
-  const [bulkBusy, setBulkBusy] = useState(false);
-  const [actionMsg, setActionMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const actionGuard = useServerActionGuard(`jobs:${queue}:${view}`);
-
-  // scopeKey is the connection and queue lifecycle boundary.
-  useEffect(() => {
-    setBusyIds(new Set());
-    setBulkBusy(false);
-    setActionMsg(null);
-  }, [actionGuard.scopeKey]);
+  const [scopeEpoch, setScopeEpoch] = useState(() => ({ key: actionGuard.scopeKey, id: 0 }));
+  if (scopeEpoch.key !== actionGuard.scopeKey) {
+    setScopeEpoch({ key: actionGuard.scopeKey, id: scopeEpoch.id + 1 });
+  }
+  const stateScope = scopeEpoch.key === actionGuard.scopeKey ? scopeEpoch.id : scopeEpoch.id + 1;
+  const [busyIds, setBusyIds] = useScopedState<Set<string>>(stateScope, EMPTY_BUSY_IDS);
+  const [bulkBusy, setBulkBusy] = useScopedState(stateScope, false);
+  const [actionMsg, setActionMsg] = useScopedState<{ ok: boolean; text: string } | null>(
+    stateScope,
+    null
+  );
 
   const runOne = async (
     job: JobFull,

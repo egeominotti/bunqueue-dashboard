@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { hostnameOf, resolveAllowedHosts } from '../agent/server';
+import { corsHeaders, hostnameOf, resolveAllowedHosts } from '../agent/server';
 
 const BASE_PATH_PATTERN = /^\/(?:[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*)?\/?$/;
 
@@ -174,6 +174,77 @@ export function agentSubUrl(pathname: string, search: string): URL {
   sub.pathname = rest.startsWith('/') ? rest : `/${rest}`;
   sub.search = search;
   return sub;
+}
+
+const HOP_BY_HOP_RESPONSE_HEADERS = [
+  'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
+  'proxy-connection', 'te', 'trailer', 'transfer-encoding', 'upgrade',
+  // Bun decompresses fetch bodies but can retain upstream encoding headers.
+  'content-encoding', 'content-length',
+] as const;
+
+/** Normalize a Host / X-Forwarded-Host authority by stripping the default port for a protocol. */
+export function normalizeHostForProtocol(rawHost: string | undefined, protocol: 'http:' | 'https:'): string {
+  const trimmed = rawHost?.trim().toLowerCase() ?? '';
+  if (!trimmed) return '';
+  const suffix = protocol === 'https:' ? ':443' : ':80';
+  if (trimmed.endsWith(suffix)) {
+    const withoutPort = trimmed.slice(0, -suffix.length);
+    if (withoutPort && (!withoutPort.includes(':') || withoutPort.startsWith('['))) return withoutPort;
+  }
+  return trimmed;
+}
+
+/** Check whether an HTTP(S) Origin matches the served host or trusted forwarded host. */
+export function isSameOriginRequest(req: Request, url: URL, trustProxy: boolean): boolean {
+  const origin = req.headers.get('origin');
+  if (!origin) return false;
+  let originUrl: URL;
+  try { originUrl = new URL(origin); } catch { return false; }
+  if (originUrl.protocol !== 'http:' && originUrl.protocol !== 'https:') return false;
+  const originHost = originUrl.host.toLowerCase();
+  if (!originHost) return false;
+  if (originHost === normalizeHostForProtocol(url.host, originUrl.protocol)) return true;
+  if (!trustProxy) return false;
+  const fwd = req.headers.get('x-forwarded-host')?.split(',');
+  const forwardedHost = normalizeHostForProtocol(fwd?.[fwd.length - 1], originUrl.protocol);
+  return forwardedHost !== '' && originHost === forwardedHost;
+}
+
+/** Strip RFC 9110 §7.6.1 hop-by-hop headers and enforce locked CORS + Vary: Origin. */
+export function downstreamHeaders(
+  incoming: Headers,
+  origin: string | null,
+  allowedOrigins: string[]
+): Headers {
+  const headers = new Headers(incoming);
+  for (const name of (headers.get('connection') ?? '').split(',')) {
+    const option = name.trim();
+    if (option) headers.delete(option);
+  }
+  for (const name of HOP_BY_HOP_RESPONSE_HEADERS) headers.delete(name);
+  for (const key of Array.from(headers.keys())) {
+    if (key.toLowerCase().startsWith('access-control-allow-')) headers.delete(key);
+  }
+  const existingVary = headers.get('vary');
+  for (const [name, value] of Object.entries(corsHeaders(origin, allowedOrigins))) {
+    if (name.toLowerCase() === 'vary' && existingVary) {
+      const parts = existingVary.split(',').map((part) => part.trim().toLowerCase());
+      headers.set('Vary', parts.includes('origin') ? existingVary : `${existingVary}, Origin`);
+    } else headers.set(name, value);
+  }
+  return headers;
+}
+
+/** True when a proxied /api request or response is an SSE/event stream needing no idle timeout. */
+export function isStreamingProxyRequest(pathname: string, req: Request, res?: Response): boolean {
+  if (res) return (res.headers.get('content-type')?.toLowerCase() ?? '').includes('text/event-stream');
+  const accept = req.headers.get('accept')?.toLowerCase() ?? '';
+  return accept.includes('text/event-stream') || pathname === '/api/events' || pathname.startsWith('/api/events/');
+}
+
+export interface ServeRequestServer {
+  timeout?(request: Request, seconds: number): void;
 }
 
 export interface ServeHandlerOptions {

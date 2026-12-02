@@ -3,10 +3,14 @@ import { safeErrorMessage } from '../agent/errorMessage';
 import {
   agentSubUrl,
   apiTokenOk,
+  downstreamHeaders,
   isRemoteBridgeRequest,
+  isSameOriginRequest,
+  isStreamingProxyRequest,
   prefixCssAssetUrls,
   stripBasePath,
   type ServeHandlerOptions,
+  type ServeRequestServer,
   withSecurityHeaders,
 } from './servePolicy';
 
@@ -76,7 +80,7 @@ export function createServeHandler(opts: ServeHandlerOptions) {
   const indexResponse = () =>
     new Response(indexHtml, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 
-  return async function handle(req: Request): Promise<Response> {
+  return async function handle(req: Request, server?: ServeRequestServer): Promise<Response> {
     const url = new URL(req.url);
     if (!isHostAllowed(req.headers.get('host'), allowedHosts)) {
       return secure(new Response('Host not allowed', { status: 403 }));
@@ -85,18 +89,7 @@ export function createServeHandler(opts: ServeHandlerOptions) {
     if (pathname === null) return secure(new Response('Not found', { status: 404 }));
 
     const origin = req.headers.get('origin');
-    let originHost = '';
-    try {
-      originHost = origin ? new URL(origin).host.toLowerCase() : '';
-    } catch {
-      originHost = '';
-    }
-    // Forwarded hosts are only trustworthy when an operator declares the proxy boundary.
-    const fwd = trustProxy ? req.headers.get('x-forwarded-host')?.split(',') : undefined;
-    const forwardedHost = fwd?.[fwd.length - 1]?.trim().toLowerCase();
-    const sameOrigin =
-      originHost !== '' &&
-      (originHost === url.host.toLowerCase() || originHost === forwardedHost);
+    const sameOrigin = isSameOriginRequest(req, url, trustProxy);
 
     if (pathname === '/agent' || pathname.startsWith('/agent/')) {
       const remoteRequest = isRemoteBridgeRequest(req, remoteBridgePolicy);
@@ -168,6 +161,7 @@ export function createServeHandler(opts: ServeHandlerOptions) {
           );
         }
       }
+      if (isStreamingProxyRequest(pathname, req)) server?.timeout?.(req, 0);
       const target = api + (pathname.slice(4) || '/') + url.search;
       let res: Response;
       const signal = apiShutdownSignal
@@ -189,16 +183,12 @@ export function createServeHandler(opts: ServeHandlerOptions) {
           )
         );
       }
-      // Bun decompresses fetch bodies but can retain the upstream encoding headers.
-      const headers = new Headers(res.headers);
-      headers.delete('content-encoding');
-      headers.delete('content-length');
-      headers.delete('transfer-encoding');
+      if (isStreamingProxyRequest(pathname, req, res)) server?.timeout?.(req, 0);
       return secure(
         new Response(ownedProxyBody(res.body, signal), {
           status: res.status,
           statusText: res.statusText,
-          headers,
+          headers: downstreamHeaders(res.headers, origin, allowedOrigins),
         })
       );
     }

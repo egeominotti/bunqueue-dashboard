@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import type { FlowOperationsRepository } from '../application/FlowOperationsRepository';
 import { bqFlowOperationsRepository } from '../infrastructure/bqFlowOperationsRepository';
 import { FlowJson } from './FlowJson';
 import { flowRequestKey, useLatestFlowRequest } from './useLatestFlowRequest';
 
-export function FlowParentResults({
+export const FlowParentResults = memo(function FlowParentResults({
   repository = bqFlowOperationsRepository,
   initialIds = '',
 }: {
@@ -14,7 +14,7 @@ export function FlowParentResults({
   const [source, setSource] = useState(initialIds);
   const request = useLatestFlowRequest<unknown>(flowRequestKey(source));
   const busy = request.busy;
-  const ids = parseIds(source);
+  const ids = useMemo(() => parseIds(source), [source]);
 
   const run = async (operation: 'one' | 'many') => {
     if (ids.length === 0) return;
@@ -80,7 +80,7 @@ export function FlowParentResults({
       </div>
     </section>
   );
-}
+});
 
 function parseIds(value: string): string[] {
   return value

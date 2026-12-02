@@ -2,10 +2,18 @@ import type { ServerConfig } from '@/lib/bqTypes';
 
 export interface ConfigEditor {
   baseline: ServerConfig;
+  httpPortText: string;
   id: number;
   revision?: number;
   scope: string;
+  tcpPortText: string;
   value: ServerConfig;
+}
+
+export function parsePortDraft(text: string): number {
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) return Number.NaN;
+  return Number(trimmed);
 }
 
 export interface ConfigSaveFence {
@@ -28,7 +36,15 @@ export function adoptConfig(
   id: number
 ): ConfigEditor {
   const baseline = copyConfig(config);
-  return { baseline, id, revision, scope, value: copyConfig(config) };
+  return {
+    baseline,
+    httpPortText: String(config.httpPort),
+    id,
+    revision,
+    scope,
+    tcpPortText: String(config.tcpPort),
+    value: copyConfig(config),
+  };
 }
 
 export function createConfigSaveFence(
@@ -54,12 +70,21 @@ export function shouldIgnoreStatusBehindSave(
   revision: number | undefined,
   requestId?: number
 ): boolean {
-  if (sameConfig(config, fence.accepted)) return false;
+  if (
+    sameConfig(config, fence.accepted) &&
+    (fence.acceptedRevision === undefined || revision === fence.acceptedRevision)
+  ) {
+    return false;
+  }
   if (requestId !== undefined && fence.ignoreThroughRequestId !== undefined) {
     return requestId <= fence.ignoreThroughRequestId;
   }
   if (revision !== undefined) {
-    return revision === fence.beforeRevision || revision === fence.acceptedRevision;
+    return (
+      revision === fence.beforeRevision ||
+      (fence.acceptedRevision !== undefined && revision < fence.acceptedRevision) ||
+      revision === fence.acceptedRevision
+    );
   }
   return fence.before !== null && sameConfig(config, fence.before);
 }

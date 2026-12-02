@@ -1,37 +1,29 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { toast } from '@/components/dashboard/stores/toastStore';
-import { IconButton } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { EmptyState, ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
-import { Toggle } from '@/components/ui/form';
-import { IconLightning, IconTrash } from '@/components/ui/icons';
+import { IconLightning } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { bq } from '@/lib/bq';
-import { formatNumber, formatRelativeTime } from '@/lib/format';
 import { usePolledData } from '@/lib/usePolledData';
+import { useScopedState } from '@/lib/useScopedState';
 import {
   assertSuccessfulMutationResponse,
   type ServerActionLease,
   useServerActionGuard,
 } from '@/lib/useServerActionGuard';
-import { displayWebhookUrl } from './webhooks/model';
+import { useClampedPage } from './cron/hooks';
 import { WebhookForm } from './webhooks/WebhookForm';
+import { WebhooksTable } from './webhooks/WebhooksTable';
 
+export { useClampedPage } from './cron/hooks';
 export { buildWebhookBody, displayWebhookUrl, isDeliverableUrl } from './webhooks/model';
 
-/**
- * Page state clamped to the live page count. Clamps the STATE, not just the
- * rendered value: with only the render clamped, a list that shrinks (delete)
- * and then regrows (add) jumps the table to a page nobody navigated to.
- */
-export function useClampedPage(pageCount: number): [number, (p: number) => void] {
-  const [page, setPage] = useState(0);
-  useEffect(() => {
-    if (page > pageCount - 1) setPage(pageCount - 1);
-  }, [page, pageCount]);
-  return [Math.min(page, pageCount - 1), setPage];
-}
+const BUSY_WEBHOOK_MESSAGE =
+  'Another webhook change is already in progress. Wait for it to finish and try again.';
+const EMPTY_REMOVING: Set<string> = new Set();
+const EMPTY_OPTIMISTIC: Record<string, { value: boolean; intent: symbol }> = {};
 
 export function Webhooks() {
   const { data, error, loading, refetch } = usePolledData((signal) => bq.webhooks(signal), []);
@@ -40,31 +32,32 @@ export function Webhooks() {
   const pageCount = Math.max(1, Math.ceil(webhooks.length / PAGE_SIZE));
   const [safePage, setPage] = useClampedPage(pageCount);
 
-  const [actErr, setActErr] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<Set<string>>(new Set());
   const actionGuard = useServerActionGuard('webhooks');
+  const [actErr, setActErr] = useScopedState<string | null>(actionGuard.scopeKey, null);
+  const [removing, setRemoving] = useScopedState<Set<string>>(actionGuard.scopeKey, EMPTY_REMOVING);
 
   // Optimistic enable/disable: flip the switch immediately, then let the server
   // confirm. Each value carries its intent token: an older request's finally
   // may only remove its own override, never a newer click's value.
-  const [optimistic, setOptimistic] = useState<Record<string, { value: boolean; intent: symbol }>>(
-    {}
-  );
+  const [optimistic, setOptimistic] = useScopedState<
+    Record<string, { value: boolean; intent: symbol }>
+  >(actionGuard.scopeKey, EMPTY_OPTIMISTIC);
   const toggleRuns = useRef(
     new Map<string, { desired: boolean; intent: symbol; lease: ServerActionLease }>()
   );
 
   // scopeKey is the connection lifecycle boundary.
   useEffect(() => {
-    setActErr(null);
-    setRemoving(new Set());
-    setOptimistic({});
     toggleRuns.current.clear();
   }, [actionGuard.scopeKey]);
 
   const remove = async (id: string) => {
     const lease = actionGuard.begin(['registry-write', `webhook:${id}`]);
-    if (!lease) return;
+    if (!lease) {
+      setActErr(BUSY_WEBHOOK_MESSAGE);
+      toast.info('Webhook action in progress', BUSY_WEBHOOK_MESSAGE);
+      return;
+    }
     setActErr(null);
     setRemoving((current) => new Set(current).add(id));
     try {
@@ -101,7 +94,11 @@ export function Webhooks() {
       return;
     }
     const lease = actionGuard.begin(`webhook:${id}`);
-    if (!lease) return;
+    if (!lease) {
+      setActErr(BUSY_WEBHOOK_MESSAGE);
+      toast.info('Webhook action in progress', BUSY_WEBHOOK_MESSAGE);
+      return;
+    }
     const run = { desired: next, intent, lease };
     toggleRuns.current.set(id, run);
     setOptimistic((current) => ({ ...current, [id]: { value: next, intent } }));
@@ -162,7 +159,7 @@ export function Webhooks() {
       )}
       {actErr && (
         <div
-          role="status"
+          role="alert"
           className="mb-4 rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-2 text-sm text-danger"
         >
           {actErr}
@@ -191,64 +188,15 @@ export function Webhooks() {
         />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-faint">
-                  <th className="px-5 py-3 font-medium">URL</th>
-                  <th className="px-5 py-3 font-medium">Events</th>
-                  <th className="px-5 py-3 font-medium">Queue</th>
-                  <th className="px-5 py-3 text-right font-medium">Success / Fail</th>
-                  <th className="px-5 py-3 text-right font-medium">Last</th>
-                  <th className="px-5 py-3 font-medium">Enabled</th>
-                  <th className="w-12 px-5 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {webhooks.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE).map((w) => (
-                  <tr
-                    key={w.id}
-                    className="border-b border-line last:border-0 align-top hover:bg-surface-2/40"
-                  >
-                    <td className="max-w-xs truncate px-5 py-3 font-mono text-xs text-fg">
-                      {displayWebhookUrl(w.url)}
-                    </td>
-                    <td className="px-5 py-3 text-xs text-muted">{w.events.join(', ')}</td>
-                    <td className="px-5 py-3 font-mono text-xs text-muted">{w.queue ?? 'all'}</td>
-                    <td className="px-5 py-3 text-right tnum text-muted">
-                      <span className="text-success">{formatNumber(w.successCount)}</span>
-                      {' / '}
-                      <span className={w.failureCount ? 'text-danger' : ''}>
-                        {formatNumber(w.failureCount)}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3 text-right text-faint">
-                      {formatRelativeTime(w.lastTriggered)}
-                    </td>
-                    <td className="px-5 py-3">
-                      <Toggle
-                        checked={optimistic[w.id]?.value ?? w.enabled}
-                        label={`${(optimistic[w.id]?.value ?? w.enabled) ? 'Disable' : 'Enable'} webhook`}
-                        onChange={(v) => toggleEnabled(w.id, v)}
-                      />
-                    </td>
-                    <td className="px-5 py-3 text-right">
-                      <IconButton
-                        aria-label="Remove webhook"
-                        disabled={removing.has(w.id)}
-                        onClick={() =>
-                          window.confirm(`Remove webhook for ${displayWebhookUrl(w.url)}?`) &&
-                          remove(w.id)
-                        }
-                      >
-                        <IconTrash className="size-3.5" />
-                      </IconButton>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <WebhooksTable
+            rows={webhooks.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE)}
+            optimistic={optimistic}
+            removing={removing}
+            onToggle={toggleEnabled}
+            onRemove={(id, safeUrl) =>
+              window.confirm(`Remove webhook for ${safeUrl}?`) && void remove(id)
+            }
+          />
           <Pagination
             page={safePage}
             pageSize={PAGE_SIZE}

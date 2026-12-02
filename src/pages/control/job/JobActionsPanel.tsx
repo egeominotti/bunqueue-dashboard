@@ -10,66 +10,48 @@ import {
   FLOW_DLQ_RETRY_UNAVAILABLE,
 } from '@/lib/flowMutationSafety';
 import { actionGates } from '@/lib/jobActions';
+import {
+  type JobNumberKind,
+  MAX_DELAY_MS,
+  MAX_GROUP_PRIORITY,
+  parseJobActionNumber,
+} from './jobActionValidation';
+import { ProgressAction, WaitForJobAction } from './WaitForJobAction';
+
+export { parseFailureStack, parseJobActionNumber } from './jobActionValidation';
 
 type Act = (label: string, fn: () => Promise<unknown>, confirmMsg?: string) => void;
 
-const MAX_DELAY_MS = 365 * 24 * 60 * 60 * 1000;
-
-type JobNumberKind = 'delay' | 'progress' | 'priority';
-
-export function parseJobActionNumber(
-  raw: string,
-  kind: JobNumberKind
-): { ok: true; value: number } | { ok: false; msg: string } {
-  if (!raw.trim()) return { ok: false, msg: 'A value is required' };
-  const value = Number(raw);
-  if (!Number.isFinite(value)) return { ok: false, msg: 'Value must be a finite number' };
-  if (kind === 'progress') {
-    return value >= 0 && value <= 100
-      ? { ok: true, value }
-      : { ok: false, msg: 'Progress must be between 0 and 100' };
-  }
-  if (!Number.isSafeInteger(value)) {
-    return { ok: false, msg: 'Value must be a whole, safe integer' };
-  }
-  if (kind === 'priority') {
-    return value >= -1_000_000 && value <= 1_000_000
-      ? { ok: true, value }
-      : { ok: false, msg: 'Priority must be between -1000000 and 1000000' };
-  }
-  return value >= 0 && value <= MAX_DELAY_MS
-    ? { ok: true, value }
-    : { ok: false, msg: `Delay must be between 0 and ${MAX_DELAY_MS} ms` };
-}
-
-export function parseFailureStack(
-  text: string
-): { ok: true; stack?: string[] } | { ok: false; msg: string } {
-  const stack = text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (stack.length > 100) return { ok: false, msg: 'Stack trace is limited to 100 frames' };
-  if (stack.some((line) => line.length > 16_384)) {
-    return { ok: false, msg: 'Each stack frame must be 16384 characters or fewer' };
-  }
-  if (stack.reduce((total, line) => total + line.length, 0) > 256 * 1024) {
-    return { ok: false, msg: 'Stack trace must be 256 KB or smaller' };
-  }
-  return { ok: true, ...(stack.length ? { stack } : {}) };
-}
+const WAITABLE_STATES = new Set([
+  'waiting',
+  'prioritized',
+  'active',
+  'delayed',
+  'waiting-children',
+  'paused',
+]);
 
 /**
  * State-gated action rail for a single job. Reads the shared actionGates() so it
  * never drifts from JobsPro on what's legal, and routes every mutation through
- * the parent's act() (which handles the status line + reload). Active jobs only
- * expose progress: state-changing controls cannot cancel the running worker in
- * v2.9.3 and could otherwise create duplicate processing side effects.
+ * active jobs only expose progress: state-changing controls cannot cancel the
+ * running worker in v2.9.23 and could otherwise create duplicate processing side effects.
  */
-export function JobActionsPanel({ job, busy, act }: { job: JobFull; busy: boolean; act: Act }) {
+export function JobActionsPanel({
+  job,
+  busy,
+  act,
+  onRefresh,
+}: {
+  job: JobFull;
+  busy: boolean;
+  act: Act;
+  onRefresh?: () => void;
+}) {
   const gates = actionGates(job.state);
+  const canWait = job.state != null && WAITABLE_STATES.has(job.state);
   const hasAnyAction =
-    gates.promote || gates.setPriority || gates.setDelay || job.state === 'active';
+    gates.promote || gates.setPriority || gates.setDelay || job.state === 'active' || canWait;
 
   return (
     <Card>
@@ -110,18 +92,18 @@ export function JobActionsPanel({ job, busy, act }: { job: JobFull; busy: boolea
               already processing this job, so retrying, delaying, discarding or failing it here
               could run side effects twice.
             </p>
-            <InlineNumber
-              label="Set progress (0–100)"
-              cta="Progress"
-              kind="progress"
+            <ProgressAction
               disabled={busy}
-              onSubmit={(n) => act('Progress', () => bq.setJobProgress(job.id, n))}
+              onSubmit={(n, message) =>
+                act('Progress', () => bq.setJobProgress(job.id, n, message))
+              }
             />
           </>
         )}
         {gates.setPriority && (
           <PriorityAction
             disabled={busy}
+            grouped={Boolean(job.groupId)}
             onSubmit={(priority, lifo) =>
               act('Priority', () => bq.changePriority(job.id, priority, lifo))
             }
@@ -135,6 +117,9 @@ export function JobActionsPanel({ job, busy, act }: { job: JobFull; busy: boolea
             disabled={busy}
             onSubmit={(n) => act('Delay', () => bq.changeDelay(job.id, n))}
           />
+        )}
+        {canWait && (
+          <WaitForJobAction key={job.id} jobId={job.id} disabled={busy} onRefresh={onRefresh} />
         )}
         <p role="note" className="text-xs text-faint">
           Cancel/delete/discard: {FLOW_DELETION_UNAVAILABLE}
@@ -199,14 +184,16 @@ function InlineNumber({
 
 function PriorityAction({
   disabled,
+  grouped,
   onSubmit,
 }: {
   disabled: boolean;
+  grouped: boolean;
   onSubmit: (priority: number, lifo: boolean) => void;
 }) {
   const [v, setV] = useState('');
   const [lifo, setLifo] = useState(false);
-  const parsed = parseJobActionNumber(v, 'priority');
+  const parsed = parseJobActionNumber(v, 'priority', grouped);
   return (
     <form
       className="flex flex-wrap items-center gap-2"
@@ -217,13 +204,13 @@ function PriorityAction({
     >
       <Input
         type="number"
-        min={-1_000_000}
-        max={1_000_000}
+        min={grouped ? 0 : -1_000_000}
+        max={grouped ? MAX_GROUP_PRIORITY : 1_000_000}
         step={1}
         name="job-priority"
         value={v}
         onChange={(e) => setV(e.target.value)}
-        placeholder="Set priority"
+        placeholder={grouped ? `Set group priority (0–${MAX_GROUP_PRIORITY})` : 'Set priority'}
         aria-label="Set priority"
         className="h-8 min-w-28 flex-1 text-xs"
       />
@@ -234,6 +221,11 @@ function PriorityAction({
       <Button type="submit" size="sm" disabled={disabled || !parsed.ok}>
         Set
       </Button>
+      {grouped && (
+        <span className="w-full text-[11px] text-faint">
+          Grouped job priority: 0 to {MAX_GROUP_PRIORITY.toLocaleString()}.
+        </span>
+      )}
       {!parsed.ok && v.trim() && (
         <span role="alert" className="w-full text-[11px] text-danger">
           {parsed.msg}

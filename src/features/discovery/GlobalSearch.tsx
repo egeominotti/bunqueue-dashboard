@@ -12,7 +12,13 @@ export function GlobalSearch() {
   const [params, setParams] = useSearchParams();
   const query = queryFromSearch(params.toString());
   const { report, loading, reload } = useDiscovery(query);
-  const change = (next: typeof query) => setParams(queryToSearch(next), { replace: true });
+  const change = (next: typeof query) => {
+    const normalized =
+      next.state && next.state !== 'failed' && next.state !== 'dlq'
+        ? { ...next, includeDlq: undefined }
+        : next;
+    setParams(queryToSearch(normalized), { replace: true });
+  };
   const loadView = (next: typeof query) => setParams(queryToSearch(next));
   return (
     <div className="space-y-4">

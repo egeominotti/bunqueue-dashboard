@@ -20,7 +20,14 @@ export function openDb(path: string): Database {
     if (error instanceof MissingDbError) throw error;
   }
   try {
-    return new Database(path, { readonly: true });
+    const db = new Database(path, { readonly: true });
+    try {
+      db.run('PRAGMA busy_timeout = 2000');
+    } catch (error) {
+      db.close();
+      throw error;
+    }
+    return db;
   } catch (error) {
     if (!existsSync(path)) {
       throw new MissingDbError(
@@ -54,9 +61,6 @@ export function jsonCell(value: unknown): unknown {
   if (typeof value === 'bigint') return bigintCell(value);
   return value;
 }
-
-export const sanitize = (rows: unknown[][]): unknown[][] =>
-  rows.map((row) => row.map(jsonCell));
 
 const MIN_SQLITE_INTEGER = -(1n << 63n);
 const MAX_SQLITE_INTEGER = (1n << 63n) - 1n;

@@ -7,8 +7,10 @@ import {
   allQueues,
   type Breach,
   compareAlertMetric,
+  createAlertMetricIndex,
   parseAlertOverview,
   parseAlertQueueSummary,
+  sameBreaches,
 } from './alertEngineMetrics';
 import { notifyAlertBreaches } from './alertEngineNotifications';
 import {
@@ -42,6 +44,21 @@ export const useAlertRuntimeStore = create<AlertRuntime>((set) => ({
   setBreaching: (breaching) => set({ breaching }),
 }));
 
+function publishRuntime(next: Omit<AlertRuntime, 'setBreaching'>): void {
+  const prev = useAlertRuntimeStore.getState();
+  const sameList = sameBreaches(prev.breaching, next.breaching);
+  if (
+    sameList &&
+    prev.status === next.status &&
+    prev.error === next.error &&
+    prev.connectionIdentity === next.connectionIdentity
+  )
+    return;
+  useAlertRuntimeStore.setState({ ...next, breaching: sameList ? prev.breaching : next.breaching });
+}
+
+const perfNow = (): number => (typeof performance !== 'undefined' ? performance.now() : 0);
+
 /** Request desktop notification permission from a user gesture. */
 export async function enableNotifications(): Promise<NotificationPermission> {
   if (typeof Notification === 'undefined') return 'denied';
@@ -62,7 +79,9 @@ export function useAlertEngine() {
   const wasBreaching = useRef<Map<string, boolean>>(new Map());
   const lastNotified = useRef<Map<string, number>>(new Map());
   const breachSince = useRef<Map<string, number>>(new Map());
+  const breachSinceMono = useRef<Map<string, number>>(new Map());
   const lastBreach = useRef<Map<string, Breach>>(new Map());
+  const clockRef = useRef<{ wall: number; perf: number; mono: number } | null>(null);
   const refsConnection = useRef(connectionIdentity);
   const engineGeneration = useRef(0);
   const signature = JSON.stringify(
@@ -73,11 +92,32 @@ export function useAlertEngine() {
 
   useEffect(() => {
     const clearEvaluationState = () => {
-      wasBreaching.current.clear();
-      lastNotified.current.clear();
-      breachSince.current.clear();
-      lastBreach.current.clear();
+      for (const map of [wasBreaching, lastNotified, breachSince, breachSinceMono, lastBreach]) {
+        map.current.clear();
+      }
     };
+    const pruneInactiveRules = (liveIds: Set<string>) => {
+      for (const id of [...wasBreaching.current.keys()]) {
+        if (liveIds.has(id)) continue;
+        for (const map of [wasBreaching, lastNotified, breachSince, breachSinceMono, lastBreach]) {
+          map.current.delete(id);
+        }
+      }
+    };
+    const nextMonoNow = (wallNow: number): number => {
+      const pNow = perfNow();
+      const prev = clockRef.current;
+      if (!prev) {
+        clockRef.current = { wall: wallNow, perf: pNow, mono: Math.max(1, wallNow) };
+        return clockRef.current.mono;
+      }
+      const wallDelta = wallNow - prev.wall;
+      const perfDelta = Math.max(0, pNow - prev.perf);
+      const mono = prev.mono + (wallDelta >= 0 ? Math.max(wallDelta, perfDelta) : perfDelta);
+      clockRef.current = { wall: wallNow, perf: pNow, mono };
+      return mono;
+    };
+
     const identityChanged = refsConnection.current !== connectionIdentity;
     if (identityChanged) {
       refsConnection.current = connectionIdentity;
@@ -86,12 +126,7 @@ export function useAlertEngine() {
 
     if (signature === '[]') {
       clearEvaluationState();
-      useAlertRuntimeStore.setState({
-        breaching: [],
-        status: 'idle',
-        error: null,
-        connectionIdentity,
-      });
+      publishRuntime({ breaching: [], status: 'idle', error: null, connectionIdentity });
       return;
     }
 
@@ -101,10 +136,11 @@ export function useAlertEngine() {
         .rules.filter((rule) => rule.enabled)
         .map((rule) => rule.id)
     );
+    pruneInactiveRules(enabledIds);
     const previousBreaches = identityChanged
       ? []
       : useAlertRuntimeStore.getState().breaching.filter((breach) => enabledIds.has(breach.ruleId));
-    useAlertRuntimeStore.setState({
+    publishRuntime({
       breaching: previousBreaches,
       status: 'checking',
       error: null,
@@ -115,7 +151,7 @@ export function useAlertEngine() {
     try {
       target = alertServerTarget(connectionIdentity);
     } catch (error) {
-      useAlertRuntimeStore.setState({
+      publishRuntime({
         breaching: [],
         status: 'degraded',
         error: `Alert evaluation failed: ${(error as Error).message}`,
@@ -132,16 +168,6 @@ export function useAlertEngine() {
       if (cancelled || engineGeneration.current !== generation) return false;
       const current = useConnectionStore.getState();
       return alertConnectionIdentity(current.baseUrl, current.token) === connectionIdentity;
-    };
-
-    const pruneInactiveRules = (liveIds: Set<string>) => {
-      for (const id of [...wasBreaching.current.keys()]) {
-        if (liveIds.has(id)) continue;
-        wasBreaching.current.delete(id);
-        lastNotified.current.delete(id);
-        breachSince.current.delete(id);
-        lastBreach.current.delete(id);
-      }
     };
 
     const tick = async () => {
@@ -177,7 +203,7 @@ export function useAlertEngine() {
             .getState()
             .breaching.filter((breach) => liveIds.has(breach.ruleId));
           if (!ownsTarget()) return;
-          useAlertRuntimeStore.setState({
+          publishRuntime({
             breaching,
             status: 'degraded',
             error: 'The bunqueue overview endpoint is unavailable; alert results may be stale.',
@@ -186,12 +212,14 @@ export function useAlertEngine() {
           return;
         }
 
-        const now = Date.now();
+        const wallNow = Date.now();
+        const monoNow = nextMonoNow(wallNow);
+        const metricIndex = createAlertMetricIndex({ summary, queues, overview });
         const breaches: Breach[] = [];
         const fresh: Breach[] = [];
         let hasUnknownRule = false;
         for (const rule of active) {
-          const value = alertMetricValue(rule, { summary, queues, overview });
+          const value = alertMetricValue(rule, metricIndex);
           if (value == null) {
             hasUnknownRule = true;
             const previous = wasBreaching.current.get(rule.id)
@@ -203,8 +231,10 @@ export function useAlertEngine() {
           const isBreach = compareAlertMetric(value, rule.operator, rule.threshold);
           const was = wasBreaching.current.get(rule.id) ?? false;
           if (isBreach) {
-            const since = was ? (breachSince.current.get(rule.id) ?? now) : now;
+            const since = was ? (breachSince.current.get(rule.id) ?? wallNow) : wallNow;
+            const sinceMono = was ? (breachSinceMono.current.get(rule.id) ?? monoNow) : monoNow;
             breachSince.current.set(rule.id, since);
+            breachSinceMono.current.set(rule.id, sinceMono);
             const breach: Breach = {
               ruleId: rule.id,
               ruleName: rule.name,
@@ -217,13 +247,17 @@ export function useAlertEngine() {
             };
             breaches.push(breach);
             lastBreach.current.set(rule.id, breach);
-            const notifiedAt = lastNotified.current.get(rule.id) ?? 0;
-            if (now - notifiedAt > COOLDOWN_MS && notifiedAt < since) {
+            const notifiedAt = lastNotified.current.get(rule.id);
+            if (
+              notifiedAt === undefined ||
+              (monoNow - notifiedAt > COOLDOWN_MS && notifiedAt < sinceMono)
+            ) {
               fresh.push(breach);
-              lastNotified.current.set(rule.id, now);
+              lastNotified.current.set(rule.id, monoNow);
             }
           } else {
             breachSince.current.delete(rule.id);
+            breachSinceMono.current.delete(rule.id);
             lastBreach.current.delete(rule.id);
           }
           wasBreaching.current.set(rule.id, isBreach);
@@ -232,7 +266,7 @@ export function useAlertEngine() {
         notifyAlertBreaches(fresh);
         const partialFailure =
           (needsSummary && !summary) || (needsQueues && !queues) || hasUnknownRule;
-        useAlertRuntimeStore.setState({
+        publishRuntime({
           breaching: breaches,
           status: partialFailure ? 'degraded' : 'live',
           error: partialFailure
@@ -242,7 +276,8 @@ export function useAlertEngine() {
         });
       } catch (error) {
         if (!ownsTarget()) return;
-        useAlertRuntimeStore.setState({
+        publishRuntime({
+          breaching: useAlertRuntimeStore.getState().breaching,
           status: 'degraded',
           error: `Alert evaluation failed: ${(error as Error).message}`,
           connectionIdentity,

@@ -64,6 +64,7 @@ describe('demo control contract', () => {
       totalProcessed: 1683,
       totalFailed: 7,
       activeJobs: 2,
+      concurrencySlots: 14,
     });
     expect(workers.data.workers.map((worker: any) => worker.status)).toEqual([
       'active',

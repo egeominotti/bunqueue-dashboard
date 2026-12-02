@@ -34,11 +34,28 @@ export function RecentActivity() {
                 <div className="flex items-center gap-3">
                   <span className={cn('size-2 rounded-full', activityDot(event.status))} />
                   <div className="text-sm">
-                    <span className="font-mono font-medium text-fg">{event.queue || '—'}</span>
+                    {event.queue ? (
+                      <Link
+                        to={`/queues/${encodeURIComponent(event.queue)}`}
+                        className="rounded font-mono font-medium text-fg hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      >
+                        {event.queue}
+                      </Link>
+                    ) : (
+                      <span className="font-mono font-medium text-fg">—</span>
+                    )}
                     <span className="text-faint"> · </span>
-                    <span className="font-mono text-xs text-faint">
-                      {event.jobId ? event.jobId.slice(0, 8) : '—'}
-                    </span>
+                    {event.jobId ? (
+                      <Link
+                        to={`/job?id=${encodeURIComponent(event.jobId)}`}
+                        title={event.jobId}
+                        className="rounded font-mono text-xs text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      >
+                        {event.jobId.slice(0, 8)}
+                      </Link>
+                    ) : (
+                      <span className="font-mono text-xs text-faint">—</span>
+                    )}
                     <span className="text-faint"> · </span>
                     <span className="capitalize text-muted">{event.status}</span>
                   </div>
@@ -57,7 +74,10 @@ export function SectionHeading({ title, to }: { title: string; to: string }) {
   return (
     <div className="mb-3 flex items-center justify-between">
       <h2 className="text-lg font-semibold text-fg">{title}</h2>
-      <Link to={to} className="flex items-center gap-1 text-sm text-muted hover:text-fg">
+      <Link
+        to={to}
+        className="flex items-center gap-1 rounded text-sm text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
         View All <IconArrowRight className="size-3.5" />
       </Link>
     </div>

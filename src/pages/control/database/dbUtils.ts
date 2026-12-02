@@ -15,10 +15,10 @@ export function csvEscape(v: unknown): string {
   const s = v == null ? '' : String(v);
   // Neutralize spreadsheet formula injection on TEXT cells only (a real number
   // can't be a formula, so it keeps numeric fidelity) — mirrors lib/exportFile.ts.
-  // A string cell starting with = + - @ (or a leading tab/CR, which Excel strips
-  // before evaluating what follows) is executed by Excel/Sheets on open; prefix
-  // with a ' so it stays literal text.
-  const safe = typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : s;
+  // A string cell starting with = + - @ (with optional leading whitespace) or a
+  // leading tab/CR/LF is prefixed with ' so spreadsheets keep it literal text.
+  const safe =
+    typeof v === 'string' && (/^[\t\r\n]/.test(v) || /^\s*[=+\-@]/.test(v)) ? `'${v}` : s;
   // Quote on comma, quote, CR, or LF — a bare \r is a record separator to
   // RFC-4180 parsers and would otherwise split the row.
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
@@ -70,7 +70,7 @@ export function writeHistory(next: string[]): string[] {
   return safe;
 }
 export function pushHistory(sql: string): string[] {
-  return writeHistory([sql, ...loadHistory().filter((h) => h !== sql)].slice(0, HISTORY_MAX));
+  return writeHistory([sql, ...loadHistory().filter((h) => h !== sql)]);
 }
 /** Pretty-print a value, expanding JSON strings; used by the detail drawer. */
 export function pretty(v: unknown): string {

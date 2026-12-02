@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { AreaChart } from '@/components/ui/AreaChart';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { StatCard } from '@/components/ui/StatCard';
@@ -91,7 +92,11 @@ export function BenchmarkResults({
   );
 }
 
-export function BenchmarkSummary({ summary }: { summary: Summary | null }) {
+export const BenchmarkSummary = memo(function BenchmarkSummary({
+  summary,
+}: {
+  summary: Summary | null;
+}) {
   if (!summary) return null;
   return (
     <Card className="mt-6">
@@ -102,7 +107,7 @@ export function BenchmarkSummary({ summary }: { summary: Summary | null }) {
         <StatCard label="Duration" value={formatMs(summary.durationMs)} compact />
         <StatCard label="Avg push/s" value={fmtRate(summary.pushPerSec)} tone="accent" compact />
         <StatCard label="Avg done/s" value={fmtRate(summary.donePerSec)} tone="green" compact />
-        <StatCard label="Data rate" value={`${formatBytes(summary.mbPerSec)}/s`} compact />
+        <StatCard label="Data rate" value={`${formatBytes(summary.bytesPerSec)}/s`} compact />
         <StatCard label="Push p95" value={formatMs(summary.p95)} compact />
         <StatCard label="Push p99" value={formatMs(summary.p99)} compact />
       </div>
@@ -113,9 +118,9 @@ export function BenchmarkSummary({ summary }: { summary: Summary | null }) {
       </p>
     </Card>
   );
-}
+});
 
-export function BenchmarkQueueCounts({
+export const BenchmarkQueueCounts = memo(function BenchmarkQueueCounts({
   pollQueue,
   pollBaseUrl,
   pinned,
@@ -172,7 +177,7 @@ export function BenchmarkQueueCounts({
       )}
     </Card>
   );
-}
+});
 
 function ProgressBar({
   label,

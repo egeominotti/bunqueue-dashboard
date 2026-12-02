@@ -1,5 +1,5 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import { bq, type ServerTargetClient } from '@/lib/bq';
+import { bq, type ServerRequestTarget, type ServerTargetClient } from '@/lib/bq';
 import { createBenchmarkCompensationQueue } from './compensationQueue';
 import { type Phase, randomUuidV4, type RunConfig, type RunRecord, type Summary } from './engine';
 import { normalizeRunConfig, preflightBenchmark } from './prepareRun';
@@ -16,6 +16,7 @@ interface BenchmarkRuntime {
   configRef: MutableRefObject<RunConfig | null>;
   mountedRef: MutableRefObject<boolean>;
   phaseRef: MutableRefObject<Phase>;
+  preflightAbortRef: MutableRefObject<AbortController | null>;
   producersDoneRef: MutableRefObject<boolean>;
   runningRef: MutableRefObject<boolean>;
   runGenerationRef: MutableRefObject<number>;
@@ -33,12 +34,18 @@ let recordId = 0;
 export async function runBenchmark(
   runtime: BenchmarkRuntime,
   input: RunConfig,
-  pinnedClient?: ServerTargetClient
+  pinnedClient?: ServerTargetClient,
+  pinnedTarget?: ServerRequestTarget
 ) {
   if (runtime.runningRef.current || !runtime.mountedRef.current) return;
   runtime.runningRef.current = true;
   const generation = ++runtime.runGenerationRef.current;
-  const client = pinnedClient ?? bq.createServerTargetClient(bq.captureServerRequestTarget());
+  const target = pinnedTarget ?? (pinnedClient ? null : bq.captureServerRequestTarget());
+  const client = pinnedClient ?? bq.createServerTargetClient(target as ServerRequestTarget);
+  const preflightAbort = new AbortController();
+  const preflightClient = target
+    ? bq.createServerTargetClient(target, preflightAbort.signal)
+    : client;
   const isCurrent = () =>
     runtime.mountedRef.current && runtime.runGenerationRef.current === generation;
   const shouldContinue = () => isCurrent() && !runtime.stopRef.current;
@@ -53,22 +60,26 @@ export async function runBenchmark(
       return;
     }
     const config = normalized.config;
+    runtime.configRef.current = config;
+    runtime.setRunConfig(config);
+    runtime.preflightAbortRef.current = preflightAbort;
     setRuntimePhase(runtime, 'preflight');
-    const preflight = await preflightBenchmark(client, config.queue, shouldContinue);
+    const preflight = await preflightBenchmark(preflightClient, config.queue, shouldContinue);
+    if (runtime.preflightAbortRef.current === preflightAbort) {
+      runtime.preflightAbortRef.current = null;
+    }
     if (!isCurrent()) return;
+    if (!shouldContinue()) {
+      setRuntimePhase(runtime, 'stopped');
+      return;
+    }
     if (!preflight.ok) {
       runtime.setLive(preflight.live);
       setRuntimePhase(runtime, 'error');
       return;
     }
-    if (!shouldContinue()) {
-      setRuntimePhase(runtime, 'stopped');
-      return;
-    }
 
     runtime.producersDoneRef.current = false;
-    runtime.configRef.current = config;
-    runtime.setRunConfig(config);
     const stats = freshBenchmarkStats();
     stats.startedAt = performance.now();
     stats.lastAt = performance.now();
@@ -120,6 +131,9 @@ export async function runBenchmark(
     if (!isCurrent()) return;
     finishRun(runtime, config, stats);
   } finally {
+    if (runtime.preflightAbortRef.current === preflightAbort) {
+      runtime.preflightAbortRef.current = null;
+    }
     runtime.runningRef.current = false;
   }
 }
@@ -127,6 +141,10 @@ export async function runBenchmark(
 function finishRun(runtime: BenchmarkRuntime, config: RunConfig, stats: BenchmarkStats) {
   const durationMs = performance.now() - stats.startedAt;
   const summary = summarizeRun(stats, durationMs);
+  if (stats.pushSeries.length === 0) {
+    stats.pushSeries = [summary.pushPerSec];
+    stats.doneSeries = [summary.donePerSec];
+  }
   runtime.setSummary(summary);
   runtime.setLive((current) => ({
     ...current,
@@ -139,6 +157,8 @@ function finishRun(runtime: BenchmarkRuntime, config: RunConfig, stats: Benchmar
     pushPerSec: 0,
     donePerSec: 0,
     activeWorkers: 0,
+    pushSeries: stats.pushSeries,
+    doneSeries: stats.doneSeries,
     etaMs: 0,
     error: stats.error,
   }));

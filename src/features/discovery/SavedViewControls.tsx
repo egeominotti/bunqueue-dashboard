@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Field, Input } from '@/components/ui/form';
 import type { DiscoveryQuery } from './model';
-import { loadSavedViews, saveSavedViews } from './savedViews';
+import { allowlistedQuery, loadSavedViews, saveSavedViews } from './savedViews';
 
 export function SavedViews({
   query,
@@ -15,14 +15,16 @@ export function SavedViews({
   const [views, setViews] = useState(loadSavedViews);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
-  const store = (next: typeof views) => {
+  const store = (next: typeof views): boolean => {
     if (saveSavedViews(next)) {
-      setViews(next);
+      setViews(loadSavedViews());
       setError('');
-    } else
-      setError(
-        'Could not save locally. Storage must be available; at most 32 views and 32 KiB are supported.'
-      );
+      return true;
+    }
+    setError(
+      'Could not save locally. Storage must be available; at most 32 views and 32 KiB are supported.'
+    );
+    return false;
   };
   return (
     <Card>
@@ -34,8 +36,17 @@ export function SavedViews({
         onSubmit={(event) => {
           event.preventDefault();
           const trimmed = name.trim();
+          if (!trimmed) return;
           const current = loadSavedViews();
-          store([...current.filter((view) => view.name !== trimmed), { name: trimmed, query }]);
+          const sanitized = allowlistedQuery(query);
+          if (
+            store([
+              ...current.filter((view) => view.name !== trimmed),
+              { name: trimmed, query: sanitized },
+            ])
+          ) {
+            setName('');
+          }
         }}
       >
         <Field label="Saved view name">

@@ -1,7 +1,8 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { type FormEvent, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   getAgentAuthHeaders,
+  getAgentBaseUrl,
   getAuthHeaders,
   getBaseUrl,
   useConnectionStore,
@@ -10,7 +11,6 @@ import {
   mayRestoreModalFocus,
   useGlobalModalStore,
 } from '@/components/dashboard/stores/globalModalStore';
-import { bq } from '@/lib/bq';
 
 type AuthScope = 'server' | 'agent';
 type AuthRequiredDetail = { scope?: AuthScope; auth?: string; target?: string };
@@ -20,11 +20,14 @@ interface AuthIdentity {
   target: string;
 }
 
+const FOCUSABLE =
+  'a[href]:not([tabindex="-1"]), button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
+
 function currentAuthIdentity(scope: AuthScope): AuthIdentity {
   return {
     scope,
     auth: scope === 'agent' ? getAgentAuthHeaders().Authorization : getAuthHeaders().Authorization,
-    target: scope === 'agent' ? bq.agentBase : getBaseUrl(),
+    target: scope === 'agent' ? getAgentBaseUrl() : getBaseUrl(),
   };
 }
 
@@ -32,69 +35,11 @@ function sameAuthIdentity(a: AuthIdentity | null, b: AuthIdentity): boolean {
   return a?.scope === b.scope && a.auth === b.auth && a.target === b.target;
 }
 
-/**
- * Token lock screen. When any `bq` API call gets a 401 (a bearer token is
- * missing or wrong), `bq.ts` dispatches a scoped `auth:required` window event
- * and this overlay prompts for the right token — the bunqueue server's token
- * for a server 401, the control agent's AGENT_TOKEN for an agent 401 (prompting
- * for the wrong one can never clear the lock). On submit it stores the token
- * (connection store, session-only, never persisted) and dismisses
- * optimistically; if still rejected, the next poll re-locks. Mounted once in
- * AppLayout.
- */
-export function AuthGate() {
-  const [locked, setLocked] = useState(false);
-  const [scope, setScope] = useState<AuthScope>('server');
-  const [value, setValue] = useState('');
-  const baseUrl = useConnectionStore((s) => s.baseUrl);
-  const setToken = useConnectionStore((s) => s.setToken);
-  const setAgentToken = useConnectionStore((s) => s.setAgentToken);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLFormElement>(null);
-  const acceptedIdentity = useRef<AuthIdentity | null>(null);
-  const draft = useRef<{ identity: AuthIdentity; value: string } | null>(null);
-  const activeModal = useGlobalModalStore((state) => state.active);
-  const visible = locked && activeModal === 'authentication';
-
-  // Lock whenever the API reports a 401, remembering which backend rejected us.
-  // The request carries the exact Authorization value and backend it used.
-  // Compare both with the CURRENT connection so a slow 401 from an old token or
-  // old backend cannot relock the gate after the operator has moved on.
-  useEffect(() => {
-    const onAuth = (e: Event) => {
-      const detail = (e as CustomEvent<AuthRequiredDetail>).detail;
-      if (detail?.scope !== 'server' && detail?.scope !== 'agent') return;
-      const nextIdentity = currentAuthIdentity(detail.scope);
-      // Fail closed for legacy/malformed events: accepting a missing target
-      // would let a late 401 from another server gate the active connection.
-      if (detail.auth !== nextIdentity.auth || detail.target !== nextIdentity.target) return;
-      if (!sameAuthIdentity(acceptedIdentity.current, nextIdentity)) {
-        // A token draft belongs to one exact backend/request identity. Never
-        // carry a server secret into an agent prompt (or server A into B).
-        draft.current = null;
-        setValue('');
-      }
-      acceptedIdentity.current = nextIdentity;
-      // Authentication has the highest modal priority and synchronously
-      // replaces any palette/drawer before this gate is rendered.
-      useGlobalModalStore.getState().request('authentication');
-      setScope(nextIdentity.scope);
-      setLocked(true);
-      window.dispatchEvent(new window.Event('auth:gate-opened'));
-    };
-    window.addEventListener('auth:required', onAuth);
-    return () => window.removeEventListener('auth:required', onAuth);
-  }, []);
-
-  useEffect(
-    () => () => {
-      useGlobalModalStore.getState().release('authentication');
-    },
-    []
-  );
-
-  // Modal focus contract: hide/inert the app beneath it, move focus inside,
-  // cycle Tab, and restore the opener when authentication succeeds.
+function useAuthModalFocus(
+  visible: boolean,
+  dialogRef: RefObject<HTMLFormElement | null>,
+  inputRef: RefObject<HTMLInputElement | null>
+) {
   useEffect(() => {
     if (!visible) return;
     const opener = document.activeElement as HTMLElement | null;
@@ -102,64 +47,155 @@ export function AuthGate() {
       ? []
       : ['app-nav', 'app-content']
           .map((id) => document.getElementById(id))
-          .filter((element): element is HTMLElement => element !== null);
-    const previous = background.map((element) => ({
-      element,
-      inert: element.inert,
-      ariaHidden: element.getAttribute('aria-hidden'),
+          .filter((el): el is HTMLElement => el !== null);
+    const prev = background.map((el) => ({
+      el,
+      inert: el.inert,
+      ariaHidden: el.getAttribute('aria-hidden'),
     }));
-    for (const element of background) {
-      element.inert = true;
-      element.setAttribute('aria-hidden', 'true');
+    for (const el of background) {
+      el.inert = true;
+      el.setAttribute('aria-hidden', 'true');
     }
-    const id = window.requestAnimationFrame(() => inputRef.current?.focus());
-    const focusables = () =>
-      dialogRef.current
-        ? Array.from(
-            dialogRef.current.querySelectorAll<HTMLElement>(
-              'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
-            )
-          )
-        : [];
+    const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Tab') return;
-      const items = focusables();
+      const items = dialogRef.current
+        ? Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE))
+        : [];
       if (!items.length) {
         event.preventDefault();
         return;
       }
-      const first = items[0];
-      const last = items[items.length - 1];
-      const activeElement = document.activeElement;
-      const inside = dialogRef.current?.contains(activeElement) ?? false;
-      if (event.shiftKey && (!inside || activeElement === first)) {
+      const [first, last] = [items[0], items[items.length - 1]];
+      const active = document.activeElement as HTMLElement | null;
+      const inCycle = active !== null && items.includes(active);
+      if (event.shiftKey && (!inCycle || active === first)) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && (!inside || activeElement === last)) {
+      } else if (!event.shiftKey && (!inCycle || active === last)) {
         event.preventDefault();
         first.focus();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => {
-      window.cancelAnimationFrame(id);
+      window.cancelAnimationFrame(frame);
       window.removeEventListener('keydown', onKey);
-      for (const state of previous) {
-        state.element.inert = state.inert;
-        if (state.ariaHidden === null) state.element.removeAttribute('aria-hidden');
-        else state.element.setAttribute('aria-hidden', state.ariaHidden);
+      for (const { el, inert, ariaHidden } of prev) {
+        el.inert = inert;
+        if (ariaHidden === null) el.removeAttribute('aria-hidden');
+        else el.setAttribute('aria-hidden', ariaHidden);
       }
       if (mayRestoreModalFocus('authentication') && opener?.isConnected) opener.focus();
     };
-  }, [visible]);
+  }, [visible, dialogRef, inputRef]);
+}
 
-  const dismiss = () => {
-    acceptedIdentity.current = null;
+/**
+ * Token lock screen. When any API call gets a 401, a scoped `auth:required`
+ * window event prompts for the matching server bearer token or control-agent
+ * AGENT_TOKEN. Stores the token in session-only memory and dismisses
+ * optimistically; if still rejected, the next poll re-locks.
+ */
+export function AuthGate() {
+  const [challenge, setChallenge] = useState<AuthIdentity | null>(null);
+  const [value, setValue] = useState('');
+  const setToken = useConnectionStore((s) => s.setToken);
+  const setAgentToken = useConnectionStore((s) => s.setAgentToken);
+  const { pathname } = useLocation();
+  const isSettingsRoute = pathname.replace(/\/+$/, '').toLowerCase() === '/settings';
+  const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLFormElement>(null);
+  const acceptedIdentity = useRef<AuthIdentity | null>(null);
+  const queuedScopeRef = useRef<AuthIdentity | null>(null);
+  const suppressedOnSettingsRef = useRef<AuthIdentity | null>(null);
+  const onSettingsRef = useRef(isSettingsRoute);
+  const draft = useRef<{ identity: AuthIdentity; value: string } | null>(null);
+  const isActiveModal = useGlobalModalStore((state) => state.active === 'authentication');
+  const visible = challenge !== null && isActiveModal;
+
+  const openChallenge = useCallback((identity: AuthIdentity) => {
     draft.current = null;
+    acceptedIdentity.current = identity;
     setValue('');
-    setLocked(false);
-    useGlobalModalStore.getState().release('authentication');
-  };
+    useGlobalModalStore.getState().request('authentication');
+    setChallenge(identity);
+    window.dispatchEvent(new window.Event('auth:gate-opened'));
+  }, []);
+
+  const dismiss = useCallback(
+    (presentQueued: boolean) => {
+      acceptedIdentity.current = null;
+      draft.current = null;
+      setValue('');
+      const queued = presentQueued ? queuedScopeRef.current : null;
+      queuedScopeRef.current = null;
+      if (
+        queued &&
+        sameAuthIdentity(queued, currentAuthIdentity(queued.scope)) &&
+        !(onSettingsRef.current && sameAuthIdentity(suppressedOnSettingsRef.current, queued))
+      ) {
+        openChallenge(queued);
+        return;
+      }
+      setChallenge(null);
+      useGlobalModalStore.getState().release('authentication');
+    },
+    [openChallenge]
+  );
+
+  useEffect(() => {
+    onSettingsRef.current = isSettingsRoute;
+    if (!isSettingsRoute) suppressedOnSettingsRef.current = null;
+  }, [isSettingsRoute]);
+
+  useEffect(
+    () =>
+      useConnectionStore.subscribe(() => {
+        const suppressed = suppressedOnSettingsRef.current;
+        if (suppressed && !sameAuthIdentity(suppressed, currentAuthIdentity(suppressed.scope))) {
+          suppressedOnSettingsRef.current = null;
+        }
+        const active = acceptedIdentity.current;
+        if (active && !sameAuthIdentity(active, currentAuthIdentity(active.scope))) {
+          dismiss(true);
+        }
+      }),
+    [dismiss]
+  );
+
+  useEffect(() => {
+    const onAuth = (e: Event) => {
+      const detail = (e as CustomEvent<AuthRequiredDetail>).detail;
+      if (detail?.scope !== 'server' && detail?.scope !== 'agent') return;
+      const next = currentAuthIdentity(detail.scope);
+      if (detail.auth !== next.auth || detail.target !== next.target) return;
+      if (onSettingsRef.current && sameAuthIdentity(suppressedOnSettingsRef.current, next)) return;
+      const active = acceptedIdentity.current;
+      if (active && sameAuthIdentity(active, next)) {
+        useGlobalModalStore.getState().request('authentication');
+        setChallenge(next);
+        window.dispatchEvent(new window.Event('auth:gate-opened'));
+        return;
+      }
+      if (
+        active &&
+        active.scope !== next.scope &&
+        sameAuthIdentity(active, currentAuthIdentity(active.scope))
+      ) {
+        queuedScopeRef.current = next;
+        return;
+      }
+      if (queuedScopeRef.current?.scope === next.scope) queuedScopeRef.current = null;
+      openChallenge(next);
+    };
+    window.addEventListener('auth:required', onAuth);
+    return () => window.removeEventListener('auth:required', onAuth);
+  }, [openChallenge]);
+
+  useEffect(() => () => useGlobalModalStore.getState().release('authentication'), []);
+  useAuthModalFocus(visible, dialogRef, inputRef);
 
   if (!visible) return null;
 
@@ -173,18 +209,24 @@ export function AuthGate() {
       !sameAuthIdentity(currentDraft.identity, identity) ||
       !sameAuthIdentity(identity, currentAuthIdentity(identity.scope))
     ) {
-      // The connection changed while the gate was open, or this render still
-      // contains a draft from a superseded prompt. Close without assigning it.
-      dismiss();
+      dismiss(true);
       return;
     }
-    const token = currentDraft.value.trim();
-    if (!token) return;
-    if (identity.scope === 'agent') setAgentToken(token);
-    else setToken(token);
-    dismiss(); // optimistic; a still-401 poll re-locks
+    const nextToken = currentDraft.value.trim();
+    if (!nextToken) return;
+    acceptedIdentity.current = null;
+    draft.current = null;
+    if (identity.scope === 'agent') setAgentToken(nextToken);
+    else setToken(nextToken);
+    dismiss(true);
   };
 
+  const openSettings = () => {
+    suppressedOnSettingsRef.current = acceptedIdentity.current;
+    dismiss(false);
+  };
+
+  const { scope, target } = challenge;
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
       <form
@@ -198,14 +240,14 @@ export function AuthGate() {
         <h2 className="text-lg font-semibold text-fg">Authentication required</h2>
         {scope === 'agent' ? (
           <p className="mt-1 text-sm text-muted">
-            The control agent at <span className="break-all font-mono text-fg">{bq.agentBase}</span>{' '}
+            The control agent at <span className="break-all font-mono text-fg">{target}</span>{' '}
             rejected the request (401). Enter its{' '}
             <span className="font-mono text-fg">AGENT_TOKEN</span> to continue.
           </p>
         ) : (
           <p className="mt-1 text-sm text-muted">
-            The server at <span className="break-all font-mono text-fg">{baseUrl}</span> rejected
-            the request (401). Enter its bearer token to continue.
+            The server at <span className="break-all font-mono text-fg">{target}</span> rejected the
+            request (401). Enter its bearer token to continue.
           </p>
         )}
         <input
@@ -227,7 +269,7 @@ export function AuthGate() {
         <div className="mt-4 flex items-center justify-between gap-3">
           <Link
             to="/settings"
-            onClick={dismiss}
+            onClick={openSettings}
             className="text-xs text-muted underline-offset-2 hover:text-fg hover:underline"
           >
             Open Settings instead

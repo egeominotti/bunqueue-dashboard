@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { IconArrowRight, IconQueues, IconSearch } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -8,27 +9,48 @@ import { StatCard } from '@/components/ui/StatCard';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/format';
-import type { QueuesResponse } from '@/lib/types';
 import { usePolledData } from '@/lib/usePolledData';
+import {
+  type ClassicQueuesPage,
+  parseClassicOverviewTotals,
+  parseClassicQueuesPage,
+} from './classicPayloads';
 
 const PAGE_SIZE = 20;
-const EMPTY: QueuesResponse = {
+const EMPTY: ClassicQueuesPage = {
   ok: false,
   queues: [],
   total: 0,
   limit: PAGE_SIZE,
   offset: 0,
-  timestamp: 0,
 };
 
 export function Queues() {
+  const connKey = useConnectionStore(
+    (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
+  );
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(0);
+  const [pageState, setPageState] = useState({ conn: connKey, page: 0 });
+  const page = pageState.conn === connKey ? pageState.page : 0;
+  const setPage = useCallback(
+    (next: number) => setPageState({ conn: connKey, page: next }),
+    [connKey]
+  );
+
   const { data, error, loading, refetch } = usePolledData(
-    () => api.queues(PAGE_SIZE, page * PAGE_SIZE),
+    async (signal) =>
+      parseClassicQueuesPage(
+        await api.queues(PAGE_SIZE, page * PAGE_SIZE, signal),
+        PAGE_SIZE,
+        page * PAGE_SIZE
+      ),
     [page]
   );
-  const { data: overview } = usePolledData(() => api.overview(), []);
+  const {
+    data: overview,
+    error: overviewError,
+    refetch: refetchOverview,
+  } = usePolledData(async (signal) => parseClassicOverviewTotals(await api.overview(signal)), []);
 
   const d = data ?? EMPTY;
 
@@ -45,10 +67,16 @@ export function Queues() {
   return (
     <div>
       {error && <OfflineBanner onRetry={refetch} />}
+      {overviewError && (
+        <OfflineBanner
+          message={`Queue totals unavailable — ${overviewError.message}`}
+          onRetry={refetchOverview}
+        />
+      )}
       <PageHeader
         title="Queues"
         description={data ? `${d.total} queues` : 'Queue inventory unavailable'}
-        live={!!data && !error}
+        live={!!data && !error && !overviewError}
       />
 
       <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">

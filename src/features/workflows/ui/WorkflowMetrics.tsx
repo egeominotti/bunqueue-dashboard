@@ -3,11 +3,11 @@ import { cn } from '@/lib/cn';
 
 const METRICS = [
   ['Active', 'activeTotal', 'text-fg'],
-  ['Running', 'running', 'text-blue-400'],
+  ['Running', 'running', 'text-blue-400 light:text-blue-700'],
   ['Waiting', 'waiting', 'text-warning'],
   ['Completed', 'completed', 'text-success'],
   ['Failed', 'failed', 'text-danger'],
-  ['Compensating', 'compensating', 'text-violet-400'],
+  ['Compensating', 'compensating', 'text-violet-400 light:text-violet-700'],
   ['Stuck', 'compensation-stuck', 'text-danger'],
 ] as const;
 

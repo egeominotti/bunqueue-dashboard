@@ -60,9 +60,20 @@ function friendly(msg: string, providerId: string): string {
   return msg;
 }
 
+function scheduleFrame(fn: () => void): () => void {
+  if (typeof globalThis.requestAnimationFrame === 'function') {
+    const id = globalThis.requestAnimationFrame(() => fn());
+    return () => globalThis.cancelAnimationFrame?.(id);
+  }
+  const id = globalThis.setTimeout(fn, 16);
+  return () => globalThis.clearTimeout(id);
+}
+
 interface ActiveTurn {
   readonly id: number;
   readonly controller: AbortController;
+  assistantId?: string;
+  flushBuffer?: () => void;
 }
 
 // The lease lives at module scope (not in the panel component), so acquisition
@@ -73,7 +84,7 @@ let activeTurn: ActiveTurn | null = null;
 
 function acquireTurn(): ActiveTurn | null {
   if (activeTurn) return null;
-  const turn = { id: ++turnSequence, controller: new AbortController() };
+  const turn: ActiveTurn = { id: ++turnSequence, controller: new AbortController() };
   activeTurn = turn;
   return turn;
 }
@@ -92,14 +103,16 @@ function releaseTurn(turn: ActiveTurn): void {
  * Abort the current turn and deterministically unwind. In the AI SDK, a Stop
  * while a mutating tool is suspended on its confirmation does NOT reject the
  * text stream — it would hang — so the cleanup must happen here, not in a catch
- * branch: resolve every pending confirmation as declined (so the suspended tool
- * returns without calling bq, and its card is cleared), clear busy, then abort
- * the stream. Resolving the confirmation also lets the aborted stream settle.
+ * branch: flush any buffered text, finish the active assistant bubble so it
+ * cannot stay stuck on "Thinking…", resolve every pending confirmation as
+ * declined, clear busy, then abort the stream.
  */
 export function abortActive(): void {
   const turn = activeTurn;
   activeTurn = null;
+  turn?.flushBuffer?.();
   const store = useCopilotStore.getState();
+  if (turn?.assistantId) store.finishAssistant(turn.assistantId);
   store.cancelPending();
   store.setBusy(false);
   turn?.controller.abort();
@@ -126,6 +139,16 @@ export async function sendMessage(text: string): Promise<void> {
 
   const store = useCopilotStore.getState();
   const config = { ...store.config };
+  let pendingDelta = '';
+  let cancelScheduled: (() => void) | null = null;
+
+  const discardBuffer = () => {
+    if (cancelScheduled) {
+      cancelScheduled();
+      cancelScheduled = null;
+    }
+    pendingDelta = '';
+  };
 
   try {
     if (!config.apiKey.trim()) {
@@ -138,15 +161,32 @@ export async function sendMessage(text: string): Promise<void> {
     }
 
     // History = prior non-error turns (capped to prevent context blowup), then this user turn.
+    // Strip leading assistant messages after slicing so providers like Anthropic never see
+    // a conversation starting with an assistant role (HTTP 400).
     const history = store.messages
       .filter((m) => !m.error && m.content.trim().length > 0)
       .slice(-40)
       .map((m) => ({ role: m.role, content: m.content }));
+    while (history[0]?.role === 'assistant') history.shift();
+
     // Publish busy before adding either message. A render can now disable the
     // form, while the module lease already protects this same tick.
     store.setBusy(true);
     store.addUser(text);
     const assistantId = store.startAssistant();
+    turn.assistantId = assistantId;
+
+    const flushBuffer = () => {
+      if (cancelScheduled) {
+        cancelScheduled();
+        cancelScheduled = null;
+      }
+      if (!pendingDelta) return;
+      const chunk = pendingDelta;
+      pendingDelta = '';
+      useCopilotStore.getState().appendAssistant(assistantId, chunk);
+    };
+    turn.flushBuffer = flushBuffer;
 
     let failed: string | null = null;
     try {
@@ -155,6 +195,7 @@ export async function sendMessage(text: string): Promise<void> {
       const serverTarget = captureServerRequestTarget();
       const model = await createModel(config);
       if (!ownsTurn(turn)) {
+        discardBuffer();
         store.finishAssistant(assistantId);
         return;
       }
@@ -174,34 +215,54 @@ export async function sendMessage(text: string): Promise<void> {
         // Some providers/test transports can ignore AbortSignal. Ownership is
         // therefore checked independently before any late text is published.
         if (!ownsTurn(turn)) {
+          discardBuffer();
           store.finishAssistant(assistantId);
           return;
         }
-        store.appendAssistant(assistantId, delta);
+        if (!delta) continue;
+        pendingDelta += delta;
+        if (!cancelScheduled) {
+          cancelScheduled = scheduleFrame(() => {
+            cancelScheduled = null;
+            if (!ownsTurn(turn)) {
+              pendingDelta = '';
+              return;
+            }
+            if (!pendingDelta) return;
+            const chunk = pendingDelta;
+            pendingDelta = '';
+            useCopilotStore.getState().appendAssistant(assistantId, chunk);
+          });
+        }
       }
     } catch (e) {
       if (
         turn.controller.signal.aborted ||
         activeTurn !== turn ||
-        (e as Error).name === 'AbortError'
+        (e as { name?: unknown } | null)?.name === 'AbortError'
       ) {
-        // abortActive() already cleared pending + busy. Only close this turn's
-        // own bubble; a newer turn may already own both shared resources.
+        // abortActive() already flushed pre-abort text and cleared pending + busy.
+        // Only close this turn's own bubble; a newer turn may already own shared resources.
+        discardBuffer();
         store.finishAssistant(assistantId);
         return;
       }
-      failed = failed || (e as Error).message;
+      flushBuffer();
+      failed = failed || (e instanceof Error ? e.message : String(e));
     }
 
     if (!ownsTurn(turn)) {
+      discardBuffer();
       store.finishAssistant(assistantId);
       return;
     }
+    flushBuffer();
     store.finishAssistant(
       assistantId,
       failed ? { error: friendly(failed, config.provider) } : undefined
     );
   } finally {
+    discardBuffer();
     releaseTurn(turn);
   }
 }

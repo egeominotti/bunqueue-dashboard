@@ -24,7 +24,7 @@ const overview = (waiting: number, pushPerSec: number) => ({
     totalFailed: 1,
     uptime: 1000,
   },
-  throughput: { pushPerSec, completePerSec: 4, failPerSec: 1 },
+  throughput: { pushPerSec, pullPerSec: 4, completePerSec: 4, failPerSec: 1 },
 });
 
 const stats = (waiting: number, prioritized = 0, waitingChildren = 0) => ({

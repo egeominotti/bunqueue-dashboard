@@ -7,35 +7,82 @@ export interface WorkflowClock {
   subscribe(update: () => void): () => void;
 }
 
+const clockListeners = new Set<() => void>();
+let clockTimer: number | null = null;
+let visibilityBound = false;
+
+const isHidden = () => globalThis.document?.hidden ?? false;
+
+function notifyClockListeners() {
+  for (const listener of clockListeners) listener();
+}
+
+function startClockTimer() {
+  if (clockTimer === null) clockTimer = window.setInterval(notifyClockListeners, 1_000);
+}
+
+function stopClockTimer() {
+  if (clockTimer !== null) {
+    window.clearInterval(clockTimer);
+    clockTimer = null;
+  }
+}
+
+function onClockVisibility() {
+  if (isHidden()) stopClockTimer();
+  else {
+    notifyClockListeners();
+    startClockTimer();
+  }
+}
+
 export const systemWorkflowClock: WorkflowClock = {
   now: Date.now,
   subscribe: (update) => {
-    const hidden = () => globalThis.document?.hidden ?? false;
-    let timer: number | null = null;
-    const start = () => {
-      if (timer === null) timer = window.setInterval(update, 1_000);
-    };
-    const stop = () => {
-      if (timer !== null) {
-        window.clearInterval(timer);
-        timer = null;
+    clockListeners.add(update);
+    if (clockListeners.size === 1) {
+      if (!isHidden()) startClockTimer();
+      if (typeof document !== 'undefined' && !visibilityBound) {
+        document.addEventListener('visibilitychange', onClockVisibility);
+        visibilityBound = true;
       }
-    };
-    if (!hidden()) start();
-    const onVisibility = () => {
-      if (hidden()) stop();
-      else {
-        update();
-        start();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibility);
+    }
     return () => {
-      stop();
-      document.removeEventListener('visibilitychange', onVisibility);
+      clockListeners.delete(update);
+      if (clockListeners.size === 0) {
+        stopClockTimer();
+        if (typeof document !== 'undefined' && visibilityBound) {
+          document.removeEventListener('visibilitychange', onClockVisibility);
+          visibilityBound = false;
+        }
+      }
     };
   },
 };
+
+export function createMultiplexedWorkflowClock(source: WorkflowClock): WorkflowClock {
+  if (source === systemWorkflowClock) return systemWorkflowClock;
+  const listeners = new Set<() => void>();
+  let release: (() => void) | null = null;
+  return {
+    now: () => source.now(),
+    subscribe: (update) => {
+      listeners.add(update);
+      if (listeners.size === 1) {
+        release = source.subscribe(() => {
+          for (const listener of listeners) listener();
+        });
+      }
+      return () => {
+        listeners.delete(update);
+        if (listeners.size === 0) {
+          release?.();
+          release = null;
+        }
+      };
+    },
+  };
+}
 
 export function LiveWorkflowDuration({
   since,
@@ -50,13 +97,12 @@ export function LiveWorkflowDuration({
 
 /** One ticking value per surface; callers can reuse it for every visible row. */
 export function useWorkflowNow(clock: WorkflowClock = systemWorkflowClock, enabled = true): number {
-  const [now, setNow] = useState(() => clock.now());
+  const [state, setState] = useState(() => ({ clock, value: clock.now() }));
   useEffect(() => {
     if (!enabled) return;
-    setNow(clock.now());
-    return clock.subscribe(() => setNow(clock.now()));
+    return clock.subscribe(() => setState({ clock, value: clock.now() }));
   }, [clock, enabled]);
-  return now;
+  return state.clock === clock ? state.value : clock.now();
 }
 
 export function WorkflowDetailStaleBanner({

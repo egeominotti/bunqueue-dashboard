@@ -53,12 +53,11 @@ export class BunqueueBackupRunner implements BackupRunnerPort {
     const timeout = setTimeout(() => {
       controller.abort(new Error(`Bunqueue backup command timed out after ${this.timeoutMs} ms`));
     }, this.timeoutMs);
-    const pending = this.executor(
-      backupEnvironment(config),
-      operation,
-      key,
-      controller.signal
-    ).then((value) => validateBackupResult(value, operation));
+    const pending = Promise.resolve()
+      .then(() =>
+        this.executor(backupEnvironment(config), operation, key, controller.signal)
+      )
+      .then((value) => validateBackupResult(value, operation));
     const active = pending.finally(() => {
       clearTimeout(timeout);
       if (this.active === active) this.active = null;

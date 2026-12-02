@@ -145,7 +145,11 @@ describe('buildCloneState — carries every enqueue-relevant option', () => {
     expect(clone.options.tags).toEqual(['billing']);
     expect(clone.options.groupId).toBe('tenant-42');
     expect(clone.options.ttl).toBe(3_600_000);
-    expect(clone.options.backoffConfig).toEqual({ type: 'exponential', delay: 1000 });
+    expect(clone.options.backoffConfig).toEqual({
+      type: 'exponential',
+      delay: 1000,
+      maxDelay: 3_600_000,
+    });
     // The numeric field the form binds to stays a number.
     expect(clone.options.backoff).toBe(1000);
   });

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { EmptyState, ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -55,25 +55,32 @@ export function WorkflowPage({
 
   useEffect(() => {
     const total = data?.page.total;
-    if (total === undefined || offset === 0) return;
-    const lastPage =
-      total === 0 ? 0 : Math.floor((total - 1) / WORKFLOW_PAGE_SIZE) * WORKFLOW_PAGE_SIZE;
-    if (offset > lastPage) {
-      update({ offset: lastPage, executionId: null, tab: 'summary' }, true);
+    if (total !== undefined && offset > 0) {
+      const lastPage =
+        total === 0 ? 0 : Math.floor((total - 1) / WORKFLOW_PAGE_SIZE) * WORKFLOW_PAGE_SIZE;
+      if (offset > lastPage) {
+        update({ offset: lastPage, executionId: null, tab: 'summary' }, true);
+        return;
+      }
     }
-  }, [data?.page.total, offset, update]);
-
-  useEffect(() => {
     const rows = data?.page.executions;
-    if (rows) {
-      const selectable =
-        section.id === 'overview'
-          ? rows.filter((row) => ['waiting', 'failed', 'compensation-stuck'].includes(row.state))
-          : rows;
-      const next = reconcileWorkflowSelection(selected, selectable);
-      if (next?.id !== selected?.id) select(next, true);
-    }
-  }, [data?.page.executions, section.id, selected, select]);
+    if (!rows) return;
+    const selectable =
+      section.id === 'overview'
+        ? rows.filter((row) => ['waiting', 'failed', 'compensation-stuck'].includes(row.state))
+        : rows;
+    const next = reconcileWorkflowSelection(selected, selectable);
+    if (next?.id !== selected?.id) select(next, true);
+  }, [data?.page.executions, data?.page.total, offset, section.id, select, selected, update]);
+
+  const handleSelect = useCallback(
+    (selection: WorkflowSelection | null) => select(selection),
+    [select]
+  );
+  const handlePage = useCallback(
+    (value: number) => update({ offset: value, executionId: null, tab: 'summary' }),
+    [update]
+  );
   const stats = data?.stats;
   const page = data?.page;
 
@@ -91,7 +98,7 @@ export function WorkflowPage({
           <button
             type="button"
             onClick={() => void refetch()}
-            className="rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-fg"
+            className="rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Refresh
           </button>
@@ -140,10 +147,8 @@ export function WorkflowPage({
         selected={selected}
         offset={offset}
         onRetry={refetch}
-        onSelect={(selection) => view.select(selection)}
-        onPage={(value) => {
-          view.update({ offset: value, executionId: null, tab: 'summary' });
-        }}
+        onSelect={handleSelect}
+        onPage={handlePage}
       />
     </div>
   );

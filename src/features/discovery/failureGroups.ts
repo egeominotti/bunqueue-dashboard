@@ -1,5 +1,7 @@
 import type { DiscoveryRow } from './model';
 
+const MAX_DATE_MS = 8.64e15;
+
 export interface FailureGroup {
   signature: string;
   message: string;
@@ -11,47 +13,98 @@ export interface FailureGroup {
   lastObservedAt?: number;
   examples: DiscoveryRow[];
 }
+
+function nonEmptyString(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+function validTimestamp(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_DATE_MS
+    ? value
+    : undefined;
+}
+
+function lastFailedTimelineTimestamp(timeline: unknown): number | undefined {
+  if (!Array.isArray(timeline)) return undefined;
+  for (let index = timeline.length - 1; index >= 0; index--) {
+    const entry = timeline[index] as { state?: unknown; timestamp?: unknown } | null;
+    if (entry?.state === 'failed') {
+      const ts = validTimestamp(entry.timestamp);
+      if (ts !== undefined) return ts;
+    }
+  }
+  return undefined;
+}
+
 export function normalizeFailure(text: string): string {
   return text
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/giu, '<uuid>')
     .replace(/\s+/gu, ' ')
     .trim();
 }
+
 export function groupFailures(rows: readonly DiscoveryRow[]): FailureGroup[] {
-  const groups = new Map<string, FailureGroup>();
+  const buckets = new Map<
+    string,
+    { group: FailureGroup; queues: Set<string>; profiles: Set<string> }
+  >();
   for (const row of rows) {
     const message = normalizeFailure(
-      row.dlq?.error || row.job.failedReason || row.dlq?.reason || 'Failure text unavailable'
+      nonEmptyString(row.dlq?.error) ??
+        nonEmptyString(row.job.failedReason) ??
+        nonEmptyString(row.dlq?.reason) ??
+        'Failure text unavailable'
     );
-    const firstStackLine = normalizeFailure(row.job.stacktrace?.[0]?.split(/\r?\n/u)[0] ?? '');
+    const firstFrame =
+      Array.isArray(row.job.stacktrace) && typeof row.job.stacktrace[0] === 'string'
+        ? row.job.stacktrace[0]
+        : '';
+    const firstStackLine = normalizeFailure(firstFrame.split(/\r?\n/u)[0] ?? '');
     const signature = JSON.stringify([message, firstStackLine]);
-    const group = groups.get(signature) ?? {
-      signature,
-      message,
-      firstStackLine,
-      count: 0,
-      exampleIds: [],
-      queues: [],
-      profiles: [],
-      examples: [],
-    };
+    let bucket = buckets.get(signature);
+    if (!bucket) {
+      bucket = {
+        group: {
+          signature,
+          message,
+          firstStackLine,
+          count: 0,
+          exampleIds: [],
+          queues: [],
+          profiles: [],
+          examples: [],
+        },
+        queues: new Set(),
+        profiles: new Set(),
+      };
+      buckets.set(signature, bucket);
+    }
+    const { group, queues, profiles } = bucket;
     group.count++;
-    if (!group.queues.includes(row.queue)) group.queues.push(row.queue);
-    if (!group.profiles.includes(row.source.name)) group.profiles.push(row.source.name);
+    if (!queues.has(row.queue)) {
+      queues.add(row.queue);
+      group.queues.push(row.queue);
+    }
+    if (!profiles.has(row.source.name)) {
+      profiles.add(row.source.name);
+      group.profiles.push(row.source.name);
+    }
     if (group.examples.length < 5) {
       group.examples.push(row);
       group.exampleIds.push(row.job.id);
     }
+    const attempts = Array.isArray(row.dlq?.attempts) ? row.dlq.attempts : undefined;
+    const lastAttempt = attempts && attempts.length > 0 ? attempts[attempts.length - 1] : undefined;
     const time =
-      row.dlq?.attempts?.at(-1)?.failedAt ??
-      row.dlq?.enteredAt ??
-      row.job.completedAt ??
-      row.job.timeline?.filter((entry) => entry.state === 'failed').at(-1)?.timestamp;
-    if (typeof time === 'number' && Number.isFinite(time))
+      validTimestamp(lastAttempt?.failedAt) ??
+      validTimestamp(row.dlq?.enteredAt) ??
+      validTimestamp(row.job.completedAt) ??
+      lastFailedTimelineTimestamp(row.job.timeline);
+    if (time !== undefined) {
       group.lastObservedAt = Math.max(group.lastObservedAt ?? time, time);
-    groups.set(signature, group);
+    }
   }
-  return [...groups.values()].sort(
-    (a, b) => b.count - a.count || a.signature.localeCompare(b.signature)
-  );
+  return [...buckets.values()]
+    .map((bucket) => bucket.group)
+    .sort((a, b) => b.count - a.count || a.signature.localeCompare(b.signature));
 }

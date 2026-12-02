@@ -50,6 +50,7 @@ export interface CopilotConfig {
 
 export const COPILOT_STORAGE_KEY = 'bq-dash-copilot';
 const COPILOT_STORAGE_VERSION = 1;
+const MAX_COPILOT_MESSAGES = 200;
 // Keep in sync with lib/copilot/providers.ts. Persisted provider ids are a
 // trust boundary because the selected provider determines where an API key and
 // chat payload may be sent.
@@ -160,7 +161,13 @@ const resilientCopilotStorage = createResilientStateStorage({
   key: COPILOT_STORAGE_KEY,
   version: COPILOT_STORAGE_VERSION,
   sanitizeState: sanitizedPersistedCopilotState,
+  deduplicateWrites: true,
 });
+
+const appendCappedMessage = (messages: ChatMessage[], message: ChatMessage): ChatMessage[] => {
+  const next = [...messages, message];
+  return next.length > MAX_COPILOT_MESSAGES ? next.slice(-MAX_COPILOT_MESSAGES) : next;
+};
 
 export const useCopilotStore = create<CopilotState>()(
   persist(
@@ -194,12 +201,19 @@ export const useCopilotStore = create<CopilotState>()(
       setBusy: (v) => set({ busy: v }),
 
       addUser: (content) =>
-        set((s) => ({ messages: [...s.messages, { id: uid(), role: 'user', content }] })),
+        set((s) => ({
+          messages: appendCappedMessage(s.messages, { id: uid(), role: 'user', content }),
+        })),
 
       startAssistant: () => {
         const id = uid();
         set((s) => ({
-          messages: [...s.messages, { id, role: 'assistant', content: '', tools: [] }],
+          messages: appendCappedMessage(s.messages, {
+            id,
+            role: 'assistant',
+            content: '',
+            tools: [],
+          }),
         }));
         return id;
       },

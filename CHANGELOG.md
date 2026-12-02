@@ -15,6 +15,30 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-02
+
+### Added
+
+- **Full Bunqueue 2.9.23 operational parity:**
+  - Support full `RepeatOptions` (`repeat.pattern` cron schedules alongside `repeat.every`, plus `limit`, `tz`, `startDate`, `endDate`, `immediately`, `offset`, `jobId` with ISO-to-epoch-ms normalization and cross-field safety validation) and `backoff.maxDelay` across Add Job, Bulk Add, Clone Job, and Cron (structured `{ type, delay, maxDelay? }` backoff).
+  - Expose `stallTimeout`, `stackTraceLimit`, and `dedup` (`ttl`, `extend`, `replace`) directly in Add Job (automatically routing through bulk enqueue to prevent single-route option drops).
+  - Add zero-downtime TLS certificate reload (`SIGHUP` via `POST /control/reload-tls` and a **Reload TLS** button in Server Control when running with `TLS_CERT_FILE` + `TLS_KEY_FILE`), Flow `getDependencies` cursor/count pagination, per-queue active workers and priority bucket breakdown in Queue Detail (`GET /queues/:q/workers`, `GET /queues/:q/priority-counts`), optional `progressMessage` + bounded **Wait for completion** (`POST /jobs/:id/wait`) in Job Inspector, TCP client count and CLI diagnostic tips in Diagnostics, full 2.9.23 worker telemetry (`concurrencySlots`, `hostname`, `pid`, `concurrency`, `currentJob`, `uptime`) in Workers, full job metadata in Job Inspector, and `timezone`/`priority`/`maxLimit` in Cron.
+  - Upgrade MCP Server setup to full Bunqueue 2.9.23 parity: add **Streamable HTTP** transport (`BUNQUEUE_MCP_TRANSPORT=http`), document opt-in Workflow (`BUNQUEUE_MCP_WORKFLOW_DB`) and Dynamic Toolset/Agent Profile (`BUNQUEUE_MCP_PROFILE=agent`) tools, `BUNQUEUE_MCP_CONFIRM=destructive`, and `bunqueue-mcp --doctor --json`, and add Prometheus alert templates for `bunqueue_backup_consecutive_failures`, `bunqueue_backup_failures_total`, and `bunqueue_queue_metrics_omitted`.
+- **Dashboard UI/UX & operator ergonomics:**
+  - Supercharge `CommandPalette` (`⌘K` / `Ctrl+K`) with multi-token + keyword synonym search, direct smart jumps (`Inspect job`, `Inspect custom ID`, `Open queue`, `Global search`), quick node/profile switching, and opt-in Copilot launch without pulling `copilotStore` into default bundles.
+  - Add interactive pointer hover crosshairs and tabular value readouts to `AreaChart`, clickable parent breadcrumbs and mobile active-node indicator in `Topbar`, live breaching-alerts badge in `Sidebar`, route skeleton fallback in `AppLayout`, page keyboard shortcuts (`/` to search, `r` to refresh), clearable filter inputs, cron preset chips + queue datalists, `?queue=` deep-link pre-fill on Add Job & Metric History, actionable `StatCard` links on Overview, and cross-page deep-links & copy buttons across Jobs, Job Inspector, Queue Detail, DLQ, Logs, Metrics, Flows, Webhooks, Workers, Fleet, and Discovery.
+
+### Changed
+
+- **Zero Oxlint / React Compiler warnings (118 → 0 across 747 files):** replaced cascading `useEffect` state resets and render-time ref mutations across core hooks (`usePolledData`, `useActivityStream`, `useThroughputSeries`, `useServerActionGuard`, `useControlActionGuard`) and 30+ pages/forms with synchronous render-time scoped state (`useScopedState`) and monotonic session versions.
+- **Performance & bundle efficiency:** dropped the monolithic `bq` barrel and full `package.json` metadata from the initial entry chunk (keeping the default initial bundle at ~121.7 KB across 4 chunks with 108 KB headroom); eliminated idle polling timers while hidden and paused automatic polling on HTTP 401; replaced unbounded SSE timestamp arrays with an O(1) circular-bucket `RollingRateCounter` and demand-driven batch flushes; parallelized Queue Detail fetches, added `PRAGMA busy_timeout = 2000` and single-execution `statement.declaredTypes` in the SQLite inspector, added bounded concurrency and 64 KiB slab CSV streaming in the control agent, and memoized heavy shell/table/chart/workflow/log subtrees.
+- Standardize WCAG AA light-theme contrast (`light:text-*-700` / `text-warning`) and `focus-visible` outlines across control pages and features, replace the non-existent `METRICS_ENABLED` preset in Server Control with accurate Bunqueue 2.9.23 environment presets, and remove the stale 2.9.4 MCP `register_worker` workaround notice.
+
+### Fixed
+
+- **Core hooks, SSE, transport, exports & demo parity:** prevent `A → B → A` state/session resurrection and permanent `loading`/`busy` lockouts across `useScopedState`, `useActivityStream`, `useThroughputSeries`, `QueryRunner`, `DiscoveryFilters`, `LogsPro`, `useDatabaseController`, `WaitForJobAction`, `useFlowExplorer`, and `JobLogs`; fix `sse.ts` `pendingCr` handling across empty chunks and mixed `\r\n`/`\r\r` boundaries; harden CSV formula-injection neutralization (including leading whitespace and LF) across both client exports and the agent SQLite CSV exporter; enforce single-pass captured-JSON validation on `encodedBulkJobRequest` against nested `toJSON`/getter traps; fix `AuthGate` concurrent 401 queueing, `CommandPalette`/`Copilot` focus traps and IME handling, and `formatBytes`/`formatMs`/`jobDuration` edge cases.
+- **Agent, standalone proxy & security:** wire shared `shutdownSignal` for remote flow waits; configure `idleTimeout: 130` and disable idle timeouts on proxied SSE streams; harden `Host` header parsing, `:443`/`:80` reverse-proxy Origin matching, RFC 9110 hop-by-hop header stripping, and `StatusConsole` external URL scheme validation; guard `ProcessManager.reloadTls()` against Windows, exited children, `ESRCH`, and `process.env` precedence; guard `QueueWorkersCard`, `JobInspector`, `Discovery`, `DlqPro`, `Diagnostics`, `Benchmark`, `ServerControl`, and `Database` against malformed payloads, stale selections, and race conditions.
+
 ## [1.1.1] - 2026-12-01
 
 ### Changed
@@ -1672,7 +1696,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.0.5...v1.1.0
 [1.0.5]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.0.4...v1.0.5

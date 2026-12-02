@@ -176,6 +176,22 @@ describe('AuthGate credential correlation', () => {
     setPasswordValue(serverInput, 'server-secret');
 
     dispatchAuth({ scope: 'agent', target: bq.agentBase });
+    // Concurrent agent 401 must not hijack or wipe the active server draft.
+    expect(
+      gate.container.querySelector<HTMLInputElement>('input[aria-label="Bearer token"]')?.value
+    ).toBe('server-secret');
+    expect(gate.container.querySelector('input[aria-label="Agent token"]')).toBeNull();
+    expect(useConnectionStore.getState()).toMatchObject({ token: '', agentToken: '' });
+
+    const serverUnlock = gate.container.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (!serverUnlock) throw new Error('Unlock button not found');
+    act(() => serverUnlock.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    expect(useConnectionStore.getState()).toMatchObject({
+      token: 'server-secret',
+      agentToken: '',
+    });
+
+    // Queued agent challenge now opens with a clean empty draft.
     const agentInput = gate.container.querySelector<HTMLInputElement>(
       'input[aria-label="Agent token"]'
     );
@@ -184,13 +200,15 @@ describe('AuthGate credential correlation', () => {
     expect(gate.container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(
       true
     );
-    expect(useConnectionStore.getState()).toMatchObject({ token: '', agentToken: '' });
 
     setPasswordValue(agentInput, 'agent-secret');
-    const unlock = gate.container.querySelector<HTMLButtonElement>('button[type="submit"]');
-    if (!unlock) throw new Error('Unlock button not found');
-    act(() => unlock.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
-    expect(useConnectionStore.getState()).toMatchObject({ token: '', agentToken: 'agent-secret' });
+    const agentUnlock = gate.container.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (!agentUnlock) throw new Error('Unlock button not found');
+    act(() => agentUnlock.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    expect(useConnectionStore.getState()).toMatchObject({
+      token: 'server-secret',
+      agentToken: 'agent-secret',
+    });
     unmountGate(gate);
   });
 
@@ -229,11 +247,12 @@ describe('AuthGate credential correlation', () => {
     );
     if (!input) throw new Error('Server token input not found');
     setPasswordValue(input, 'server-a-secret');
-    act(() => useConnectionStore.setState({ baseUrl: 'https://server-b.test/api' }));
-
     const unlock = gate.container.querySelector<HTMLButtonElement>('button[type="submit"]');
     if (!unlock) throw new Error('Unlock button not found');
-    act(() => unlock.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    act(() => {
+      useConnectionStore.setState({ baseUrl: 'https://server-b.test/api' });
+      unlock.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    });
     expect(useConnectionStore.getState().token).toBe('');
     expect(gate.container.querySelector('[role="dialog"]')).toBeNull();
     unmountGate(gate);

@@ -6,16 +6,10 @@ import { api } from '@/lib/api';
 import { formatBytes, formatNumber, formatRelativeTime, formatUptime } from '@/lib/format';
 import type { StorageStatus } from '@/lib/types';
 import { usePolledData } from '@/lib/usePolledData';
+import { type ClassicUsageData, parseClassicUsage } from './classicPayloads';
 
-// Safe zeroed shape so the page renders its full layout when the server is
-// unreachable (down, or embedded with no HTTP) instead of a blocking error.
-const EMPTY = {
+const EMPTY: ClassicUsageData = {
   stats: {
-    waiting: 0,
-    active: 0,
-    delayed: 0,
-    completed: 0,
-    dlq: 0,
     totalPushed: 0,
     totalPulled: 0,
     totalCompleted: 0,
@@ -29,7 +23,10 @@ const EMPTY = {
 };
 
 export function Usage() {
-  const { data, error, loading, refetch } = usePolledData(() => api.overview(), []);
+  const { data, error, loading, refetch } = usePolledData(
+    async (signal) => parseClassicUsage(await api.overview(signal)),
+    []
+  );
 
   if (loading && !data && !error) return <LoadingState label="Loading usage…" />;
   if (error && !data) {
@@ -41,8 +38,7 @@ export function Usage() {
     );
   }
 
-  const d = data ?? EMPTY;
-  const { stats, memory, workers, crons, storage } = d;
+  const { stats, memory, workers, crons, storage } = data ?? EMPTY;
   const diskKnown = typeof storage.diskFull === 'boolean';
 
   return (
@@ -77,8 +73,11 @@ export function Usage() {
             <Row label="Uptime" value={formatUptime(stats.uptime / 1000)} />
             <Row label="Heap used" value={formatBytes(memory.heapUsed * 1024 * 1024)} />
             <Row label="RSS" value={formatBytes(memory.rss * 1024 * 1024)} />
-            <Row label="Workers" value={`${workers.active} active / ${workers.total}`} />
-            <Row label="Cron jobs" value={String(crons.total)} />
+            <Row
+              label="Workers"
+              value={`${formatNumber(workers.active)} active / ${formatNumber(workers.total)}`}
+            />
+            <Row label="Cron jobs" value={formatNumber(crons.total)} />
           </dl>
         </Card>
         <Card>

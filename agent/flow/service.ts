@@ -1,46 +1,34 @@
-import {
-  FlowProducer,
-  TcpConnectionPool,
-  type FlowJob,
-  type FlowOpts,
-  type FlowStep,
-  type JobNode,
-} from 'bunqueue/client';
+import { FlowProducer, TcpConnectionPool } from 'bunqueue/client';
 import type { ServerConfig } from '../manager';
 import { managedConnection } from '../managedConnection';
 import { assertFlowOperationAllowed, assertFlowOperationState } from '../../shared/flowOperationPolicy';
+import { serializeFlowNode, serializeFlowNodes } from './serialize';
 import {
   asFlowRecord,
   assertFlowBodySize,
-  assertExactFlowKeys,
-  normalizeFlowProgressPayload,
+  type FlowProgressWireValue,
+  parseFlowCreateRequest,
+  parseFlowParentResultRequest,
   validateFlowTarget,
   validateMutationPayload,
-  validateParentIds,
 } from './validation';
-import type { FlowInspectOperation, FlowJobTarget, FlowMutationOperation } from './types';
-
-type CreateOperation =
-  | { operation: 'add'; flow: FlowJob; options?: FlowOpts }
-  | { operation: 'addBulk'; flows: FlowJob[] }
-  | { operation: 'addChain'; steps: FlowStep[] }
-  | { operation: 'addBulkThen'; parallel: FlowStep[]; final: FlowStep }
-  | { operation: 'addTree'; root: FlowStep };
-
-type ParentResultRequest =
-  | { operation: 'getParentResult'; parentId: string }
-  | { operation: 'getParentResults'; parentIds: string[] };
+import type {
+  FlowDependenciesOptions,
+  FlowInspectOperation,
+  FlowJobTarget,
+  FlowMutationOperation,
+} from './types';
 
 export async function createFlow(config: ServerConfig, input: unknown): Promise<unknown> {
   assertFlowBodySize(input);
-  const request = createRequest(input);
+  const request = parseFlowCreateRequest(input);
   const producer = producerFor(config);
   try {
     switch (request.operation) {
       case 'add':
-        return { operation: request.operation, root: await serializeNode(await producer.add(request.flow, request.options)) };
+        return { operation: request.operation, root: await serializeFlowNode(await producer.add(request.flow, request.options)) };
       case 'addBulk':
-        return { operation: request.operation, roots: await Promise.all((await producer.addBulk(request.flows)).map(serializeNode)) };
+        return { operation: request.operation, roots: await serializeFlowNodes(await producer.addBulk(request.flows)) };
       case 'addChain':
         return { operation: request.operation, ...(await producer.addChain(request.steps)) };
       case 'addBulkThen':
@@ -63,7 +51,7 @@ export async function readFlow(
   const producer = producerFor(config);
   try {
     const node = await producer.getFlow(target);
-    return node ? { flow: await serializeNode(node) } : { flow: null };
+    return node ? { flow: await serializeFlowNode(node) } : { flow: null };
   } finally {
     await producer.close();
   }
@@ -71,7 +59,7 @@ export async function readFlow(
 
 export async function readParentResults(config: ServerConfig, input: unknown): Promise<unknown> {
   assertFlowBodySize(input);
-  const request = parentResultRequest(input);
+  const request = parseFlowParentResultRequest(input);
   const producer = producerFor(config);
   try {
     if (request.operation === 'getParentResult') {
@@ -88,7 +76,8 @@ export async function readParentResults(config: ServerConfig, input: unknown): P
 export async function inspectFlowJob(
   config: ServerConfig,
   target: FlowJobTarget,
-  operation: FlowInspectOperation
+  operation: FlowInspectOperation,
+  options?: FlowDependenciesOptions
 ): Promise<unknown> {
   const { producer, job } = await loadJob(config, target);
   try {
@@ -103,7 +92,7 @@ export async function inspectFlowJob(
       case 'toJSON': return { job: job.toJSON() };
       case 'asJSON': return { job: job.asJSON() };
       case 'getChildrenValues': return { values: await job.getChildrenValues() };
-      case 'getDependencies': return { dependencies: await job.getDependencies() };
+      case 'getDependencies': return { dependencies: await job.getDependencies(options) };
       case 'getDependenciesCount': return { counts: await job.getDependenciesCount() };
       case 'getFailedChildrenValues': return { values: await job.getFailedChildrenValues() };
       case 'getIgnoredChildrenFailures': return { values: await job.getIgnoredChildrenFailures() };
@@ -123,7 +112,12 @@ export async function mutateFlowJob(
   assertFlowOperationAllowed(operation);
   assertFlowBodySize(input);
   const payload = asFlowRecord(input);
-  validateMutationPayload(operation, payload);
+  const progressWire = validateMutationPayload(operation, payload);
+  if (operation === 'updateProgress') {
+    validateFlowTarget(target);
+    await updateProgress(config, target, progressWire!);
+    return { applied: true };
+  }
   const { producer, job } = await loadJob(config, target);
   try {
     if (['promote', 'changeDelay', 'changePriority'].includes(operation)) {
@@ -133,7 +127,6 @@ export async function mutateFlowJob(
       case 'removeChildDependency': return { removed: await job.removeChildDependency() };
       case 'removeUnprocessedChildren': await job.removeUnprocessedChildren(); break;
       case 'updateData': await job.updateData(payload.data); break;
-      case 'updateProgress': await updateProgress(config, target, payload); break;
       case 'log': await job.log(payload.message as string); break;
       case 'changeDelay': await job.changeDelay(payload.delay as number); break;
       case 'changePriority': await job.changePriority({ priority: payload.priority as number, ...(payload.lifo === undefined ? {} : { lifo: payload.lifo as boolean }) }); break;
@@ -150,6 +143,10 @@ export async function mutateFlowJob(
   }
 }
 
+function abortReason(signal: AbortSignal): Error {
+  return signal.reason instanceof Error ? signal.reason : new Error('Flow wait aborted');
+}
+
 export async function waitForFlowJob(
   config: ServerConfig,
   target: FlowJobTarget,
@@ -159,31 +156,23 @@ export async function waitForFlowJob(
   if (!Number.isSafeInteger(ttl) || ttl < 1 || ttl > 60_000) {
     throw new Error('Flow wait TTL must be an integer from 1 to 60000 ms');
   }
-  if (signal?.aborted) {
-    throw signal.reason instanceof Error ? signal.reason : new Error('Flow wait aborted');
-  }
-  const { producer, job } = await loadJob(config, target, flowWaitTransportOptions(ttl));
-  const onAbort = () => {
-    void producer.close().catch(() => undefined);
-  };
-  signal?.addEventListener('abort', onAbort, { once: true });
+  if (signal?.aborted) throw abortReason(signal);
+  const { producer, job, detachAbort } = await loadJob(
+    config,
+    target,
+    flowWaitTransportOptions(ttl),
+    signal
+  );
   try {
-    if (signal?.aborted) {
-      onAbort();
-      throw signal.reason instanceof Error ? signal.reason : new Error('Flow wait aborted');
-    }
+    if (signal?.aborted) throw abortReason(signal);
     const value = await job.waitUntilFinished(undefined, ttl);
-    if (signal?.aborted) {
-      throw signal.reason instanceof Error ? signal.reason : new Error('Flow wait aborted');
-    }
+    if (signal?.aborted) throw abortReason(signal);
     return { value };
   } catch (error) {
-    if (signal?.aborted) {
-      throw signal.reason instanceof Error ? signal.reason : new Error('Flow wait aborted');
-    }
+    if (signal?.aborted) throw abortReason(signal);
     throw error;
   } finally {
-    signal?.removeEventListener('abort', onAbort);
+    detachAbort();
     await producer.close().catch(() => undefined);
   }
 }
@@ -196,7 +185,7 @@ function producerFor(
   config: ServerConfig,
   overrides?: { commandTimeout: number; poolSize: 1 }
 ): FlowProducer {
-  return new FlowProducer({ connection: { ...connectionFor(config), ...overrides } });
+  return new FlowProducer({ connection: { ...connectionFor(config), poolSize: 1, ...overrides } });
 }
 
 function connectionFor(config: ServerConfig) {
@@ -206,66 +195,56 @@ function connectionFor(config: ServerConfig) {
 async function loadJob(
   config: ServerConfig,
   target: FlowJobTarget,
-  connectionOverrides?: { commandTimeout: number; poolSize: 1 }
+  connectionOverrides?: { commandTimeout: number; poolSize: 1 },
+  signal?: AbortSignal
 ) {
   validateFlowTarget(target);
+  if (signal?.aborted) throw abortReason(signal);
   const producer = producerFor(config, connectionOverrides);
+  const onAbort = () => {
+    void producer.close().catch(() => undefined);
+  };
+  const detachAbort = () => {
+    signal?.removeEventListener('abort', onAbort);
+  };
+  signal?.addEventListener('abort', onAbort, { once: true });
   try {
+    if (signal?.aborted) {
+      onAbort();
+      throw abortReason(signal);
+    }
     const node = await producer.getFlow({ ...target, depth: 0, maxChildren: 0 });
+    if (signal?.aborted) throw abortReason(signal);
     if (!node) throw new Error(`Flow job ${target.id} was not found in queue ${target.queueName}`);
-    return { producer, job: node.job };
+    return { producer, job: node.job, detachAbort };
   } catch (error) {
-    await producer.close();
+    detachAbort();
+    await producer.close().catch(() => undefined);
+    if (signal?.aborted) throw abortReason(signal);
     throw error;
   }
-}
-
-function createRequest(input: unknown): CreateOperation {
-  const request = asFlowRecord(input);
-  switch (request.operation) {
-    case 'add':
-      assertExactFlowKeys(request, ['operation', 'flow', 'options'], 'create');
-      break;
-    case 'addBulk':
-      assertExactFlowKeys(request, ['operation', 'flows'], 'create');
-      break;
-    case 'addChain':
-      assertExactFlowKeys(request, ['operation', 'steps'], 'create');
-      break;
-    case 'addBulkThen':
-      assertExactFlowKeys(request, ['operation', 'parallel', 'final'], 'create');
-      break;
-    case 'addTree':
-      assertExactFlowKeys(request, ['operation', 'root'], 'create');
-      break;
-    default:
-      throw new Error('Unknown FlowProducer create operation');
-  }
-  return request as unknown as CreateOperation;
-}
-
-function parentResultRequest(input: unknown): ParentResultRequest {
-  const request = asFlowRecord(input);
-  if (request.operation === 'getParentResult') {
-    assertExactFlowKeys(request, ['operation', 'parentId'], 'parent result');
-    validateParentIds([request.parentId]);
-  } else if (request.operation === 'getParentResults') {
-    assertExactFlowKeys(request, ['operation', 'parentIds'], 'parent result');
-    validateParentIds(request.parentIds);
-  } else {
-    throw new Error('Unknown FlowProducer parent result operation');
-  }
-  return request as unknown as ParentResultRequest;
 }
 
 async function updateProgress(
   config: ServerConfig,
   target: FlowJobTarget,
-  payload: Record<string, unknown>
+  wire: FlowProgressWireValue
 ): Promise<void> {
-  const wire = normalizeFlowProgressPayload(payload);
   const tcp = new TcpConnectionPool({ ...connectionFor(config), poolSize: 1 });
   try {
+    const existing = await tcp.send({ cmd: 'GetJob', id: target.id });
+    if (existing.ok !== true) {
+      if (existing.error === 'Job not found') {
+        throw new Error(`Flow job ${target.id} was not found in queue ${target.queueName}`);
+      }
+      throw new Error(
+        typeof existing.error === 'string' ? existing.error : `Unable to fetch flow job ${target.id}`
+      );
+    }
+    const job = existing.job as { queue?: unknown } | undefined;
+    if (!job || typeof job !== 'object' || job.queue !== target.queueName) {
+      throw new Error(`Flow job ${target.id} was not found in queue ${target.queueName}`);
+    }
     const response = await tcp.send({
       cmd: 'Progress',
       id: target.id,
@@ -280,14 +259,4 @@ async function updateProgress(
   } finally {
     tcp.close();
   }
-}
-
-async function serializeNode(node: JobNode): Promise<unknown> {
-  return {
-    id: String(node.job.id),
-    name: node.job.name,
-    queueName: node.job.queueName,
-    state: await node.job.getState(),
-    children: node.children ? await Promise.all(node.children.map(serializeNode)) : [],
-  };
 }

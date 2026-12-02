@@ -16,7 +16,7 @@ import { QueueTelemetryConsole } from './QueueTelemetryConsole';
 
 export type QueueOperationRunner = <T>(
   label: string,
-  task: (isCurrent: () => boolean) => Promise<T>,
+  task: (isCurrent: () => boolean, signal?: AbortSignal) => Promise<T>,
   onSuccess: (value: T) => void,
   mutation?: boolean
 ) => void;
@@ -33,9 +33,10 @@ export function QueueOperationsPanel({
   onApplied?: () => void;
 }) {
   const actionGuard = useControlActionGuard(`queue-operations:${queue}`);
+  const scopeKey = actionGuard.scopeKey;
   const [maxJobs, setMaxJobs] = useState('');
   const [limitsState, setLimitsState] = useState<{
-    queue: string;
+    scopeKey: string;
     snapshot: QueueLimitSnapshot | null;
     loading: boolean;
     error: string;
@@ -45,13 +46,14 @@ export function QueueOperationsPanel({
   const lock = useRef(false);
   const limitRequest = useRef(0);
   const limitAbort = useRef<AbortController | null>(null);
+  const runAbort = useRef<AbortController | null>(null);
   const active = useRef(true);
   const maxJobsRef = useRef(maxJobs);
   maxJobsRef.current = maxJobs;
   const limits =
-    limitsState?.queue === queue
+    limitsState?.scopeKey === scopeKey
       ? limitsState
-      : { queue, snapshot: null, loading: true, error: '' };
+      : { scopeKey, snapshot: null, loading: true, error: '' };
 
   useEffect(() => {
     active.current = true;
@@ -59,6 +61,9 @@ export function QueueOperationsPanel({
       active.current = false;
       limitRequest.current += 1;
       limitAbort.current?.abort();
+      limitAbort.current = null;
+      runAbort.current?.abort();
+      runAbort.current = null;
     };
   }, []);
 
@@ -66,31 +71,34 @@ export function QueueOperationsPanel({
     limitRequest.current += 1;
     limitAbort.current?.abort();
     limitAbort.current = null;
+    runAbort.current?.abort();
+    runAbort.current = null;
     lock.current = false;
     setLimitsState(null);
     setBusy('');
     setActionError('');
-  }, [actionGuard.scopeKey]);
+  }, [scopeKey]);
 
   const loadLimits = useCallback(async () => {
+    const mine = ++limitRequest.current;
+    limitAbort.current?.abort();
+    limitAbort.current = null;
     const parsed = optionalMaxJobs(maxJobsRef.current);
     if (parsed === null) {
       setLimitsState((current) => ({
-        queue,
-        snapshot: current?.queue === queue ? current.snapshot : null,
+        scopeKey,
+        snapshot: current?.scopeKey === scopeKey ? current.snapshot : null,
         loading: false,
         error: 'maxJobs must be a whole number from 0 to 1000000.',
       }));
       return;
     }
-    const mine = ++limitRequest.current;
-    limitAbort.current?.abort();
     const controller = new AbortController();
     limitAbort.current = controller;
     const connectionEpoch = currentControlConnectionEpoch();
     setLimitsState((current) => ({
-      queue,
-      snapshot: current?.queue === queue ? current.snapshot : null,
+      scopeKey,
+      snapshot: current?.scopeKey === scopeKey ? current.snapshot : null,
       loading: true,
       error: '',
     }));
@@ -101,7 +109,7 @@ export function QueueOperationsPanel({
         mine === limitRequest.current &&
         connectionEpoch === currentControlConnectionEpoch()
       ) {
-        setLimitsState({ queue, snapshot: next, loading: false, error: '' });
+        setLimitsState({ scopeKey, snapshot: next, loading: false, error: '' });
       }
     } catch (error) {
       if (
@@ -110,27 +118,32 @@ export function QueueOperationsPanel({
         connectionEpoch === currentControlConnectionEpoch()
       ) {
         setLimitsState((current) => ({
-          queue,
-          snapshot: current?.queue === queue ? current.snapshot : null,
+          scopeKey,
+          snapshot: current?.scopeKey === scopeKey ? current.snapshot : null,
           loading: false,
           error: messageOf(error),
         }));
       }
     }
-  }, [queue, repository]);
+  }, [queue, repository, scopeKey]);
 
   useEffect(() => {
     void loadLimits();
-  }, [loadLimits, actionGuard.scopeKey, refreshKey]);
+  }, [loadLimits, refreshKey]);
 
   const run: QueueOperationRunner = (label, task, onSuccess, mutation = false) => {
     if (lock.current) return;
-    const lease = actionGuard.begin('queue-sdk-command');
+    const lease = actionGuard.begin(`queue-sdk-command:${queue}`);
     if (!lease) return;
     lock.current = true;
     setBusy(label);
     setActionError('');
-    void task(lease.isCurrent)
+    const controller = mutation ? null : new AbortController();
+    if (controller) {
+      runAbort.current?.abort();
+      runAbort.current = controller;
+    }
+    void task(lease.isCurrent, controller?.signal)
       .then((value) => {
         if (!active.current || !lease.isCurrent()) return;
         onSuccess(value);
@@ -143,6 +156,7 @@ export function QueueOperationsPanel({
         if (active.current && lease.isCurrent()) setActionError(messageOf(error));
       })
       .finally(() => {
+        if (controller && runAbort.current === controller) runAbort.current = null;
         const current = lease.finish();
         if (active.current && current) {
           lock.current = false;
@@ -158,7 +172,7 @@ export function QueueOperationsPanel({
         action={busy ? <span className="font-mono text-xs text-accent">{busy}...</span> : undefined}
       />
       <p className="mb-5 max-w-3xl text-xs leading-5 text-faint">
-        Live Bunqueue 2.9.3 limit, group, deduplication, metric, and event-journal contracts,
+        Live Bunqueue 2.9.23 limit, group, deduplication, metric, and event-journal contracts,
         including group pause, pending jobs, and priority counts. Requests are pinned to the server
         managed by this control agent.
       </p>
@@ -171,6 +185,7 @@ export function QueueOperationsPanel({
               min={0}
               max={1_000_000}
               step={1}
+              aria-invalid={optionalMaxJobs(maxJobs) === null}
               value={maxJobs}
               onChange={(event) => setMaxJobs(event.target.value)}
               placeholder="Not set"

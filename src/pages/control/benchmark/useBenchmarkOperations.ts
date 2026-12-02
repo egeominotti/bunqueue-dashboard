@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from 'react';
+import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { bq } from '@/lib/bq';
 import { formatNumber } from '@/lib/format';
 import { benchmarkQueueError, isDashboardBenchmarkQueue, LIMITS } from './engine';
@@ -14,16 +15,28 @@ type QueueCounts = Record<string, number>;
 
 interface OperationsInput {
   benchmark: ReturnType<typeof useBenchmark>;
+  cleaning: boolean;
+  setCleaning: Dispatch<SetStateAction<boolean>>;
   counts: QueueCounts | null;
   dedicatedQueue: string;
   draft: BenchmarkDraft;
   pollQueue: string;
   runTarget: PinnedBenchmarkTarget | null;
-  setRunTarget: (target: PinnedBenchmarkTarget) => void;
+  setRunTarget: (target: PinnedBenchmarkTarget | null) => void;
+}
+
+export function benchmarkConnectionKey(state: {
+  activeProfileId: string;
+  baseUrl: string;
+  token: string;
+}): string {
+  return JSON.stringify([state.activeProfileId, state.baseUrl, state.token]);
 }
 
 export function useBenchmarkOperations({
   benchmark,
+  cleaning,
+  setCleaning,
   counts,
   dedicatedQueue,
   draft,
@@ -33,7 +46,6 @@ export function useBenchmarkOperations({
 }: OperationsInput) {
   const operationRef = useRef<'run' | 'clean' | null>(null);
   const mountedRef = useRef(true);
-  const [cleaning, setCleaning] = useState(false);
   const [cleanResult, setCleanResult] = useState<{ remaining: number } | { error: string } | null>(
     null
   );
@@ -128,12 +140,16 @@ export function useBenchmarkOperations({
     const pinned = captureTarget();
 
     if (benchmarkQueueError(queue)) {
-      void benchmark.run({ ...config, queue }, pinned.client).finally(releaseRun);
+      void benchmark.run({ ...config, queue }, pinned.client, pinned.target).finally(releaseRun);
       return;
     }
 
     let existingJobs = 0;
-    if (!runTarget && counts && pollQueue === queue) {
+    if (
+      (!runTarget || runTarget.target.baseUrl === pinned.target.baseUrl) &&
+      counts &&
+      pollQueue === queue
+    ) {
       try {
         existingJobs = benchmarkQueueJobs(counts);
       } catch {
@@ -152,7 +168,7 @@ export function useBenchmarkOperations({
     }
 
     setRunTarget(pinned);
-    void benchmark.run(config, pinned.client).finally(releaseRun);
+    void benchmark.run(config, pinned.client, pinned.target).finally(releaseRun);
   };
 
   const releaseRun = () => {
@@ -163,6 +179,7 @@ export function useBenchmarkOperations({
 }
 
 function captureTarget(): PinnedBenchmarkTarget {
+  const connectionKey = benchmarkConnectionKey(useConnectionStore.getState());
   const target = bq.captureServerRequestTarget();
-  return { target, client: bq.createServerTargetClient(target) };
+  return { connectionKey, target, client: bq.createServerTargetClient(target) };
 }

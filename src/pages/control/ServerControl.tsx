@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { OfflineBanner } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { bq } from '@/lib/bq';
 import { useControlActionGuard } from '@/lib/useControlActionGuard';
 import { usePolledData } from '@/lib/usePolledData';
+import { useScopedState } from '@/lib/useScopedState';
 import { AgentInfoCard } from './server/AgentInfoCard';
 import { ConfigCard } from './server/ConfigCard';
 import { ProcessLogs } from './server/ProcessLogs';
@@ -17,30 +18,30 @@ interface HealthVitals {
   connections?: { tcp?: number; ws?: number; sse?: number };
 }
 
+const statusRequestIds = new WeakMap<object, number>();
+
 export function ServerControl() {
   const statusRequestSequence = useRef(0);
-  const statusRequestIds = useRef(new WeakMap<object, number>());
-  const { data, error, refetch } = usePolledData(async () => {
+  const { data, error, refetch } = usePolledData(async (signal) => {
     const requestId = ++statusRequestSequence.current;
-    const result = await bq.control.status();
-    statusRequestIds.current.set(result, requestId);
+    const result = await bq.control.status(signal);
+    statusRequestIds.set(result, requestId);
     return result;
   }, []);
   const actionGuard = useControlActionGuard('server-lifecycle');
-  const [busy, setBusy] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setBusy(null);
-    setActionError(null);
-  }, [actionGuard.scopeKey]);
+  const [busy, setBusy] = useScopedState<string | null>(actionGuard.scopeKey, null);
+  const [actionError, setActionError] = useScopedState<string | null>(actionGuard.scopeKey, null);
+  const [actionNotice, setActionNotice] = useScopedState<string | null>(
+    `${actionGuard.scopeKey}:notice`,
+    null
+  );
 
   // RAM + connections come from the server's own /health, not the agent —
   // only poll it while the process is running (it can't answer otherwise).
   const external = data?.managementMode === 'external';
   const serverUp = external ? data?.reachable === true : data?.status === 'running';
   const { data: health } = usePolledData(
-    () => (serverUp ? bq.health() : Promise.resolve(null)),
+    (signal) => (serverUp ? bq.health(signal) : Promise.resolve(null)),
     [serverUp]
   );
   const vitals = serverUp ? ((health ?? null) as HealthVitals | null) : null;
@@ -51,7 +52,12 @@ export function ServerControl() {
     ? ` This drops ${vitals.connections.tcp ?? 0} TCP / ${vitals.connections.ws ?? 0} WS connections; in-flight jobs are interrupted.`
     : ' In-flight jobs are interrupted.';
 
-  const run = async (label: string, fn: () => Promise<unknown>, confirmMsg?: string) => {
+  const run = async (
+    label: string,
+    fn: () => Promise<unknown>,
+    confirmMsg?: string,
+    successNotice?: string
+  ) => {
     const lease = actionGuard.begin('lifecycle');
     if (!lease) return;
     if (confirmMsg && !window.confirm(confirmMsg)) {
@@ -64,9 +70,11 @@ export function ServerControl() {
     }
     setBusy(label);
     setActionError(null);
+    setActionNotice(null);
     try {
       await fn();
       if (!lease.isCurrent()) return;
+      if (successNotice) setActionNotice(successNotice);
       await refetch();
     } catch (e) {
       if (!lease.isCurrent()) return;
@@ -131,6 +139,15 @@ export function ServerControl() {
         </div>
       )}
 
+      {actionNotice && (
+        <div
+          role="status"
+          className="mb-4 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-4 py-2 text-sm text-success"
+        >
+          {actionNotice}
+        </div>
+      )}
+
       {stale && (
         <div className="mb-4 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-2 text-sm text-warning">
           Control agent unreachable — showing last known state. Lifecycle actions are disabled until
@@ -156,6 +173,14 @@ export function ServerControl() {
             `Restart the bunqueue server?${blastRadius}`
           )
         }
+        onReloadTls={() =>
+          run(
+            'reloading TLS',
+            () => bq.control.reloadTls(),
+            undefined,
+            'TLS certificates reloaded via SIGHUP.'
+          )
+        }
       />
 
       {external ? (
@@ -177,9 +202,10 @@ export function ServerControl() {
             status={data}
             onSaved={refetch}
             running={running}
-            statusRequestId={data ? statusRequestIds.current.get(data) : undefined}
+            statusRequestId={data ? statusRequestIds.get(data) : undefined}
             getStatusRequestSequence={() => statusRequestSequence.current}
             transitioning={transitioning}
+            stale={stale}
           />
           <div className="flex flex-col gap-6">
             {data?.db && <StoragePanel db={data.db} />}

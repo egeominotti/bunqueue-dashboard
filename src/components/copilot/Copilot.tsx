@@ -18,7 +18,7 @@ const CopilotPanel = /* @__PURE__ */ retryableLazy(() =>
 );
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href]:not([tabindex="-1"]), button:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([tabindex="-1"]), select:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
 
 function restoreCopilotFocus(
   opener: HTMLElement | null,
@@ -91,6 +91,10 @@ export class CopilotBoundary extends Component<
     return { failed: true };
   }
 
+  componentWillUnmount() {
+    if (this.state.failed) resetFailedLazyImports();
+  }
+
   render() {
     if (!this.state.failed) return this.props.children;
     return (
@@ -127,8 +131,8 @@ export class CopilotBoundary extends Component<
 export function Copilot() {
   const open = useCopilotStore((s) => s.open);
   const setOpen = useCopilotStore((s) => s.setOpen);
-  const activeModal = useGlobalModalStore((state) => state.active);
-  const visible = open && activeModal === 'copilot';
+  const isActiveModal = useGlobalModalStore((state) => state.active === 'copilot');
+  const visible = open && isActiveModal;
   const modalRootRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const fabRef = useRef<HTMLButtonElement>(null);
@@ -139,12 +143,22 @@ export function Copilot() {
   useEffect(() => {
     const modal = useGlobalModalStore.getState();
     if (open) {
-      if (activeModal === 'copilot') return;
+      if (isActiveModal) return;
       if (!modal.request('copilot')) setOpen(false);
       return;
     }
     modal.release('copilot');
-  }, [open, activeModal, setOpen]);
+  }, [open, isActiveModal, setOpen]);
+
+  useEffect(() => {
+    const onOpen = () => {
+      const current = document.activeElement;
+      openerRef.current = current instanceof window.HTMLElement ? current : null;
+      if (useGlobalModalStore.getState().request('copilot')) setOpen(true);
+    };
+    window.addEventListener('copilot:open', onOpen);
+    return () => window.removeEventListener('copilot:open', onOpen);
+  }, [setOpen]);
 
   useEffect(
     () => () => {
@@ -160,8 +174,8 @@ export function Copilot() {
       ? () => {}
       : isolateSiblings(root);
     const frame = requestAnimationFrame(() => {
-      const first = root.querySelector<HTMLElement>(FOCUSABLE);
       const dialog = root.querySelector<HTMLElement>('[role="dialog"]');
+      const first = dialog?.querySelector<HTMLElement>(FOCUSABLE);
       (first ?? dialog ?? root).focus();
     });
     const onKey = (e: KeyboardEvent) => {
@@ -171,19 +185,22 @@ export function Copilot() {
         return;
       }
       if (e.key !== 'Tab') return;
-      const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const dialog = root.querySelector<HTMLElement>('[role="dialog"]');
+      const container = dialog ?? root;
+      const items = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE));
       if (items.length === 0) {
         e.preventDefault();
-        (root.querySelector<HTMLElement>('[role="dialog"]') ?? root).focus();
+        container.focus();
         return;
       }
       const first = items[0];
       const last = items[items.length - 1];
-      const activeElement = document.activeElement;
-      if (e.shiftKey && (activeElement === first || !root.contains(activeElement))) {
+      const activeElement = document.activeElement as HTMLElement | null;
+      const inCycle = activeElement !== null && items.includes(activeElement);
+      if (e.shiftKey && (!inCycle || activeElement === first)) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && (activeElement === last || !root.contains(activeElement))) {
+      } else if (!e.shiftKey && (!inCycle || activeElement === last)) {
         e.preventDefault();
         first.focus();
       }

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { memo, useId, useState } from 'react';
 import { StatCard } from '@/components/ui/StatCard';
 import { cn } from '@/lib/cn';
 
@@ -15,7 +15,7 @@ interface JobsStatsProps {
   errorRateTone: 'default' | 'red' | 'green';
 }
 
-export function JobsStats(props: JobsStatsProps) {
+export const JobsStats = memo(function JobsStats(props: JobsStatsProps) {
   const [expanded, setExpanded] = useState(false);
   const statisticsId = useId();
   return (
@@ -72,4 +72,4 @@ export function JobsStats(props: JobsStatsProps) {
       </div>
     </div>
   );
-}
+});

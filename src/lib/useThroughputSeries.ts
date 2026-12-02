@@ -56,16 +56,19 @@ export function useThroughputSeries(windowSize = 60): ThroughputData {
   const token = useConnectionStore((s) => s.token);
   const key = connectionKey(baseUrl, token);
 
-  const [series, setSeries] = useState<ThroughputSeries>(EMPTY_SERIES);
-  const [latest, setLatest] = useState<Overview | null>(null);
-  const [error, setError] = useState<Error | null>(null);
+  const [session, setSession] = useState({ key, version: 1 });
+  const sessionVersion = session.key === key ? session.version : session.version + 1;
+  if (session.key !== key) {
+    setSession({ key, version: sessionVersion });
+  }
+  const [snapshot, setSnapshot] = useState<{
+    version: number;
+    series: ThroughputSeries;
+    latest: Overview | null;
+    error: Error | null;
+  }>({ version: sessionVersion, series: EMPTY_SERIES, latest: null, error: null });
   const generation = useRef(0);
   const lastSampleAt = useRef(0);
-  const connKey = useRef(key);
-  // State resets happen in the effect, after render. Gate the public snapshot
-  // during the retarget render so Metrics cannot paint server A's chart,
-  // overview, or error under server B (or briefly claim Live from A).
-  const targetMatches = connKey.current === key;
 
   useEffect(() => {
     const myGeneration = ++generation.current;
@@ -73,17 +76,9 @@ export function useThroughputSeries(windowSize = 60): ThroughputData {
     // Effect-local: an old request's finally block must never unlock the next
     // connection generation and let that generation overlap its own request.
     let inFlight = false;
-    // Retargeting Settings ▸ Server URL (or the token) points the very next
-    // sample at a DIFFERENT server: keeping the old points would splice two
-    // servers into one chart and fabricate a `draining` trend. Mirrors the
-    // reset useActivityStream does on the same deps.
-    if (connKey.current !== key) {
-      connKey.current = key;
-      setSeries(EMPTY_SERIES);
-      setLatest(null);
-      setError(null);
-      lastSampleAt.current = 0;
-    }
+    lastSampleAt.current = 0;
+    let authPaused = false;
+    let lastErrKey: string | null = null;
     const pinnedBaseUrl = safeTarget(baseUrl, SAFE_DEFAULT_BASE_URL);
     const pinnedToken = safeToken(token);
     const pinnedHeaders: Record<string, string> = pinnedToken
@@ -92,7 +87,7 @@ export function useThroughputSeries(windowSize = 60): ThroughputData {
     const hidden = () => globalThis.document?.hidden ?? false;
     const gate = createPollGate(hidden);
     const tick = async () => {
-      if (inFlight) return;
+      if (inFlight || authPaused) return;
       if (!gate()) return;
       inFlight = true;
       const tickAt = monoNow();
@@ -129,6 +124,7 @@ export function useThroughputSeries(windowSize = 60): ThroughputData {
           st.totalFailed,
           st.uptime,
           tp.pushPerSec,
+          tp.pullPerSec,
           tp.completePerSec,
           tp.failPerSec,
           totals.waiting,
@@ -158,22 +154,40 @@ export function useThroughputSeries(windowSize = 60): ThroughputData {
         // chart for that would leave it permanently stuck at a single point.
         const gap = lastSampleAt.current > 0 && tickAt - lastSampleAt.current > 4 * SAMPLE_MS;
         lastSampleAt.current = tickAt;
-        setLatest(o);
-        setError(null);
-        setSeries((prev) => {
-          const s = gap ? EMPTY_SERIES : prev;
+        lastErrKey = null;
+        setSnapshot((prev) => {
+          const s = prev.version === sessionVersion && !gap ? prev.series : EMPTY_SERIES;
           return {
-            push: [...s.push, p].slice(-windowSize),
-            complete: [...s.complete, c].slice(-windowSize),
-            fail: [...s.fail, f].slice(-windowSize),
-            depth: [...s.depth, depth].slice(-windowSize),
+            version: sessionVersion,
+            latest: o,
+            error: null,
+            series: {
+              push: [...s.push, p].slice(-windowSize),
+              complete: [...s.complete, c].slice(-windowSize),
+              fail: [...s.fail, f].slice(-windowSize),
+              depth: [...s.depth, depth].slice(-windowSize),
+            },
           };
         });
       } catch (e) {
         // Transient for the series (no point appended), but surfaced so a page
         // can tell "sampler is down" from "server is idle".
         if (!controller.signal.aborted && generation.current === myGeneration) {
-          setError(e as Error);
+          const status = (e as { status?: unknown } | null)?.status;
+          if (status === 401) {
+            authPaused = true;
+            stopTimer();
+          }
+          const err = e instanceof Error ? e : new Error(String(e));
+          const errKey = `${err.name}\u0000${typeof status === 'number' ? status : ''}\u0000${err.message}`;
+          if (lastErrKey !== errKey) {
+            lastErrKey = errKey;
+            setSnapshot((prev) =>
+              prev.version === sessionVersion
+                ? { ...prev, error: err }
+                : { version: sessionVersion, series: EMPTY_SERIES, latest: null, error: err }
+            );
+          }
         }
       } finally {
         inFlight = false;
@@ -181,7 +195,7 @@ export function useThroughputSeries(windowSize = 60): ThroughputData {
     };
     let intervalId: ReturnType<typeof setInterval> | null = null;
     const startTimer = () => {
-      if (intervalId === null) intervalId = setInterval(tick, SAMPLE_MS);
+      if (intervalId === null && !authPaused) intervalId = setInterval(tick, SAMPLE_MS);
     };
     const stopTimer = () => {
       if (intervalId !== null) {
@@ -192,7 +206,7 @@ export function useThroughputSeries(windowSize = 60): ThroughputData {
     void tick();
     if (!hidden()) startTimer();
     const onVisibility = () => {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || authPaused) return;
       if (hidden()) {
         stopTimer();
       } else {
@@ -211,10 +225,10 @@ export function useThroughputSeries(windowSize = 60): ThroughputData {
       controller.abort();
       if (generation.current === myGeneration) generation.current += 1;
     };
-  }, [windowSize, baseUrl, token, key]);
+  }, [windowSize, baseUrl, token, sessionVersion]);
 
-  return targetMatches
-    ? { ...series, latest, error }
+  return snapshot.version === sessionVersion
+    ? { ...snapshot.series, latest: snapshot.latest, error: snapshot.error }
     : { ...EMPTY_SERIES, latest: null, error: null };
 }
 

@@ -20,7 +20,11 @@ export function useWorkflowInitialization(
     onApplied: status.refetch,
   });
   useEffect(() => {
-    if (status.data?.ready) attempted.current = null;
+    if (status.data?.ready) {
+      attempted.current = null;
+      command.clearError();
+      return;
+    }
     if (!status.data?.needsInitialization || status.error || command.busy) return;
     const key = JSON.stringify([epoch, status.data.moduleName]);
     if (attempted.current?.repository === repository && attempted.current.key === key) return;

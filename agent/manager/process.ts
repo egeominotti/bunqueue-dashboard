@@ -5,13 +5,7 @@ import { ManagedProcessStuckError } from './errors';
 import type { ConfigStore } from './configStore';
 import { databaseStats } from './storage';
 import { removeSqlitePaths, validateManagedStorage } from './storageMode';
-import type {
-  DbStats,
-  LogLine,
-  ServerConfig,
-  Status,
-  StatusSnapshot,
-} from './types';
+import type { DbStats, LogLine, ServerConfig, Status, StatusSnapshot, TlsReloadResult } from './types';
 
 const STOP_TIMEOUT_MS = 8000;
 type ManagedProcess = ReturnType<typeof Bun.spawn>;
@@ -160,18 +154,8 @@ export class ProcessManager {
     this.runningConfig = copyConfig(launchConfig);
     this.output.push('sys', `started: ${launchConfig.command} (pid ${this.proc.pid})`);
     const isCurrent = () => this.procToken === token;
-    void this.output.capture(
-      this.proc.stdout as unknown as ReadableStream<Uint8Array>,
-      'stdout',
-      token,
-      isCurrent
-    );
-    void this.output.capture(
-      this.proc.stderr as unknown as ReadableStream<Uint8Array>,
-      'stderr',
-      token,
-      isCurrent
-    );
+    void this.output.capture(this.proc.stdout as unknown as ReadableStream<Uint8Array>, 'stdout', token, isCurrent);
+    void this.output.capture(this.proc.stderr as unknown as ReadableStream<Uint8Array>, 'stderr', token, isCurrent);
     return this.getStatus();
   }
 
@@ -236,6 +220,31 @@ export class ProcessManager {
     this.assertNoMaintenance('restart');
     await this.stop();
     return this.start();
+  }
+
+  /** Send SIGHUP to reload TLS certificates in place (Bunqueue >= 2.9.23). */
+  reloadTls(platform: NodeJS.Platform = process.platform): TlsReloadResult {
+    if (platform === 'win32') {
+      throw new Error('Zero-downtime TLS reload (SIGHUP) is not supported on Windows');
+    }
+    const { proc, runningConfig } = this;
+    const notRunning = 'Start the managed Bunqueue server before reloading TLS certificates';
+    if (this.shuttingDown || this.status !== 'running' || !proc?.pid || !runningConfig || proc.killed || proc.exitCode !== null) {
+      throw new Error(notRunning);
+    }
+    const tlsEnv = (k: 'TLS_CERT_FILE' | 'TLS_KEY_FILE') =>
+      Object.hasOwn(runningConfig.extraEnv, k) ? runningConfig.extraEnv[k] : process.env[k];
+    if (!tlsEnv('TLS_CERT_FILE')?.trim() || !tlsEnv('TLS_KEY_FILE')?.trim()) {
+      throw new Error('TLS is not configured: set both TLS_CERT_FILE and TLS_KEY_FILE');
+    }
+    try {
+      proc.kill('SIGHUP');
+    } catch (error) {
+      if ((error as { code?: string } | null)?.code === 'ESRCH') throw new Error(notRunning);
+      throw error;
+    }
+    this.output.push('sys', `reloading TLS certificates (SIGHUP, pid ${proc.pid})`);
+    return { ok: true, reloaded: true, signal: 'SIGHUP' };
   }
 
   /** Hold an atomic stopped-server lease across a destructive maintenance task. */

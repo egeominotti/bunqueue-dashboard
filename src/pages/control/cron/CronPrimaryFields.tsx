@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Field, Input, SegmentedControl } from '@/components/ui/form';
 import { cn } from '@/lib/cn';
 import { nextCronRuns } from '@/lib/cronPreview';
@@ -6,21 +6,33 @@ import { formatDateTime } from '@/lib/format';
 import { MAX_JOB_DATA_CHARS } from '../AddJob';
 import { type CronFormValues, everyPreview, MAX_DELAY_MS, type SetCronFormValue } from './model';
 
+const CRON_PRESETS = [
+  { label: 'Every 5m', value: '*/5 * * * *' },
+  { label: 'Hourly', value: '0 * * * *' },
+  { label: 'Daily 09:00', value: '0 9 * * *' },
+  { label: 'Midnight', value: '0 0 * * *' },
+] as const;
+
 export function CronPrimaryFields({
   values,
   setValue,
+  queueNames = [],
 }: {
   values: CronFormValues;
   setValue: SetCronFormValue;
+  queueNames?: string[];
 }) {
-  const [previewAnchorMs] = useState(() => Date.now());
+  const [previewAnchorMs, setPreviewAnchorMs] = useState(() => Date.now());
   const trimmedSchedule = values.schedule.trim();
+  const shouldPreview = values.mode === 'cron' && Boolean(trimmedSchedule);
+  useEffect(() => {
+    if (!shouldPreview) return;
+    const timer = setInterval(() => setPreviewAnchorMs(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, [shouldPreview]);
   const preview = useMemo(
-    () =>
-      values.mode === 'cron' && trimmedSchedule
-        ? nextCronRuns(trimmedSchedule, 3, previewAnchorMs)
-        : null,
-    [values.mode, trimmedSchedule, previewAnchorMs]
+    () => (shouldPreview ? nextCronRuns(trimmedSchedule, 3, previewAnchorMs) : null),
+    [shouldPreview, trimmedSchedule, previewAnchorMs]
   );
   const intervalPreview = everyPreview(values.every);
 
@@ -37,8 +49,10 @@ export function CronPrimaryFields({
             placeholder="daily-report"
           />
         </Field>
-        <Field label="Queue">
+        <Field label="Queue" htmlFor="cron-queue">
           <Input
+            id="cron-queue"
+            list="cron-queue-options"
             name="cron-queue"
             autoComplete="off"
             maxLength={256}
@@ -46,6 +60,11 @@ export function CronPrimaryFields({
             onChange={(event) => setValue('queue', event.target.value)}
             placeholder="reports"
           />
+          <datalist id="cron-queue-options">
+            {queueNames.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
         </Field>
         <Field
           label="Spawned job name"
@@ -63,14 +82,15 @@ export function CronPrimaryFields({
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
-        <fieldset>
-          <legend className="sr-only">Schedule type</legend>
-          <SegmentedControl
-            options={['cron', 'every'] as const}
-            value={values.mode}
-            onChange={(mode) => setValue('mode', mode)}
-          />
-        </fieldset>
+        <SegmentedControl
+          label="Schedule type"
+          options={['cron', 'every'] as const}
+          value={values.mode}
+          onChange={(mode) => {
+            if (mode === 'cron') setPreviewAnchorMs(Date.now());
+            setValue('mode', mode);
+          }}
+        />
         {values.mode === 'cron' ? (
           <div className="min-w-56 flex-1">
             <Field
@@ -79,11 +99,35 @@ export function CronPrimaryFields({
             >
               <Input
                 name="cron-expression"
+                autoComplete="off"
                 value={values.schedule}
-                onChange={(event) => setValue('schedule', event.target.value)}
+                onChange={(event) => {
+                  setPreviewAnchorMs(Date.now());
+                  setValue('schedule', event.target.value);
+                }}
                 placeholder="0 9 * * *"
               />
             </Field>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {CRON_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => {
+                    setPreviewAnchorMs(Date.now());
+                    setValue('schedule', preset.value);
+                  }}
+                  className={cn(
+                    'rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors',
+                    trimmedSchedule === preset.value
+                      ? 'border-accent/50 bg-accent/10 text-accent'
+                      : 'border-line bg-surface-2 text-muted hover:text-fg'
+                  )}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           <>
@@ -95,6 +139,7 @@ export function CronPrimaryFields({
                   max={MAX_DELAY_MS}
                   step={1}
                   name="cron-interval"
+                  autoComplete="off"
                   value={values.every}
                   onChange={(event) => setValue('every', event.target.value)}
                   placeholder="30000"

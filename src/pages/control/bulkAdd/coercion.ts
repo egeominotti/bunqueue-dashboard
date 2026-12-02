@@ -1,6 +1,6 @@
 import type { Backoff, BulkJobBody, DedupOptions, RepeatOptions } from '@/lib/bq';
-import { parseRepeat } from '../addJob/options';
-import { MAX_DELAY_MS } from './constants';
+import { validateRepeatObject } from '@/lib/bq/repeatValidation';
+import { MAX_DELAY_MS, MAX_DURATION_MS } from './constants';
 
 export type ParseMode = 'spec' | 'raw';
 
@@ -38,15 +38,21 @@ export const asBackoff = (value: unknown): Backoff | undefined => {
   if (numeric !== undefined) return numeric;
   const raw = asPlainObject<Record<string, unknown>>(value);
   if (!raw || (raw.type !== 'fixed' && raw.type !== 'exponential')) return undefined;
-  if (Object.keys(raw).some((key) => key !== 'type' && key !== 'delay')) return undefined;
+  if (Object.keys(raw).some((key) => key !== 'type' && key !== 'delay' && key !== 'maxDelay')) {
+    return undefined;
+  }
   const delay = asNum(raw.delay);
-  return delay === undefined ? undefined : { type: raw.type, delay };
+  if (delay === undefined) return undefined;
+  if (raw.maxDelay === undefined) return { type: raw.type, delay };
+  const maxDelay = asNum(raw.maxDelay);
+  if (maxDelay === undefined || maxDelay < 0 || maxDelay > MAX_DURATION_MS) return undefined;
+  return { type: raw.type, delay, maxDelay };
 };
 
 const asRepeat = (value: unknown): RepeatOptions | undefined => {
   const raw = asPlainObject<Record<string, unknown>>(value);
   if (!raw) return undefined;
-  const parsed = parseRepeat(JSON.stringify(raw));
+  const parsed = validateRepeatObject(raw);
   return parsed.ok ? parsed.repeat : undefined;
 };
 

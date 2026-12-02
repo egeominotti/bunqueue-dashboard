@@ -1,10 +1,17 @@
 import type { ServerTargetClient } from '@/lib/bq';
 import type { JobFull } from '@/lib/bqTypes';
 import { downloadCsv } from '@/lib/exportFile';
+import { jobDuration } from '@/lib/format';
 import type { JobStatusFilter } from './model';
 
 export const JOB_EXPORT_LIMIT = 10_000;
 const PAGE_SIZE = 100;
+
+function safeIsoTimestamp(ts: unknown): string {
+  if (typeof ts !== 'number' || !Number.isFinite(ts)) return '';
+  const date = new Date(ts);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+}
 
 /**
  * The upstream API has no snapshot token, so pages describe a live queue.
@@ -42,8 +49,9 @@ export async function collectJobsForExport(
         throw new Error('The queue changed during export. Retry when it is stable.');
       }
       seen.add(job.id);
+      const id = typeof job.id === 'string' ? job.id.toLowerCase() : '';
       const name = typeof job.name === 'string' ? job.name.toLowerCase() : '';
-      if (!term || job.id.toLowerCase().includes(term) || name.includes(term)) {
+      if (!term || id.includes(term) || name.includes(term)) {
         matching.push(job);
       }
     }
@@ -61,8 +69,8 @@ export function downloadJobsCsv(queue: string, status: JobStatusFilter, jobs: Jo
     priority: job.priority ?? 0,
     attempts: job.attempts ?? 0,
     maxAttempts: job.maxAttempts ?? '',
-    createdAt: job.createdAt ? new Date(job.createdAt).toISOString() : '',
-    durationMs: job.startedAt && job.completedAt ? job.completedAt - job.startedAt : '',
+    createdAt: safeIsoTimestamp(job.createdAt),
+    durationMs: jobDuration(job.startedAt ?? undefined, job.completedAt ?? undefined) ?? '',
   }));
   downloadCsv(`jobs-${queue}-${status}`, rows, [
     'id',

@@ -79,6 +79,7 @@ export async function routeAgentRequest(
   }
 
   if (isWorkflowReadRoute(pathname, method)) {
+    assertManagedControl(controlTarget);
     const workflowRead = await routeWorkflowReadRequest(
       request,
       pathname,
@@ -177,6 +178,7 @@ export async function routeAgentRequest(
   }
 
   if (pathname === '/db' || pathname.startsWith('/db/')) {
+    assertManagedControl(controlTarget);
     const storageMode = managedStorageMode(managedConfig);
     if (storageMode !== 'sqlite') {
       return sqliteOnly('Database inspection', storageMode);

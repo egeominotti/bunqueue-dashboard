@@ -11,7 +11,7 @@ import { formatNumber } from '@/lib/format';
  *    Next off `hasNext`. Use for `/queues/:q/jobs/list`, which paginates by
  *    offset/limit but returns no total (hasNext = received === pageSize).
  *
- * `page` is 0-based. Renders nothing when there's a single page of known data.
+ * `page` is 0-based. Renders nothing when there's only a single page of data.
  */
 export function Pagination({
   page,
@@ -48,7 +48,7 @@ export function Pagination({
   const canNext = knownTotal ? shownPage < (pageCount as number) - 1 : !!hasNext;
 
   // Nothing to page through and nowhere to go: don't render a dead control.
-  if (knownTotal && (total as number) <= pageSize && shownPage === 0) return null;
+  if (!canPrev && !canNext) return null;
 
   const summary = knownTotal
     ? (total as number) === 0
@@ -64,7 +64,7 @@ export function Pagination({
           type="button"
           disabled={!canPrev}
           onClick={() => onPageChange(shownPage - 1)}
-          className="rounded-md px-3 py-1 text-xs hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40 disabled:hover:text-faint"
+          className="rounded-md px-3 py-1 text-xs hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 disabled:hover:text-faint"
         >
           Previous
         </button>
@@ -75,7 +75,7 @@ export function Pagination({
           type="button"
           disabled={!canNext}
           onClick={() => onPageChange(shownPage + 1)}
-          className="rounded-md px-3 py-1 text-xs hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40 disabled:hover:text-faint"
+          className="rounded-md px-3 py-1 text-xs hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 disabled:hover:text-faint"
         >
           Next
         </button>

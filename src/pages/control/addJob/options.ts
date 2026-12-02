@@ -1,4 +1,5 @@
-import type { Backoff, RepeatOptions } from '@/lib/bq';
+import type { Backoff, DedupOptions, RepeatOptions } from '@/lib/bq';
+import { validateRepeatObject } from '@/lib/bq/repeatValidation';
 import type { CloneJobState } from '@/lib/cloneJob';
 import { queueHttpPathError } from '@/lib/upstreamPaths';
 
@@ -11,9 +12,13 @@ interface AddJobNumericInput {
   delay: string;
   maxAttempts: string;
   backoff: string;
+  backoffMaxDelay?: string;
   timeout: string;
   ttl?: string;
   groupMaxSize?: string;
+  stallTimeout?: string;
+  stackTraceLimit?: string;
+  dedupTtl?: string;
 }
 
 interface AddJobNumericOptions {
@@ -21,9 +26,13 @@ interface AddJobNumericOptions {
   delay?: number;
   maxAttempts?: number;
   backoff?: number;
+  backoffMaxDelay?: number;
   timeout?: number;
   ttl?: number;
   groupMaxSize?: number;
+  stallTimeout?: number;
+  stackTraceLimit?: number;
+  dedupTtl?: number;
 }
 
 export function parseAddJobNumbers(
@@ -45,14 +54,13 @@ export function parseAddJobNumbers(
     { key: 'delay', label: 'Delay', min: 0, max: MAX_DELAY_MS },
     { key: 'maxAttempts', label: 'Max attempts', min: 1, max: 1000 },
     { key: 'backoff', label: 'Backoff', min: 0, max: MAX_DURATION_MS },
+    { key: 'backoffMaxDelay', label: 'Backoff max delay', min: 0, max: MAX_DURATION_MS },
     { key: 'timeout', label: 'Timeout', min: 0, max: MAX_DURATION_MS },
     { key: 'ttl', label: 'TTL', min: 0, max: MAX_DELAY_MS },
-    {
-      key: 'groupMaxSize',
-      label: 'Group max size',
-      min: 1,
-      max: Number.MAX_SAFE_INTEGER,
-    },
+    { key: 'groupMaxSize', label: 'Group max size', min: 1, max: Number.MAX_SAFE_INTEGER },
+    { key: 'stallTimeout', label: 'Stall timeout', min: 0, max: MAX_DURATION_MS },
+    { key: 'stackTraceLimit', label: 'Stack trace limit', min: 0, max: 10_000 },
+    { key: 'dedupTtl', label: 'Dedup TTL', min: 1, max: MAX_DELAY_MS },
   ];
   const options: AddJobNumericOptions = {};
   for (const rule of rules) {
@@ -78,67 +86,124 @@ export function queueNameError(queue: string): string | null {
 
 export function resolveBackoff(
   delayMs: number | undefined,
-  type: '' | 'fixed' | 'exponential'
+  type: '' | 'fixed' | 'exponential',
+  maxDelayMs?: number
 ): { ok: true; backoff: Backoff | undefined } | { ok: false; msg: string } {
+  if (maxDelayMs != null && !type) {
+    return {
+      ok: false,
+      msg: 'Backoff max delay requires a backoff strategy (fixed or exponential)',
+    };
+  }
   if (delayMs == null) {
     return type
       ? { ok: false, msg: 'Backoff strategy needs a base delay in Backoff (ms)' }
       : { ok: true, backoff: undefined };
   }
-  return { ok: true, backoff: type ? { type, delay: delayMs } : delayMs };
+  if (!type) return { ok: true, backoff: delayMs };
+  return {
+    ok: true,
+    backoff: {
+      type,
+      delay: delayMs,
+      ...(maxDelayMs != null ? { maxDelay: maxDelayMs } : {}),
+    },
+  };
 }
 
 export function parseRepeat(
   text: string
 ): { ok: true; repeat: RepeatOptions | undefined } | { ok: false; msg: string } {
   if (!text.trim()) return { ok: true, repeat: undefined };
+  let parsed: unknown;
   try {
-    const parsed = JSON.parse(text) as unknown;
-    if (parsed == null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return { ok: false, msg: 'Repeat must be a JSON object' };
-    }
-    const raw = parsed as Record<string, unknown>;
-    const allowed = new Set(['every', 'limit', 'pattern']);
-    const unknown = Object.keys(raw).filter((key) => !allowed.has(key));
-    if (unknown.length) {
-      return {
-        ok: false,
-        msg: `Unknown repeat option${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}`,
-      };
-    }
-    if (raw.pattern !== undefined) {
-      return {
-        ok: false,
-        msg: 'repeat.pattern is unsafe in bunqueue v2.9.3; use repeat.every or a Cron schedule',
-      };
-    }
-    const every = raw.every;
-    if (
-      !Number.isSafeInteger(every) ||
-      (every as number) <= 0 ||
-      (every as number) > MAX_DELAY_MS
-    ) {
-      return {
-        ok: false,
-        msg: `Repeat "every" must be a whole number from 1 to ${MAX_DELAY_MS} ms`,
-      };
-    }
-    if (
-      raw.limit !== undefined &&
-      (!Number.isSafeInteger(raw.limit) || (raw.limit as number) < 1)
-    ) {
-      return { ok: false, msg: 'Repeat "limit" must be a whole number of at least 1' };
-    }
-    return {
-      ok: true,
-      repeat: {
-        every: every as number,
-        ...(typeof raw.limit === 'number' ? { limit: raw.limit } : {}),
-      },
-    };
+    parsed = JSON.parse(text) as unknown;
   } catch (error) {
     return { ok: false, msg: `Repeat is not valid JSON: ${(error as Error).message}` };
   }
+  const result = validateRepeatObject(parsed);
+  return result.ok ? { ok: true, repeat: result.repeat } : { ok: false, msg: result.error };
+}
+
+export interface StructuredRepeatInput {
+  every: string;
+  pattern: string;
+  limit: string;
+  tz: string;
+  startDate: string;
+  endDate: string;
+  immediately: boolean;
+}
+
+function parseDateTimeInput(
+  raw: string,
+  label: string
+): { ok: true; ms?: number } | { ok: false; msg: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true };
+  const ms = new Date(trimmed).getTime();
+  if (!Number.isFinite(ms)) return { ok: false, msg: `${label} is not a valid date/time` };
+  return { ok: true, ms: Math.trunc(ms) };
+}
+
+export function parseStructuredRepeat(
+  input: StructuredRepeatInput
+): { ok: true; repeat: RepeatOptions | undefined } | { ok: false; msg: string } {
+  const everyRaw = input.every.trim();
+  const pattern = input.pattern.trim();
+  const limitRaw = input.limit.trim();
+  const tz = input.tz.trim();
+  const hasAny =
+    Boolean(
+      everyRaw || pattern || limitRaw || tz || input.startDate.trim() || input.endDate.trim()
+    ) || input.immediately;
+  if (!hasAny) return { ok: true, repeat: undefined };
+
+  const start = parseDateTimeInput(input.startDate, 'Repeat start date');
+  if (!start.ok) return start;
+  const end = parseDateTimeInput(input.endDate, 'Repeat end date');
+  if (!end.ok) return end;
+
+  const candidate: Record<string, unknown> = {};
+  if (everyRaw) candidate.every = Number(everyRaw);
+  if (pattern) candidate.pattern = pattern;
+  if (limitRaw) candidate.limit = Number(limitRaw);
+  if (tz) candidate.tz = tz;
+  if (start.ms !== undefined) candidate.startDate = start.ms;
+  if (end.ms !== undefined) candidate.endDate = end.ms;
+  if (input.immediately) candidate.immediately = true;
+
+  const validated = validateRepeatObject(candidate);
+  return validated.ok
+    ? { ok: true, repeat: validated.repeat }
+    : { ok: false, msg: validated.error };
+}
+
+export function resolveDedupOptions(
+  dedupTtl: number | undefined,
+  dedupExtend: boolean,
+  dedupReplace: boolean,
+  uniqueKey: string
+): { ok: true; dedup?: DedupOptions } | { ok: false; msg: string } {
+  const hasDedup = dedupTtl !== undefined || dedupExtend || dedupReplace;
+  if (!hasDedup) return { ok: true };
+  if (dedupExtend && dedupReplace) {
+    return { ok: false, msg: 'Dedup extend and replace are mutually exclusive' };
+  }
+  if (dedupExtend && dedupTtl === undefined) {
+    return { ok: false, msg: 'Dedup extend requires a TTL' };
+  }
+  if (!uniqueKey) {
+    return { ok: false, msg: 'Dedup options require a Unique key' };
+  }
+  return {
+    ok: true,
+    dedup: {
+      ...(dedupTtl !== undefined ? { ttl: dedupTtl } : {}),
+      ...(dedupExtend ? { extend: true } : {}),
+      ...(dedupReplace ? { replace: true } : {}),
+    },
+  };
 }
 
 type CloneOptions = CloneJobState['clone']['options'];

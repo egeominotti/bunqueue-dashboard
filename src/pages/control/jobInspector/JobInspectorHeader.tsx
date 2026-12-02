@@ -44,7 +44,7 @@ export function JobInspectorHeader({
               {hasFlowRelationship && (
                 <Link
                   to={`/flows?root=${encodeURIComponent(job.id)}`}
-                  className="rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-fg"
+                  className="rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   View flow
                 </Link>
@@ -53,7 +53,7 @@ export function JobInspectorHeader({
                 to="/add-job"
                 state={buildCloneState(job)}
                 title="Enqueue a new job pre-filled from this one"
-                className="rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-fg"
+                className="rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 Clone
               </Link>
@@ -103,7 +103,7 @@ export function JobInspectorHeader({
                 ? 'custom / idempotency id — Enter to look up'
                 : 'job id (UUID) — Enter to look up'
             }
-            className="h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-3 font-mono text-sm text-fg placeholder:text-faint focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/30"
+            className="h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-3 font-mono text-sm text-fg placeholder:text-faint transition-colors focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           />
         </div>
         <Button variant="accent" disabled={loading || busy} onClick={() => onSubmit(idInput)}>

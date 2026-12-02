@@ -119,7 +119,7 @@ describe('native monitoring setup screen', () => {
       change(host, 'scrape-job-name', 'production');
       act(() => (host.querySelector('input[type="checkbox"]') as HTMLInputElement).click());
       const copy = host.querySelector(
-        'button[aria-label="Copy to clipboard"]'
+        'button[aria-label="Copy Prometheus scrape configuration"]'
       ) as HTMLButtonElement;
       expect(copy).not.toBeNull();
       act(() => copy.click());
@@ -152,7 +152,7 @@ describe('native monitoring setup screen', () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(
       'without embedded credentials'
     );
-    expect(host.querySelector('[aria-label="Copy to clipboard"]')).toBeNull();
+    expect(host.querySelector('[aria-label^="Copy "]')).toBeNull();
     expect(button(host, 'Download scrape config')).toBeUndefined();
     expect(button(host, 'Download alert rules')).toBeUndefined();
     change(host, 'scrape-url', 'https://queue.test/prometheus?token=secret');
@@ -174,7 +174,7 @@ describe('native monitoring setup screen', () => {
     expect(host.querySelector('[role="alert"]')).toBeNull();
     change(host, 'scrape-url', 'https://queue.test/team%2Fone/prometheus');
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('encoded path separators');
-    expect(host.querySelector('[aria-label="Copy to clipboard"]')).toBeNull();
+    expect(host.querySelector('[aria-label^="Copy "]')).toBeNull();
     expect(button(host, 'Download scrape config')).toBeUndefined();
   });
 });

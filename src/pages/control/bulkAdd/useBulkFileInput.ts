@@ -1,4 +1,4 @@
-import { type ChangeEvent, useCallback, useEffect, useRef } from 'react';
+import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { MAX_BULK_INPUT_BYTES } from './constants';
 import { bulkInputBudgetError } from './input';
 
@@ -15,11 +15,13 @@ export function useBulkFileInput({
 }) {
   const readerRef = useRef<FileReader | null>(null);
   const generationRef = useRef(0);
+  const [reading, setReading] = useState(false);
 
   const cancelPending = useCallback(() => {
     generationRef.current += 1;
     const reader = readerRef.current;
     readerRef.current = null;
+    if (reader) setReading(false);
     try {
       reader?.abort();
     } catch {
@@ -33,15 +35,6 @@ export function useBulkFileInput({
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
-    const generation = generationRef.current + 1;
-    generationRef.current = generation;
-    const previous = readerRef.current;
-    readerRef.current = null;
-    try {
-      previous?.abort();
-    } catch {
-      // Generation ownership suppresses a reader that cannot abort.
-    }
     input.value = '';
 
     if (!Number.isSafeInteger(file.size) || file.size < 0 || file.size > MAX_BULK_INPUT_BYTES) {
@@ -52,10 +45,23 @@ export function useBulkFileInput({
       return;
     }
 
+    const generation = generationRef.current + 1;
+    generationRef.current = generation;
+    const previous = readerRef.current;
+    readerRef.current = null;
+    try {
+      previous?.abort();
+    } catch {
+      // Generation ownership suppresses a reader that cannot abort.
+    }
+
     const reader = new FileReader();
     const isCurrent = () => generationRef.current === generation && readerRef.current === reader;
     const finish = () => {
-      if (isCurrent()) readerRef.current = null;
+      if (isCurrent()) {
+        readerRef.current = null;
+        setReading(false);
+      }
     };
     reader.onload = () => {
       if (!isCurrent()) return;
@@ -79,6 +85,7 @@ export function useBulkFileInput({
     };
     reader.onabort = finish;
     readerRef.current = reader;
+    setReading(true);
     setResult(null);
     try {
       reader.readAsText(file);
@@ -89,5 +96,5 @@ export function useBulkFileInput({
     }
   };
 
-  return { cancelPending, onFile };
+  return { cancelPending, onFile, reading };
 }

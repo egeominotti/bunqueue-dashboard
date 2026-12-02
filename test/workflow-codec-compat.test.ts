@@ -51,7 +51,7 @@ describe('persisted workflow MessagePack compatibility', () => {
       labels: ['approved', 'paid'],
       attributes: { region: 'eu' },
       bytes: '<binary 3 B>',
-      counters: { 0: 1, 1: 65535 },
+      counters: '<binary 4 B>',
       order: { orderId: 'ord_1' },
       repeatedOrder: { orderId: 'ord_1' },
     });

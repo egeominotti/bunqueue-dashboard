@@ -46,7 +46,7 @@ export interface Summary {
   durationMs: number;
   pushPerSec: number;
   donePerSec: number;
-  mbPerSec: number;
+  bytesPerSec: number;
   avg: number;
   p50: number;
   p95: number;

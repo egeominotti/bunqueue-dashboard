@@ -86,7 +86,15 @@ export async function scanJobs(
     check();
     return result;
   };
-  const seen = new Map<string, DiscoveryRow>();
+  const targetQueue = query.queue?.trim() || undefined;
+  const normalizedText = query.text?.trim().toLowerCase() ?? '';
+  const baseQuery: DiscoveryQuery =
+    targetQueue !== query.queue ? { ...query, queue: targetQueue } : query;
+  const dlqFilter: DiscoveryQuery =
+    query.includeDlq && query.state === 'failed' ? { ...baseQuery, state: undefined } : baseQuery;
+  const scanDlq =
+    query.state === 'dlq' ||
+    (Boolean(query.includeDlq) && (!query.state || query.state === 'failed'));
   for (const [index, source] of selected.entries()) {
     const coverage = report.coverage[index];
     try {
@@ -114,7 +122,7 @@ export async function scanJobs(
           if (queueNames.has(item.name))
             throw new Error('Overlapping queue pages; coverage is partial.');
           queueNames.add(item.name);
-          if (query.queue && item.name !== query.queue) continue;
+          if (targetQueue && item.name !== targetQueue) continue;
           check();
           if (report.scannedQueues >= limits.queues) {
             hit('queues');
@@ -122,6 +130,7 @@ export async function scanJobs(
           }
           report.scannedQueues++;
           coverage.queues++;
+          const seen = new Map<string, DiscoveryRow | null>();
           const add = (job: JobFull, dlq?: DlqEntryFull) => {
             check();
             if (report.inspectedJobs >= limits.jobs) {
@@ -130,21 +139,26 @@ export async function scanJobs(
             }
             report.inspectedJobs++;
             coverage.inspectedJobs++;
-            const key = JSON.stringify([source.id, item.name, job.id]);
-            const prior = seen.get(key);
-            if (prior) {
-              if (dlq) prior.dlq = dlq;
+            if (seen.has(job.id)) {
+              const prior = seen.get(job.id);
+              if (prior && dlq) prior.dlq = dlq;
               return;
             }
             const state = dlq ? 'dlq' : (job.state ?? 'unknown');
-            const row = { source, queue: item.name, state, job, ...(dlq ? { dlq } : {}) };
-            // Deduplicate all observed identities, including nonmatches.
-            seen.set(key, row);
-            const filter =
-              dlq && query.includeDlq && query.state === 'failed'
-                ? { ...query, state: undefined }
-                : query;
-            if (!matchesJob(job, item.name, filter, state)) return;
+            const filter = dlq ? dlqFilter : baseQuery;
+            if (!matchesJob(job, item.name, filter, state, normalizedText)) {
+              // Deduplicate all observed identities, including nonmatches, without retaining row wrappers.
+              seen.set(job.id, null);
+              return;
+            }
+            const row: DiscoveryRow = {
+              source,
+              queue: item.name,
+              state,
+              job,
+              ...(dlq ? { dlq } : {}),
+            };
+            seen.set(job.id, row);
             report.matches++;
             if (report.rows.length < limits.results) report.rows.push(row);
             else hit('results');
@@ -163,7 +177,7 @@ export async function scanJobs(
               offset += 100;
             }
           }
-          if (query.includeDlq || query.state === 'dlq') {
+          if (scanDlq) {
             let offset = 0;
             while (true) {
               const page = await request(() => client.dlq(item.name, 100, offset));
@@ -174,7 +188,7 @@ export async function scanJobs(
               if (offset >= page.total) break;
             }
           }
-          if (query.queue) {
+          if (targetQueue) {
             matchedExactQueue = true;
             break;
           }

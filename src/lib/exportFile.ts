@@ -36,28 +36,43 @@ export function downloadFile(
   document.body.appendChild(a);
   a.click();
   a.remove();
-  // Revoke on the next tick so the click has definitely been dispatched.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  // Small exports revoke on the next tick; larger exports wait longer so slower
+  // browsers (Safari/Firefox) finish handing off multi-MB blobs before revocation.
+  const revokeDelayMs = blob.size > 64 * 1024 ? 10_000 : 0;
+  setTimeout(() => URL.revokeObjectURL(url), revokeDelayMs);
 }
 
 /** Pretty-print `data` and download it as `<filename>` (‘.json’ appended if missing). */
 export function downloadJson(filename: string, data: unknown) {
   const name = filename.endsWith('.json') ? filename : `${filename}.json`;
-  downloadFile(name, JSON.stringify(data, null, 2), 'application/json');
+  const text = JSON.stringify(data, null, 2) ?? 'null';
+  downloadFile(name, text, 'application/json');
+}
+
+function safeJsonCell(value: object): string {
+  try {
+    return JSON.stringify(value) ?? '';
+  } catch {
+    return String(value);
+  }
 }
 
 /**
  * RFC-4180-style CSV cell escaping: quote when the value holds a comma, quote, or
  * newline. Text cells (strings/serialized objects) that begin with a spreadsheet
- * formula trigger (`= + - @`, tab, CR) are prefixed with a `'` so opening the
- * export in Excel/Sheets can't execute attacker-influenced content (e.g. a DLQ
- * error string). Numbers/booleans are never prefixed, preserving numeric columns.
+ * formula trigger (`= + - @`, optional leading whitespace/control prefix, or tab/CR/LF)
+ * are prefixed with `'` so spreadsheets won't execute attacker-influenced content.
+ * Numbers/bigints/booleans are never prefixed, preserving numeric columns.
  */
 function csvCell(value: unknown): string {
   if (value == null) return '';
-  const isText = typeof value !== 'number' && typeof value !== 'boolean';
-  let s = typeof value === 'object' ? JSON.stringify(value) : String(value as string | number);
-  if (isText && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  const isText =
+    typeof value !== 'number' && typeof value !== 'boolean' && typeof value !== 'bigint';
+  let s =
+    typeof value === 'object'
+      ? safeJsonCell(value)
+      : String(value as string | number | bigint | boolean);
+  if (isText && (/^[\t\r\n]/.test(s) || /^\s*[=+\-@]/.test(s))) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

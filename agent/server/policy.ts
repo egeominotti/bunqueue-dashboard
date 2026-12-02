@@ -11,6 +11,30 @@ export function resolveAllowedOrigins(env = process.env): string[] {
   return Array.from(new Set([...DEFAULT_ORIGINS, ...extra]));
 }
 
+function isValidPort(raw: string): boolean {
+  if (!/^\d{1,5}$/.test(raw)) return false;
+  const port = Number(raw);
+  return port >= 1 && port <= 65_535;
+}
+
+function parseBareHost(trimmed: string): string {
+  if (/[\s/?#@\\]/.test(trimmed)) return '';
+  if (trimmed.startsWith('[')) {
+    const ipv6 = trimmed.match(/^\[([0-9a-f:.]+)\](?::(\d{1,5}))?$/i);
+    if (!ipv6) return '';
+    if (ipv6[2] !== undefined && !isValidPort(ipv6[2])) return '';
+    return ipv6[1].toLowerCase();
+  }
+  const firstColon = trimmed.indexOf(':');
+  if (firstColon === -1) return trimmed.toLowerCase();
+  if (firstColon !== trimmed.lastIndexOf(':')) {
+    return /^[0-9a-f:.]+$/i.test(trimmed) ? trimmed.toLowerCase() : '';
+  }
+  const port = trimmed.slice(firstColon + 1);
+  if (!isValidPort(port)) return '';
+  return trimmed.slice(0, firstColon).toLowerCase();
+}
+
 /** Extract a lowercase bare hostname from a Host header or origin; empty when malformed. */
 export function hostnameOf(host: string): string {
   const trimmed = host.trim();
@@ -24,21 +48,14 @@ export function hostnameOf(host: string): string {
       return '';
     }
   }
-  if (/[\s/?#@\\]/.test(trimmed)) return '';
-  if (trimmed.startsWith('[')) {
-    const ipv6 = trimmed.match(/^\[([0-9a-f:.]+)\](?::(\d{1,5}))?$/i);
-    if (!ipv6) return '';
-    if (ipv6[2] !== undefined && Number(ipv6[2]) > 65_535) return '';
-    return ipv6[1].toLowerCase();
-  }
-  const firstColon = trimmed.indexOf(':');
-  if (firstColon === -1) return trimmed.toLowerCase();
-  if (firstColon !== trimmed.lastIndexOf(':')) {
-    return /^[0-9a-f:.]+$/i.test(trimmed) ? trimmed.toLowerCase() : '';
-  }
-  const port = trimmed.slice(firstColon + 1);
-  if (!/^\d{1,5}$/.test(port) || Number(port) > 65_535) return '';
-  return trimmed.slice(0, firstColon).toLowerCase();
+  return parseBareHost(trimmed);
+}
+
+/** Strict parser for HTTP Host headers: rejects schemes, paths, and port 0. */
+export function hostHeaderNameOf(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  return parseBareHost(trimmed);
 }
 
 export function resolveAllowedHosts(env = process.env, extra: string[] = []): string[] {
@@ -58,7 +75,7 @@ export function isOriginAllowed(origin: string | null, allowed: string[]): boole
 export function isHostAllowed(host: string | null, allowed?: string[]): boolean {
   if (!allowed) return true;
   if (!host) return false;
-  const parsed = hostnameOf(host);
+  const parsed = hostHeaderNameOf(host);
   return parsed !== '' && allowed.includes(parsed);
 }
 

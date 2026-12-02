@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import type { ServerTargetClient } from '@/lib/bq';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ServerRequestTarget, ServerTargetClient } from '@/lib/bq';
 import type { Phase, RunConfig, RunRecord, Summary } from './engine';
 import { runBenchmark } from './runBenchmark';
 import { EMPTY_LIVE, freshBenchmarkStats, type Live, sampleLive } from './runtimeState';
@@ -26,18 +26,25 @@ export function useBenchmark() {
   const producersDoneRef = useRef(false);
   const configRef = useRef<RunConfig | null>(null);
   const phaseRef = useRef<Phase>('idle');
+  const preflightAbortRef = useRef<AbortController | null>(null);
   const statsRef = useRef(freshBenchmarkStats());
-  phaseRef.current = phase;
+
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
 
   useEffect(() => {
     const mounted = mountedRef;
     const stop = stopRef;
     const runGeneration = runGenerationRef;
+    const preflightAbort = preflightAbortRef;
     mountedRef.current = true;
     return () => {
       mounted.current = false;
       stop.current = true;
       runGeneration.current++;
+      preflightAbort.current?.abort();
+      preflightAbort.current = null;
     };
   }, []);
 
@@ -49,29 +56,35 @@ export function useBenchmark() {
     return () => clearInterval(interval);
   }, [phase]);
 
-  const run = (config: RunConfig, pinnedClient?: ServerTargetClient) =>
-    runBenchmark(
-      {
-        configRef,
-        mountedRef,
-        phaseRef,
-        producersDoneRef,
-        runningRef,
-        runGenerationRef,
-        setHistory,
-        setLive,
-        setPhase,
-        setRunConfig: setRunCfg,
-        setSummary,
-        statsRef,
-        stopRef,
-      },
-      config,
-      pinnedClient
-    );
+  const run = useCallback(
+    (config: RunConfig, pinnedClient?: ServerTargetClient, pinnedTarget?: ServerRequestTarget) =>
+      runBenchmark(
+        {
+          configRef,
+          mountedRef,
+          phaseRef,
+          preflightAbortRef,
+          producersDoneRef,
+          runningRef,
+          runGenerationRef,
+          setHistory,
+          setLive,
+          setPhase,
+          setRunConfig: setRunCfg,
+          setSummary,
+          statsRef,
+          stopRef,
+        },
+        config,
+        pinnedClient,
+        pinnedTarget
+      ),
+    []
+  );
 
-  const stop = () => {
+  const stop = useCallback(() => {
     stopRef.current = true;
+    preflightAbortRef.current?.abort();
     if (
       phaseRef.current === 'preflight' ||
       phaseRef.current === 'running' ||
@@ -80,16 +93,20 @@ export function useBenchmark() {
       phaseRef.current = 'stopping';
       setPhase('stopping');
     }
-  };
+  }, []);
 
-  const reset = () => {
+  const reset = useCallback(() => {
     stopRef.current = true;
+    preflightAbortRef.current?.abort();
+    preflightAbortRef.current = null;
     runGenerationRef.current++;
     phaseRef.current = 'idle';
     setSummary(null);
     setLive(EMPTY_LIVE);
     setPhase('idle');
-  };
+  }, []);
+
+  const clearHistory = useCallback(() => setHistory([]), []);
 
   return {
     phase,
@@ -100,6 +117,6 @@ export function useBenchmark() {
     run,
     stop,
     reset,
-    clearHistory: () => setHistory([]),
+    clearHistory,
   };
 }

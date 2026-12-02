@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import type { WorkflowExecutionSummary, WorkflowStats } from '@/lib/bqTypes';
 import { formatRelativeTime } from '@/lib/format';
 import type { WorkflowSelection } from '../domain/workflowSections';
@@ -12,6 +13,7 @@ export function OverviewWorkspace({
   selected,
   onSelect,
 }: WorkspaceProps) {
+  const selectLink = useCallback((id: string) => onSelect({ id, source: 'link' }), [onSelect]);
   const attention = page.executions.filter((item) =>
     ['waiting', 'failed', 'compensation-stuck'].includes(item.state)
   );
@@ -33,7 +35,7 @@ export function OverviewWorkspace({
             repository={repository}
             id={selected.id}
             kind={kind}
-            onSelect={(id) => onSelect({ id, source: 'link' })}
+            onSelect={selectLink}
           />
         )}
       </div>

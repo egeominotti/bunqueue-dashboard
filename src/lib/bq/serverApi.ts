@@ -2,9 +2,11 @@ import { getBaseUrl } from '@/components/dashboard/stores/connectionStore';
 import type { JobFull, QueueSummaryFull, StorageStatusFlat } from '../bqTypes';
 import { parseQueueSummaryPayload } from '../dashboardPayloads';
 import type {
+  MetricsResponse,
   OverviewResponse,
   QueueDetailResponse,
   QueuesResponse,
+  ReadinessResponse,
   StatsResponse,
 } from '../types';
 import {
@@ -12,9 +14,63 @@ import {
   opaqueHttpPathSegment,
   queueHttpPathSegment,
 } from '../upstreamPaths';
-import { assertBulkJobCount, encodedAddJobRequest, encodedBulkJobRequest } from './jobPayload';
+import {
+  assertBulkJobCount,
+  encodedAddJobRequest,
+  encodedBulkJobRequest,
+  FLOW_METADATA_KEYS,
+} from './jobPayload';
 import { BULK_TIMEOUT_MS, body, srv } from './transport';
 import type { AddJobBody, BulkJobBody, HeapMB } from './types';
+
+const MAX_JOB_DATA_BYTES = 10 * 1024 * 1024;
+
+function boundedUtf8Bytes(text: string, stopAfter: number): number {
+  let bytes = 0;
+  for (let index = 0; index < text.length; index++) {
+    const unit = text.charCodeAt(index);
+    if (unit <= 0x7f) bytes += 1;
+    else if (unit <= 0x7ff) bytes += 2;
+    else if (
+      unit >= 0xd800 &&
+      unit <= 0xdbff &&
+      index + 1 < text.length &&
+      text.charCodeAt(index + 1) >= 0xdc00 &&
+      text.charCodeAt(index + 1) <= 0xdfff
+    ) {
+      bytes += 4;
+      index += 1;
+    } else bytes += 3;
+    if (bytes > stopAfter) return bytes;
+  }
+  return bytes;
+}
+
+function encodedUpdateJobDataRequest(data: unknown): string {
+  let encoded: string | undefined;
+  try {
+    encoded = JSON.stringify(data);
+  } catch {
+    throw new TypeError('Job data must be JSON serializable');
+  }
+  if (encoded === undefined) throw new TypeError('Job data must be JSON serializable');
+  if (
+    encoded.length > MAX_JOB_DATA_BYTES ||
+    boundedUtf8Bytes(encoded, MAX_JOB_DATA_BYTES) > MAX_JOB_DATA_BYTES
+  ) {
+    throw new TypeError('Job data exceeds the 10 MiB UTF-8 limit');
+  }
+  if (encoded.startsWith('{')) {
+    const parsed = JSON.parse(encoded) as Record<string, unknown>;
+    const reserved = FLOW_METADATA_KEYS.filter((key) => Object.hasOwn(parsed, key));
+    if (reserved.length > 0) {
+      throw new TypeError(
+        `Job data must not contain broker-owned flow metadata: ${reserved.join(', ')}.`
+      );
+    }
+  }
+  return `{"data":${encoded}}`;
+}
 
 const withSignal = (signal?: AbortSignal): RequestInit | undefined =>
   signal ? { signal } : undefined;
@@ -42,6 +98,13 @@ export const serverInfoApi = {
       false,
       [503]
     ),
+  healthz: (signal?: AbortSignal) =>
+    srv<string>('/healthz', withSignal(signal), true, [], undefined, 'text'),
+  live: (signal?: AbortSignal) =>
+    srv<string>('/live', withSignal(signal), true, [], undefined, 'text'),
+  ready: (signal?: AbortSignal) =>
+    srv<ReadinessResponse>('/ready', withSignal(signal), false, [503]),
+  metricsJson: (signal?: AbortSignal) => srv<MetricsResponse>('/metrics', withSignal(signal)),
   ping: (signal?: AbortSignal) =>
     srv<{ ok: boolean; data: { pong: boolean; time: number } }>('/ping', withSignal(signal)),
   prometheusUrl: () => `${getBaseUrl()}/prometheus`,
@@ -120,8 +183,11 @@ export const jobsApi = {
     error?: string,
     options: { unrecoverable?: boolean; stack?: string[] } = {}
   ) => srv(`/jobs/${opaqueHttpPathSegment(id)}/fail`, body('POST', { error, ...options })),
-  updateJobData: (id: string, data: unknown) =>
-    srv(`/jobs/${opaqueHttpPathSegment(id)}/data`, body('PUT', { data })),
+  updateJobData: async (id: string, data: unknown) =>
+    srv(`/jobs/${opaqueHttpPathSegment(id)}/data`, {
+      method: 'PUT',
+      body: encodedUpdateJobDataRequest(data),
+    }),
   changePriority: (id: string, priority: number, lifo?: boolean) =>
     srv(
       `/jobs/${opaqueHttpPathSegment(id)}/priority`,
@@ -137,4 +203,14 @@ export const jobsApi = {
     srv(`/jobs/${opaqueHttpPathSegment(id)}/logs`, { method: 'DELETE' }),
   setJobProgress: (id: string, progress: number, message?: string) =>
     srv(`/jobs/${opaqueHttpPathSegment(id)}/progress`, body('POST', { progress, message })),
+  waitForJob: (id: string, timeoutMs = 15_000, signal?: AbortSignal) => {
+    const bounded = Math.max(0, Math.min(600_000, Math.round(timeoutMs)));
+    return srv<{ ok: boolean; completed: boolean; result?: unknown; error?: string }>(
+      `/jobs/${opaqueHttpPathSegment(id)}/wait`,
+      { ...body('POST', { timeout: bounded }), ...(signal ? { signal } : {}) },
+      false,
+      [],
+      Math.max(bounded + 5_000, 20_000)
+    );
+  },
 };

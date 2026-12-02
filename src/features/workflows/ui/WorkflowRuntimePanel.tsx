@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { ErrorState, OfflineBanner } from '@/components/ui/feedback';
 import { usePolledData } from '@/lib/usePolledData';
 import type { WorkflowControlRepository } from '../application/WorkflowControlRepository';
@@ -7,7 +7,7 @@ import { useWorkflowCommand } from './useWorkflowCommand';
 import { useWorkflowInitialization } from './useWorkflowInitialization';
 import { JsonBlock } from './WorkflowValue';
 
-export function WorkflowRuntimePanel({
+export const WorkflowRuntimePanel = memo(function WorkflowRuntimePanel({
   repository = bqWorkflowControlRepository,
   onApplied,
 }: {
@@ -17,23 +17,30 @@ export function WorkflowRuntimePanel({
   const [workflowName, setWorkflowName] = useState('');
   const [input, setInput] = useState('{}');
   const [validationError, setValidationError] = useState('');
-  const commandScope = useMemo(
+  const startScope = useMemo(
     () => Symbol(`workflow-runtime:${workflowName.length}:${input.length}`),
     [input, workflowName]
   );
   const status = usePolledData((signal) => repository.status(signal), [repository], {
     intervalMs: 5000,
   });
-  const command = useWorkflowCommand({
+  const refreshAll = useCallback(async () => {
+    await Promise.all([status.refetch(), onApplied?.()]);
+  }, [onApplied, status]);
+  const startCommand = useWorkflowCommand({
     operationGroup: 'runtime',
-    scopeKey: commandScope,
-    onApplied: async () => {
-      await status.refetch();
-      await onApplied?.();
-    },
+    scopeKey: startScope,
+    onApplied: refreshAll,
+  });
+  const runtimeCommand = useWorkflowCommand({
+    operationGroup: 'runtime',
+    scopeKey: repository,
+    onApplied: refreshAll,
   });
   const initialization = useWorkflowInitialization(repository, status);
   const ready = status.data?.ready === true;
+  const busy = startCommand.busy || runtimeCommand.busy;
+  const result = startCommand.result !== undefined ? startCommand.result : runtimeCommand.result;
 
   const start = () => {
     let parsed: unknown;
@@ -44,7 +51,9 @@ export function WorkflowRuntimePanel({
       return;
     }
     setValidationError('');
-    void command.run('start', () => repository.start(workflowName.trim(), parsed));
+    runtimeCommand.clearResult();
+    runtimeCommand.clearError();
+    void startCommand.run('start', () => repository.start(workflowName.trim(), parsed));
   };
 
   return (
@@ -129,22 +138,25 @@ export function WorkflowRuntimePanel({
         <div className="flex flex-wrap content-start gap-2 lg:w-48 lg:flex-col">
           <button
             type="button"
-            disabled={!ready || !workflowName.trim() || Boolean(command.busy)}
+            disabled={!ready || !workflowName.trim() || Boolean(busy)}
             onClick={start}
             className="rounded-md bg-accent px-3 py-2 text-xs font-medium text-accent-fg disabled:opacity-40"
           >
-            {command.busy === 'start' ? 'Starting…' : 'Start execution'}
+            {startCommand.busy === 'start' ? 'Starting…' : 'Start execution'}
           </button>
           <button
             type="button"
-            disabled={!ready || Boolean(command.busy)}
+            disabled={!ready || Boolean(busy)}
             onClick={() => {
               if (
                 window.confirm(
                   'Recover every orphaned workflow using the registered idempotent handlers?'
                 )
               ) {
-                void command.run('recover', () => repository.recover());
+                setValidationError('');
+                startCommand.clearResult();
+                startCommand.clearError();
+                void runtimeCommand.run('recover', () => repository.recover());
               }
             }}
             className="rounded-md border border-line px-3 py-2 text-xs text-muted disabled:opacity-40"
@@ -153,10 +165,13 @@ export function WorkflowRuntimePanel({
           </button>
           <button
             type="button"
-            disabled={
-              !status.data?.configured || Boolean(command.busy) || Boolean(initialization.busy)
-            }
-            onClick={() => void command.run('reload', () => repository.reload())}
+            disabled={!status.data?.configured || Boolean(busy) || Boolean(initialization.busy)}
+            onClick={() => {
+              setValidationError('');
+              startCommand.clearResult();
+              startCommand.clearError();
+              void runtimeCommand.run('reload', () => repository.reload());
+            }}
             className="rounded-md border border-line px-3 py-2 text-xs text-muted disabled:opacity-40"
           >
             Reload definitions
@@ -179,19 +194,29 @@ export function WorkflowRuntimePanel({
           {initialization.error}
         </p>
       )}
-      {(validationError || command.error) && (
+      {validationError && (
         <p role="alert" className="border-t border-line px-4 py-3 text-xs text-danger">
-          {validationError || command.error}
+          {validationError}
         </p>
       )}
-      {command.result !== undefined && (
+      {startCommand.error && (
+        <p role="alert" className="border-t border-line px-4 py-3 text-xs text-danger">
+          {startCommand.error}
+        </p>
+      )}
+      {runtimeCommand.error && (
+        <p role="alert" className="border-t border-line px-4 py-3 text-xs text-danger">
+          {runtimeCommand.error}
+        </p>
+      )}
+      {result !== undefined && (
         <div className="border-t border-line p-4">
-          <JsonBlock value={command.result} />
+          <JsonBlock value={result} />
         </div>
       )}
     </section>
   );
-}
+});
 
 function RuntimeBadge({
   ready,

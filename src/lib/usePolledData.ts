@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 
 export interface PolledData<T> {
@@ -10,12 +10,8 @@ export interface PolledData<T> {
 }
 
 /**
- * Gate for a poll loop's visibility rule: the FIRST tick always fetches — a
- * view opened in a background tab (cmd-click) must not sit on "Loading…"
- * until focused — while later ticks fetch only when visible. `first` is
- * consumed only when the gate answers, so callers must ask it *after* any
- * other skip conditions (e.g. an in-flight guard) or the first tick is lost.
- * Pure factory, exported for tests.
+ * First tick always fetches (so a background-opened tab does not stay stuck on
+ * "Loading…"); later ticks fetch only while visible. Pure factory for tests.
  */
 export function createPollGate(isHidden: () => boolean): () => boolean {
   let first = true;
@@ -28,34 +24,50 @@ export function createPollGate(isHidden: () => boolean): () => boolean {
   };
 }
 
+const UNSET_KEY = Symbol('unset');
+
+function errorFingerprint(error: unknown): string {
+  if (error instanceof Error) {
+    const status = (error as { status?: unknown }).status;
+    return `${error.name}\u0000${typeof status === 'number' ? status : ''}\u0000${error.message}`;
+  }
+  return String(error);
+}
+
+function isAuthRejection(error: unknown): boolean {
+  return (
+    error !== null && typeof error === 'object' && (error as { status?: unknown }).status === 401
+  );
+}
+
+interface PolledState<T> {
+  dataView: number;
+  errorView: number;
+  loadingView: number;
+  data: T | null;
+  error: Error | null;
+  loading: boolean;
+}
+
+const INITIAL_STATE: PolledState<never> = {
+  dataView: 0,
+  errorView: 0,
+  loadingView: 0,
+  data: null,
+  error: null,
+  loading: true,
+};
+
 export interface PollOptions {
-  /**
-   * Override the global refresh interval for this hook. Use a large value for
-   * rarely-changing data (queue-name dropdowns, config) so it doesn't re-poll on
-   * the fast activity cadence.
-   */
+  /** Override the global refresh interval for rarely-changing data. */
   intervalMs?: number;
 }
 
 /**
- * Fetch `fetcher()` immediately and then on an interval, with the properties
- * that matter for a monitoring dashboard that mounts many of these at once:
- *
- *  1. **Self-scheduling** — the next poll is scheduled only AFTER the current
- *     one settles (recursive setTimeout, not setInterval), so at most one fetch
- *     per hook is ever in flight. A slow backend back-pressures instead of
- *     piling up overlapping fan-out requests.
- *  2. **Pause when hidden** — polling skips the fetch while the tab is in the
- *     background (Page Visibility API) and runs one immediate fetch on return.
- *  3. **Sequence-guarded** — a resolution whose generation token is stale (deps
- *     changed, or a newer poll already started) is dropped.
- *  4. **Render-stable** — a poll that returns the SAME data as last time updates
- *     NO state, so the page does not re-render. Only genuinely-changed data (or a
- *     new error / the first load) triggers a render. This is what keeps the UI
- *     from visibly "refreshing" every interval when nothing has changed.
- *
- * Keeps the last good data while refreshing (no flicker) and never calls
- * setState after unmount.
+ * Self-scheduling, visibility-aware, sequence-guarded, render-stable polling hook.
+ * Keeps the last good data while refreshing, stops background timers when hidden,
+ * pauses on HTTP 401 until target/token changes or manual refetch, and never
+ * calls setState after unmount.
  */
 export function usePolledData<T>(
   fetcher: (signal: AbortSignal) => Promise<T>,
@@ -63,114 +75,110 @@ export function usePolledData<T>(
   options: PollOptions = {}
 ): PolledData<T> {
   const globalRefresh = useConnectionStore((s) => s.refreshMs);
-  // Pollers must retarget immediately when Settings/AuthGate changes either
-  // backend credential. Without this dependency, rows from server A remained
-  // actionable while bq/api mutations already pointed at server B.
+  // Retarget immediately when Settings/AuthGate changes either backend credential.
   const connectionIdentity = useConnectionStore((s) =>
     JSON.stringify([s.activeProfileId, s.baseUrl, s.agentBaseUrl, s.token, s.agentToken])
   );
   const refreshMs = options.intervalMs ?? globalRefresh;
 
-  // Compute a render-time view generation from the connection plus caller
-  // deps. This gates old state during the render that changes queue/server,
-  // before the passive effect gets a chance to clear it. All comparisons use
-  // Object.is, matching React's dependency semantics without serializing data.
-  const renderedInputs = useRef<unknown[] | null>(null);
-  const viewVersionRef = useRef(0);
+  // Compute a render-time view generation from connection + caller deps (Object.is).
   const nextInputs = [connectionIdentity, ...deps];
+  const [viewState, setViewState] = useState<{ inputs: unknown[]; version: number }>(() => ({
+    inputs: nextInputs,
+    version: 1,
+  }));
   const inputsChanged =
-    renderedInputs.current === null ||
-    renderedInputs.current.length !== nextInputs.length ||
-    renderedInputs.current.some((value, index) => !Object.is(value, nextInputs[index]));
-  if (inputsChanged) {
-    renderedInputs.current = nextInputs;
-    viewVersionRef.current += 1;
-  }
-  const viewVersion = viewVersionRef.current;
+    viewState.inputs.length !== nextInputs.length ||
+    viewState.inputs.some((value, index) => !Object.is(value, nextInputs[index]));
+  const viewVersion = inputsChanged ? viewState.version + 1 : viewState.version;
+  if (inputsChanged) setViewState({ inputs: nextInputs, version: viewVersion });
 
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<Error | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<PolledState<T>>(INITIAL_STATE);
 
   const fetcherRef = useRef(fetcher);
-  fetcherRef.current = fetcher;
   const mounted = useRef(true);
   const gen = useRef(0);
   // Change-detection + state mirrors so a steady poll issues zero setState calls.
-  const lastKey = useRef<string | undefined>(undefined);
+  const lastKey = useRef<string | typeof UNSET_KEY>(UNSET_KEY);
+  const lastErrorKey = useRef<string | null>(null);
   const loadingRef = useRef(true);
-  const hadError = useRef(false);
-  const publishedView = useRef(0);
-  const errorView = useRef(0);
   // The public refetch callback stays stable while each effect generation
   // installs its own scheduler behind it.
   const schedulerRef = useRef<() => Promise<void>>(() => Promise.resolve());
   const refreshMsRef = useRef(refreshMs);
   const rescheduleRef = useRef<(() => void) | null>(null);
-  refreshMsRef.current = refreshMs;
 
-  const load = useCallback(async (myGen: number, myView: number, signal: AbortSignal) => {
-    try {
-      const result = await fetcherRef.current(signal);
-      if (!mounted.current || myGen !== gen.current) return;
-      // Only re-render when the payload actually changed. Serializing the result
-      // each poll is far cheaper than reconciling the whole page for no reason.
-      let key: string;
+  useLayoutEffect(() => {
+    fetcherRef.current = fetcher;
+    refreshMsRef.current = refreshMs;
+  });
+
+  const load = useCallback(
+    async (myGen: number, myView: number, signal: AbortSignal): Promise<boolean> => {
       try {
-        key = JSON.stringify(result);
-      } catch {
-        key = String(Math.random()); // non-serializable → always treat as changed
+        const result = await fetcherRef.current(signal);
+        if (!mounted.current || myGen !== gen.current) return false;
+        let key: string;
+        try {
+          key = JSON.stringify(result) ?? '__undefined__';
+        } catch {
+          key = String(Math.random());
+        }
+        const dataChanged = key !== lastKey.current;
+        const errorCleared = lastErrorKey.current !== null;
+        const loadingCleared = loadingRef.current;
+        if (dataChanged) lastKey.current = key;
+        if (errorCleared) lastErrorKey.current = null;
+        if (loadingCleared) loadingRef.current = false;
+        if (dataChanged || errorCleared || loadingCleared) {
+          setState((prev) => ({
+            dataView: myView,
+            data: dataChanged ? result : prev.data,
+            errorView: errorCleared ? 0 : prev.errorView,
+            error: errorCleared ? null : prev.error,
+            loadingView: myView,
+            loading: false,
+          }));
+        }
+        return false;
+      } catch (e) {
+        if (!mounted.current || myGen !== gen.current) return false;
+        const nextErrKey = errorFingerprint(e);
+        const errorChanged = lastErrorKey.current !== nextErrKey;
+        const loadingCleared = loadingRef.current;
+        if (errorChanged) lastErrorKey.current = nextErrKey;
+        if (loadingCleared) loadingRef.current = false;
+        if (errorChanged || loadingCleared) {
+          setState((prev) => ({
+            ...prev,
+            errorView: myView,
+            error: errorChanged ? (e as Error) : prev.error,
+            loadingView: myView,
+            loading: false,
+          }));
+        }
+        return isAuthRejection(e);
       }
-      if (key !== lastKey.current) {
-        lastKey.current = key;
-        publishedView.current = myView;
-        setData(result);
-      } else {
-        publishedView.current = myView;
-      }
-      if (hadError.current) {
-        hadError.current = false;
-        errorView.current = 0;
-        setError(null);
-      }
-    } catch (e) {
-      if (!mounted.current || myGen !== gen.current) return;
-      hadError.current = true;
-      errorView.current = myView;
-      setError(e as Error);
-    } finally {
-      if (mounted.current && myGen === gen.current && loadingRef.current) {
-        loadingRef.current = false;
-        setLoading(false);
-      }
-    }
-  }, []);
+    },
+    []
+  );
 
   const refetch = useCallback(() => schedulerRef.current(), []);
 
   useEffect(() => {
     mounted.current = true;
     const myGen = ++gen.current;
-    // Every dependency/connection generation owns one cancellation signal.
-    // Sequence guards keep stale results out of React state, while aborting the
-    // underlying work also stops expensive multi-request fetchers after a
-    // retarget or unmount instead of letting them consume the old server.
+    // One cancellation signal per deps/connection generation.
     const lifecycle = new AbortController();
-    // A deps/connection change means a new view. Invalidate the published
-    // payload synchronously with this effect: keeping it would render queue A's
-    // rows under queue B (and could make actions target the wrong backend).
-    lastKey.current = undefined;
+    // Reset change-detection mirrors; viewVersion gates stale state during render.
+    lastKey.current = UNSET_KEY;
+    lastErrorKey.current = null;
     loadingRef.current = true;
-    setData(null);
-    setLoading(true);
-    if (hadError.current) {
-      hadError.current = false;
-      setError(null);
-    }
 
     let timer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
     let running = false;
+    let authPaused = false;
     let refreshPending = false;
     let pendingRefreshResolvers: Array<() => void> = [];
     const hidden = () => globalThis.document?.hidden ?? false;
@@ -182,7 +190,7 @@ export function usePolledData<T>(
     };
 
     const armNextTick = () => {
-      if (stopped) return;
+      if (stopped || authPaused || hidden()) return;
       clearTimer();
       timer = setTimeout(() => {
         timer = null;
@@ -190,15 +198,14 @@ export function usePolledData<T>(
       }, refreshMsRef.current);
     };
 
-    // One scheduler owns interval ticks AND public refetches. A refetch that
-    // arrives mid-flight sets one coalesced pending bit; it runs immediately
-    // after the current request instead of overlapping it or being discarded.
     const run = async (): Promise<void> => {
       running = true;
+      let rejectedAuth = false;
       try {
-        await load(myGen, viewVersion, lifecycle.signal);
+        rejectedAuth = await load(myGen, viewVersion, lifecycle.signal);
       } finally {
         running = false;
+        authPaused = rejectedAuth;
         if (!stopped) {
           if (refreshPending) {
             refreshPending = false;
@@ -216,6 +223,7 @@ export function usePolledData<T>(
 
     function request(force: boolean): Promise<void> {
       if (stopped) return Promise.resolve();
+      if (force) authPaused = false;
       if (running) {
         if (!force) return Promise.resolve();
         refreshPending = true;
@@ -224,10 +232,7 @@ export function usePolledData<T>(
       clearTimer();
       // The gate lets the FIRST interval fetch run even while hidden; explicit
       // refetches are always honored because callers requested fresh data now.
-      if (!force && !gate()) {
-        armNextTick();
-        return Promise.resolve();
-      }
+      if (!force && !gate()) return Promise.resolve();
       return run();
     }
 
@@ -239,12 +244,14 @@ export function usePolledData<T>(
     rescheduleRef.current = reschedule;
     void request(false);
 
-    // Fetch immediately when the tab regains focus — by re-driving the loop,
-    // not by calling load() beside it. If a fetch is already running the loop
-    // will re-arm on its own, so concurrent events never overlap.
+    // Pause timers while hidden and fetch once immediately when returning to focus.
     const onVisible = () => {
-      if (hidden() || stopped || running) return;
-      void request(true);
+      if (stopped) return;
+      if (hidden()) {
+        clearTimer();
+        return;
+      }
+      if (!running && !authPaused) void request(true);
     };
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisible);
@@ -272,12 +279,12 @@ export function usePolledData<T>(
     rescheduleRef.current?.();
   }, [refreshMs]);
 
-  const dataBelongsToView = publishedView.current === viewVersion;
-  const errorBelongsToView = errorView.current === viewVersion;
+  const dataBelongsToView = state.dataView === viewVersion;
+  const errorBelongsToView = state.errorView === viewVersion;
   return {
-    data: dataBelongsToView ? data : null,
-    error: errorBelongsToView ? error : null,
-    loading: dataBelongsToView || errorBelongsToView ? loading : true,
+    data: dataBelongsToView ? state.data : null,
+    error: errorBelongsToView ? state.error : null,
+    loading: state.loadingView === viewVersion ? state.loading : true,
     refetch,
   };
 }

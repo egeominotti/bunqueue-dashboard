@@ -1,21 +1,24 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { cn } from '@/lib/cn';
 import type { ColMeta, Sort } from './types';
+
+const TITLE_MAX_CHARS = 256;
 
 function Cell({ value, align }: { value: unknown; align: 'left' | 'right' }) {
   if (value == null) return <span className="italic text-faint">NULL</span>;
   const s = typeof value === 'string' ? value : String(value);
+  const title = s.length > TITLE_MAX_CHARS ? `${s.slice(0, TITLE_MAX_CHARS - 1)}…` : s;
   return (
     <span
       className={cn('block max-w-[24rem] truncate', align === 'right' && 'text-right tabular-nums')}
-      title={s}
+      title={title}
     >
       {s}
     </span>
   );
 }
 
-export function ResultsTable({
+export const ResultsTable = memo(function ResultsTable({
   columns,
   rows,
   truncatedCells,
@@ -172,4 +175,4 @@ export function ResultsTable({
       </table>
     </div>
   );
-}
+});

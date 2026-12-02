@@ -1,4 +1,10 @@
-import type { DlqConfig, DlqEntryFull, DlqStatsFull, StallConfig } from '../bqTypes';
+import type {
+  DlqConfig,
+  DlqEntryFull,
+  DlqStatsFull,
+  QueueWorkerFull,
+  StallConfig,
+} from '../bqTypes';
 import { queueHttpPathSegment } from '../upstreamPaths';
 import { BULK_TIMEOUT_MS, body, bulkBody, srv } from './transport';
 
@@ -9,6 +15,16 @@ export const queueApi = {
   counts: (queue: string, signal?: AbortSignal) =>
     srv<{ ok: boolean; counts: Record<string, number> }>(
       `/queues/${queueHttpPathSegment(queue)}/counts`,
+      withSignal(signal)
+    ),
+  queueWorkers: (queue: string, signal?: AbortSignal) =>
+    srv<{ ok: boolean; workers: QueueWorkerFull[] }>(
+      `/queues/${queueHttpPathSegment(queue)}/workers`,
+      withSignal(signal)
+    ),
+  queuePriorityCounts: (queue: string, signal?: AbortSignal) =>
+    srv<{ ok: boolean; queue: string; counts: Record<string, number> }>(
+      `/queues/${queueHttpPathSegment(queue)}/priority-counts`,
       withSignal(signal)
     ),
   pause: (queue: string) => srv(`/queues/${queueHttpPathSegment(queue)}/pause`, body('POST')),

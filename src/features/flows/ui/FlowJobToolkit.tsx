@@ -50,8 +50,9 @@ export function FlowJobToolkit({
   const [operation, setOperation] = useState<PayloadOperation>('updateProgress');
   const [source, setSource] = useState(JSON.stringify(TEMPLATES.updateProgress, null, 2));
   const [ttl, setTtl] = useState('30000');
+  const bodyless = operation === 'removeDeduplicationKey';
   const request = useLatestFlowRequest<unknown>(
-    flowRequestKey(target.id, target.queueName, operation, source, ttl),
+    flowRequestKey(target.id, target.queueName, operation, bodyless ? '' : source, ttl),
     'job-toolkit'
   );
   const busy = request.busy;
@@ -63,14 +64,18 @@ export function FlowJobToolkit({
   const mutate = () => {
     const error = flowOperationError(operation);
     if (error) return request.reject(error);
-    let payload: unknown;
-    try {
-      payload = JSON.parse(source);
-    } catch {
-      return request.reject('Mutation payload must be valid JSON.');
-    }
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-      return request.reject('Mutation payload must be a JSON object.');
+    let payload: Record<string, unknown> | undefined;
+    if (!bodyless) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(source);
+      } catch {
+        return request.reject('Mutation payload must be valid JSON.');
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return request.reject('Mutation payload must be a JSON object.');
+      }
+      payload = parsed as Record<string, unknown>;
     }
     const pinnedTarget = clean(target);
     const pinnedOperation = operation;
@@ -82,7 +87,7 @@ export function FlowJobToolkit({
       return;
     void request.run(
       pinnedOperation,
-      () => repository.mutate(pinnedTarget, pinnedOperation, payload as Record<string, unknown>),
+      () => repository.mutate(pinnedTarget, pinnedOperation, payload),
       { exclusive: true }
     );
   };
@@ -95,7 +100,7 @@ export function FlowJobToolkit({
             <h2 className="text-sm font-semibold text-fg">Flow Job methods</h2>
             <p className="mt-1 text-xs text-faint">
               State predicates, serialization, bounded waiting, and durable mutations from Bunqueue
-              2.9.4.
+              2.9.23.
             </p>
           </div>
           {busy && <span className="font-mono text-xs text-accent">{busy}…</span>}
@@ -172,12 +177,16 @@ export function FlowJobToolkit({
                 </div>
               )}
             </div>
-            <textarea
-              aria-label="Flow Job mutation JSON"
-              value={source}
-              onChange={(event) => setSource(event.target.value)}
-              className="mt-3 min-h-32 w-full resize-y rounded-lg border border-line bg-bg p-3 font-mono text-xs text-fg"
-            />
+            {bodyless ? (
+              <p className="mt-3 text-xs text-faint">This mutation takes no JSON payload.</p>
+            ) : (
+              <textarea
+                aria-label="Flow Job mutation JSON"
+                value={source}
+                onChange={(event) => setSource(event.target.value)}
+                className="mt-3 min-h-32 w-full resize-y rounded-lg border border-line bg-bg p-3 font-mono text-xs text-fg"
+              />
+            )}
           </div>
           <div>
             <label className="text-xs text-faint">

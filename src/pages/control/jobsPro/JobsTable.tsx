@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom';
 import { IconButton } from '@/components/ui/Button';
+import { CopyButton } from '@/components/ui/CopyButton';
 import { IconEye, IconPlay } from '@/components/ui/icons';
 import { Pagination } from '@/components/ui/Pagination';
+import { SafeLink } from '@/components/ui/SafeLink';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { bq } from '@/lib/bq';
 import type { JobFull } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
-import { formatDateTime, formatDuration } from '@/lib/format';
+import { formatDateTime, formatDuration, jobDuration } from '@/lib/format';
 import { actionGates } from '@/lib/jobActions';
 import { JOBS_PAGE_SIZE, priorityLabel } from './model';
 
@@ -16,6 +18,7 @@ export function JobsTable({
   search,
   discoveryError,
   selected,
+  selectedVisible,
   allSelected,
   bulkBusy,
   busyIds,
@@ -31,6 +34,7 @@ export function JobsTable({
   search: string;
   discoveryError: boolean;
   selected: Set<string>;
+  selectedVisible?: number;
   allSelected: boolean;
   bulkBusy: boolean;
   busyIds: Set<string>;
@@ -41,14 +45,20 @@ export function JobsTable({
   onRun: (job: JobFull, label: string, operation: () => Promise<unknown>) => void;
   onPage: (page: number) => void;
 }) {
+  const visibleSelectedCount =
+    selectedVisible ?? rows.reduce((count, row) => count + (selected.has(row.id) ? 1 : 0), 0);
+  const indeterminate = visibleSelectedCount > 0 && !allSelected;
   return (
     <>
       {queue && (
         <div className="mb-2 flex items-center gap-2 text-sm">
           <span className="text-faint">Jobs in queue</span>
-          <span className="rounded-md bg-surface-2 px-2 py-0.5 font-mono text-xs text-fg">
+          <SafeLink
+            to={`/queues/${encodeURIComponent(queue)}`}
+            className="rounded-md bg-surface-2 px-2 py-0.5 font-mono text-xs text-fg transition-colors hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
             {queue}
-          </span>
+          </SafeLink>
         </div>
       )}
       <div
@@ -67,9 +77,9 @@ export function JobsTable({
                   type="checkbox"
                   checked={allSelected}
                   ref={(element) => {
-                    if (element) element.indeterminate = selected.size > 0 && !allSelected;
+                    if (element) element.indeterminate = indeterminate;
                   }}
-                  aria-checked={selected.size > 0 && !allSelected ? 'mixed' : allSelected}
+                  aria-checked={indeterminate ? 'mixed' : allSelected}
                   onChange={onToggleAll}
                   aria-label="Select all jobs on page"
                   className="accent-accent"
@@ -119,12 +129,19 @@ export function JobsTable({
                       />
                     </td>
                     <td className="px-5 py-3 font-mono text-xs text-accent/90">
-                      <span className="block max-w-[16rem] truncate" title={job.id}>
-                        {job.id}
+                      <span className="inline-flex max-w-[18rem] items-center gap-1">
+                        <SafeLink
+                          to={`/job?id=${encodeURIComponent(job.id)}`}
+                          title={job.id}
+                          className="truncate rounded hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        >
+                          {job.id}
+                        </SafeLink>
+                        <CopyButton value={job.id} />
                       </span>
                     </td>
                     <td className="px-5 py-3 font-mono text-xs text-muted">
-                      {job.name ?? 'default'}
+                      {typeof job.name === 'string' ? job.name : 'default'}
                     </td>
                     <td className="px-5 py-3">
                       <StatusBadge status={String(job.state ?? 'waiting')} />
@@ -137,9 +154,7 @@ export function JobsTable({
                     </td>
                     <td className="px-5 py-3 text-right tnum text-muted">
                       {formatDuration(
-                        job.startedAt && job.completedAt
-                          ? job.completedAt - job.startedAt
-                          : undefined
+                        jobDuration(job.startedAt ?? undefined, job.completedAt ?? undefined)
                       )}
                     </td>
                     <td className="sticky right-0 z-10 bg-surface px-2 py-3 md:static md:px-5">
@@ -147,7 +162,7 @@ export function JobsTable({
                         <Link
                           to={`/job?id=${encodeURIComponent(job.id)}`}
                           aria-label={`Inspect job ${job.id}`}
-                          className="inline-flex size-[44px] shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 md:size-8"
+                          className="inline-flex size-[44px] shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:size-8"
                         >
                           <IconEye className="size-3.5" />
                         </Link>

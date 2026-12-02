@@ -42,6 +42,7 @@ export class FileConfigStore implements ConfigStore {
     const directory = dirname(this.path);
     const temporary = `${this.path}.${process.pid}.${crypto.randomUUID()}.tmp`;
     let descriptor: number | undefined;
+    let renamed = false;
     try {
       mkdirSync(directory, { recursive: true, mode: 0o700 });
       descriptor = openSync(temporary, 'wx', 0o600);
@@ -50,11 +51,12 @@ export class FileConfigStore implements ConfigStore {
       closeSync(descriptor);
       descriptor = undefined;
       renameSync(temporary, this.path);
+      renamed = true;
     } catch {
       throw new Error('Cannot persist agent configuration; the change was not applied');
     } finally {
       if (descriptor !== undefined) closeSync(descriptor);
-      rmSync(temporary, { force: true });
+      if (!renamed) rmSync(temporary, { force: true });
     }
   }
 }

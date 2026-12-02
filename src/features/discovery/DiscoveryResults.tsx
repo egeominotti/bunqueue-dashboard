@@ -1,33 +1,69 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { CopyButton } from '@/components/ui/CopyButton';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 import { activateResultProfile } from './inspect';
 import type { DiscoveryRow, ScanReport } from './model';
 
-export function InspectJob({ row }: { row: DiscoveryRow }) {
+const MAX_DATE_MS = 8.64e15;
+
+export function formatObservedTimestamp(ts: unknown): string {
+  if (typeof ts !== 'number' || !Number.isFinite(ts) || Math.abs(ts) > MAX_DATE_MS) {
+    return 'Unknown';
+  }
+  const date = new Date(ts);
+  return Number.isNaN(date.getTime()) ? 'Unknown' : date.toLocaleString();
+}
+
+export function discoveryRowKey(row: DiscoveryRow): string {
+  return `${row.source.id.length}:${row.source.id}:${row.queue.length}:${row.queue}:${row.job.id}`;
+}
+
+export function inspectRowKey(row: DiscoveryRow): string {
+  return `${row.source.id.length}:${row.source.id}:${row.source.baseUrl.length}:${row.source.baseUrl}:${row.queue.length}:${row.queue}:${row.job.id}`;
+}
+
+export function useInspectJobAction() {
   const navigate = useNavigate();
-  const rowKey = JSON.stringify([row.source.id, row.source.baseUrl, row.queue, row.job.id]);
   const [errorState, setErrorState] = useState<{ key: string; message: string } | null>(null);
-  const error = errorState?.key === rowKey ? errorState.message : '';
+  const onInspect = useCallback(
+    (row: DiscoveryRow, key: string) => {
+      try {
+        activateResultProfile(row.source);
+        setErrorState(null);
+        navigate(`/job?id=${encodeURIComponent(row.job.id)}`);
+      } catch (cause) {
+        setErrorState({
+          key,
+          message: cause instanceof Error ? cause.message : 'Source profile changed.',
+        });
+      }
+    },
+    [navigate]
+  );
+  return { errorState, onInspect };
+}
+
+export function InspectJob({
+  row,
+  rowKey,
+  error,
+  onInspect,
+}: {
+  row: DiscoveryRow;
+  rowKey: string;
+  error: string;
+  onInspect: (row: DiscoveryRow, key: string) => void;
+}) {
   return (
     <>
       <Button
         size="sm"
         variant="ghost"
         aria-label={`Inspect job ${row.job.id}`}
-        onClick={() => {
-          try {
-            activateResultProfile(row.source);
-            setErrorState(null);
-            navigate(`/job?id=${encodeURIComponent(row.job.id)}`);
-          } catch (cause) {
-            setErrorState({
-              key: rowKey,
-              message: cause instanceof Error ? cause.message : 'Source profile changed.',
-            });
-          }
-        }}
+        onClick={() => onInspect(row, rowKey)}
       >
         {row.job.id}
       </Button>
@@ -64,6 +100,7 @@ export function ScanCoverage({ report }: { report: ScanReport }) {
   );
 }
 export function DiscoveryResults({ report }: { report: ScanReport }) {
+  const { errorState, onInspect } = useInspectJobAction();
   return (
     <>
       <ScanCoverage report={report} />
@@ -82,26 +119,33 @@ export function DiscoveryResults({ report }: { report: ScanReport }) {
             </tr>
           </thead>
           <tbody>
-            {report.rows.map((row) => (
-              <tr
-                className="border-t border-line"
-                key={JSON.stringify([row.source.id, row.queue, row.job.id])}
-              >
-                <td className="p-3">
-                  <InspectJob row={row} />
-                </td>
-                <td className="p-3">{row.source.name}</td>
-                <td className="p-3">{row.queue}</td>
-                <td className="p-3">{row.state}</td>
-                <td className="p-3">{row.job.name ?? '—'}</td>
-                <td className="p-3">{row.job.priority ?? '—'}</td>
-                <td className="p-3">
-                  {typeof row.job.createdAt === 'number' && Number.isFinite(row.job.createdAt)
-                    ? new Date(row.job.createdAt).toLocaleString()
-                    : 'Unknown'}
-                </td>
-              </tr>
-            ))}
+            {report.rows.map((row) => {
+              const key = discoveryRowKey(row);
+              const inspectKey = inspectRowKey(row);
+              return (
+                <tr className="border-t border-line" key={key}>
+                  <td className="p-3">
+                    <div className="inline-flex items-center gap-1">
+                      <InspectJob
+                        row={row}
+                        rowKey={inspectKey}
+                        error={errorState?.key === inspectKey ? errorState.message : ''}
+                        onInspect={onInspect}
+                      />
+                      <CopyButton value={row.job.id} />
+                    </div>
+                  </td>
+                  <td className="p-3">{row.source.name}</td>
+                  <td className="p-3">{row.queue}</td>
+                  <td className="p-3">
+                    <StatusBadge status={row.state} />
+                  </td>
+                  <td className="p-3">{row.job.name ?? '—'}</td>
+                  <td className="p-3">{row.job.priority ?? '—'}</td>
+                  <td className="p-3">{formatObservedTimestamp(row.job.createdAt)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
         {report.rows.length === 0 && (

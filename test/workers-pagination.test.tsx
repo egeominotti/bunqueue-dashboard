@@ -1,3 +1,4 @@
+import { change } from './control-pages-stable-fixes.helpers';
 import {
   buttonByText,
   clickSameTick,
@@ -7,7 +8,6 @@ import {
   installTestHooks,
   json,
   render,
-  setInput,
   settle,
   test,
   WorkersPro,
@@ -80,7 +80,7 @@ describe('Workers inventory', () => {
       expect(search).not.toBeNull();
       clickSameTick(buttonByText(view.host, 'Next'), 1);
       expect(view.host.querySelector('input[aria-label="Search workers"]')).toBe(search);
-      setInput(search as HTMLInputElement, 'payments');
+      change(search as HTMLInputElement, 'payments');
       await settle(10);
       expect((search as HTMLInputElement).value).toBe('payments');
       expect(view.host.querySelectorAll('tbody tr')).toHaveLength(1);

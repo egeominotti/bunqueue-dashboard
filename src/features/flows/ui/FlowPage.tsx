@@ -9,13 +9,16 @@ import { FlowJobToolkit } from './FlowJobToolkit';
 import { FlowSearch } from './FlowSearch';
 import { FlowWorkspace } from './FlowWorkspace';
 
+const FOCUS_RING =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+
 export function FlowPage() {
   const explorer = useFlowExplorer();
   return (
     <div>
       <PageHeader
         title="Job Flows"
-        description="Inspect Bunqueue 2.9.3 parent, child, and dependency topology as an operational DAG."
+        description="Inspect Bunqueue 2.9.23 parent, child, and dependency topology as an operational DAG."
         actions={
           explorer.mode === 'explore' &&
           explorer.graph && (
@@ -23,7 +26,7 @@ export function FlowPage() {
               type="button"
               disabled={explorer.loading}
               onClick={() => void explorer.load(explorer.rootParam)}
-              className="rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-50"
+              className={`rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-50 ${FOCUS_RING}`}
             >
               Refresh
             </button>
@@ -39,8 +42,8 @@ export function FlowPage() {
             onClick={() => explorer.setMode(item)}
             className={
               explorer.mode === item
-                ? 'border-b-2 border-accent px-4 py-2 text-sm capitalize text-fg'
-                : 'border-b-2 border-transparent px-4 py-2 text-sm capitalize text-faint hover:text-fg'
+                ? `border-b-2 border-accent px-4 py-2 text-sm capitalize text-fg ${FOCUS_RING}`
+                : `border-b-2 border-transparent px-4 py-2 text-sm capitalize text-faint hover:text-fg ${FOCUS_RING}`
             }
           >
             {item === 'operations' ? 'Job methods' : item}
@@ -66,13 +69,10 @@ export function FlowPage() {
               (isFlowConnectionFailure(explorer.error) ? (
                 <OfflineBanner
                   message={`Could not load the flow — ${explorer.error.message}`}
-                  onRetry={() => void explorer.load(explorer.rootParam || explorer.input)}
+                  onRetry={explorer.retry}
                 />
               ) : (
-                <ErrorState
-                  error={explorer.error}
-                  onRetry={() => void explorer.load(explorer.rootParam || explorer.input)}
-                />
+                <ErrorState error={explorer.error} onRetry={explorer.retry} />
               ))}
             {explorer.loading && <LoadingState label="Loading flow…" />}
           </div>
