@@ -97,6 +97,7 @@ export function DiscoveryFilters({
     onChangeRef.current = onChange;
   });
 
+  const queryKey = JSON.stringify([query.text ?? '', query.queue ?? '', query.minPriority ?? '']);
   useEffect(
     () => () => {
       if (timerRef.current !== undefined) {
@@ -104,7 +105,7 @@ export function DiscoveryFilters({
         timerRef.current = undefined;
       }
     },
-    [query]
+    [queryKey]
   );
 
   const flush = (extra?: Partial<DiscoveryQuery>) => {
@@ -166,6 +167,7 @@ export function DiscoveryFilters({
                 draftsRef.current = { ...draftsRef.current, text: value };
                 scheduleFlush();
               }}
+              onBlur={() => flush()}
               placeholder="Find observed jobs…"
             />
           </Field>
@@ -178,6 +180,7 @@ export function DiscoveryFilters({
                 draftsRef.current = { ...draftsRef.current, queue: value };
                 scheduleFlush();
               }}
+              onBlur={() => flush()}
               placeholder="All queues"
             />
           </Field>
@@ -214,6 +217,7 @@ export function DiscoveryFilters({
                 draftsRef.current = { ...draftsRef.current, prio: value };
                 scheduleFlush();
               }}
+              onBlur={() => flush()}
             />
           </Field>
           <Field label="Created from (UTC)">

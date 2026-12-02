@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 import {
   managedPostgresNamespace,
   managedPostgresTarget,
@@ -95,20 +95,25 @@ interface CachedCaPem {
 
 let cachedCaPem: CachedCaPem | null = null;
 
-/** Cache CA PEM reads keyed by (path, mtimeMs, size) across status polls. */
+/** Cache CA PEM reads keyed by (path, mtimeMs, size) across status polls without TOCTOU. */
 export async function readCachedCaPem(caFile: string): Promise<string> {
-  const stats = await stat(caFile);
-  if (
-    cachedCaPem &&
-    cachedCaPem.path === caFile &&
-    cachedCaPem.mtimeMs === stats.mtimeMs &&
-    cachedCaPem.size === stats.size
-  ) {
-    return cachedCaPem.pem;
+  const handle = await open(caFile, 'r');
+  try {
+    const stats = await handle.stat();
+    if (
+      cachedCaPem &&
+      cachedCaPem.path === caFile &&
+      cachedCaPem.mtimeMs === stats.mtimeMs &&
+      cachedCaPem.size === stats.size
+    ) {
+      return cachedCaPem.pem;
+    }
+    const pem = await handle.readFile('utf8');
+    cachedCaPem = { path: caFile, mtimeMs: stats.mtimeMs, size: stats.size, pem };
+    return pem;
+  } finally {
+    await handle.close();
   }
-  const pem = await readFile(caFile, 'utf8');
-  cachedCaPem = { path: caFile, mtimeMs: stats.mtimeMs, size: stats.size, pem };
-  return pem;
 }
 
 /**

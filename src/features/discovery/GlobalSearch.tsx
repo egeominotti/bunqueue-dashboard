@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { LoadingState } from '@/components/ui/feedback';
@@ -10,7 +11,8 @@ import { useDiscovery } from './useDiscovery';
 
 export function GlobalSearch() {
   const [params, setParams] = useSearchParams();
-  const query = queryFromSearch(params.toString());
+  const searchKey = params.toString();
+  const query = useMemo(() => queryFromSearch(searchKey), [searchKey]);
   const { report, loading, reload } = useDiscovery(query);
   const change = (next: typeof query) => {
     const normalized =

@@ -24,6 +24,12 @@ beforeEach(() => {
 
 afterEach(() => {
   globalThis.fetch = realFetch;
+  useConnectionStore.setState({
+    baseUrl: '/api',
+    token: '',
+    agentBaseUrl: 'http://localhost:6800',
+    agentToken: '',
+  });
 });
 
 describe('Batch A — SSE, exportFile, format, transport, jobPayload & demo fixes', () => {

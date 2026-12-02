@@ -127,7 +127,7 @@ describe('Batch C — server lifecycle, host policy, and external-mode guards', 
     expect(isHostAllowed('[::1]', allowed)).toBe(true);
   });
 
-  test('9: external mode (BUNQUEUE_MANAGED=0) blocks /db/* and GET /workflows/* with 409', async () => {
+  test('9: external mode (BUNQUEUE_MANAGED=0) blocks mutating lifecycle/backup while allowing local read-only /db/*', async () => {
     const dbPath = makeDb((db) => db.run('CREATE TABLE items (id TEXT)'));
     const manager = new ProcessManager();
     manager.setConfig({ dataPath: dbPath });
@@ -138,22 +138,15 @@ describe('Batch C — server lifecycle, host policy, and external-mode guards', 
     const handle = createFetchHandler(manager, { allowedOrigins: [], controlTarget });
     try {
       for (const req of [
-        new Request('http://agent/db/tables'),
-        new Request('http://agent/db/info'),
-        new Request('http://agent/db/tables/items'),
-        new Request('http://agent/db/query', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ sql: 'SELECT 1' }),
-        }),
-        new Request('http://agent/workflows'),
-        new Request('http://agent/workflows/stats'),
-        new Request('http://agent/workflows/wf-1?kind=active'),
+        new Request('http://agent/control/start', { method: 'POST' }),
+        new Request('http://agent/control/restart', { method: 'POST' }),
+        new Request('http://agent/backup/status'),
       ]) {
         const res = await handle(req);
         expect(res.status, req.url).toBe(409);
         expect(((await res.json()) as { error: string }).error).toContain('BUNQUEUE_MANAGED=0');
       }
+      expect((await handle(new Request('http://agent/db/tables'))).status).toBe(200);
       expect((await handle(new Request('http://agent/does-not-exist'))).status).toBe(404);
     } finally {
       await handle.shutdown();

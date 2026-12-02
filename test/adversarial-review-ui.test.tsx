@@ -171,4 +171,43 @@ describe('Adversarial review — Frontend state resets & safety', () => {
     changeControl(select, '__all__');
     expect(logsView.host.textContent).toContain('Following · Pause');
   });
+
+  test('DiscoveryFilters keeps debounce across unrelated parent re-renders and flushes on blur', async () => {
+    const committed: Array<{ text?: string; queue?: string }> = [];
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    try {
+      act(() =>
+        root.render(
+          createElement(DiscoveryFilters, {
+            query: {},
+            onChange: (next) => committed.push({ text: next.text, queue: next.queue }),
+          })
+        )
+      );
+      const inputs = Array.from(host.querySelectorAll('input'));
+      changeControl(inputs[0]!, 'invoice-123');
+      // Simulate parent re-render with a fresh identical query object before debounce fires.
+      act(() =>
+        root.render(
+          createElement(DiscoveryFilters, {
+            query: {},
+            onChange: (next) => committed.push({ text: next.text, queue: next.queue }),
+          })
+        )
+      );
+      await settle(300);
+      expect(committed).toEqual([{ text: 'invoice-123', queue: undefined }]);
+
+      changeControl(inputs[1]!, 'orders');
+      act(() => {
+        inputs[1]!.dispatchEvent(new window.FocusEvent('focusout', { bubbles: true }));
+      });
+      expect(committed.at(-1)).toEqual({ text: 'invoice-123', queue: 'orders' });
+    } finally {
+      act(() => root.unmount());
+      host.remove();
+    }
+  });
 });

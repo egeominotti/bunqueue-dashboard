@@ -19,7 +19,11 @@ import { useDiscovery } from './useDiscovery';
 
 export function FailureDiagnostics() {
   const [params, setParams] = useSearchParams();
-  const query = { ...queryFromSearch(params.toString()), state: 'failed', includeDlq: true };
+  const searchKey = params.toString();
+  const query = useMemo(
+    () => ({ ...queryFromSearch(searchKey), state: 'failed', includeDlq: true }),
+    [searchKey]
+  );
   const { report, loading, reload } = useDiscovery(query);
   const { errorState, onInspect } = useInspectJobAction();
   const groups = useMemo(() => groupFailures(report?.rows ?? []), [report?.rows]);

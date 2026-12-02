@@ -121,12 +121,12 @@ describe('Batch H — Classic pages cross-connection isolation & discovery', () 
     const serverBRequests: string[] = [];
     globalThis.fetch = ((input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.startsWith('http://server-b.test')) serverBRequests.push(url);
+      const u = new URL(url);
+      if (u.origin === 'http://server-b.test') serverBRequests.push(url);
       if (url.includes('/dashboard/queues?')) {
-        const u = new URL(url);
         const limit = Number(u.searchParams.get('limit'));
         const offset = Number(u.searchParams.get('offset'));
-        if (url.startsWith('http://server-a.test')) {
+        if (u.origin === 'http://server-a.test') {
           if (limit === 20) return Promise.resolve(json(classicQueues(offset, 20)));
           return Promise.resolve(
             json({

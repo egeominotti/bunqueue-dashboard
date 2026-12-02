@@ -82,7 +82,7 @@ export function useInspectorRoute({
       }
     } else if (idParam) {
       lastRouteLookupRef.current = routeKey;
-    } else if (!idParam && !customParam) {
+    } else {
       // Removing the URL identity cancels all continuations and data ownership.
       lastRouteLookupRef.current = null;
       state.clearRouteIdentity();

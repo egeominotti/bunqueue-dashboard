@@ -74,7 +74,8 @@ describe('Batch G Section 6 — DLQ, Cron, MCP', () => {
       const url = String(input);
       urls.push(url);
       if (url.includes('/dashboard/queues')) {
-        const list = url.startsWith('http://server-a.test') ? queuesA : [queueRow('beta', 1)];
+        const list =
+          new URL(url).origin === 'http://server-a.test' ? queuesA : [queueRow('beta', 1)];
         return Promise.resolve(
           json({ ok: true, queues: list, total: list.length, limit: 500, offset: 0, timestamp: 1 })
         );

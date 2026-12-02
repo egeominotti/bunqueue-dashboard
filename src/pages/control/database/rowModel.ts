@@ -66,8 +66,7 @@ export function parseDbRowsResponse(value: unknown, expected: DbRowsIdentity): D
   const filter = result.filter;
   const filterValid =
     filter === null ||
-    (filter !== null &&
-      typeof filter === 'object' &&
+    (typeof filter === 'object' &&
       !Array.isArray(filter) &&
       typeof (filter as Record<string, unknown>).column === 'string' &&
       ((filter as Record<string, unknown>).op === 'contains' ||

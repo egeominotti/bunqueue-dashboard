@@ -147,7 +147,7 @@ function AddJobForm({
           setResult({
             ok: true,
             id,
-            msg: `Accepted 1 job submission — Accepted job ID ${id} (it may be an existing deduplicated job)`,
+            msg: `Accepted 1 job submission; server returned 1 distinct job ID (${id}) — Accepted job ID ${id} (it may be an existing deduplicated job)`,
           });
           toast.success('Job submission accepted', `${target} · ${id}`);
         } else {

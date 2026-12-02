@@ -108,14 +108,15 @@ describe('Batch D — LogsPro isolation, queuesSummary discovery & fallback opti
     });
     globalThis.fetch = ((input: RequestInfo | URL) => {
       const url = String(input);
+      const origin = new URL(url).origin;
       requestedUrls.push(url);
       if (url.endsWith('/queues/summary')) {
         return Promise.resolve(
-          Response.json(url.startsWith('http://server-a.test') ? queuesForA.map(summaryItem) : [])
+          Response.json(origin === 'http://server-a.test' ? queuesForA.map(summaryItem) : [])
         );
       }
       if (url.includes('/events')) {
-        const isA = url.startsWith('http://server-a.test');
+        const isA = origin === 'http://server-a.test';
         return Promise.resolve(
           sseResponse([
             `data: ${JSON.stringify({ connected: true })}\n\n`,

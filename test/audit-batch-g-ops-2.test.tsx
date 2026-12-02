@@ -80,7 +80,7 @@ describe('Batch G Section 6 — Webhooks, Workers, Diagnostics', () => {
     }) as typeof fetch;
 
     const view = render(createElement(Webhooks));
-    await waitFor(() => view.host.textContent?.includes('https://example.test/a') === true);
+    await waitFor(() => view.host.querySelector('td[title="https://example.test/a"]') !== null);
     expect(view.host.querySelector('td[title="https://example.test/a"]')).not.toBeNull();
     click(button(view.host, 'Add webhook'));
     expect(view.host.querySelector('[role="alert"]')).not.toBeNull();

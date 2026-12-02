@@ -90,13 +90,23 @@ export function installTestHooks() {
       fetchHarness.calls.push({ url: String(input), init });
       return Promise.resolve(fetchHarness.responder(String(input), init));
     }) as typeof fetch;
-    useConnectionStore.setState({ baseUrl: 'http://srv', token: '', agentToken: '' });
+    useConnectionStore.setState({
+      baseUrl: 'http://srv',
+      token: '',
+      agentBaseUrl: 'http://localhost:6800',
+      agentToken: '',
+    });
   });
 
   afterEach(() => {
     globalThis.fetch = realFetch;
     // Reset the shared singleton so a later test file can't inherit this file's
     // baseUrl/token mutations (bun test shares the module graph across files).
-    useConnectionStore.setState({ baseUrl: '/api', token: '', agentToken: '' });
+    useConnectionStore.setState({
+      baseUrl: '/api',
+      token: '',
+      agentBaseUrl: 'http://localhost:6800',
+      agentToken: '',
+    });
   });
 }
