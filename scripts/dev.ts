@@ -13,9 +13,9 @@
 import type { Subprocess } from 'bun';
 import { logger } from '../agent/logger';
 import { AGENT_SHUTDOWN_GRACE_MS } from '../agent/shutdown';
-import { assertRequiredBunVersion } from './bunVersion';
+import { assertSupportedBunVersion } from './bunVersion';
 
-assertRequiredBunVersion();
+assertSupportedBunVersion();
 
 // Spawn the real processes directly — NOT through `bun run <script>`: that
 // interposes a wrapper process which does not forward SIGTERM to its child,

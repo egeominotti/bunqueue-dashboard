@@ -37,8 +37,15 @@ const COLORS: Record<LogLevel, string> = {
 const RESET = '\u001b[0m';
 const DIM = '\u001b[2m';
 
+export function shouldUsePrettyLogs(
+  stdoutIsTTY = !!process.stdout.isTTY,
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  return Boolean(stdoutIsTTY) && (env.LOG_FORMAT ?? '').trim().toLowerCase() !== 'json';
+}
+
 const threshold = LEVELS[(process.env.LOG_LEVEL ?? 'info') as LogLevel] ?? LEVELS.info;
-const isTTY = !!process.stdout.isTTY;
+const isTTY = shouldUsePrettyLogs();
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 const clock = (d: Date): string => `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
