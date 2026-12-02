@@ -93,9 +93,11 @@ function startMockReleaseServer(options: {
 }
 
 describe('production native installers', () => {
-  test('install.sh passes POSIX sh syntax check', async () => {
+  test('install.sh passes POSIX sh syntax check and avoids non-portable mawk regex intervals', async () => {
     const proc = Bun.spawn(['/bin/sh', '-n', INSTALL_SH], { stdout: 'pipe', stderr: 'pipe' });
     expect(await proc.exited).toBe(0);
+    const source = readFileSync(INSTALL_SH, 'utf8');
+    expect(source).not.toMatch(/\{64\}/);
   });
 
   test('resolves latest via 302 redirect, verifies SHA-256, installs atomically without executing binary, upgrades, and uninstalls', async () => {
@@ -194,6 +196,23 @@ describe('production native installers', () => {
       expect(readdirSync(installDir)).toEqual([]);
     }
   );
+
+  test('rejects multiline --version values and non-loopback userinfo base URLs', async () => {
+    const installDir = makeTempDir('bq-install-multiline-');
+    const multiline = await runInstaller(['--dir', installDir, '--version', 'v1.9.0\nevil'], {
+      BUNQUEUE_DASHBOARD_RELEASE_BASE_URL: 'http://127.0.0.1:1/releases',
+    });
+    expect(multiline.exitCode).toBe(1);
+    expect(multiline.stderr.toLowerCase()).toContain('tag');
+    expect(readdirSync(installDir)).toEqual([]);
+
+    const spoofedBase = await runInstaller(['--dir', installDir, '--version', 'v1.9.0'], {
+      BUNQUEUE_DASHBOARD_RELEASE_BASE_URL: 'http://127.0.0.1:80@evil.example/releases',
+    });
+    expect(spoofedBase.exitCode).toBe(1);
+    expect(spoofedBase.stderr.toLowerCase()).toContain('https');
+    expect(readdirSync(installDir)).toEqual([]);
+  });
 
   test('install.ps1 enforces strict mode, TLS 1.2, SHA-256, tag validation, and no GitHub API calls', () => {
     const ps1 = readFileSync(INSTALL_PS1, 'utf8');

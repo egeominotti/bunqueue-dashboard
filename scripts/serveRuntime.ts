@@ -33,18 +33,24 @@ export function formatBindUrl(host: string, port: number, path = ''): string {
   return `http://${formatHostForUrl(host)}:${port}${normalizeDisplayPath(path)}`;
 }
 
-export function buildBrowserOpenUrl(host: string, port: number, basePath: string): string {
+function stripBrackets(host: string): string {
   const trimmed = host.trim();
-  const openHost = trimmed === '0.0.0.0' ? '127.0.0.1' : trimmed === '::' ? '::1' : trimmed;
+  return trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1) : trimmed;
+}
+
+export function buildBrowserOpenUrl(host: string, port: number, basePath: string): string {
+  const bare = stripBrackets(host);
+  const openHost = bare === '0.0.0.0' ? '127.0.0.1' : bare === '::' ? '::1' : bare;
   return formatBindUrl(openHost, port, basePath);
 }
 
 function isPortAvailable(port: number, host: string): Promise<boolean> {
+  const bindHost = stripBrackets(host);
   return new Promise((resolveAvailable) => {
     const probe = createServer();
     probe.unref();
     probe.once('error', () => resolveAvailable(false));
-    probe.listen(port, host, () => {
+    probe.listen(port, bindHost, () => {
       probe.close(() => resolveAvailable(true));
     });
   });

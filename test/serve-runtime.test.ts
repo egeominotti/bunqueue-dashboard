@@ -28,13 +28,14 @@ describe('serveRuntime', () => {
   test('normalizes wildcard and IPv6 hosts for browser open URLs', () => {
     expect(buildBrowserOpenUrl('0.0.0.0', 8080, '')).toBe('http://127.0.0.1:8080/');
     expect(buildBrowserOpenUrl('::', 8080, '')).toBe('http://[::1]:8080/');
+    expect(buildBrowserOpenUrl('[::]', 8080, '')).toBe('http://[::1]:8080/');
     expect(buildBrowserOpenUrl('::1', 8080, '/ops')).toBe('http://[::1]:8080/ops/');
     expect(buildBrowserOpenUrl('127.0.0.1', 9000, '/internal/queue')).toBe(
       'http://127.0.0.1:9000/internal/queue/'
     );
   });
 
-  test('selectAvailablePort shifts to a free port when fallback is allowed and keeps explicit ports fixed', async () => {
+  test('selectAvailablePort shifts to a free port when fallback is allowed, handles [::1], and keeps explicit ports fixed', async () => {
     const busy = Bun.serve({
       port: 0,
       hostname: '127.0.0.1',
@@ -49,6 +50,18 @@ describe('serveRuntime', () => {
 
     const fixed = await selectAvailablePort(busyPort, '127.0.0.1', { allowFallback: false });
     expect(fixed).toEqual({ port: busyPort });
+
+    const ipv6Busy = Bun.serve({
+      port: 0,
+      hostname: '::1',
+      fetch: () => new Response('ok'),
+    });
+    servers.push(ipv6Busy);
+    const ipv6Shifted = await selectAvailablePort(ipv6Busy.port!, '[::1]', {
+      allowFallback: true,
+    });
+    expect(ipv6Shifted.port).toBeGreaterThan(ipv6Busy.port!);
+    expect(ipv6Shifted.fallbackFrom).toBe(ipv6Busy.port!);
   });
 
   test('buildLoopbackOrigins includes only the resolved port and never an unrelated busy port', () => {
@@ -142,5 +155,63 @@ describe('serveRuntime', () => {
     const bad = await run(['--unknown-flag']);
     expect(bad.code).toBe(2);
     expect(bad.stderr.toLowerCase()).toContain('unknown option');
+  });
+
+  test('scripts/serve.ts propagates CLI --url into external controlTarget when --attach is set', async () => {
+    const upstream = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      fetch: (req) =>
+        new URL(req.url).pathname === '/health'
+          ? Response.json({ status: 'healthy', ok: true })
+          : new Response('not found', { status: 404 }),
+    });
+    servers.push(upstream);
+
+    const probeDash = await selectAvailablePort(43000, '127.0.0.1', { allowFallback: true });
+    const probeAgent = await selectAvailablePort(probeDash.port + 1, '127.0.0.1', {
+      allowFallback: true,
+    });
+    const expectedUrl = `http://127.0.0.1:${upstream.port}`;
+    const servePath = join(import.meta.dir, '..', 'scripts', 'serve.ts');
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        servePath,
+        '--attach',
+        '--url',
+        expectedUrl,
+        '--port',
+        String(probeDash.port),
+        '--agent-port',
+        String(probeAgent.port),
+      ],
+      {
+        cwd: join(import.meta.dir, '..'),
+        env: { ...process.env, BUNQUEUE_URL: '', BUNQUEUE_MANAGED: '' },
+        stdout: 'pipe',
+        stderr: 'pipe',
+      }
+    );
+    try {
+      let statusBody: { managementMode?: string; externalUrl?: string } | undefined;
+      for (let attempt = 0; attempt < 40; attempt++) {
+        try {
+          const res = await fetch(`http://127.0.0.1:${probeAgent.port}/control/status`);
+          if (res.ok) {
+            statusBody = (await res.json()) as { managementMode?: string; externalUrl?: string };
+            break;
+          }
+        } catch {
+          // Server still starting.
+        }
+        await Bun.sleep(50);
+      }
+      expect(statusBody?.managementMode).toBe('external');
+      expect(statusBody?.externalUrl).toBe(expectedUrl);
+    } finally {
+      child.kill('SIGTERM');
+      await child.exited;
+    }
   });
 });

@@ -162,6 +162,8 @@ describe('serveCli', () => {
     [['start'], 'unexpected argument'],
     [['--', 'extra'], 'unexpected argument'],
     [['--port'], 'requires a value'],
+    [['--port', ''], 'requires a value'],
+    [['--agent-port', ''], 'requires a value'],
     [['--port', '0'], 'port'],
     [['--port', '65536'], 'port'],
     [['--port', 'abc'], 'port'],
@@ -171,6 +173,8 @@ describe('serveCli', () => {
     [['--url', 'javascript:alert(1)'], 'http'],
     [['--url', 'not-a-url'], 'invalid'],
     [['--url', 'http://user:pass@host:6790'], 'credentials'],
+    [['--url', 'http://127.0.0.1:6790/?token=abc'], 'query'],
+    [['--url', 'http://127.0.0.1:6790/#frag'], 'fragment'],
     [['--base-path', '../escape'], 'BASE_PATH'],
     [['--base-path', 'no-leading-slash'], 'BASE_PATH'],
   ])('returns exit code 2 for invalid argv %p', (argv, expectedSubstring) => {

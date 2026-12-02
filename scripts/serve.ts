@@ -68,7 +68,11 @@ export {
 async function main(config: ServeCliConfig): Promise<void> {
   setBackupWorkerUrl(compiledWorkerUrl(import.meta.url, 'agent/backup/standaloneWorker.js'));
 
-  const env = config.attach ? { ...process.env, BUNQUEUE_MANAGED: '0' } : process.env;
+  const env: Record<string, string | undefined> = {
+    ...process.env,
+    BUNQUEUE_URL: config.api,
+    ...(config.attach ? { BUNQUEUE_MANAGED: '0' } : {}),
+  };
   const interactive = shouldUsePrettyLogs(undefined, env);
   const { host, api, basePath } = config;
   const loopbackBind = isLoopbackBind(host);

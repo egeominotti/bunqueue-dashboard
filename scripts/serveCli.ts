@@ -71,6 +71,12 @@ export function normalizeApiOrigin(raw: string): string {
   if (parsed.username || parsed.password) {
     throw new Error('Invalid Bunqueue URL: embedded URL credentials are not allowed; use BUNQUEUE_TOKEN');
   }
+  if (parsed.search) {
+    throw new Error('Invalid Bunqueue URL: query parameters are not allowed');
+  }
+  if (parsed.hash) {
+    throw new Error('Invalid Bunqueue URL: URL fragments are not allowed');
+  }
   return trimmed.replace(/\/+$/, '');
 }
 
@@ -87,11 +93,11 @@ function readOptionValue(
   index: number
 ): { value: string; nextIndex: number } {
   if (inlineValue !== undefined) {
-    if (!inlineValue) throw new Error(`Option ${flag} requires a value`);
+    if (!inlineValue.trim()) throw new Error(`Option ${flag} requires a value`);
     return { value: inlineValue, nextIndex: index };
   }
   const next = argv[index + 1];
-  if (next === undefined || next.startsWith('-')) {
+  if (next === undefined || !next.trim() || next.startsWith('-')) {
     throw new Error(`Option ${flag} requires a value`);
   }
   return { value: next, nextIndex: index + 1 };

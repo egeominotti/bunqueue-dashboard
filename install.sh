@@ -106,17 +106,14 @@ fi
 command -v curl >/dev/null 2>&1 || die "curl is required to install bunqueue-dashboard"
 
 curl_fetch() {
-  case "$RELEASE_BASE" in
-    http://127.0.0.1:*|http://127.0.0.1/*|http://localhost:*|http://localhost/*)
-      curl -fsS --retry 3 --retry-delay 1 --connect-timeout 15 "$@"
-      ;;
-    https://*)
-      curl --proto '=https' --tlsv1.2 -fsS --retry 3 --retry-delay 1 --connect-timeout 15 "$@"
-      ;;
-    *)
-      die "Release base URL must use https:// (got: $RELEASE_BASE)"
-      ;;
-  esac
+  if printf '%s\n' "$RELEASE_BASE" | grep -Eq '^http://(127\.0\.0\.1|localhost)(:[0-9]{1,5})?(/|$)' &&
+    ! printf '%s' "$RELEASE_BASE" | grep -q '@'; then
+    curl -fsS --retry 3 --retry-delay 1 --connect-timeout 15 "$@"
+  elif printf '%s\n' "$RELEASE_BASE" | grep -Eq '^https://'; then
+    curl --proto '=https' --tlsv1.2 -fsS --retry 3 --retry-delay 1 --connect-timeout 15 "$@"
+  else
+    die "Release base URL must use https:// (got: $RELEASE_BASE)"
+  fi
 }
 
 detect_os() {
@@ -144,7 +141,15 @@ detect_arch() {
 
 validate_tag() {
   tag="$1"
-  if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z._-]+)?$'; then
+  nl='
+'
+  cr="$(printf '\r')"
+  case "$tag" in
+    *"$nl"*|*"$cr"*)
+      die "Invalid release tag: ${tag}"
+      ;;
+  esac
+  if ! printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z._-]+)?$'; then
     die "Invalid release tag: ${tag}"
   fi
 }
@@ -208,7 +213,7 @@ EXPECTED_HASH="$(awk -v target="$ASSET" '
     name = $2
     sub(/^\*/, "", name)
     sub(/\r$/, "", name)
-    if (name == target && $1 ~ /^[0-9a-fA-F]{64}$/) {
+    if (name == target && $1 ~ /^[0-9a-fA-F]+$/ && length($1) == 64) {
       print tolower($1)
       exit
     }
