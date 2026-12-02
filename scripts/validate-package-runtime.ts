@@ -149,7 +149,14 @@ async function installedPackageDirectory(consumer: string, scratch: string): Pro
 }
 
 async function assertPublishedRuntimeClosure(packageDirectory: string): Promise<void> {
-  const required = ['serve.ts', 'serveHandler.ts', 'servePolicy.ts', 'embedded.gen.ts'];
+  const required = [
+    'serve.ts',
+    'serveCli.ts',
+    'serveHandler.ts',
+    'servePolicy.ts',
+    'serveRuntime.ts',
+    'embedded.gen.ts',
+  ];
   await Promise.all(
     required.map(async (fileName) => {
       const relativePath = `scripts/${fileName}`;

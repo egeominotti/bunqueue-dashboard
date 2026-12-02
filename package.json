@@ -10,8 +10,10 @@
   "files": [
     "dist",
     "scripts/serve.ts",
+    "scripts/serveCli.ts",
     "scripts/serveHandler.ts",
     "scripts/servePolicy.ts",
+    "scripts/serveRuntime.ts",
     "scripts/bunVersion.ts",
     "scripts/embedded.gen.ts",
     "agent",
