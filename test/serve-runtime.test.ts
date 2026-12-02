@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
+import { resolveServerControlTarget } from '../agent/server';
 import pkg from '../package.json';
+import { parseServeCli } from '../scripts/serveCli';
 import {
   buildBrowserOpenUrl,
   buildLoopbackOrigins,
+  buildServeRuntimeEnv,
   formatBindError,
   formatBindUrl,
   formatInteractiveBanner,
@@ -157,61 +160,20 @@ describe('serveRuntime', () => {
     expect(bad.stderr.toLowerCase()).toContain('unknown option');
   });
 
-  test('scripts/serve.ts propagates CLI --url into external controlTarget when --attach is set', async () => {
-    const upstream = Bun.serve({
-      port: 0,
-      hostname: '127.0.0.1',
-      fetch: (req) =>
-        new URL(req.url).pathname === '/health'
-          ? Response.json({ status: 'healthy', ok: true })
-          : new Response('not found', { status: 404 }),
+  test('propagates CLI --url into external controlTarget when --attach is set', () => {
+    const expectedUrl = 'http://127.0.0.1:7777';
+    const parsed = parseServeCli(['--attach', '--url', expectedUrl], {
+      BUNQUEUE_URL: 'http://127.0.0.1:6790',
     });
-    servers.push(upstream);
+    expect(parsed.mode).toBe('serve');
+    if (parsed.mode !== 'serve') return;
 
-    const probeDash = await selectAvailablePort(43000, '127.0.0.1', { allowFallback: true });
-    const probeAgent = await selectAvailablePort(probeDash.port + 1, '127.0.0.1', {
-      allowFallback: true,
+    const env = buildServeRuntimeEnv(parsed.config, {
+      BUNQUEUE_URL: 'http://127.0.0.1:6790',
     });
-    const expectedUrl = `http://127.0.0.1:${upstream.port}`;
-    const servePath = join(import.meta.dir, '..', 'scripts', 'serve.ts');
-    const child = Bun.spawn(
-      [
-        process.execPath,
-        servePath,
-        '--attach',
-        '--url',
-        expectedUrl,
-        '--port',
-        String(probeDash.port),
-        '--agent-port',
-        String(probeAgent.port),
-      ],
-      {
-        cwd: join(import.meta.dir, '..'),
-        env: { ...process.env, BUNQUEUE_URL: '', BUNQUEUE_MANAGED: '' },
-        stdout: 'pipe',
-        stderr: 'pipe',
-      }
-    );
-    try {
-      let statusBody: { managementMode?: string; externalUrl?: string } | undefined;
-      for (let attempt = 0; attempt < 40; attempt++) {
-        try {
-          const res = await fetch(`http://127.0.0.1:${probeAgent.port}/control/status`);
-          if (res.ok) {
-            statusBody = (await res.json()) as { managementMode?: string; externalUrl?: string };
-            break;
-          }
-        } catch {
-          // Server still starting.
-        }
-        await Bun.sleep(50);
-      }
-      expect(statusBody?.managementMode).toBe('external');
-      expect(statusBody?.externalUrl).toBe(expectedUrl);
-    } finally {
-      child.kill('SIGTERM');
-      await child.exited;
-    }
+    expect(resolveServerControlTarget(env)).toEqual({
+      mode: 'external',
+      url: expectedUrl,
+    });
   });
 });

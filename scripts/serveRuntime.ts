@@ -1,8 +1,20 @@
 import { createServer } from 'node:net';
+import type { ServeCliConfig } from './serveCli';
 
 export interface PortSelection {
   port: number;
   fallbackFrom?: number;
+}
+
+export function buildServeRuntimeEnv(
+  config: Pick<ServeCliConfig, 'api' | 'attach'>,
+  baseEnv: Record<string, string | undefined> = process.env
+): Record<string, string | undefined> {
+  return {
+    ...baseEnv,
+    BUNQUEUE_URL: config.api,
+    ...(config.attach ? { BUNQUEUE_MANAGED: '0' } : {}),
+  };
 }
 
 export interface InteractiveBannerInfo {

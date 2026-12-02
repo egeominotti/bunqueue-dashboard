@@ -32,6 +32,7 @@ import {
 import {
   buildBrowserOpenUrl,
   buildLoopbackOrigins,
+  buildServeRuntimeEnv,
   formatBindError,
   formatBindUrl,
   formatInteractiveBanner,
@@ -68,11 +69,7 @@ export {
 async function main(config: ServeCliConfig): Promise<void> {
   setBackupWorkerUrl(compiledWorkerUrl(import.meta.url, 'agent/backup/standaloneWorker.js'));
 
-  const env: Record<string, string | undefined> = {
-    ...process.env,
-    BUNQUEUE_URL: config.api,
-    ...(config.attach ? { BUNQUEUE_MANAGED: '0' } : {}),
-  };
+  const env = buildServeRuntimeEnv(config, process.env);
   const interactive = shouldUsePrettyLogs(undefined, env);
   const { host, api, basePath } = config;
   const loopbackBind = isLoopbackBind(host);
