@@ -21,6 +21,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
+      - name: Cache Bun dependencies
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
       - name: Large database and process resilience for 30 minutes
         shell: bash
@@ -28,6 +34,7 @@ jobs:
           BQ_SOAK_SECONDS: '1800'
           BQ_SOAK_ROWS: '1000000'
         run: |
+          set -euo pipefail
           mkdir -p resilience-results
           bun run test:soak 2>&1 | tee resilience-results/resilience.log
       - run: bunx playwright install --with-deps chromium

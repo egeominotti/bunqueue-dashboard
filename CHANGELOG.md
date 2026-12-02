@@ -15,6 +15,16 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.1.6] - 2026-12-02
+
+### Fixed
+
+- **Docker `:latest` and semver tags on GHCR:** `.github/workflows/docker.yml` now resolves stable versions from `package.json` on pushes to `main` and publishes `:latest`, `:<version>`, and `:<major>.<minor>` alongside `:edge` (fixing stale `:latest` images when `release.yml` tags with `GITHUB_TOKEN`), and no longer cancels in-flight pushes on `main` or `v*` tags.
+
+### Improved
+
+- **PR Docker container smoke test and CI speed:** `.github/workflows/docker.yml` now runs a real container smoke test on pull requests and pushes (`docker compose config --quiet`, `--read-only` static SPA, `--read-only -e BUNQUEUE_URL=...` runtime proxy, and fail-closed invalid URL check) before publishing; added `~/.bun/install/cache` caching across `validation.yml`, `pages.yml`, `release.yml`, `lighthouse.yml`, and `resilience.yml`; added explicit timeouts and `set -euo pipefail` guards in `ci.yml`, `ci-gate.yml`, and `resilience.yml`.
+
 ## [1.1.5] - 2026-12-02
 
 ### Improved
@@ -1735,7 +1745,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.5...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.6...HEAD
+[1.1.6]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.2...v1.1.3

@@ -8,6 +8,7 @@ const ENTRYPOINT = join(ROOT, 'docker', 'entrypoint.sh');
 const CADDYFILE = join(ROOT, 'docker', 'Caddyfile');
 const CADDYFILE_PROXY = join(ROOT, 'docker', 'Caddyfile.proxy');
 const DOCKERFILE = join(ROOT, 'Dockerfile');
+const DOCKER_YML = join(ROOT, '.github', 'workflows', 'docker.yml');
 const COMPOSE = join(ROOT, 'docker-compose.yml');
 
 const tempDirs: string[] = [];
@@ -135,5 +136,17 @@ describe('Docker entrypoint and proxy configuration', () => {
     expect(compose).toContain('127.0.0.1:');
     expect(compose).toContain('BUNQUEUE_URL: http://bunqueue:6790');
     expect(compose).toContain('read_only: true');
+
+    const dockerWorkflow = readFileSync(DOCKER_YML, 'utf8');
+    expect(dockerWorkflow).toContain('Resolve package version for main releases');
+    expect(dockerWorkflow).toContain(
+      "type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' && steps.pkg.outputs.stable == 'true' }}"
+    );
+    expect(dockerWorkflow).toContain('type=raw,value=${{ steps.pkg.outputs.version }}');
+    expect(dockerWorkflow).toContain('type=raw,value=${{ steps.pkg.outputs.minor }}');
+    expect(dockerWorkflow).toContain(
+      "cancel-in-progress: ${{ github.event_name == 'pull_request' }}"
+    );
+    expect(dockerWorkflow).toContain('Container smoke test');
   });
 });

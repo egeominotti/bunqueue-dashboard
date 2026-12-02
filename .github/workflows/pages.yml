@@ -54,6 +54,13 @@ jobs:
         with:
           bun-version-file: .bun-version
 
+      - name: Cache Bun dependencies
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
@@ -89,7 +96,9 @@ jobs:
         run: cp dist/index.html dist/404.html
 
       - name: Publish standalone installer scripts
-        run: cp install.sh install.ps1 dist/
+        run: |
+          cp install.sh install.ps1 dist/
+          test -s dist/install.sh && test -s dist/install.ps1
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
