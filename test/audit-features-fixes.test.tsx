@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
 import { probeFleet } from '../src/features/fleet/fleetClient';
 import type { FlowOperationsRepository } from '../src/features/flows/application/FlowOperationsRepository';

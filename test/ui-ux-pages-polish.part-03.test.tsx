@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { DiscoveryResults } from '../src/features/discovery/DiscoveryResults';
 import type { DiscoveryRow } from '../src/features/discovery/model';
 import { MetricHistory } from '../src/features/metric-history/MetricHistory';

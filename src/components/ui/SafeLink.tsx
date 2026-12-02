@@ -1,4 +1,4 @@
-import { Link, type LinkProps, useInRouterContext } from 'react-router-dom';
+import { Link, type LinkProps, useInRouterContext } from 'react-router';
 
 function toHref(to: LinkProps['to']): string {
   if (typeof to === 'string') return to;

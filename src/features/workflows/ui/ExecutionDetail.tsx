@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { WorkflowStoreKind } from '@/lib/bqTypes';

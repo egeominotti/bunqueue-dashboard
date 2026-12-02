@@ -1,81 +1,88 @@
 ---
 title: Deployment
-description: Deploy the bunqueue dashboard as a static site or a single all-in-one server, with Docker, Kubernetes, PM2, or a hosting platform. Two modes, one decision.
+description: Choose between the static SPA and the all-in-one server to deploy bunqueue dashboard on Docker, Kubernetes, PM2, systemd, or managed hosting platforms.
 ---
 
 # Deployment
 
-The dashboard is a **static single-page app**. That makes it cheap and easy to
-host: build it once, serve the files anywhere. The only real decision is **how
-the browser reaches your bunqueue server**, and that gives you two modes.
+bunqueue dashboard compiles to a static single-page app for Bunqueue. Pick a deployment mode based on whether you only need a web UI for an existing broker or also want a same-origin `/api` proxy and local process control.
 
-## Two modes
+## Two deployment modes
 
-### 1. Static site (recommended for most)
+| Capability | Static SPA (`dist/`) | All-in-one server (`scripts/serve.ts`) |
+| --- | --- | --- |
+| Delivery | Docker (Caddy), Kubernetes, Vercel, Netlify, Cloudflare Pages, GitHub Pages, Render, Cloud Run | `bunx bunqueue-dashboard`, 5-platform standalone binary, PM2, or systemd |
+| API wiring | Direct to Bunqueue (CORS) or via your front proxy (`/api/*`) | Built-in same-origin `/api/*` proxy (no CORS) |
+| Control agent | None (no process lifecycle or local SDK bridges) | Loopback agent (`127.0.0.1:6800`) bridged at `/agent/*` |
+| Scaling model | Stateless, multi-replica, CDN-friendly | Single host alongside Bunqueue |
 
-Build the SPA and serve the `dist/` folder from any static host or the Docker
-image (Caddy). There is **no backend** in this mode, the browser talks to your
-bunqueue server directly.
+<CopyCommand command="bunx bunqueue-dashboard" label="Copy all-in-one launch command" />
 
-Good for: Vercel, Netlify, Cloudflare Pages, GitHub Pages, S3, the Docker image
-behind your own proxy, Kubernetes.
-
-### 2. All-in-one server (SPA + API proxy + control agent)
-
-One process (`scripts/serve.ts`) that serves the SPA, proxies `/api/*` to your
-bunqueue server **same-origin** (no CORS), and runs the **control agent** so
-you can start / stop / restart the bunqueue process from the UI. Three ways to
-get it:
-
-```bash
-bunx bunqueue-dashboard   # from npm, installs dependencies, needs Bun 1.4.5
-```
-
-or download a **standalone binary** from the
-[GitHub Releases](https://github.com/egeominotti/bunqueue-dashboard/releases)
-(no runtime needed at all), or run it from a source checkout.
-
-Good for: a VM or box where you run bunqueue itself and want full process
-control. Run it under **[PM2](/deploy/pm2)**, systemd, or Docker.
-
-::: tip Which one?
-If you just want to **view and drive an existing** bunqueue server, use the
-**static site**. If you want the dashboard to also **manage the server
-process** (start / stop / restart with live logs), use the **all-in-one
-server**, the control agent only exists there.
+::: tip Which mode to pick
+Use the **Static SPA** to observe and drive an existing Bunqueue broker behind your own proxy or CDN. Use the **All-in-one server** on a VM when you also want **[Server Control](/guide/server)** (start, stop, restart, live logs), local [control agent](/agent) bridges, or a built-in `/api/*` proxy without CORS.
 :::
 
-## How the dashboard finds your server
+## Pick your target
 
-Every request goes to a **base URL**, resolved in this order:
+<DocCards
+  :items="[
+    {
+      title: 'Docker & Compose',
+      badge: 'Static',
+      description: 'Multi-arch Caddy image on port 80 with gzip/zstd, wget health checks, and an optional same-origin /api proxy.',
+      link: '/deploy/docker'
+    },
+    {
+      title: 'Kubernetes',
+      badge: 'Static',
+      description: 'Stateless Deployment, Service, and TLS Ingress manifests with readiness/liveness probes and HPA scaling.',
+      link: '/deploy/kubernetes'
+    },
+    {
+      title: 'PM2 & All-in-One',
+      badge: 'All-in-One',
+      description: 'Single-process SPA, /api proxy, and control agent via npm, standalone binary, or source under PM2 or systemd.',
+      link: '/deploy/pm2'
+    },
+    {
+      title: 'Hosting Platforms',
+      badge: 'Managed',
+      description: 'Copy-paste configs for Vercel, Netlify, Cloudflare Pages, GitHub Pages, Render, Fly.io, Railway, and Cloud Run.',
+      link: '/deploy/platforms'
+    }
+  ]"
+  :columns="2"
+/>
 
-1. `VITE_BUNQUEUE_URL` baked in at **build time**, else
-2. `/api` (a same-origin path that something must proxy), and
-3. whatever you type on the in-app **[Settings](/guide/settings)** page wins at
-   runtime (it is saved in the browser).
+## Base URL resolution
 
-So you have two wiring strategies:
+Every API request targets a base URL resolved in this order:
 
-| Strategy | How | Trade-off |
+1. `VITE_BUNQUEUE_URL` baked in at build time (for example `https://queue.example.com`).
+2. `/api` fallback (or `${BASE_PATH}/api` in the all-in-one server), expecting a same-origin proxy.
+3. The runtime override in **[Settings](/guide/settings)**, saved per profile in browser storage, which always wins.
+
+| Strategy | Setup | Trade-off |
 | --- | --- | --- |
-| **Direct (cross-origin)** | Set `VITE_BUNQUEUE_URL` to the server's public origin, e.g. `https://queue.example.com` | Simplest to deploy. The bunqueue server must allow the dashboard's origin (CORS). |
-| **Same-origin proxy** | Serve the dashboard and forward `/api/*` to bunqueue from the same host | No CORS. The **all-in-one server** does this automatically; with the Caddy image, add a `reverse_proxy` (see [Docker](/deploy/docker#same-origin-api-proxy)). |
+| Direct (cross-origin) | Set `VITE_BUNQUEUE_URL` or enter the broker URL in Settings | No proxy config. Bunqueue must allow the dashboard origin via CORS. |
+| Same-origin proxy | Leave `VITE_BUNQUEUE_URL` unset and proxy `/api/*` to Bunqueue | No CORS. Built into the [all-in-one server](/deploy/pm2) or added to [Caddy](/deploy/docker#same-origin-api-proxy). |
 
-If the bunqueue server needs a bearer token (`AUTH_TOKENS`), enter it in
-Settings for the current browser session or authenticate at the front proxy.
-Never bake a secret into `VITE_*`; build-time values are public bundle text.
+## Authentication
 
-For a LAN/reverse-proxied **all-in-one server**, also configure
-`BUNQUEUE_TOKEN`: `/api/*` otherwise returns `403`, and every request must carry
-that bearer. Enter the same value as the Server token in Settings. If Bunqueue
-uses `AUTH_TOKENS`, configure that value upstream too because Authorization is
-forwarded. This gate belongs to the all-in-one server; static hosting still
-depends on Bunqueue or the front proxy for authentication.
+::: danger Never put secrets in `VITE_*` variables
+Build-time `VITE_*` values are compiled into public JavaScript bundles. Never place `AUTH_TOKENS`, `BUNQUEUE_TOKEN`, or `AGENT_TOKEN` in any `VITE_*` environment variable.
+:::
 
-### Existing externally supervised server
+For static deployments, enable `AUTH_TOKENS` on Bunqueue and enter the bearer token per browser session in **[Settings](/guide/settings)** (held in memory only), or enforce authentication at your reverse proxy or Ingress.
 
-The all-in-one process normally owns the Bunqueue child lifecycle. If systemd,
-Docker or Kubernetes already owns that process, make the relationship explicit:
+For a remote or reverse-proxied all-in-one server, both bridges fail closed with HTTP `403` until separate credentials are set:
+
+- `BUNQUEUE_TOKEN` is required on every `/api/*` request. Because `Authorization` is forwarded upstream, include this value in Bunqueue's `AUTH_TOKENS` when upstream auth is enabled.
+- `AGENT_TOKEN` is required on every `/agent/*` read and write. See [PM2 & All-in-One](/deploy/pm2#remote-lan-and-reverse-proxy-security) and [Control Agent](/agent) for the full Host, Origin, and token rules.
+
+## Attach-only external mode
+
+By default, the all-in-one server manages a Bunqueue child process. When systemd, Docker, or Kubernetes already owns Bunqueue, run the all-in-one server in attach-only mode:
 
 ```bash
 BUNQUEUE_MANAGED=0 \
@@ -84,55 +91,48 @@ BUNQUEUE_TOKEN="$SERVER_TOKEN" \
 bunx bunqueue-dashboard
 ```
 
-In this attach-only mode, **Control ▸ Server** probes `BUNQUEUE_URL/health`,
-labels the server **External**, and exposes no Start, Stop, Restart or launch
-configuration controls. The agent rejects those lifecycle/config mutations with
-HTTP 409 as a second line of defense. Stopped-only backup restore receives the
-same fail-closed response because external process state cannot be proven.
+In this mode, **[Server Control](/guide/server)** probes `BUNQUEUE_URL/health`, labels the broker **External**, and hides Start, Stop, Restart, and launch-config controls.
 
-### All-in-one server below a URL prefix
+The agent also rejects lifecycle mutations, config writes, and stopped-only backup restore with HTTP `409`, because an external broker's stopped state cannot be proven locally.
 
-`BASE_PATH` is the runtime equivalent of a static build's `VITE_BASE`. It moves
-the SPA router, embedded assets, same-origin API proxy and agent bridge together:
+## Sub-path mounting
+
+Mount the dashboard below a URL prefix at runtime (all-in-one) or at build time (static SPA).
+
+### All-in-one server (runtime `BASE_PATH`)
+
+`BASE_PATH` moves the SPA router, embedded assets, `/api/*` proxy, and `/agent/*` bridge together:
 
 ```bash
 BASE_PATH=/internal/queue bunx bunqueue-dashboard
 ```
 
-Preserve the prefix when forwarding to the all-in-one listener:
+Preserve the prefix when forwarding from Nginx by omitting any trailing slash on `proxy_pass`:
 
 ```nginx
 location /internal/queue/ {
   proxy_pass http://127.0.0.1:8080;
+  proxy_set_header Host $http_host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $scheme;
 }
 ```
 
-The browser then uses `/internal/queue/assets/*`, `/internal/queue/api/*` and
-`/internal/queue/agent/*`; deep-link refreshes stay inside the mount. Requests
-outside the configured mount return 404. `BASE_PATH` accepts a leading-slash,
-URL-safe path and normalizes its trailing slash. Target-pinned Flow, Workflow,
-Queue and Backup requests accept only that exact prefixed API alias and still
-resolve it through the local anti-SSRF check.
+The server serves assets under `/internal/queue/assets/*`, proxies `/internal/queue/api/*` and `/internal/queue/agent/*`, and returns `404` for requests outside the mount. Target-pinned Flow, Workflow, Queue, and Backup requests accept only that exact prefixed API alias and still pass the local anti-SSRF check.
 
-## Pick your target
+### Static SPA (build-time `VITE_BASE`)
 
-| You want to | Go to |
-| --- | --- |
-| Run a container | [Docker](/deploy/docker) |
-| Deploy to a cluster | [Kubernetes](/deploy/kubernetes) |
-| Keep a long-running process alive on a box | [PM2](/deploy/pm2) |
-| Push to Vercel / Netlify / Cloudflare / Fly / Render / Cloud Run | [Hosting platforms](/deploy/platforms) |
-
-## Build output, in one place
+Compile the static bundle with a trailing-slash base path:
 
 ```bash
 bun install
-bun run build        # → dist/  (static SPA: index.html + assets/)
+VITE_BASE=/dashboard/ bun run build   # → dist/
 ```
 
-- Deploying under a **sub-path** (e.g. `example.com/dashboard/`)? Build with
-  `VITE_BASE=/dashboard/ bun run build`.
-- Baking in the server origin? `VITE_BUNQUEUE_URL=https://queue.example.com bun run build`.
-- The static SPA needs a **history-API fallback**: every unknown path must
-  return `index.html`, or deep links and refreshes 404. Each platform page
-  below shows how.
+Add `VITE_BUNQUEUE_URL=https://queue.example.com` if you also want to bake in a default direct broker origin. Every static host must return `index.html` for unknown SPA routes so deep links and page refreshes do not `404`.
+
+## Related docs
+
+- [Quickstart](/quickstart) for local setup and the one-command launch.
+- [User Guide](/user-guide) for per-screen documentation.
+- [Known Issues](/known-issues) for documented contract limits and fail-closed mutations.

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createElement } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
 import { DlqPro } from '../src/pages/control/DlqPro';
 import {

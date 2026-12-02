@@ -27,3 +27,6 @@ scripts/embedded.gen.ts
 # VitePress
 docs/.vitepress/dist
 docs/.vitepress/cache
+
+# Local code graph
+graphify-out/

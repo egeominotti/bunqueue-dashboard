@@ -77,7 +77,7 @@ export function ConfigFormFields({
       </Field>
       <Field
         label="Environment variables"
-        hint="Injected on start. Includes Bunqueue 2.9.23 completed-history controls: BUNQUEUE_MAX_COMPLETED_JOBS bounds hot memory, while BUNQUEUE_COMPLETED_RETENTION_MS opts into durable age-based expiry. Memory and PostgreSQL modes remove inherited SQLite path aliases. Applies on the next restart."
+        hint="Injected on start. Includes Bunqueue completed-history controls: BUNQUEUE_MAX_COMPLETED_JOBS bounds hot memory, while BUNQUEUE_COMPLETED_RETENTION_MS opts into durable age-based expiry. Memory and PostgreSQL modes remove inherited SQLite path aliases. Applies on the next restart."
       >
         <EnvVarsEditor
           key={envKey}

@@ -68,8 +68,8 @@ export function DlqConfigForm({
             </span>
           </div>
           <p className="col-span-2 text-xs text-warning">
-            Auto-retry can only be disabled. Bunqueue v2.9.23 cannot prove that a DLQ entry has no
-            hidden reverse flow dependents before a background retry.
+            Auto-retry can only be disabled. Bunqueue cannot prove that a DLQ entry has no hidden
+            reverse flow dependents before a background retry.
           </p>
           <Field label="Retry interval (ms)">
             <Input

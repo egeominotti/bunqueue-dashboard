@@ -105,7 +105,7 @@ export function McpTransportSetup() {
         </>
       ) : (
         <Card className="min-w-0">
-          <CardHeader title="Streamable HTTP transport (Bunqueue 2.9.23)" />
+          <CardHeader title="Streamable HTTP transport" />
           <p className="mb-4 text-sm text-muted">
             Serve MCP over HTTP with <InlineChip>BUNQUEUE_MCP_TRANSPORT=http</InlineChip>. Binding a
             non-loopback <InlineChip>BUNQUEUE_MCP_HTTP_HOST</InlineChip> requires{' '}

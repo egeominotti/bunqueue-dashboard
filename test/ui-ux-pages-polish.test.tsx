@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { CompensationDetail } from '../src/features/workflows/ui/CompensationDetail';
 import { WorkflowMetrics } from '../src/features/workflows/ui/WorkflowMetrics';
 import { Alerts } from '../src/pages/Alerts';

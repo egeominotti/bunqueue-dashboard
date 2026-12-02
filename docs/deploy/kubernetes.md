@@ -1,24 +1,19 @@
 ---
 title: Kubernetes
-description: Deploy the bunqueue dashboard to Kubernetes with a Deployment, Service, and Ingress. Copy-paste manifests, health probes, and TLS notes.
+description: Deploy bunqueue dashboard to Kubernetes using the static Caddy image with Deployment, Service, and TLS Ingress.
 ---
 
 # Kubernetes
 
-The dashboard is a stateless static container, so a plain **Deployment +
-Service + Ingress** is all you need. It scales horizontally with zero shared
-state.
+The Docker image (`ghcr.io/egeominotti/bunqueue-dashboard:latest`, or a pinned release tag) is a stateless Caddy server on port **80**. It needs no volumes or session affinity.
 
-## Manifests
-
-Save as `dashboard.yaml` and `kubectl apply -f dashboard.yaml`.
+## Deployment and Service
 
 ```yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: bunqueue-dashboard
-  labels: { app: bunqueue-dashboard }
 spec:
   replicas: 2
   selector:
@@ -30,16 +25,9 @@ spec:
       containers:
         - name: dashboard
           image: ghcr.io/egeominotti/bunqueue-dashboard:latest
-          ports:
-            - containerPort: 80
-          readinessProbe:
-            httpGet: { path: /, port: 80 }
-            initialDelaySeconds: 5
-            periodSeconds: 10
-          livenessProbe:
-            httpGet: { path: /, port: 80 }
-            initialDelaySeconds: 10
-            periodSeconds: 20
+          ports: [{ containerPort: 80 }]
+          readinessProbe: { httpGet: { path: /, port: 80 } }
+          livenessProbe: { httpGet: { path: /, port: 80 } }
           resources:
             requests: { cpu: 10m, memory: 32Mi }
             limits: { cpu: 250m, memory: 128Mi }
@@ -50,10 +38,14 @@ metadata:
   name: bunqueue-dashboard
 spec:
   selector: { app: bunqueue-dashboard }
-  ports:
-    - port: 80
-      targetPort: 80
----
+  ports: [{ port: 80, targetPort: 80 }]
+```
+
+## Ingress (nginx + TLS)
+
+Caddy handles SPA fallback (`index.html`) and returns `404` for missing `/assets/*`, so no Ingress rewrite is needed:
+
+```yaml
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -72,37 +64,25 @@ spec:
           - path: /
             pathType: Prefix
             backend:
-              service:
-                name: bunqueue-dashboard
-                port: { number: 80 }
+              service: { name: bunqueue-dashboard, port: { number: 80 } }
 ```
 
-The container's Caddy config already returns `index.html` for unknown paths, so
-React Router deep links work behind the Ingress with no extra rewrite rules.
+## Connect to Bunqueue
 
-## Pointing at your bunqueue server
+| Approach | Setup | CORS needed? |
+| --- | --- | --- |
+| Direct | Build with `--build-arg VITE_BUNQUEUE_URL=https://queue.example.com`, or set the URL in **[Settings](/guide/settings)** | Yes |
+| Same-origin `/api` (ConfigMap) | Mount a custom `Caddyfile` at `/etc/caddy/Caddyfile` proxying `/api/*` to `bunqueue.<ns>.svc.cluster.local:6790` (see [Docker](/deploy/docker#same-origin-api-proxy)) | No |
+| Same-origin `/api` (Ingress) | Add a separate Ingress for `/api` stripping `/api` before forwarding to Bunqueue (keeps rewrite rules off static assets) | No |
 
-Two options, same as everywhere:
+::: warning Protect `/api` on Ingress
+Exposing `/api` publishes Bunqueue's admin API. Enable `AUTH_TOKENS` on Bunqueue (entered per session in **[Settings](/guide/settings)**) or enforce auth at the Ingress (such as OAuth2 Proxy). Never bake tokens into `VITE_*`.
+:::
 
-- **Direct:** build a custom image with
-  `--build-arg VITE_BUNQUEUE_URL=https://queue.example.com` and use it in place
-  of the published one. The bunqueue server needs CORS for the dashboard host.
-- **Same-origin:** run bunqueue in the cluster and route `/api` to it. Either
-  add a `reverse_proxy` to the container's Caddyfile via a **ConfigMap**
-  mounted at `/etc/caddy/Caddyfile` (see [Docker](/deploy/docker#same-origin-api-proxy)),
-  or add a second Ingress `path: /api` pointing at the bunqueue Service. No CORS
-  needed.
+## Scaling and agent limits
 
-## Health and scaling
+Scale horizontally with `replicas` or an HPA targeting CPU; pods hold no state.
 
-- The `readinessProbe` keeps traffic off a pod until Caddy is serving; the
-  `livenessProbe` restarts a wedged one.
-- The image is tiny and stateless, so bump `replicas` freely or attach a
-  `HorizontalPodAutoscaler`. There is no session affinity to worry about.
-
-::: warning No control agent in the cluster
-The container is the **static** build, so Server Control is not available. Do
-not try to run the all-in-one server (with the control agent) in a shared
-cluster: it is loopback-bound and meant to manage a bunqueue process on the
-**same host**, not across pods.
+::: danger Static image only in shared clusters
+This image has no control agent, so **[Server Control](/guide/server)** is unavailable. Do not deploy the all-in-one server inside a multi-replica cluster: its [control agent](/agent) binds `127.0.0.1` to manage a local process and database on one host. Use the [all-in-one server](/deploy/pm2) on a single VM instead.
 :::

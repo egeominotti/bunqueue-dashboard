@@ -43,7 +43,7 @@ export function McpServer() {
     <div className="min-w-0 overflow-x-hidden">
       <PageHeader
         title="MCP Server"
-        description="Connect Bunqueue 2.9.23 to AI agents (Claude Desktop, Claude Code) over stdio or Streamable HTTP."
+        description="Connect Bunqueue to AI agents (Claude Desktop, Claude Code) over stdio or Streamable HTTP."
         actions={
           <a
             href="https://egeominotti.github.io/bunqueue-dashboard/docs/guide/mcp"
@@ -69,7 +69,7 @@ export function McpServer() {
         </p>
         <p className="mt-3 text-sm leading-relaxed text-warning">
           The upstream MCP includes destructive Cancel, Discard, Drain, Obliterate, DLQ Retry and
-          DLQ Purge tools. They bypass this dashboard's v2.9.23 flow-safety gates and have no atomic
+          DLQ Purge tools. They bypass this dashboard's flow-safety gates and have no atomic
           reverse-dependency or job-generation precondition. Enable{' '}
           <Chip>BUNQUEUE_MCP_CONFIRM=destructive</Chip> to guard destructive calls and grant MCP
           write access only after independently proving the workload is not flow-linked.
@@ -86,7 +86,7 @@ export function McpServer() {
       </Card>
 
       <Card className="mb-6">
-        <CardHeader title="Safety, profiles & diagnostics (Bunqueue 2.9.23)" />
+        <CardHeader title="Safety, profiles & diagnostics" />
         <dl className="grid gap-3 text-xs sm:grid-cols-2">
           <div>
             <dt className="mb-1">

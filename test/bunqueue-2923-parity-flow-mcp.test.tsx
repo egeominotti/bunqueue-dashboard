@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { type FlowOperationsPort, routeFlowRequest } from '../agent/flow/routes';
 import type { ServerConfig } from '../agent/manager';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
@@ -126,8 +126,8 @@ describe('Bunqueue 2.9.23 Flow pagination, Diagnostics, MCP & Prometheus alerts'
       expect(insp.host.querySelector(sel)).not.toBeNull();
     }
     const tk = h.render(createElement(FlowJobToolkit));
-    expect(tk.host.textContent).toContain('2.9.23');
-    expect(tk.host.textContent).not.toContain('2.9.4');
+    expect(tk.host.textContent).toContain('durable mutations from Bunqueue.');
+    expect(tk.host.textContent).not.toContain('2.9.');
   });
 
   test('Diagnostics TCP/CLI tips, McpServer 2.9.23 HTTP/opt-in parity, and Prometheus alerts', async () => {

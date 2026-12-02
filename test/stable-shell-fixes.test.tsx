@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, Component, createElement, type ReactElement, type ReactNode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
 import { useToastStore } from '../src/components/dashboard/stores/toastStore';
 import { titleFor } from '../src/components/layout/pageTitle';

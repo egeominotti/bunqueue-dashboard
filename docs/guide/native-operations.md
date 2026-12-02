@@ -1,71 +1,89 @@
 ---
-title: Native operations
-description: "Cross-profile job discovery, failure signatures, retained queue history and native monitoring integration."
+title: Search, Failures & History
+description: Run bounded cross-profile job scans, group failure signatures, read retained minute buckets, and export Prometheus alert templates.
 ---
 
-# Native operations
+# Search, Failures & History
 
-The dashboard reads existing Bunqueue APIs to find jobs across connection
-profiles, compare failure signatures, inspect retained queue history and prepare
-external monitoring. Server data and retention remain owned by Bunqueue.
+Query Bunqueue's native read APIs without a separate shadow database: search jobs across profiles, cluster recurring failure signatures, inspect retained minute metrics, and generate Prometheus/Alertmanager configuration.
 
-## Find jobs across profiles
+**Routes:** `/search`, `/failures`, `/metrics/history`, and `/monitoring`.
 
-Open **Search**, select the configured profiles and filters, and run a scan.
-The query can match job IDs, custom IDs, names, queue names, tags and a
-top-level `data.correlationId`. Results identify their source profile and queue.
-The inspector activates that source only after checking its connection is
-still the one used by the scan.
+::: tip Quick jump from the Command Palette
+Press `⌘K` or `Ctrl+K`, type any query, and pick **Global search for "..."** to jump straight to `/search?text=...`.
+:::
 
-Each scan reads at most 100 queues, 5,000 jobs and 100 HTTP requests within
-20 seconds, with at most 500 displayed matches. The coverage report identifies
-errors, skipped profiles and limits. Live offset pages can move while the
-server processes jobs; they are not an atomic snapshot or an exhaustive index.
-Search uses the native read-only `/jobs/list` endpoint and never claims jobs.
+## Global search (`/search`)
 
-Saved views hold only filter preferences in this browser, with up to 32 named
-views and 32KiB of storage. They contain no tokens, payloads or result cache.
-Tokens remain in memory and must be entered again after a full page reload.
+Run bounded live scans across one or more configured connection profiles using Bunqueue's read-only `GET /queues/:q/jobs/list` endpoint. Scans never claim or modify jobs.
 
-## Compare failures
+- Queries match Job ID, custom ID, job name, queue name, tags, and top-level `data.correlationId`.
+- Opening a match switches the active profile only after verifying that the profile's connection still matches the scan target.
+- Save up to **32 named views** within a **32 KiB** browser-local storage budget. Saved views store filter preferences only (no bearer tokens, job payloads, or cached results).
 
-**Failures** scans failed jobs and DLQ entries and groups normalized error text
-and the first stack line. Repeated UUIDs and whitespace are normalized;
-meaningful numbers such as HTTP 404 and 500 remain distinct. Counts describe
-observations within that scan. A shared signature is evidence to investigate,
-not a diagnosis of the root cause. Open examples in the existing inspector to
-read their details and logs.
+Live offset pages can move while workers process jobs, so every scan enforces strict budgets and prints a coverage report listing any errors, skipped profiles, or caps hit:
 
-## Retained queue history
+| Bound | Limit |
+| --- | --- |
+| Queues scanned | `100` |
+| Jobs scanned | `5,000` |
+| HTTP requests | `100` |
+| Wall-clock timeout | `20 s` |
+| Displayed matches | `500` |
 
-**Metric history** uses the public `Queue.getMetrics` client through the
-existing paired managed agent. Choose a queue and a 1-hour, 24-hour or 7-day
-window. Completed and terminal-failed counts use native minute buckets and
-their individual event anchors. Totals come from the retained buckets inside
-the selected window, rather than the broker's lifetime counters.
+## Failure signatures (`/failures`)
 
-Bunqueue controls retention and persistence; its default metric retention is
-20,160 minute buckets. Retention can be disabled. Idle queues can have old
-tails, and missing buckets are unknown rather than fabricated zeroes. The
-page reports the history actually returned. It does not store another history
-database or invent historical latency percentiles. A missing, stopped or
-mismatched managed agent makes this client-only history unavailable.
+Scans failed jobs and DLQ entries, grouping rows by normalized error text and the first stack line.
 
-## External monitoring
+- Repeated UUIDs and variable whitespace collapse into shared signatures, while meaningful numbers such as HTTP `404` and `500` remain distinct.
+- Counts describe observations inside that scan window and serve as triage evidence rather than root-cause proof. Open examples in [Job Inspector](/guide/job-inspector) to read full payloads and logs.
 
-**Monitoring setup** exports Prometheus scrape configuration and example alert
-rules for native metrics. Configure a URL reachable by your Prometheus server
-and install the output in Prometheus; Alertmanager handles routing and delivery.
-The dashboard itself does not run a background threshold evaluator.
+## Retained metric history (`/metrics/history`)
 
-The output never embeds a dashboard token. With native `METRICS_AUTH=true`,
-provide a valid Bunqueue `AUTH_TOKENS` bearer token through the indicated file
-on the Prometheus host. Encoded path separators, ambiguous reserved characters and
-malformed/control-character escapes are rejected because Prometheus cannot preserve their path semantics.
-Native **Webhooks** delivers configured job events
-from the broker. Existing **Alerts** are local browser rules that require an
-open tab. These three mechanisms have different execution scopes.
+Reads Bunqueue's native `Queue.getMetrics` minute buckets through the paired managed control agent.
 
-Bunqueue's access model uses bearer tokens. Identity, user roles and a
-user-attributed audit trail require external infrastructure and are not exposed
-as native dashboard management features.
+- Pick a queue (with `<datalist>` autocomplete) and a `1h`, `24h`, or `7d` window. Passing `?queue=<name>` in the URL (as linked from [Queue Detail](/guide/queues)) pre-fills and loads that queue automatically.
+- Missing minute buckets remain blank (**unknown**) rather than fabricated zeroes, and idle queues keep old tails without generating synthetic zero buckets.
+- Window totals sum only the returned buckets in the selected range, kept separate from the broker's lifetime terminal counters.
+- Bunqueue owns retention via `maxMetricDataPoints` (default `20,160` minute buckets; `0` disables retention). History survives restarts only when broker persistence is enabled.
+
+## External monitoring (`/monitoring`)
+
+Generates copy-ready **Prometheus scrape configuration** and **Alertmanager alert rule templates** for Bunqueue's `/metrics` endpoint.
+
+- Output never embeds dashboard bearer tokens. With `METRICS_AUTH=true`, the template points Prometheus at `bearer_token_file` (`/etc/prometheus/secrets/bunqueue-token`) containing a valid Bunqueue `AUTH_TOKENS` secret on the Prometheus host.
+- URL validation rejects queries, fragments, embedded credentials, encoded path separators (`%2F`, `%5C`), ambiguous reserved escapes, and control characters that Prometheus cannot preserve.
+
+Alert rule templates exported by the dashboard for Bunqueue:
+
+| Alert rule | Expression | Severity |
+| --- | --- | --- |
+| `BunqueueWaitingBacklog` | `bunqueue_jobs_waiting > 1000` (`5m`) | warning |
+| `BunqueueDeadLetterJobs` | `bunqueue_jobs_dlq > 0` (`5m`) | warning |
+| `BunqueueRecentFailures` | `increase(bunqueue_jobs_failed_total[5m]) > 0` (`5m`) | warning |
+| `BunqueueStorageDegraded` | `bunqueue_storage_degraded == 1` (`1m`) | critical |
+| `BunqueueDiskFull` | `bunqueue_storage_disk_full == 1` (`1m`) | critical |
+| `BunqueueBackupConsecutiveFailures` | `bunqueue_backup_consecutive_failures >= 3` (`5m`) | critical |
+| `BunqueueBackupFailures` | `increase(bunqueue_backup_failures_total[15m]) > 0` (`5m`) | warning |
+| `BunqueueQueueMetricsOmitted` | `bunqueue_queue_metrics_omitted > 0` (`5m`) | warning |
+
+## Notification and monitoring scopes
+
+| Mechanism | Execution scope | Best used for |
+| --- | --- | --- |
+| **Prometheus + Alertmanager** (`/monitoring`) | External server infrastructure | Production SLOs, paging, Slack/email/PagerDuty routing |
+| **Webhooks** (`/webhooks`) | Broker-local process (per node in Bunqueue) | Event-driven HTTP callbacks on job lifecycle transitions |
+| **Alerts** (`/alerts`) | Open browser tab only | Desk-side toasts and desktop notifications while watching |
+
+## Safety & limits
+
+- The dashboard does not store its own historical metrics database or run a background Prometheus evaluator.
+- `/metrics/history` requires a running, matching paired control agent; a stopped or mismatched agent makes client-only `Queue.getMetrics` history unavailable.
+- Bunqueue OSS uses bearer tokens only. User identities, RBAC roles, and user-attributed audit trails require external infrastructure.
+
+## Related pages
+
+- [Metrics](/guide/metrics): watch live 60-second throughput, backlog depth, and operation latency telemetry.
+- [Alerts](/guide/alerts): configure browser-local threshold rules.
+- [Webhooks](/guide/webhooks): manage broker-side HTTP event callbacks.
+- [Jobs Explorer](/guide/jobs): browse and export jobs inside a single queue.

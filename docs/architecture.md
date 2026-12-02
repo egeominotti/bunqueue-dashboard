@@ -1,201 +1,138 @@
 ---
 title: Architecture
-description: "How the bunqueue dashboard fits together: the React SPA, its polling and SSE data flow, the two API clients, and the local control agent."
+description: "How the bunqueue dashboard fits together: hexagonal feature slices, React SPA data flow, polling and SSE transport, dual API clients, and the local control agent."
 ---
 
 # Architecture
 
-```
-┌────────────────────────────────────────────────────────────────────┐
-│                        Browser (SPA, :5273)                        │
-│                                                                    │
-│  main.tsx → <App/> (React Router)                                  │
-│    └─ AppLayout ─ Sidebar + Topbar + <Outlet/>                     │
-│         └─ pages/*  and  pages/control/*                           │
-│                                                                    │
-│  Data layer                                                        │
-│    usePolledData(fetcher) ── interval ──► lib/bq.ts / lib/api.ts   │
-│    useActivityStream()     ── SSE ───────► lib/sse.ts              │
-│    useThroughputSeries()   ── 1s tick ───► bq.overview()            │
-│    stores/: theme · connection · alerts · s3 (Zustand + persist)   │
-└───────────┬──────────────────────────────┬────────────────────────┘
-            │ HTTP /api (proxy → :6790)     │ /agent (→ :6800)
-            ▼                               ▼
-   ┌─────────────────┐            ┌───────────────────────┐
-   │ bunqueue server │            │ control agent (Bun)   │
-   │  HTTP :6790     │◄──spawn────│  ProcessManager       │
-   │  SSE /events    │   /health  │  public client + CLI  │
-   └─────────────────┘            └───────────────────────┘
-```
+The bunqueue dashboard (targeting **Bunqueue** on **Bun**) is a React single-page application paired with an optional local Bun control agent. Each connection profile pairs one Bunqueue server (`:6790`) with its node-local control agent (`:6800`).
 
-The single-pair diagram is one connection profile. A production fleet repeats
-that server/agent pair per broker. The Dashboard stores up to 32 named profiles,
-and `/fleet` probes all pairs concurrently while the rest of the UI follows one
-atomic active identity. Brokers reporting the same credential-free PostgreSQL
-target and namespace are grouped as one shared queue topology; their control
-agents remain distinct node-local control planes.
+A Fleet deployment repeats that pair per broker across up to 32 named profiles. `/fleet` probes every configured server and agent concurrently, while every other route targets one atomic active profile. Brokers reporting the same credential-free PostgreSQL target (`host:port/database`) and namespace are grouped into a single shared queue topology while keeping their control agents distinct.
 
-## Components
-
-### Feature-slice architecture
-
-New operational surfaces use a small hexagonal (ports-and-adapters) feature
-slice instead of importing transport code inside React components:
-
-```text
-src/features/<capability>/
-├── domain/          # pure state, traversal, validation and selection rules
-├── application/     # repository ports and use-case orchestration
-├── infrastructure/  # Bunqueue HTTP/agent adapters and response validation
-└── ui/              # views and interaction state
-```
-
-Workflow, Job Flow, Queue SDK, S3, and Fleet operations follow this boundary. Tests
-inject repository ports into the UI and fake runtime ports into agent routes;
-real E2E scripts exercise the same adapters against a disposable Bunqueue
-2.9.23 process. Non-idempotent commands use synchronous leases, while reads
-carry a target/request generation so a late response cannot cross a server,
-queue, workflow, or form retarget.
-
-The agent also owns one shared lifecycle gate across its local and bridged
-handlers. Workflow commands parse bounded input first, then atomically recheck
-the managed process state and generation before touching the Engine. Stop and
-restart close that Engine inside the same gate, so a slow request cannot revive
-runtime resources after the managed server has transitioned.
-
-- **Router & layout**, `App.tsx` declares every route (see
-  [pages.md](pages.md) for the full, verified table, several routes'
-  page-family assignment is not what the path name would suggest) under one
-  `AppLayout` (`Sidebar` + `Topbar` + `<Outlet/>`). See
-  [components.md](components.md) for the layout shell in detail.
-- **Pages**, two families, distinguished by which API client they use, not
-  by any visual marker:
-  - `src/pages/*`, first-generation **classic** view pages. Use `lib/api.ts`.
-  - `src/pages/control/*`, the **Pro**, full-control pages. Use `lib/bq.ts`.
-    `pages/control/job/` and `pages/control/queue/` hold page-specific
-    subcomponents too small to be their own page (e.g. `JobTimeline`, `JobBackoff`, `QueueActions`, `ConfigForms`).
-  - The two families are not cleanly partitioned by route path. Pro pages
-    render at the plain operational paths and the retained classic pages use
-    `-classic` suffixes. Settings is shared, while Fleet is a direct
-    multi-target operational page. See
-    [pages.md](pages.md#route-table-from-src-app-tsx) for the authoritative
-    table, don't infer family from the URL.
-  - One page mixes clients: `LogsPro` calls `bq.queues()` for the queue
-    filter dropdown but `useActivityStream` (shared with the classic `Logs`
-    page) builds its SSE URL via `api.eventsUrl()`. Not a bug, the SSE
-    endpoint is identical either way, but worth knowing if you're grepping
-    for "does this page use `bq` or `api`".
-- **UI kit & stores**, see [components.md](components.md) for the full
-  reference (`Card`, `StatCard`, `StatusBadge`, `Button`, `form.tsx`, `feedback.tsx`, `PageHeader`, `AreaChart`, `CopyButton`, inline SVG `icons`, and the four Zustand stores).
-
-## Data flow
+## System overview
 
 ```mermaid
 flowchart LR
-  subgraph Dashboard["Dashboard (React SPA)"]
-    P["usePolledData<br/>(interval poll)"]
-    S["useActivityStream<br/>(SSE reader)"]
-    T["useThroughputSeries<br/>(1s tick)"]
-    W["Page actions<br/>(pause / add / promote / …)"]
+  subgraph SPA["Browser SPA (:5273)"]
+    Poll["usePolledData<br/>(interval poll)"]
+    SSE["useActivityStream<br/>(SSE stream)"]
+    Tick["useThroughputSeries<br/>(1s sampler)"]
+    Act["Page actions<br/>(pause / add / promote)"]
   end
 
-  subgraph Server["bunqueue server :6790"]
-    H["HTTP API"]
-    E["/events SSE"]
+  subgraph Server["Bunqueue Server (:6790)"]
+    HTTP["HTTP API (/api)"]
+    Events["SSE (/events)"]
   end
 
-  A["Control agent :6800<br/>(loopback, CORS-locked)"]
-  Proc["bunqueue process"]
+  Agent["Control Agent (:6800)<br/>(loopback, CORS/Host/token)"]
+  Proc["Bunqueue Process"]
 
-  P -->|"GET dashboard / summaries"| H
-  T -->|"GET overview each second"| H
-  S <-->|"stream job events"| E
-  W -->|"POST / PUT / DELETE, then refetch"| H
-  W -.->|"start / stop / restart"| A
-  W -.->|"Flow / Workflow / backup"| A
-  A -->|"public TCP client"| Proc
-  A -->|"spawn / signal"| Proc
-  Proc --- H
-  Proc --- E
+  Poll -->|"GET summaries / snapshots"| HTTP
+  Tick -->|"GET /dashboard (1s)"| HTTP
+  SSE <-->|"stream job events"| Events
+  Act -->|"POST / PUT / DELETE, refetch"| HTTP
+  Act -.->|"start / stop / restart / reload-tls"| Agent
+  Act -.->|"Flow / Workflow / Queue SDK / S3 / SQLite"| Agent
+  Agent -->|"TCP client (TLS-capable)"| Proc
+  Agent -->|"spawn / signal"| Proc
+  Proc --- HTTP
+  Proc --- Events
 ```
 
-- **Polling.** `usePolledData(fetcher, deps)` runs immediately, then schedules
-  the next tick only after the current request settles. Dependency/server/token
-  generations hide the previous view synchronously, abort obsolete work, and
-  discard late results. The last good snapshot remains visible on a same-scope
-  refresh error, while identical serialized snapshots avoid a React re-render.
-  Its connection generation includes active profile id, server URL, agent URL,
-  and both credentials; switching nodes therefore hides old data before any
-  action can target the new node.
-- **Live activity.** `useActivityStream(queue?)` streams SSE from `/events`
-  (or `/events/queues/:q`) via a fetch-based reader (`lib/sse.ts`) that
-  supports a bearer token, unlike `EventSource`. It keeps a bounded ring
-  buffer of recent events (`MAX_EVENTS = 250`), cumulative counters, and a
-  rolling 5s throughput. Powers `OverviewPro`'s Recent Activity and both
-  `LogsPro`/`Logs`; any delivered frame proves liveness, and a clean stream end
-  reconnects with bounded backoff.
-- **Throughput sampling.** `useThroughputSeries(windowSize=60)` is
-  independent of both of the above, it ticks on its own 1-second
-  `setInterval`, calling `bq.overview()` each time and appending
-  `throughput.{pushPerSec,completePerSec,failPerSec}` into a rolling window
-  for `MetricsPro`'s `AreaChart`. This means the chart's cadence is fixed at
-  1s regardless of `connectionStore.refreshMs`.
-- **Writes.** Page actions call `bq.*`/`api.*` and then `refetch()`, behind
-  synchronous server/credential/owner leases and strict `{ok:true}` checks.
-  Confirmations remain for authorized high-impact writes such as process
-  lifecycle and webhook deletion. Cancel, queue Discard,
-  Drain/Clean/Obliterate, every DLQ Retry/Purge and completed-job requeue are
-  disabled because a confirmation cannot compensate for missing atomic
-  generation/state/topology guarantees. DLQ `maxAge`/`maxEntries` are rendered
-  read-only and omitted from saves; auto-retry can only be disabled.
-- **Job action gating.** Anywhere job lifecycle actions are rendered
-  (`JobInspector`, `JobsPro`), the button set is computed by the single shared
-  `lib/jobActions.ts::actionGates(state)`. Promote is available only for delayed
-  jobs. DLQ retry remains false because a fresh exact-ID GET cannot atomically
-  constrain the later POST, which may hit a recreated job; completed-job
-  requeue remains false because `retryCompleted` does not rebuild dependency
-  registration or flow order. Cancel and Discard are always false. See
-  [api-mapping.md](api-mapping.md#job-action-gating) for the full table.
-- **Copilot mutations.** The assistant can read queue, job, DLQ, worker, cron
-  and health data, but exposes only Promote, Pause and Resume as confirmed
-  mutations. It has no DLQ retry or completed-job requeue tool.
+## Feature-slice architecture
 
-## The API layer
+Operational capabilities use a hexagonal (ports-and-adapters) layout instead of importing transport clients directly inside React components:
 
-Two clients, on purpose (see the additive rule in the project `CLAUDE.md`):
+```text
+src/features/<capability>/
+├── domain/          # Pure state, traversal, validation, and selection rules
+├── application/     # Repository ports and use-case orchestration
+├── infrastructure/  # Bunqueue HTTP / agent adapters and payload validation
+└── ui/              # Views and scoped interaction state
+```
 
-- **`lib/api.ts`**, the original client, used only by classic pages.
-  It throws on non-2xx responses and logical HTTP-200 `{ ok:false }`
-  failures, and its storage, job-timestamp and DLQ types mirror the server.
-- **`lib/bq.ts`**, the complete, shape-verified client behind every
-  `pages/control/*` page and the control agent. Its `call()` helper throws on
-  non-2xx **and** on a parsed `{ ok: false }` body, with one deliberate
-  carve-out: `health()` passes `strict:false` because `GET /health`'s `ok`
-  field means "server healthy" (can legitimately be `false` on disk-full with
-  HTTP 200), not "request succeeded", see api-mapping.md for why that
-  distinction matters and which other endpoints are strict.
-- Types for `bq` live in `lib/bqTypes.ts` (verified against a live server, see api-mapping.md); types for `api` live in `lib/types.ts`.
-- **New work always uses `bq`**, which exposes the complete control surface.
+Workflow, Job Flow, Queue SDK, S3 Backup, Fleet, Global Search and Failures (`discovery`), Metric History, and Monitoring Setup all follow this boundary. Unit tests inject fake repository ports into UI views and fake runtime ports into agent routes. End-to-end suites run the same adapters against disposable Bunqueue processes.
 
-## The control agent
+Non-idempotent commands acquire synchronous leases (`useServerActionGuard` and `useControlActionGuard`). Reads carry a connection and dependency generation so late responses never cross a profile, queue, workflow, or form switch.
 
-A tiny local Bun process (`agent/`) that supervises a bunqueue server child
-process, because a browser can't start/stop an OS process and bunqueue's HTTP
-API has no process-lifecycle endpoint. See [agent.md](agent.md) for the full
-reference (endpoints, `ServerConfig`/`runningConfig` split, `dbStats()`).
-Because it can spawn processes it binds `127.0.0.1` only and is guarded by a
-**locked-CORS Origin allowlist** (never `*`) plus an optional `AGENT_TOKEN`
-bearer gate, see [agent.md](agent.md#security) and [Security policy](https://github.com/egeominotti/bunqueue-dashboard/blob/main/SECURITY.md).
-Keep its port on loopback (or an equally trusted network) regardless.
-The all-in-one server independently gates every remote/proxied administrative
-`/api/*` request with `BUNQUEUE_TOKEN`; this is not the agent credential.
+### Shared agent lifecycle gate
+
+The control agent enforces one coordinated lifecycle gate (`AgentLifecycleGate`) across its local and bridged handlers:
+
+- Handlers parse and validate bounded inputs before acquiring a lifecycle lease.
+- Inside the gate, each handler rechecks the managed process state and generation atomically before touching the Workflow `Engine`, TCP bridges, or SQLite database.
+- `stop`, `restart`, and `shutdown` abort in-flight waits and backups, then close the persistent Workflow `Engine` inside the same gate. A slow request cannot reopen resources after the managed child exits.
+
+## Router, shell & page families
+
+`src/App.tsx` lazy-loads routes through `retryableLazy` (keeping `OverviewPro`, `AppLayout`, and `NotFound` eager) inside one `AppLayout` shell (`Sidebar`, `Topbar`, and a scrollable `<main>` `<Outlet/>`). Both an app-wide and a per-page `ErrorBoundary` (resetting on `location.key`) wrap the shell alongside a single `<Suspense fallback={<PageSkeleton />}>`.
+
+Page families coexist under the repository's additive convention:
+
+| Family | Directory | API client | Routing |
+| --- | --- | --- | --- |
+| **Pro** | `src/pages/control/*` | `lib/bq.ts` | Plain operational paths (`/`, `/queues`, `/jobs`, `/dlq`, `/cron`, `/metrics`, `/workers`, `/logs`, `/usage`, `/s3`, plus all Control and Workflow routes) |
+| **Native operations** | `src/features/*` | `lib/bq.ts` / agent adapters | `/search`, `/failures`, `/metrics/history`, `/monitoring` |
+| **Multi-node / Shared** | `src/pages/Fleet.tsx`, `Settings.tsx`, `Alerts.tsx` | Captured probes / `api` / local stores | `/fleet`, `/settings`, `/alerts` |
+| **Classic** | `src/pages/*` | `lib/api.ts` | Retained off-nav at `*-classic` suffixes (not actively extended) |
+
+::: info Mixed-client note
+`LogsPro` queries `bq.queues()` for its queue filter dropdown while streaming live frames through `useActivityStream` (`lib/sse.ts`), which connects directly to the active profile's `/events` endpoint. See [Pages & routes](pages.md#route-table) for the full route-to-client matrix.
+:::
+
+## Data flow {#data-flow}
+
+### Polling (`usePolledData`)
+
+`usePolledData(fetcher, deps, { intervalMs })` drives every polled view:
+
+- The initial fetch always executes immediately, even in a background-opened tab, so pages never stall on `Loading…`.
+- Subsequent ticks self-schedule only after the previous request settles, preventing overlapping fetches.
+- Timers stop while `document.hidden` is true (fetching immediately when the tab becomes visible) and pause on HTTP 401 until credentials or the target change or `refetch()` is called manually.
+- Connection identity tracks `[activeProfileId, baseUrl, agentBaseUrl, token, agentToken]` plus caller `deps`. Any change synchronously hides stale state, aborts the active `AbortController`, and discards late responses.
+- Same-scope refresh failures keep the last valid snapshot visible with an amber `OfflineBanner`, while identical serialized JSON responses skip React re-renders.
+
+### Live SSE (`useActivityStream`)
+
+`useActivityStream(queue?)` connects to `/events` or `/events/queues/:q` using a fetch-based reader (`src/lib/sse.ts`). Using `fetch` instead of native `EventSource` allows `Authorization: Bearer` headers and rejects non-`text/event-stream` proxy responses.
+
+- Keeps a bounded 250-event ring buffer, cumulative status counters, and an O(1) `RollingRateCounter` (5-second window split into 100 ms circular `Uint32Array` buckets driven by monotonic `performance.now()`).
+- Batches incoming job frames on a demand-driven 150 ms flush timer and updates the rolling rate on a 1 s interval that stops when idle. Both timers pause while the tab is hidden.
+- Any delivered frame marks the stream connected. Clean stream closes and network drops reconnect with bounded backoff (`2s × 1..8`), while HTTP 401 stops reconnecting until `AuthGate` updates the token.
+
+### 1-second throughput sampler (`useThroughputSeries`)
+
+`useThroughputSeries(windowSize = 60)` runs independently of `connectionStore.refreshMs`. An in-flight-guarded 1-second poller calls `bq.overview()` (pausing when hidden after its first sample) and appends `push`, `complete`, `fail`, and backlog `depth` points, plus a `depthTrend()` slope helper, for `MetricsPro`.
+
+### Fail-closed writes & job action gating
+
+Every write runs behind a synchronous lease, validates strict `{ ok: true }` responses, and calls `refetch()`. High-impact authorized mutations (process Stop/Restart, Webhook deletion, Cron deletion, stale worker registry removal) require explicit confirmation.
+
+Job lifecycle actions across `JobInspector` and `JobsPro` read one shared policy, `shared/flowOperationPolicy.ts::actionGates(state)` (re-exported by `src/lib/jobActions.ts`):
+
+- Enabled where safe: Promote (`delayed`), Priority and Delay (`waiting`, `delayed`, `prioritized`), Data edit (runnable non-Flow jobs), Progress with optional message (`active`), and Wait for completion (non-terminal jobs).
+- Always fail-closed: Cancel, Discard, Active Retry, DLQ Retry/Remove/Purge, Completed-job Requeue, Drain, Clean (except session-owned Benchmark cleanup), Obliterate, and DLQ retention (`maxAge` and `maxEntries` are read-only and omitted from saves; auto-retry can only be disabled).
+
+See [API mapping](api-mapping.md#job-action-gating) for the exact state matrix.
+
+## Dual API clients (`bq` vs `api`)
+
+| Client | File & types | Consumers | Strict `{ ok: false }` behavior |
+| --- | --- | --- | --- |
+| **`bq`** | `src/lib/bq.ts` + `src/lib/bqTypes.ts` | All Pro pages, native features, control agent UI | Throws `BqError` on non-2xx and HTTP-200 `{ ok: false }`. Carve-outs (`strict: false`): `health()` (accepts HTTP 503), `ready()` (accepts HTTP 503), `storage()`, and `waitForJob()`. |
+| **`api`** | `src/lib/api.ts` + `src/lib/types.ts` | Classic (`*-classic`) pages, `Settings`, `ConnectionBadge` | Same strict `{ ok: false }` enforcement, with `strict: false` for `health()` and `storage()`. |
+
+New work always uses `bq` or a feature-slice adapter backed by `bq`.
+
+## Control agent security boundary
+
+Because the control agent spawns OS processes, reads local SQLite files, and bridges TCP SDK calls, it binds `127.0.0.1` only and enforces five defenses: locked CORS (never `*`), Origin allowlist, Host allowlist (DNS-rebinding defense), constant-time `AGENT_TOKEN` verification, and managed-target pinning with streaming body caps.
+
+In all-in-one deployments, the `/api/*` reverse proxy is gated independently by `BUNQUEUE_TOKEN`, separate from `AGENT_TOKEN`. See [Control agent security](agent.md#security) for the full threat model and proxy configuration rules.
 
 ## Theming
 
-Tailwind CSS v4 with CSS-variable tokens (`--bg`, `--surface`, `--line`, `--fg`, `--muted`, `--accent`, …) mapped into Tailwind via `@theme inline`, so utilities
-like `bg-surface` / `text-muted` / `border-line` flip instantly when
-`data-theme` changes. Dark is the default; `light:` is a custom variant. Inter +
-JetBrains Mono (variable) via Fontsource; numbers use tabular figures (`.tnum`).
-`themeStore.initTheme()` applies the persisted theme before the first render
-(no flash-of-wrong-theme); see the Stores section in
-[components.md](components.md).
+Styling uses Tailwind CSS with semantic CSS custom properties (`--bg`, `--surface`, `--surface-2`, `--line`, `--fg`, `--muted`, `--faint`, `--accent`, plus WCAG AA semantic status colors) mapped through `@theme inline`.
+
+Dark mode is the default, and light mode activates via `data-theme="light"` and a custom `light:` Tailwind variant. An inline pre-paint script in `index.html` plus `themeStore.initTheme()` apply the saved theme before React mounts to avoid flash-of-wrong-theme. Inter and JetBrains Mono variable fonts ship through Fontsource, with `.tnum` tabular numerals on counters, durations, and charts.

@@ -1,154 +1,133 @@
 ---
-title: Classic pages
-description: "The first-generation classic view pages, kept intact per the additive rule, and how each maps to its Pro replacement."
+title: Classic Pages
+description: Reference for the eleven preserved first-generation classic screens, their Pro replacements, and the Not Found route.
 ---
 
-# Appendix, classic pages
+# Classic Pages
 
-The first-generation pages, kept intact per the additive rule. Several have
-been superseded by a Pro page at the plain path (the classic version moved to a
-`-classic` suffix); `QueueDetail` is still the only per-queue drill-in view.
+The first-generation dashboard pages remain available under `-classic` routes alongside their Pro replacements. Every route below is still reachable by direct URL.
+
+## Classic-to-Pro route mapping
+
+| Classic route | Classic component | Pro replacement | Key Pro additions |
+| --- | --- | --- | --- |
+| `/overview-classic` | `Overview` | [`/`](/guide/overview) (`OverviewPro`) | Connection banner, per-queue health grid, actionable stat cards, live Recent Activity feed. |
+| `/queues-classic` | `Queues` | [`/queues`](/guide/queues) (`QueuesOverview`) | Single-call summary, inline pause/resume, keyboard shortcuts (`/` and `r`). |
+| `/queues-classic/:name` | `QueueDetail` | `/queues/:name` (`QueueDetailPro`) | Active per-queue workers (`GET /queues/:q/workers`), priority buckets (`GET /queues/:q/priority-counts`), backlog sparkline, parallel fetches, Stall and DLQ config forms. |
+| `/jobs-classic` | `Jobs` | [`/jobs`](/guide/jobs) (`JobsPro`) | Server-paginated single-queue view, multi-select bulk promote, cross-page export, keyboard shortcuts. |
+| `/dlq-classic` | `Dlq` | [`/dlq`](/guide/dlq) (`DlqPro`) / [`/dlq-control`](/guide/dlq-control) (`DlqControl`) | Cross-queue or single-queue filtering, reason stats, expandable attempts, hardened CSV export. |
+| `/cron-classic` | `Cron` | [`/cron`](/guide/cron) (`CronManager`) | Schedule creation (`timezone`, `priority`, `maxLimit`), preset chips, next-run previews. |
+| `/metrics-classic` | `Metrics` | [`/metrics`](/guide/metrics) (`MetricsPro`) | Rolling 60-second throughput chart with hover crosshairs, success-rate gauge, per-queue breakdown. |
+| `/workers-classic` | `Workers` | [`/workers`](/guide/workers) (`WorkersPro`) | Full registry search and pagination, full worker telemetry (`hostname`, `pid`, `concurrency`, `concurrencySlots`, `currentJob`, `uptime`), guarded stale-record cleanup. |
+| `/logs-classic` | `Logs` | [`/logs`](/guide/logs) (`LogsPro`) | Failure details, copy buttons, JSON/CSV export, clear controls. |
+| `/usage-classic` | `Usage` | [`/usage`](/guide/usage) (`UsagePro`) | Error-rate card, explicit ready-backlog sum, verified `/storage` health panel. |
+| `/s3-classic` | `S3Backup` | [`/s3`](/guide/s3) (`S3BackupPro`) | Interactive `S3_*` builder plus agent-backed status, object listing, manual snapshots, and guarded restores. |
+
+::: info `/queues/:name` is now `QueueDetailPro`
+Drilling into any queue from Overview or Queues opens `QueueDetailPro` at `/queues/:name`. The first-generation `QueueDetail` component now lives at `/queues-classic/:name`.
+:::
 
 ## Queue Detail (classic)
 
-> Route `/queues/:name` · source `src/pages/QueueDetail.tsx`
+**Route:** `/queues-classic/:name` (`src/pages/QueueDetail.tsx`)
 
 ![Queue Detail (classic)](../screenshots/queue-detail.png)
 
-**What it shows:** The single-queue drill-in, opened by clicking a row on the classic Queues list. The screenshot shows the `emails` queue: six stat cards, a 12-row Recent Jobs table and a Configuration section. The route first verifies real membership through `/queues/summary`; an unknown queue exposes no mutations. Pause/Resume is guarded by server+queue ownership and a fresh membership check. Drain and Obliterate remain visible but disabled because v2.9.3 cannot prove cross-queue flow safety. Rate-limit and concurrency cards perform explicitly labelled blind desired-state writes with safe-integer validation, a mandatory rate window, explicit TTL mode, typed queue confirmation for clear, and timestamped receipts.
+Single-queue drill-in opened from `/queues-classic`. Displays six stat cards, a 12-row Recent Jobs table, and a Configuration panel. Verifies queue membership through `/queues/summary` before enabling Pause/Resume, exposes explicit desired-state Rate Limit and Concurrency forms (with safe-integer validation, mandatory rate window, explicit TTL mode, and typed queue-name confirmation to clear), and keeps Drain and Obliterate disabled under the flow-safety policy.
 
-**Differences vs the Pro page:** no Pro drill-in exists; [Queue Control](/guide/queue-control) offers the same actions plus stall/DLQ configuration, but via a queue dropdown rather than a per-queue URL.
+Prefer `/queues/:name` (`QueueDetailPro`) for live active per-queue workers, priority counts, backlog sparkline, and Stall/DLQ configuration, or [Queue Control](/guide/queue-control) for Queue SDK operations.
 
 ## Overview (classic)
 
-> Route `/overview-classic` · source `src/pages/Overview.tsx`
+**Route:** `/overview-classic` (`src/pages/Overview.tsx`)
 
 ![Overview (classic)](../screenshots/classic-overview.png)
 
-**What it shows.** A single-poll health summary of the whole bunqueue server: six stat cards (Waiting, Active, Completed, Failed, DLQ, Error Rate, DLQ and Error Rate turn red when non-zero / above 5%), a Throughput card with pushed/pulled/completed/failed rates per second, a Resources card (uptime, heap, RSS, and a Healthy/Disk-full storage flag), plus compact Workers and Cron Jobs lists (first 6 of each). In the screenshot the seeded server has 41,300 waiting jobs, two active workers (`emails`, `notifications`) and three crons (`nightly-sales-report`, `hourly-digest`, `cache-warmup`). Read-only, everything comes from one polled `api.overview()` call to the bunqueue HTTP API.
-
-**Differences vs the Pro page ([`/`](/guide/overview)):** OverviewPro adds a connection banner, a per-queue health grid, and a live Recent Activity feed.
-
-Uptime converts the server's millisecond counter before formatting, matching
-the Pro overview.
+Read-only summary fed by a single polled `api.overview()` call: six stat cards (Waiting, Active, Completed, Failed, DLQ, Error Rate), live throughput rates per second, a Resources card (uptime converted from milliseconds, heap, RSS, storage flag), and the first 6 workers and cron jobs. Superseded by [Overview](/guide/overview) at `/`.
 
 ## Queues (classic)
 
-> Route `/queues-classic` · source `src/pages/Queues.tsx`
+**Route:** `/queues-classic` (`src/pages/Queues.tsx`)
 
 ![Queues (classic)](../screenshots/classic-queues.png)
 
-**What it shows.** A live-polled, read-only list of every queue on the bunqueue server, 20 per page. Four stat cards summarize Waiting / Active / Delayed / DLQ counts; below them, each row shows the same counts per queue plus an Active/Paused badge, in the screenshot, six seeded queues (benchmark with 41,299 waiting, image-resize with 3 DLQ entries in red, reports, notifications with 3 delayed, maintenance, emails), all Active. The search box filters by name, and clicking any row drills into `/queues/:name` (QueueDetail). There are no actions here, pausing, draining, and limits live in Queue Control.
-
-**Differences vs the Pro page:** [`/queues`](/guide/queues) (QueuesOverview) fetches the full list in one `bq.queuesSummary()` call and adds inline pause/resume; this classic page is paginated and read-only.
-
-The search filters the current 20-row page; the header cards use global
-dashboard totals and therefore remain stable while paging.
+Read-only paginated queue list (20 rows per page) with four global header cards (Waiting, Active, Delayed, DLQ) and page-scoped name search. Clicking a row opens `/queues-classic/:name`. Superseded by [Queues](/guide/queues) at `/queues`.
 
 ## Jobs (classic)
 
-> Route `/jobs-classic` · source `src/pages/Jobs.tsx`
+**Route:** `/jobs-classic` (`src/pages/Jobs.tsx`)
 
 ![Jobs (classic)](../screenshots/classic-jobs.png)
 
-**What it shows.** A cross-queue job explorer over the bunqueue HTTP API: six stat cards above a merged job table. Filter with the queue dropdown and the All/Waiting/Active/Completed/Failed segments or search by job ID. Cancel is deliberately unavailable because the server cannot inspect hidden reverse flow dependencies. "All Queues" is available for up to 100 discovered queues and displays the newest 100 jobs. Above that threshold the page makes no job-list requests and asks you to select a queue, avoiding a 10,000-request periodic fan-out. Each bounded load pins one server/token and is cancelled when the view or connection changes; arriving via `?queue=` preselects a queue.
-
-The optional Name value comes from `job.data.name`, Duration uses the server's
-`startedAt`/`completedAt` timestamps. Non-string `data.name` values are ignored
-instead of crashing the table. The queue picker refreshes every 30 seconds.
-
-**Differences vs the Pro page:** [`/jobs`](/guide/jobs) (JobsPro) is the replacement, single-queue, server-paginated, with multi-select bulk actions and correct Name/Duration.
+Cross-queue job table with six summary cards, queue dropdown (`?queue=` supported, refreshed every 30 s), status segments, and job ID filter. "All Queues" runs only when at most 100 queues exist and displays the newest 100 jobs; above 100 queues it asks you to select one queue to prevent excessive fan-out. Cancel remains disabled for flow safety. Superseded by [Jobs Explorer](/guide/jobs) at `/jobs`.
 
 ## DLQ (classic)
 
-> Route `/dlq-classic` · source `src/pages/Dlq.tsx`
+**Route:** `/dlq-classic` (`src/pages/Dlq.tsx`)
 
 ![DLQ (classic)](../screenshots/classic-dlq.png)
 
-**What it shows.** The first-generation dead-letter view: a queue selector (with per-queue DLQ counts), a "DLQ Entries" stat card, a paginated entries table (Job ID, Name, Reason, Attempts, Failed), and Retry all / Purge buttons that remain disabled by the same flow-safety policy. It polls the bunqueue HTTP API via the legacy `api` client.
-
-The client and table use the server's nested
-`{ job, enteredAt, reason, attempts[] }` shape, including the nested job id,
-attempt count and latest failure time.
-
-**Differences vs the Pro pages:** use [`/dlq`](/guide/dlq) (DlqPro,
-cross-queue filters plus CSV export) or
-[`/dlq-control`](/guide/dlq-control) (focused single-queue inspection). Both
-read the correct nested shape; every row/bulk/queue-wide retry control is
-disabled by the v2.9.3 atomicity policy.
+First-generation dead-letter view over the legacy `api` client: queue picker with counts, Entries stat card, and paginated table reading the nested `{ job, enteredAt, reason, attempts[] }` entry shape. Retry all and Purge remain disabled under the fail-closed policy. Superseded by [Dead Letter Queue](/guide/dlq) and [DLQ Control](/guide/dlq-control).
 
 ## Cron (classic)
 
-> Route `/cron-classic` · source `src/pages/Cron.tsx`
+**Route:** `/cron-classic` (`src/pages/Cron.tsx`)
 
 ![Cron (classic)](../screenshots/classic-cron.png)
 
-**What it shows.** A live-polling, read-only list of every scheduled job on the bunqueue server, paginated 15 per page. Each row shows the schedule's name, target queue, its trigger, a cron expression or an interval (`every 300000ms`), the next run time, and how many times it has executed. In the screenshot three schedules are registered: `nightly-sales-report` on the **reports** queue (`0 3 * * *`), `hourly-digest` on **emails** (`0 * * * *`), and `cache-warmup` on **maintenance** every 5 minutes (2 runs so far). The only action is the trash icon, which deletes a schedule after a confirmation prompt; if the server is unreachable an offline banner appears with a retry button.
-
-**Differences vs the Pro page.** This page is list + delete only, creating schedules lives in [Cron Manager](/guide/cron). No known bugs; the classic/Pro duplication is intentional.
+Paginated list (15 rows per page) of registered cron schedules showing name, queue, cron pattern or interval, next run time, execution count, and confirmed delete. Schedule creation lives in [Cron Jobs](/guide/cron) at `/cron`.
 
 ## Metrics (classic)
 
-> Route `/metrics-classic` · source `src/pages/Metrics.tsx`
+**Route:** `/metrics-classic` (`src/pages/Metrics.tsx`)
 
 ![Metrics (classic)](../screenshots/classic-metrics.png)
 
-**What it shows.** A read-only, auto-refreshing dump of the raw `GET /dashboard` payload from the bunqueue API. The top row is live throughput per second (Pushed/Pulled/Completed/Failed, 1.1 / 1.1 / 0.7 / 0.0 in the screenshot). Below sit lifetime Totals (5,582 pushed, 5,871 completed, 3 failed across the seeded emails/image-resize/reports/notifications/benchmark workload), server Memory (heap 78/96 MB, RSS 436 MB), latency percentiles per operation (`push`/`pull`/`ack` × p50/p95/p99), latency averages (`pushMs`/`pullMs`/`ackMs`), and the server's in-memory collections (`jobIndex` 41,881, `queuedTotal` 41,306, …). Nothing is clickable; it refreshes at the global polling interval from Settings.
-
-**Differences vs the Pro page:** [`/metrics`](/guide/metrics) (MetricsPro) adds a rolling 60-second throughput chart, a success-rate gauge, and per-queue counts, this page is flat key-value lists only.
-
-Note: the percentile list once rendered broken values (`[object Object]`/zeros); per [Known issues](/known-issues) it now correctly flattens the nested per-operation percentiles.
+Auto-refreshing flat readout of `GET /dashboard`: per-second throughput rates, lifetime totals, memory (heap and RSS), flattened per-operation latency percentiles (`push`/`pull`/`ack` p50/p95/p99), latency averages, and internal in-memory collection sizes. Superseded by [Metrics](/guide/metrics) at `/metrics`.
 
 ## Workers (classic)
 
-> Route `/workers-classic` · source `src/pages/Workers.tsx`
+**Route:** `/workers-classic` (`src/pages/Workers.tsx`)
 
 ![Workers (classic)](../screenshots/classic-workers.png)
 
-**What it shows.** A live, read-only table of every worker registered with the bunqueue server, polled via the same `api.overview()` call the classic Overview uses. Two stat cards summarize Total and Active counts (2 / 2 in the screenshot). Each row lists the worker's name and full ID (here `notifications` and `emails` workers from the seeded demo), the queues it consumes, and its Active / Processed / Failed job counts plus a relative "Last Seen" timestamp (9s ago). The list is client-paginated at 20 rows; if the server truncates the list at 100 workers, an amber "showing first N of M" hint appears. Nothing here is clickable, the page is purely for monitoring throughput.
-
-**Differences vs the Pro page:** [`/workers`](/guide/workers) (WorkersPro) adds an active/stale status indicator and guarded registry cleanup for stale, idle records. The action does not stop worker processes.
+Read-only table of registered workers polled via `api.overview()`, client-paginated at 20 rows (with a truncation hint if the summary caps at 100 workers). Shows name, ID, queues, Active/Processed/Failed counts, and relative Last Seen timestamp. Superseded by [Workers](/guide/workers) at `/workers`.
 
 ## Logs (classic)
 
-> Route `/logs-classic` · source `src/pages/Logs.tsx`
+**Route:** `/logs-classic` (`src/pages/Logs.tsx`)
 
 ![Logs (classic)](../screenshots/classic-logs.png)
 
-**What it shows.** A live activity feed of job events streamed over SSE from the bunqueue API, the same stream the Pro Logs page uses. Six stat cards count events since the page opened (Total, Completed, Failed, Waiting, Active) plus a rolling Throughput rate (2.8/s in the screenshot). Below, a table lists each event's status badge, event type, queue, relative timestamp, and job ID, 10 per page. Filter with the queue dropdown (list refreshed every 30 s), the All/Waiting/Active/Completed/Failed segments, or the search box (matches job ID or queue). In the screenshot, seeded `emails` and `notifications` jobs cycle through Waiting → Active → Completed. Counters reset on reload, this is a session view, not history.
-
-**Differences vs the Pro page:** [`/logs`](/guide/logs) adds richer failure details plus export/clear controls; both views use event type because SSE events do not carry job names.
+Session-scoped live SSE job-event feed with six counters (Total, Completed, Failed, Waiting, Active, rolling Throughput), queue/state/search filters, and 10-row pagination. Counters reset on reload. Superseded by [Live Logs](/guide/logs) at `/logs`.
 
 ## Usage (classic)
 
-> Route `/usage-classic` · source `src/pages/Usage.tsx`
+**Route:** `/usage-classic` (`src/pages/Usage.tsx`)
 
 ![Usage (classic)](../screenshots/classic-usage.png)
 
-**What it shows.** A read-only snapshot of cumulative server usage, polled live from the bunqueue HTTP API via a single `api.overview()` call. Four stat cards give lifetime totals, in the screenshot the seeded demo workload shows 5,600 jobs pushed, 5,890 completed (green), 3 failed (red), 5,896 pulled (blue). Below them, a **Runtime** card lists uptime, heap used (79.0 MB), RSS (436.0 MB), workers ("2 active / 2") and cron jobs (3), and a **Storage** card shows honest disk-full state and when it began. There is nothing to click; if the server is unreachable the page renders zeroed values with an offline banner instead of an error.
-
-**Differences vs the Pro page:** [`/usage`](/guide/usage) (UsagePro) adds an error-rate figure and a more prominent storage warning.
+Read-only snapshot polled from `api.overview()`: four lifetime total cards (Pushed, Completed, Failed, Pulled), a Runtime card (uptime, heap, RSS, workers, crons), and a Storage card. Superseded by [Usage](/guide/usage) at `/usage`.
 
 ## S3 Backup (classic)
 
-> Route `/s3-classic` · source `src/pages/S3Backup.tsx`
+**Route:** `/s3-classic` (`src/pages/S3Backup.tsx`)
 
 ![S3 Backup (classic)](../screenshots/classic-s3.png)
 
-**What it shows.** A read-only reference for bunqueue's S3 snapshot backups. A banner reminds you that backups are configured on the **server via environment variables** and cannot be toggled from the dashboard. Two cards follow: **Storage status** (polls `GET /storage` on the bunqueue API and reports Disk plus any server Error) and **Configuration (server env)**, a static cheat-sheet of the eight variables that actually control backups (`S3_BACKUP_ENABLED`, `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, access/secret keys, `S3_BACKUP_INTERVAL`, `S3_BACKUP_RETENTION`) with defaults. There is nothing to click, use it as a lookup while editing your server's env.
+Read-only reference showing live disk status (`GET /storage`) alongside a static table of the eight `S3_*` server environment variables and their defaults. Superseded by [S3 Backup](/guide/s3) at `/s3`.
 
-**Differences vs the Pro page:** [`/s3`](/guide/s3) (S3BackupPro) adds the
-environment builder and live agent-backed status, object listing, on-demand
-backup, and guarded restore operations. This classic page remains a read-only
-reference.
+## Not Found (404)
 
-## Not found (404)
-
-> Route `*` · source `src/pages/NotFound.tsx`
+**Route:** `*` (`src/pages/NotFound.tsx`)
 
 ![Not found](../screenshots/not-found.png)
 
-Any unknown path renders this catch-all inside the normal layout shell, the
-sidebar stays usable and a **Back to Overview** button returns to `/`. Note the
-Topbar falls back to a generic "bunqueue · bunqueue" title here, as it does for
-every route missing from its title map (see [Known issues](/known-issues)).
+Any unrecognized path renders inside the normal sidebar and topbar shell with a **Back to Overview** button linking to `/`. The topbar and document title resolve to `Page not found · bunqueue` via `src/components/layout/pageTitle.ts`.
+
+## Related pages
+
+- [Pages & Routes](/pages): full route table for all Pro and classic pages
+- [Overview](/guide/overview): default Pro home dashboard
+- [Queues](/guide/queues): Pro queue list and `/queues/:name` (`QueueDetailPro`)
+- [Known Issues](/known-issues): documented limits across Pro and classic screens

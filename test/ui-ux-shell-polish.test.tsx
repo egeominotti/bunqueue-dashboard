@@ -1,11 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement, Fragment, type ReactElement, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { CommandPalette } from '../src/components/CommandPalette';
-import { Copilot } from '../src/components/copilot/Copilot';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
-import { useCopilotStore } from '../src/components/dashboard/stores/copilotStore';
 import { useGlobalModalStore } from '../src/components/dashboard/stores/globalModalStore';
 import { useToastStore } from '../src/components/dashboard/stores/toastStore';
 import { AppLayout } from '../src/components/layout/AppLayout';
@@ -33,7 +31,6 @@ function stub(obj: object, key: string, value: unknown) {
 }
 function resetStores() {
   useGlobalModalStore.getState().reset();
-  useCopilotStore.getState().setOpen(false);
   useAlertRuntimeStore.setState({ breaching: [], status: 'idle', error: null });
   useToastStore.setState({ toasts: [] });
   useConnectionStore.setState(initConn, true);
@@ -135,7 +132,7 @@ describe('Wave 3 U1 shell polish', () => {
     expect(host.querySelectorAll('a')).toHaveLength(1);
   });
 
-  test('CommandPalette synonyms, smart jumps, nodes, sole tabbable & opt-in Copilot event', async () => {
+  test('CommandPalette synonyms, smart jumps, nodes & sole tabbable', async () => {
     const profiles = [prof('local', 'Local', '/api'), prof('prod', 'Prod EU', 'https://eu.test')];
     useConnectionStore.setState({ profiles, activeProfileId: 'local' });
     let loc = '/';
@@ -144,12 +141,6 @@ describe('Wave 3 U1 shell polish', () => {
       loc = `${l.pathname}${l.search}`;
       return null;
     };
-    const prevCopilot = process.env.VITE_ENABLE_COPILOT;
-    delete process.env.VITE_ENABLE_COPILOT;
-    undo.push(() => {
-      if (prevCopilot === undefined) delete process.env.VITE_ENABLE_COPILOT;
-      else process.env.VITE_ENABLE_COPILOT = prevCopilot;
-    });
     stub(navigator, 'platform', 'Linux x86_64');
     stub(navigator, 'userAgentData', undefined);
     const view = mount(pair(<Spy />, <CommandPalette />), '/');
@@ -161,7 +152,6 @@ describe('Wave 3 U1 shell polish', () => {
     expect(dlg.querySelectorAll(sel)).toHaveLength(1);
     expect(dlg.querySelector(sel) === dlg.querySelector('input[role="combobox"]')).toBe(true);
     expect(dlg.textContent).toContain('Ctrl+K');
-    expect(dlg.textContent).not.toContain('Open Copilot');
     setQuery(view.host, 'sql query');
     const opts = [...dlg.querySelectorAll<HTMLButtonElement>('[role="option"]')];
     expect(opts.every((b) => b.tabIndex === -1)).toBe(true);
@@ -183,17 +173,6 @@ describe('Wave 3 U1 shell polish', () => {
     pick(view.host, 'Prod EU');
     expect(useConnectionStore.getState().activeProfileId).toBe('prod');
     view.unmount();
-    process.env.VITE_ENABLE_COPILOT = '1';
-    const cp = mount(pair(<CommandPalette />, <Copilot />), '/');
-    openCmd();
-    pick(cp.host, 'Open Copilot');
-    await settle(15);
-    expect(useCopilotStore.getState().open).toBe(true);
-    expect(useGlobalModalStore.getState().active).toBe('copilot');
-    cp.unmount();
-    resetStores();
-    fire(window, new window.CustomEvent('copilot:open'));
-    expect(useCopilotStore.getState().open).toBe(false);
   });
 
   test('AreaChart hover draws crosshair & readout while preserving path d, memo & sr-only', () => {

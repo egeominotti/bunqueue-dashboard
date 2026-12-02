@@ -78,7 +78,7 @@ export function opaqueHttpIdError(id: string): string | null {
   if (typeof id !== 'string' || !id) return 'ID must not be empty';
   if (id.length > 1024) return 'ID must be 1024 characters or fewer';
   if (!OPAQUE_HTTP_ID_RE.test(id)) {
-    return "Bunqueue v2.9.3 HTTP can address only opaque path-safe IDs (letters, numbers, and . _ ~ ! $ & ' ( ) * + , ; = : @ % [ ] | -); spaces, slash, backslash, ? and # are unsupported";
+    return "Bunqueue HTTP can address only opaque path-safe IDs (letters, numbers, and . _ ~ ! $ & ' ( ) * + , ; = : @ % [ ] | -); spaces, slash, backslash, ? and # are unsupported";
   }
   if (WHATWG_DOT_SEGMENT_RE.test(id)) {
     return 'ID must not resolve to "." or ".." because URL parsers treat it as a path traversal segment';

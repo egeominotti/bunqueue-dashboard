@@ -3,7 +3,7 @@ import type { HeadConfig, PageData } from 'vitepress';
 // Canonical production origin for SEO (sitemap, canonical links, og:url).
 export const SITE = 'https://egeominotti.github.io/bunqueue-dashboard/docs';
 export const SITE_DESCRIPTION =
-  'How the bunqueue dashboard works: an illustrated, user-first guide to every page, plus deployment (Docker, Kubernetes, PM2), the architecture, and the HTTP API it drives.';
+  'Official documentation for bunqueue dashboard: an open-source web control plane for Bunqueue covering queues, jobs, DLQ, flows, workflows, metrics, SQLite, deployment, and server lifecycle.';
 
 export function siteHead(base: string): HeadConfig[] {
   return [
@@ -15,7 +15,7 @@ export function siteHead(base: string): HeadConfig[] {
       {
         name: 'keywords',
         content:
-          'bunqueue, dashboard, queue, jobs, dead-letter queue, cron, webhooks, workers, react, vite, bun',
+          'bunqueue, dashboard, job queue, background jobs, dead-letter queue, cron, webhooks, workers, workflows, flows, bun, react',
       },
     ],
     [
@@ -34,13 +34,13 @@ export function siteHead(base: string): HeadConfig[] {
     ['meta', { property: 'og:image:height', content: '1000' }],
     [
       'meta',
-      { property: 'og:image:alt', content: 'The bunqueue dashboard, a live queue control panel' },
+      { property: 'og:image:alt', content: 'bunqueue dashboard live queue control panel' },
     ],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['meta', { name: 'twitter:image', content: `${SITE}/og.png` }],
     [
       'meta',
-      { name: 'twitter:image:alt', content: 'The bunqueue dashboard, a live queue control panel' },
+      { name: 'twitter:image:alt', content: 'bunqueue dashboard live queue control panel' },
     ],
   ];
 }
@@ -51,9 +51,7 @@ export function transformPageData(pageData: PageData): void {
   const canonical = `${SITE}/${clean}`.replace(/\/$/, clean === '' ? '/' : '');
   const title = pageData.frontmatter.title || pageData.title || 'bunqueue dashboard';
   const description =
-    pageData.frontmatter.description ||
-    pageData.description ||
-    'An illustrated, user-first guide to the bunqueue dashboard.';
+    pageData.frontmatter.description || pageData.description || SITE_DESCRIPTION;
   pageData.frontmatter.head ??= [];
   pageData.frontmatter.head.push(
     ['link', { rel: 'canonical', href: canonical }],
@@ -74,8 +72,7 @@ export function transformPageData(pageData: PageData): void {
       '@id': `${SITE}/#website`,
       url: `${SITE}/`,
       name: 'bunqueue dashboard docs',
-      description:
-        'How the bunqueue dashboard works: an illustrated, user-first guide to every page, plus deployment, the architecture, and the HTTP API it drives.',
+      description: SITE_DESCRIPTION,
       inLanguage: 'en-US',
       publisher: person,
     },

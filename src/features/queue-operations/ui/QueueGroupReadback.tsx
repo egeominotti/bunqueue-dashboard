@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import type { QueueGroupSnapshot } from '../application/QueueOperationsRepository';
 
 export function QueueGroupReadback({ snapshot }: { snapshot: QueueGroupSnapshot }) {

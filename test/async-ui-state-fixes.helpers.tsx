@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { useAlertsStore } from '../src/components/dashboard/stores/alertsStore';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
 import { ConnectionBadge } from '../src/components/layout/ConnectionBadge';

@@ -23,18 +23,16 @@ export default defineConfig({
   build: {
     // Emit dist/.vite/manifest.json so scripts/check-bundle.ts can budget the
     // INITIAL load (entry chunk + its static imports) rather than every chunk —
-    // lazy routes/features (demo shim, AI copilot) must not count against it.
+    // lazy routes/features (demo shim, code-split pages) must not count against it.
     manifest: true,
     rollupOptions: {
       output: {
-        // Split the React runtime (react, react-dom, react-router[-dom]) into
+        // Split the React runtime (react, react-dom, react-router) into
         // its own chunk so app-only changes don't bust the vendor cache on
-        // returning visitors. `react-router` must match too: in React Router 7
-        // it holds the entire router implementation (react-router-dom is a
-        // tiny re-export shim). Function form is required — Vite 8 / Rolldown
+        // returning visitors. Function form is required — Vite 8 / Rolldown
         // rejects the object form of manualChunks.
         manualChunks(id) {
-          if (id.includes('node_modules') && /[\\/]react(-dom|-router(-dom)?)?[\\/]/.test(id)) {
+          if (id.includes('node_modules') && /[\\/]react(-dom|-router)?[\\/]/.test(id)) {
             return 'react-vendor';
           }
         },

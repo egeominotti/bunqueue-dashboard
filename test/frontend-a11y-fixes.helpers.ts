@@ -1,11 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, NavLink, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, NavLink, Route, Routes } from 'react-router';
 import { CommandPalette } from '../src/components/CommandPalette';
-import { Copilot } from '../src/components/copilot/Copilot';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
-import { useCopilotStore } from '../src/components/dashboard/stores/copilotStore';
 import { titleFor, useDocumentTitle } from '../src/components/layout/pageTitle';
 import { NAV } from '../src/components/layout/Sidebar';
 import { CardHeader } from '../src/components/ui/Card';
@@ -71,7 +69,6 @@ export {
   beforeEach,
   CardHeader,
   CommandPalette,
-  Copilot,
   createElement,
   createRoot,
   Database,
@@ -99,7 +96,6 @@ export {
   test,
   titleFor,
   useConnectionStore,
-  useCopilotStore,
   useDocumentTitle,
   waitForElement,
 };
@@ -108,8 +104,6 @@ export function installTestHooks() {
   beforeEach(() => {
     ensureDom();
     useConnectionStore.setState({ baseUrl: '/api', token: '', agentToken: '' });
-    useCopilotStore.getState().clear();
-    useCopilotStore.getState().setOpen(false);
     animationFrameState.installed = false;
     if (!globalThis.requestAnimationFrame) {
       animationFrameState.previousRequest = Object.getOwnPropertyDescriptor(
@@ -132,8 +126,6 @@ export function installTestHooks() {
       for (const unmount of [...mounted]) unmount();
       globalThis.fetch = realFetch;
       window.confirm = realConfirm;
-      useCopilotStore.getState().clear();
-      useCopilotStore.getState().setOpen(false);
     } finally {
       if (animationFrameState.installed) {
         if (animationFrameState.previousRequest) {

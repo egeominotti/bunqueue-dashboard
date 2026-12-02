@@ -1,67 +1,63 @@
 ---
 title: DLQ Control
-description: "Pick one queue to inspect and export failed jobs; all retry and purge mutations fail closed under the v2.9.3 contract."
+description: Inspect, filter, and export dead-lettered jobs for a single Bunqueue queue under the fail-closed retry and purge policy.
 ---
 
 # DLQ Control
 
-Pick one queue to inspect and export the jobs that failed for good. All row,
-bulk and queue-wide retry mutations are unavailable under the v2.9.3
-fail-closed policy.
+Inspect dead-lettered jobs for one queue at a time: view failure reason counts, expand attempt history, filter the current page, and download spreadsheet-safe CSV files.
 
-**Where:** open `/dlq-control` from the sidebar.
+**Route:** `/dlq-control`
 
 ![DLQ Control](../screenshots/dlq-control.png)
 
-## What you'll see
+## What you see
 
-The header reads **Dead Letter Queue** with a **live** badge, meaning the table refreshes on its own. Below it is a queue picker and a summary card, then the table of failed jobs.
+A **Live** header sits above summary stat cards (total DLQ entries, top failure reason, and reason breakdown), a filter toolbar, and a paginated table showing 25 entries per page.
 
-| Element | What it tells you |
+| Element | What it shows |
 | --- | --- |
-| **Queue** dropdown | Which queue you're looking at. Each option shows its name and, in parentheses, how many jobs are stuck in its DLQ (e.g. `image-resize (3)`). Queues with none show just the name. |
-| **Entries** card | The total number of dead-lettered jobs in the selected queue. It turns **red** when there are any, and stays neutral at `0`. |
-| **Job ID** | The failed job's identifier. |
-| **Reason** | Why the job was dead-lettered, shown as a red badge (for example, `max_attempts_exceeded`). |
-| **Error** | The last error message the job hit. Shows `, ` when there's nothing to display. |
-| **Attempts** | How many times the job ran before giving up. |
-| **Entered** | When the job landed in the DLQ, as relative time (e.g. "12m ago"). |
-
-When there are more than 25 jobs, use the **pagination** control at the bottom to move through the pages.
+| **Queue picker** | All discovered queues, with non-zero DLQ counts in parentheses (for example `image-resize (3)`). Automatically selects the first queue with DLQ entries on load. |
+| **Reason filter & Search** | Page-scoped filters by failure reason and job ID substring. |
+| **Name & Job ID** | Job routing name and clickable job ID linking to [Job Inspector](/guide/job-inspector). |
+| **Reason & Error** | Dead-letter reason badge (for example `max_attempts_exceeded`) and last error text. |
+| **Attempts & Entered** | Attempt count and relative entry time. Expand any row to read individual failure records (`attempts[]`). |
 
 ## What you can do
 
-- **Switch queue**, pick a different queue from the dropdown to load its DLQ. The table jumps back to the first page. On first open, the screen automatically selects the first queue that actually has failed jobs.
-- **Export**, download the currently displayed entries as CSV.
-- **Retry one job**, **Retry all** and **Purge** are visible but permanently
-  disabled. The retry POST cannot atomically require the generation, state and
-  topology observed by a prior GET; purge cannot inspect hidden reverse
-  dependencies.
+- Pick any queue from the dropdown to jump back to page 1 of its DLQ.
+- Expand a row to inspect per-attempt errors and timestamps, or click the job ID to open [Job Inspector](/guide/job-inspector).
+- Filter visible rows by failure reason or job ID (sorted newest-first by `enteredAt`).
+- Click **Export** to download the currently displayed rows (`jobId`, `reason`, `error`, `attempts`, `enteredAt`) as a CSV file.
 
-The disabled controls explain the policy in their tooltips and send no mutation
-request. Export is a browser-side download and does not change the queue.
+## Controls, options & behavior
 
-::: warning An exact ID is not an atomic identity
-Between `GET /jobs/:id` and `POST /queues/:q/dlq/retry`, the observed job can be
-removed and a new job created under the same ID. Bunqueue v2.9.3 gives the POST
-no generation/state/topology precondition, so even an exact, fresh,
-topology-empty snapshot cannot make row retry safe.
+### Hardened CSV export
+
+Export runs in the browser and neutralizes spreadsheet formula payloads before RFC 4180 quoting:
+
+- Text cells beginning with `=`, `+`, `-`, `@` (including after leading whitespace) or starting with a tab, carriage return, or line feed (`\n`) are prefixed with `'`.
+- Numeric columns (such as attempt counts) remain numeric without a prefix.
+
+::: details Endpoints and payload shape
+- Queue list: `GET /dashboard/queues` polled every 30 s (populates dropdown counts).
+- Entries and stats: `GET /queues/:q/dlq?limit=25&offset=...` polled on the global interval (default 3 s, floor 500 ms; pauses when hidden or on HTTP 401).
+- Response body is flat (`{ ok, entries[], total }`) with nested entries (`{ job, enteredAt, reason, error, attempts[] }`); job ID and attempt counts live inside `job`.
+- Dropdown counts and table pages poll on separate intervals, so counts can briefly differ during active traffic.
 :::
 
-## Good to know
+## Safety & limits
 
-- **Individual removal is not exposed; Retry all and Purge stay disabled** for every queue and page.
-- **If the DLQ is empty**, you'll see "Dead letter queue is empty" and the **Entries** card reads `0`.
-- **The dropdown count and the Entries card update on slightly different clocks**, so after an external mutation or server-side retention event the number in parentheses may briefly lag behind the card. Give it a moment and they'll line up.
-- **If the server can't be reached**, a banner with a **Retry** button appears and the last loaded rows stay on screen so you don't lose your place.
-- **This is the focused, single-queue view.** For a cross-queue DLQ with filters, use the DLQ Pro screen instead. Avoid the older off-menu classic DLQ page, which is known to break on non-empty queues, see [Known issues](/known-issues).
-
-::: details Under the hood (for developers)
-- Every request uses the `bq` client against the bunqueue HTTP API, never the legacy `api` layer.
-- Queue list: `GET /dashboard/queues`, polled every **30 s** (this feeds the dropdown counts).
-- Table: `GET /queues/:q/dlq?limit=25&offset=…`, polled at the connection store's global cadence (**default 3 s**, floored at 500 ms). Response is flat, `{ ok, entries[], total }`, no `data` wrapper.
-- The page never calls a DLQ retry, removal or purge route; all corresponding
-  controls are disabled because no upstream mutation has an atomic generation
-  and topology precondition.
-- A DLQ entry is `{ job, enteredAt, reason, error, attempts[] }`, the id and attempt count live nested under `job`, with no top-level `id`.
+::: warning Retry and purge controls stay permanently disabled
+**Retry one**, **Retry all**, and **Purge** are shown disabled with policy tooltips, and individual DLQ removal is not exposed. Between `GET /jobs/:id` and `POST /queues/:q/dlq/retry`, a job ID can be reused by a new job because Bunqueue's retry endpoint has no atomic generation, state, or topology precondition. Queue-wide purge cannot check hidden reverse flow dependencies.
 :::
+
+- **Page-scoped filters:** when a queue has more than 25 DLQ entries, reason and search filters apply to the loaded page only.
+- **Offline continuity:** if polling fails, an offline banner with **Retry** appears while keeping the last loaded page visible.
+
+## Related pages
+
+- [Dead Letter Queue](/guide/dlq): cross-queue DLQ view with multi-queue filtering
+- [Job Inspector](/guide/job-inspector): inspect payload, stack trace, and logs for any failed job
+- [Search, Failures & History](/guide/native-operations): group failed jobs and DLQ entries by error signature
+- [Classic Pages](/guide/classic): legacy `/dlq-classic` reference

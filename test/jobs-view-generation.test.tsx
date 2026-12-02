@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, MemoryRouter } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter } from 'react-router';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
 import type { QueueSummaryFull } from '../src/lib/bqTypes';
 import { useJobsView } from '../src/pages/control/jobsPro/useJobsView';

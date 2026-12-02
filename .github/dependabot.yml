@@ -10,7 +10,7 @@ updates:
     open-pull-requests-limit: 10
     groups:
       react:
-        patterns: ["react", "react-dom", "react-router-dom", "@types/react*"]
+        patterns: ["react", "react-dom", "react-router", "@types/react*"]
       dev-tooling:
         patterns: ["vite", "@vitejs/*", "@tailwindcss/*", "tailwindcss", "oxlint", "oxlint-tsgolint", "@types/*"]
     commit-message:

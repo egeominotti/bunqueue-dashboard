@@ -10,8 +10,8 @@ const failedImports = new Set<() => void>();
 
 /**
  * Give every lazy component whose chunk failed to load a fresh `import()` on
- * its next render. Error boundaries call this when they reset (route change,
- * Copilot close) — never during render, so an offline browser can't spin in a
+ * its next render. Error boundaries call this when they reset (e.g. on route
+ * change) — never during render, so an offline browser can't spin in a
  * fail → retry → fail loop.
  */
 export function resetFailedLazyImports(): void {

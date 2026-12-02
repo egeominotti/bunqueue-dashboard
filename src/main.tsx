@@ -4,7 +4,7 @@ import './fonts.css';
 import './index.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter } from 'react-router';
 import { App } from './App';
 import { initTheme } from './components/dashboard/stores/themeStore';
 import { bootDashboard } from './lib/demo/boot';

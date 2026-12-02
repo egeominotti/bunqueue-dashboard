@@ -1,70 +1,44 @@
 ---
 title: Docker
-description: Run the bunqueue dashboard as a Docker container, served by Caddy. Pull the published image, run with docker or docker compose, or build your own.
+description: Run bunqueue dashboard as a multi-arch Caddy container with gzip/zstd compression, wget health checks, and an optional /api proxy.
 ---
 
 # Docker
 
-The image is a **multi-stage build**: Bun compiles the SPA, then **Caddy**
-serves the static files (gzip + zstd, SPA history fallback, immutable asset
-caching). It listens on port **80**.
+The Docker image uses a multi-stage Bun + Caddy Alpine build (the pinned Bun Alpine builder image to Caddy Alpine) for `linux/amd64` and `linux/arm64`. Caddy serves the SPA on **port 80** with gzip/zstd, security headers, immutable `/assets/*` caching, and SPA fallback.
 
-## Run the published image
+## Quick run
 
-Every push to `main` publishes `edge`; tagged releases publish `latest` and the
-semver tag.
+Images live at `ghcr.io/egeominotti/bunqueue-dashboard` (`:<version>` pinned, `:latest` stable, `:edge` main):
 
-```bash
-docker run --rm -p 8080:80 ghcr.io/egeominotti/bunqueue-dashboard:edge
-# → http://localhost:8080
-```
+<CopyCommand command="docker run --rm -p 8080:80 ghcr.io/egeominotti/bunqueue-dashboard:latest" label="Copy Docker run command" />
 
-Then open **[Settings](/guide/settings)** and point it at your bunqueue server,
-or bake the origin in at build time (below).
+Open `http://localhost:8080` and set your Bunqueue URL in **[Settings](/guide/settings)**.
 
-::: tip Pin a version in production
-Prefer `:latest` or a specific `:vX.Y.Z` over `:edge` for anything you depend on.
-:::
-
-## docker compose
+## Docker Compose
 
 ```yaml
 services:
   dashboard:
     image: ghcr.io/egeominotti/bunqueue-dashboard:latest
-    ports:
-      - "8080:80"
+    ports: ["8080:80"]
     restart: unless-stopped
 ```
 
-```bash
-docker compose up -d
-```
+Start with `docker compose up -d`.
 
-## Build your own image
+## Custom default server URL
 
-Bake a default server origin in at build time so users do not have to set it in
-Settings:
+`VITE_BUNQUEUE_URL` is a build argument (not a runtime env var). Operators can still override it at runtime in **[Settings](/guide/settings)**:
 
 ```bash
-docker build \
-  --build-arg VITE_BUNQUEUE_URL=https://queue.example.com \
-  -t bunqueue-dashboard .
-
+docker build --build-arg VITE_BUNQUEUE_URL=https://queue.example.com -t bunqueue-dashboard .
 docker run --rm -p 8080:80 bunqueue-dashboard
 ```
 
-`VITE_BUNQUEUE_URL` is a **build argument**, not a runtime env var: the value is
-compiled into the bundle. To change it later, rebuild (or override it at runtime
-from the Settings page).
-
 ## Same-origin API proxy
 
-By default the image is a **pure static server**: the browser calls your
-bunqueue server directly, so that server needs CORS for the dashboard's origin.
-
-To avoid CORS entirely, serve the dashboard and proxy `/api/*` to bunqueue from
-the **same** origin. Extend the Caddyfile:
+To avoid browser CORS, leave `VITE_BUNQUEUE_URL` unset (so the UI calls `/api/*`) and mount a custom `Caddyfile` at `/etc/caddy/Caddyfile:ro`:
 
 ```txt
 :80 {
@@ -76,55 +50,48 @@ the **same** origin. Extend the Caddyfile:
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 	}
-
-	# Forward /api/* to the bunqueue server, stripping the /api prefix.
 	handle_path /api/* {
 		reverse_proxy bunqueue:6790
 	}
-
-	@assets path /assets/*
-	header @assets Cache-Control "public, max-age=31536000, immutable"
-
-	try_files {path} /index.html
-	file_server
+	handle /assets/* {
+		@asset file
+		@missing not file
+		header @asset Cache-Control "public, max-age=31536000, immutable"
+		header @missing Cache-Control "no-store"
+		file_server
+	}
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
 }
 ```
 
-Leave `VITE_BUNQUEUE_URL` **unset** so the client uses the default `/api` path,
-which Caddy now proxies. `handle_path` strips `/api`, so `/api/dashboard`
-reaches bunqueue as `/dashboard`, exactly like the dev proxy and the all-in-one
-server.
-
-::: warning Authenticate a public API proxy
-This route exposes bunqueue's administrative API. Enable bunqueue
-`AUTH_TOKENS` and enter its token at runtime, or require authentication at the
-front proxy. Host/Origin routing and CORS are not user authentication, and a
-token must never be baked into a public `VITE_*` build value.
-:::
-
-Mount the file over the image's default and put both containers on one network:
+Mount it alongside Bunqueue in Compose:
 
 ```yaml
 services:
   dashboard:
     image: ghcr.io/egeominotti/bunqueue-dashboard:latest
     ports: ["8080:80"]
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-  bunqueue:
-    image: your/bunqueue-server
-    # exposes :6790 on the internal network
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
+    restart: unless-stopped
 ```
+
+::: warning Protect a public `/api/*` proxy
+Forwarding `/api/*` exposes Bunqueue's admin API. Enable `AUTH_TOKENS` on Bunqueue (entered per session in **[Settings](/guide/settings)**) or require authentication in front of Caddy. Never bake tokens into `VITE_*`.
+:::
 
 ## Health check
 
-The image ships a `HEALTHCHECK` that curls `/` every 30s, so orchestrators see
-`healthy` / `unhealthy` out of the box.
+The image probes `http://127.0.0.1/` every 30s with **`wget`** (not `curl`):
 
-## Want process control too?
+```docker
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1
+```
 
-This image is static and has **no control agent**, so Server Control (start /
-stop / restart) is not available in it, by design (a hosted static site should
-not spawn processes). For the full control surface, run the
-**[all-in-one server](/deploy/pm2)** where the dashboard also manages the
-bunqueue process.
+::: info Static build only
+This image has no control agent, so **[Server Control](/guide/server)** and local agent SDK bridges are unavailable. To manage the Bunqueue process directly, run the **[all-in-one server](/deploy/pm2)** on the broker host.
+:::

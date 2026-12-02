@@ -1,210 +1,144 @@
-<p align="center">
-  <a href="https://bunqueue.dev/">
-    <img src="https://raw.githubusercontent.com/egeominotti/bunqueue/main/docs/src/assets/logo.svg" alt="bunqueue logo" width="88" height="88" />
-  </a>
+<div align="center">
+
+<img src="./docs/logo.svg" alt="bunqueue dashboard" width="68" height="68" />
+
+# bunqueue dashboard
+
+**Web UI and local control plane for [Bunqueue](https://github.com/egeominotti/bunqueue). Manage queues, jobs, flows, workflows, metrics, SQLite, S3 backups, and the Bunqueue process from your browser.**
+
+<p>
+  <a href="https://egeominotti.github.io/bunqueue-dashboard/"><strong>Live Demo</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://egeominotti.github.io/bunqueue-dashboard/docs/"><strong>Docs</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://egeominotti.github.io/bunqueue-dashboard/docs/quickstart"><strong>Quickstart</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/egeominotti/bunqueue-dashboard/releases"><strong>Downloads</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://egeominotti.github.io/bunqueue-dashboard/docs/llms.txt"><strong>llms.txt</strong></a>
 </p>
 
-<h1 align="center">bunqueue dashboard</h1>
-
-<p align="center">
-  A web console for your Bunqueue jobs, workflows and servers.
-</p>
-
-<p align="center">
-  <a href="https://egeominotti.github.io/bunqueue-dashboard/">Live demo</a> ·
-  <a href="https://egeominotti.github.io/bunqueue-dashboard/docs/">Documentation</a> ·
-  <a href="https://github.com/egeominotti/bunqueue-dashboard/releases">Downloads</a> ·
-  <a href="https://www.youtube.com/watch?v=1bQRFXGClcc">Video tour</a>
-</p>
-
-<p align="center">
-  <a href="https://www.npmjs.com/package/bunqueue-dashboard"><img src="https://img.shields.io/npm/v/bunqueue-dashboard?color=db2777" alt="npm version" /></a>
+<p>
   <a href="https://github.com/egeominotti/bunqueue-dashboard/actions/workflows/ci.yml"><img src="https://github.com/egeominotti/bunqueue-dashboard/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://bun.com/"><img src="https://img.shields.io/badge/Bun-1.4.5-14151a?logo=bun&logoColor=white" alt="Bun 1.4.5" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
+  <a href="https://www.npmjs.com/package/bunqueue-dashboard"><img src="https://img.shields.io/npm/v/bunqueue-dashboard?color=ec4899&label=npm" alt="npm version" /></a>
+  <a href="https://github.com/egeominotti/bunqueue-dashboard/releases/latest"><img src="https://img.shields.io/github/v/release/egeominotti/bunqueue-dashboard?color=db2777&label=release" alt="GitHub Release" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-34d399" alt="MIT License" /></a>
 </p>
 
-Monitor and operate [Bunqueue](https://bunqueue.dev/) from your browser: find jobs,
-inspect failures, manage schedules, follow durable workflows and control the server
-process. Connect to one broker or keep several broker/agent profiles in Settings.
+<a href="https://egeominotti.github.io/bunqueue-dashboard/">
+  <img src="./docs/screenshots/overview.png" alt="bunqueue dashboard overview screen showing queue health and live job activity" width="100%" />
+</a>
 
-The dashboard targets **Bunqueue 2.9.23**. The live demo uses sample data; the
-published package connects to your own server.
+<sub>Click the screenshot to open the live demo in your browser. No local server needed.</sub>
 
-## Quick start
+</div>
 
-Install [Bun 1.4.5](https://bun.com/docs/installation), then run:
+---
+
+## Quickstart
+
+Requires **[Bun](https://bun.sh)**. One command serves the UI, proxies `/api/*` to your Bunqueue server, and starts the local control agent:
 
 ```bash
 bunx bunqueue-dashboard
 ```
 
-Open **[http://127.0.0.1:8080](http://127.0.0.1:8080)**.
+Open **`http://127.0.0.1:8080`**. From there you can open **Control → Server** and press **Start** to run Bunqueue locally with live logs, or open **Settings** to connect to an existing broker (or pass `BUNQUEUE_URL=http://127.0.0.1:6790`).
 
-- To start a local Bunqueue server, open **Server** and select **Start**. The
-  default command runs the compatible Bunqueue 2.9.23 release.
-- To connect an existing server, configure its API URL and token in **Settings**.
-  For a broker managed by another supervisor, use the command below.
+### Install options
 
-The npm package serves the built UI, proxies API requests and includes the local
-control agent. Its default agent address is `http://127.0.0.1:6800`.
+| Method | How to run | Control Agent & `/api` Proxy |
+| --- | --- | :---: |
+| **bunx / npm** (recommended) | `bunx bunqueue-dashboard` | Yes |
+| **Standalone binary** (5 platforms) | [GitHub Releases](https://github.com/egeominotti/bunqueue-dashboard/releases/latest) (macOS, Linux, Windows) | Yes |
+| **Docker** (multi-arch Caddy image) | `docker run --rm -p 8080:80 ghcr.io/egeominotti/bunqueue-dashboard:latest` | Static SPA only |
+| **From source** | `bun install && bun start` | Yes |
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/egeominotti/bunqueue-dashboard/main/docs/screenshots/overview.png" alt="Dashboard overview with server health, job counts, throughput and queue activity" width="1000" />
-</p>
+See the **[Deployment docs](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/)** for Docker Compose, Kubernetes, PM2, systemd, reverse proxies, Vercel, Netlify, Cloudflare Pages, Fly.io, Railway, and Cloud Run.
 
-## What you can do
+---
 
-| Area | Capabilities |
+## What it covers
+
+All screens talk to **Bunqueue** over its public HTTP API (`:6790`) plus a local loopback control agent (`:6800`).
+
+| Area | Included screens and controls |
 | --- | --- |
-| Jobs | Submit single or bulk jobs, inspect data and results, change eligible jobs, and export the complete filtered inventory to CSV. |
-| Discovery and failures | Search configured profiles by job metadata or correlation ID, save local views and compare observed error signatures. |
-| Queues and schedules | Browse queue state, pause and resume processing, configure limits and groups, and manage cron or interval schedules. |
-| Workflows and flows | Start and inspect durable executions, send signals, recover or compensate workflows, and explore dependency graphs. |
-| Monitoring | Follow live events, read retained native queue history, inspect workers and diagnostics, and export Prometheus scrape configuration and alert rules. |
-| Fleet | Save multiple broker/agent profiles and inspect shared PostgreSQL topology while keeping each node's lifecycle controls separate. |
-| Server control | Start, stop and restart a managed Bunqueue process, edit its launch settings, and read its logs. |
-| Data and backups | Browse SQLite tables, run read-only SQL, export rows, and create or restore official S3 snapshots. |
-| MCP | Browse Bunqueue's tool catalog and configure external MCP clients. |
+| **Queues** | Fleet-wide counts, one-click pause/resume, active workers per queue (`/queues/:q/workers`), priority histograms (`/queues/:q/priority-counts`), rate limits, concurrency, stall/DLQ config, and Queue SDK group/dedup controls. |
+| **Jobs** | Single and bulk enqueue up to 10,000 jobs (64 MiB JSON/NDJSON) with full `RepeatOptions` (`pattern` or `every`, `tz`, `limit`, `startDate`, `endDate`, `immediately`, `offset`, `jobId`), `backoff.maxDelay`, `stallTimeout`, `stackTraceLimit`, and `dedup`. Inspector with payload, result, stack trace, logs, children, `progressMessage`, bounded Wait, and Clone. |
+| **Flows & Workflows** | Interactive parent/child/dependency DAG viewer, all 5 `FlowProducer` creation modes, paginated `getDependencies`, plus Workflow Engine executions, signals, saga compensation, and archive management. |
+| **Observability** | Fetch-based SSE event stream (supports bearer auth), 60-second throughput and backlog charts with hover crosshairs, `push`/`pull`/`ack` latency percentiles (`p50`/`p95`/`p99`), retained 1h/24h/7d metric history, cross-profile search, failure signature grouping, and Prometheus scrape/alert exports. |
+| **Server & Fleet** | Start, stop, restart, edit launch env vars, stream process logs, and reload TLS certs via `SIGHUP` with zero downtime. Save up to 32 named profiles and monitor shared PostgreSQL namespaces from `/fleet`. |
+| **Data, Backups & MCP** | Timeout-enforced read-only SQLite browser and `SELECT`-only query runner (CSV/JSON export), S3 backups and stopped-only guarded restores, and ready-to-copy `bunqueue-mcp` configs (stdio and Streamable HTTP, default tools plus opt-in Workflow and Agent tools). |
+| **Navigation** | Press `⌘K` / `Ctrl+K` to jump to any screen, job ID, custom ID, queue, global search, or broker profile. Press `/` to search and `r` to refresh. Dark and Light themes meet WCAG AA contrast. |
 
-SQLite inspection and S3 snapshots apply to SQLite-backed servers. PostgreSQL
-profiles use the queue and fleet controls.
+---
 
-Discovery reports scan limits and partial coverage. Metric history requires a
-paired managed agent; retention belongs to Bunqueue. Native Webhooks delivers
-job events, external Prometheus/Alertmanager evaluates exported alert rules,
-and dashboard Alerts runs only while its browser tab is open. See
-[native operations](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/native-operations).
+## Security and safety limits
 
-Job actions follow Bunqueue's safety contracts. Operations without atomic job
-identity or flow-topology safeguards remain disabled, including DLQ retry,
-completed-job requeue, cancel, drain and purge. See the
-[verified limitations](https://egeominotti.github.io/bunqueue-dashboard/docs/known-issues).
+Direct listeners bind to `127.0.0.1` only, with locked CORS, an Origin allowlist, and a Host allowlist to block DNS rebinding. When exposed over LAN or behind a reverse proxy, `/agent/*` requires `AGENT_TOKEN` and `/api/*` requires `BUNQUEUE_TOKEN` (both return `403` if unset).
 
-An optional [Copilot](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/copilot)
-supports AI-assisted operations in custom builds with `VITE_ENABLE_COPILOT=1`.
-It is disabled in the default build.
+Server tokens, agent tokens, S3 keys, and alert channel URLs stay in browser memory only. They are never saved to `localStorage` and never placed in `VITE_*` build variables.
 
-## Connect an existing server
+When systemd, Docker, or Kubernetes owns Bunqueue, run the dashboard with `BUNQUEUE_MANAGED=0`. Process lifecycle controls are hidden and stopped-only backup restores return `409`.
 
-When Docker, Kubernetes or systemd owns your Bunqueue process, launch the dashboard
-in external-server mode:
+Operations where Bunqueue lacks atomic generation, state, or reverse-dependency checks (DLQ retry, DLQ remove/purge, completed-job requeue, Cancel, Discard, Drain, Clean, Obliterate) stay disabled in the UI instead of risking silent corruption. See **[Known Issues](https://egeominotti.github.io/bunqueue-dashboard/docs/known-issues)** for every verified limit.
 
-```bash
-BUNQUEUE_MANAGED=0 \
-BUNQUEUE_URL=http://127.0.0.1:6790 \
-bunx bunqueue-dashboard
-```
+---
 
-This mode reports the server's health and keeps process management with its
-existing supervisor. Stopped-only backup restore is also unavailable in this mode.
+## Environment variables
 
-For an authenticated broker, set `BUNQUEUE_TOKEN` in the dashboard launch
-environment and enter the matching server token in Settings. The launch value
-also authenticates the agent's health probe. Pair an agent with the same broker
-for SDK, workflow, database and backup operations. See
-[connection and deployment options](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/).
-
-## Deployment options
-
-| Option | What it runs | Requirements |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `bunx bunqueue-dashboard` | UI, API proxy and control agent | Bun 1.4.5 |
-| [Standalone executable](https://github.com/egeominotti/bunqueue-dashboard/releases/latest) | UI, API proxy and control agent in one binary | Linux or macOS x64/arm64, or Windows x64 |
-| [Docker image](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/docker) | Static UI served by Caddy | An existing Bunqueue API and any paired agents |
-| [Static hosting](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/platforms) | Built `dist/` directory | A reachable API or a configured same-origin proxy |
+| `PORT` / `BIND_ADDR` | `8080` / `127.0.0.1` | All-in-one HTTP server port and bind address |
+| `BUNQUEUE_URL` | `http://localhost:6790` | Bunqueue HTTP API proxied at `/api/*` |
+| `BUNQUEUE_MANAGED` | `1` | Set to `0` for attach-only mode against an external broker |
+| `AGENT_PORT` | `6800` | Loopback port for the local control agent |
+| `AGENT_TOKEN` | (none) | Required bearer token on `/agent/*` for remote or proxied access |
+| `BUNQUEUE_TOKEN` | (none) | Required bearer token on `/api/*` for remote or proxied access |
+| `AGENT_ALLOWED_ORIGINS` | (loopback) | Comma-separated allowed browser origins |
+| `AGENT_ALLOWED_HOSTS` | (loopback) | Comma-separated allowed `Host` headers (required with `0.0.0.0`) |
+| `TRUST_PROXY` | `0` | Set to `1` only when your reverse proxy overwrites `X-Forwarded-Host` |
+| `BASE_PATH` | `/` | Runtime sub-path mount (for example `/internal/queue`) |
 
-The standalone dashboard executable runs without an installed Bun runtime.
-Starting a managed Bunqueue process still requires its launch command to be
-available: install Bun for the default `bunx` command, or configure
-`BUNQUEUE_START_CMD` to use a Bunqueue executable.
+Full reference: **[PM2 & All-in-One](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/pm2)** · **[Control Agent](https://egeominotti.github.io/bunqueue-dashboard/docs/agent)**
 
-To run the published static image locally:
+---
 
-```bash
-docker run --rm \
-  -p 127.0.0.1:8080:80 \
-  ghcr.io/egeominotti/bunqueue-dashboard:edge
-```
+## Documentation
 
-Open `http://127.0.0.1:8080` and set the browser-reachable server URL in Settings.
-The `edge` image follows `main`. The
-[Docker guide](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/docker)
-explains API proxying, CORS and connecting a separately running agent.
+| Guide | What it covers |
+| --- | --- |
+| **[Quickstart](https://egeominotti.github.io/bunqueue-dashboard/docs/quickstart)** | Running via `bunx`, binary, Docker, or source |
+| **[User Guide](https://egeominotti.github.io/bunqueue-dashboard/docs/user-guide)** | Guide to all sidebar screens |
+| **[Deployment](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/)** | Docker, Kubernetes, PM2, systemd, reverse proxies, and cloud platforms |
+| **[Architecture & API Mapping](https://egeominotti.github.io/bunqueue-dashboard/docs/architecture)** | Data flow, feature slices, verified HTTP shapes, and `actionGates` |
+| **[Control Agent](https://egeominotti.github.io/bunqueue-dashboard/docs/agent)** | Process lifecycle, native TCP TLS, SQLite reader isolation, and security |
+| **[Testing & Verification](https://egeominotti.github.io/bunqueue-dashboard/docs/testing)** | Unit tests, runtime suites, PostgreSQL fleet, and Playwright E2E |
+| **[Known Issues](https://egeominotti.github.io/bunqueue-dashboard/docs/known-issues)** | Active upstream constraints and design limits |
 
-## Configuration
-
-These variables configure the npm package and standalone executable:
-
-| Variable | Purpose | Default |
-| --- | --- | --- |
-| `PORT` | Dashboard listener | `8080` |
-| `BIND_ADDR` | Dashboard bind address | `127.0.0.1` |
-| `BUNQUEUE_URL` | Bunqueue HTTP API to proxy | `http://localhost:6790` |
-| `BUNQUEUE_MANAGED` | Enable local process management; use `0` for an external server | `1` |
-| `AGENT_PORT` | Direct loopback control-agent port | `6800` |
-| `BASE_PATH` | URL prefix for the UI, assets and API/agent bridges | `/` |
-| `BUNQUEUE_DATA_PATH` | Managed server's SQLite database | `./data/bunq.db` |
-| `AGENT_CONFIG_PATH` | Persistent agent configuration | `./.bunqueue-dashboard/config.json` |
-
-For LAN or reverse-proxy access, configure `AGENT_TOKEN` and `BUNQUEUE_TOKEN`
-together with an explicit host/origin allowlist through `AGENT_ALLOWED_HOSTS`
-and `AGENT_ALLOWED_ORIGINS`. Enter the corresponding tokens in the dashboard's
-authentication prompt or Settings. See
-[the deployment security setup](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/pm2#configure-it)
-for the complete proxy and token configuration.
-
-Static builds use `VITE_BUNQUEUE_URL` and `VITE_BUNQUEUE_AGENT_URL` as initial
-connection defaults; Settings can override them. `VITE_*` values are public bundle
-content, so keep credentials out of them. More options, including PostgreSQL and
-TLS, are documented in [`.env.example`](.env.example) and the
-[agent reference](https://egeominotti.github.io/bunqueue-dashboard/docs/agent).
+---
 
 ## Development
-
-Use the Bun version in [`.bun-version`](.bun-version):
 
 ```bash
 git clone https://github.com/egeominotti/bunqueue-dashboard.git
 cd bunqueue-dashboard
-bun install --frozen-lockfile
-bun start
+bun install
+bun start                # Control agent (:6800) + Vite dev server (:5273)
 ```
 
-The development dashboard runs at `http://localhost:5273`; the control agent runs
-at `http://127.0.0.1:6800`. `Ctrl+C` stops both.
+Run the full check suite locally:
 
-| Command | Purpose |
-| --- | --- |
-| `bun run build` | Typecheck all projects and build the production UI |
-| `bun run check` | Native Bun typechecking, Oxlint and formatting checks |
-| `bun run check:fix` | Apply lint fixes and format with native `bun fmt` |
-| `bun run test:coverage` | Run unit tests and enforce coverage floors |
-| `bun run test:e2e:browser` | Test the production UI in Chromium, Firefox and WebKit |
-| `bun run docs:build` | Build the documentation and check its links |
-| `bun run quality` | Run the static, unit, real-server, package and resilience gates |
+```bash
+bun run quality          # Version pin, 300-line cap, typecheck, Oxlint, fmt, build, docs, audit, unit & runtime E2E
+bun run test:e2e:docs    # Playwright checks across all docs pages
+```
 
-Install browser binaries once with `bun run test:e2e:browser:install`. PostgreSQL
-and S3 integration tests require Docker. CI also runs the managed browser suite
-and executes native binaries on all five supported platforms.
+See **[Development](https://egeominotti.github.io/bunqueue-dashboard/docs/development)** and **[CONTRIBUTING.md](./CONTRIBUTING.md)**.
 
-For setup details and contribution guidance, see
-[Development](https://egeominotti.github.io/bunqueue-dashboard/docs/development)
-and [Testing](https://egeominotti.github.io/bunqueue-dashboard/docs/testing).
-
-## Documentation
-
-- [Quickstart](https://egeominotti.github.io/bunqueue-dashboard/docs/quickstart) — installation and first connection.
-- [User guide](https://egeominotti.github.io/bunqueue-dashboard/docs/user-guide) — every screen and its operations.
-- [Deployment](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/) — Docker, Kubernetes, PM2 and hosting platforms.
-- [Architecture](https://egeominotti.github.io/bunqueue-dashboard/docs/architecture) — HTTP, SSE, agents and storage boundaries.
-- [API mapping](https://egeominotti.github.io/bunqueue-dashboard/docs/api-mapping) — endpoints, payloads and action contracts.
-- [Known limitations](https://egeominotti.github.io/bunqueue-dashboard/docs/known-issues) — verified upstream constraints and current behavior.
-- [LLM documentation](https://egeominotti.github.io/bunqueue-dashboard/docs/llms.txt) — documentation index for AI tools, with a [full-text version](https://egeominotti.github.io/bunqueue-dashboard/docs/llms-full.txt).
+---
 
 ## License
 
-[MIT](LICENSE) © Egeo Minotti.
-
-The Bunqueue logo is the original asset from
-[egeominotti/bunqueue](https://github.com/egeominotti/bunqueue/blob/main/docs/src/assets/logo.svg).
+[MIT](./LICENSE) © Egeo Minotti

@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+docs/screenshots/
+docs/public/
+test-results/
+playwright-report/
+graphify-out/
+*.min.js
+*.css
+*.svg
+*.png
+*.mp4
+*.gif
+*.lock

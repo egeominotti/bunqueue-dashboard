@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { FLOW_DELETION_UNAVAILABLE } from '@/lib/flowMutationSafety';
 import { formatDuration, formatRelativeTime, jobDuration } from '@/lib/format';

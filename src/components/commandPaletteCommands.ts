@@ -61,14 +61,12 @@ export function buildPaletteCommands({
   profiles,
   activeProfileId,
   activateProfile,
-  copilotEnabled,
 }: {
   navigate: (to: string) => void;
   toggleTheme: () => void;
   profiles: ConnectionProfile[];
   activeProfileId: string;
   activateProfile: (id: string) => boolean;
-  copilotEnabled: boolean;
 }): PaletteCommand[] {
   const nav: PaletteCommand[] = NAV.flatMap((group) =>
     group.items.map((item) => ({
@@ -109,19 +107,6 @@ export function buildPaletteCommands({
       run: () => window.open(DOCS_URL, '_blank', 'noopener'),
     },
   ];
-
-  if (copilotEnabled) {
-    actions.push({
-      id: 'act:copilot',
-      label: 'Open Copilot',
-      hint: 'Action',
-      keywords: 'ai assistant chat help llm',
-      run: () => {
-        const EventCtor = window.CustomEvent ?? CustomEvent;
-        window.dispatchEvent(new EventCtor('copilot:open'));
-      },
-    });
-  }
 
   return [...nav, ...nodes, ...actions];
 }

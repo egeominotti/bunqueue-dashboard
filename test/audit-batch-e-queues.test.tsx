@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router';
 import { ConfigLoadError } from '../src/pages/control/queue/ConfigForms';
 import { isNonNegativeWhole } from '../src/pages/control/queue/configModel';
 import { LimitsCards } from '../src/pages/control/queue/LimitsCards';

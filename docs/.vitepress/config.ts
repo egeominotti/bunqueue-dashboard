@@ -15,8 +15,8 @@ export default defineConfig({
   description: SITE_DESCRIPTION,
   cleanUrls: true,
   lastUpdated: true,
-  // README.md is the GitHub-facing index; index.md is the site home.
-  srcExclude: ['README.md', 'superpowers/**'],
+  // README.md is the GitHub-facing index; AGENTS.md is for AI agents; index.md is the site home.
+  srcExclude: ['README.md', 'AGENTS.md', 'superpowers/**'],
   sitemap: { hostname: `${SITE}/` },
   head: siteHead(base),
   transformPageData,

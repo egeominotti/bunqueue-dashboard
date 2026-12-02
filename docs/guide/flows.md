@@ -1,130 +1,66 @@
 ---
-title: Flows
-description: Visualize a bunqueue job flow as an interactive DAG in the dashboard, parent, children, and dependency edges, coloured by state.
+title: Job Flows
+description: Explore parent/child and dependency DAGs, create FlowProducer trees, and run safe Flow Job methods through the paired control agent.
 ---
 
-# Flows
+# Job Flows
 
-The **Job Flows** page is both an interactive DAG explorer and an operator
-console for Bunqueue 2.9.23's official `FlowProducer` and Flow Job contracts.
+Visualize multi-job dependency graphs over HTTP and run Bunqueue's official `FlowProducer` and safe `Job` methods through the local control agent.
 
-The URL preserves the loaded root, selected DAG node, and active Explore/Create/
-Job methods tool. Back/Forward restores that context, while an invalid root or
-node is canonicalized before it can become a transport target.
-For BullMQ-compatible flow trees, children run before their parent; legacy
-`addChain`/`addTree` retain their documented execution direction.
+**Route:** `/flows` (the URL preserves the loaded root, selected DAG node, and active tool for Back/Forward navigation and shareable links).
 
-The page has three tools:
+## What you see & do
 
-- **Explore** draws the current parent/child/dependency topology and diagnoses
-  missing backlinks, partial snapshots, cycles, and traversal caps.
-- **Create** executes `add`, `addBulk`, `addChain`, `addBulkThen`, or `addTree`
-  with editable JSON and shows the atomic broker result.
-- **Job methods** exposes all safe remote methods: state predicates,
-  broker-native `getFlow`, `toJSON`/`asJSON`, dependency/result reads, bounded
-  `waitUntilFinished`, progress, log, delay, priority, log retention,
-  deduplication, promote, and explicit dependency release.
+Three URL-synced tabs split read-only graph exploration from agent-backed creation and job operations:
 
-Payload replacement, retry, job removal and unprocessed-child removal are
-disabled and rejected by both the browser transport and the agent, including
-direct service calls. These SDK methods do not supply the atomic topology or
-generation preconditions missing from the corresponding HTTP operations.
-Delay/priority changes require a runnable job; promotion requires a delayed job.
-These reads do not create an atomic compare-and-swap guarantee.
+| Tool | Transport | Capabilities |
+| --- | --- | --- |
+| **Explore** | Public HTTP API | Renders parent/child and dependency DAGs by depth, colors every node by state (including `waiting-children`), highlights graph anomalies, and links any node to [Job Inspector](/guide/job-inspector) with an inline Job ID copy button |
+| **Create** | Local agent to managed TCP port | Executes all 5 official `FlowProducer` methods (`add`, `addBulk`, `addChain`, `addBulkThen`, `addTree`) from editable JSON and shows the atomic broker response |
+| **Job methods** | Local agent to managed TCP port | Runs safe inspection and mutation methods against a pinned `(id, queueName)` target and shows the raw broker response |
 
-Creation and Job methods go through the local control agent to the exact TCP
-port of its managed server. A dashboard connected to another target fails
-closed instead of accidentally mutating the local broker.
+For BullMQ-compatible trees (`add`, `addBulk`, `addBulkThen`), children run before their parent. Legacy `addChain` and `addTree` retain their documented execution direction.
 
-## Broker-native tree and progress
+## Exploring a flow DAG (HTTP)
 
-The **FlowProducer.getFlow** panel accepts a job ID, queue name, depth, and
-maximum children per level. Depth and child limits are explicit integers from
-0 to 500. The result remains labelled with the target and limits captured when
-the request started, even if the form is edited while the request is in flight.
-It renders both a compact state-aware tree and the complete raw agent JSON;
-`flow: null` is shown as an explicit not-found result.
+The **Explore** tab builds its graph from public HTTP job snapshots (`parentId`, `childrenIds`, `dependsOn`), keeping links from Jobs and Job Inspector portable even without a control agent:
 
-`Job.updateProgress` follows both Bunqueue 2.9.3 forms. Numeric progress is
-bounded to 0-100 and may carry an optional message. Object progress is strict,
-bounded JSON and uses Bunqueue's canonical wire representation: numeric
-progress `0` with the serialized object in the progress-message field. A
-separate message with object progress is rejected because the upstream contract
-uses that same field for the object. Cycles, custom prototypes, unsafe property
-names, sparse arrays, non-finite numbers, non-JSON values, excessive nesting,
-and payloads above 65,536 UTF-8 bytes fail before broker access.
+1. Paste any job ID or click **View flow** in [Job Inspector](/guide/job-inspector).
+2. The explorer climbs `parentId` up to **100 levels** to find the flow root.
+3. From the root, it walks up to **500 nodes** across `childrenIds` and `dependsOn`.
+4. Bunqueue records canonical children in both `childrenIds` and `dependsOn`. The explorer collapses each symmetric pair into one **solid** parent-to-child edge and draws additional non-structural `dependsOn` links (such as sibling ordering) as **dashed** edges.
 
-## Visual explorer
+Every job snapshot must explicitly carry `parentId` (`string | null`), `childrenIds` (array), and `dependsOn` (array). Missing fields, inconsistent backlinks, traversal caps, and true dependency cycles are surfaced beside the graph rather than hidden.
 
-The visual explorer deliberately builds its graph from the public HTTP job
-snapshots (`childrenIds`, `dependsOn`, `parentId`). This keeps links opened from
-Jobs/Job Inspector portable even when the local control agent is unavailable:
+## Broker-native `FlowProducer` and `Job` methods
 
-1. Paste any job ID, or open a job that is part of a flow in the
-   [Job Inspector](/guide/job-inspector) and choose **View flow**.
-2. The page climbs `parentId` to the flow's root, following up to the 100 levels
-   supported by the v2.9.3 flow planner.
-3. From the root it walks `childrenIds` (solid edges) and non-structural
-   `dependsOn` links (dashed edges), up to 500 nodes.
-4. It lays the graph out in columns by dependency depth and colours every node by
-   state, including `waiting-children` for a parent blocked on its children.
+All safe remote `Job` methods live under **Job methods**:
 
-Job IDs must also be addressable by v2.9.3's non-decoding `/jobs/:id` HTTP
-route. Path-safe punctuation such as `:`, `@`, and `+` is preserved exactly;
-spaces, slashes, percent signs, and the exact dot segments `.` / `..` are
-rejected before a request is sent. The same validation is applied to parent,
-child, and dependency IDs returned by the server, so malformed topology cannot
-be normalized by the browser into a different URL.
+- Run `FlowProducer.getFlow` with explicit integer `depth` and `maxChildren` bounds from `0` to `500` to view a state-aware tree plus raw agent JSON (`flow: null` renders an explicit not-found state), or inspect `toJSON` and `asJSON`.
+- Inspect dependencies with `getDependencies` (supporting optional **processed** and **unprocessed** `cursor` and `count` pagination up to `1000` per page), `getDependenciesCount`, `getChildrenValues`, `getFailedChildrenValues`, and `getIgnoredChildrenFailures`.
+- Run state predicates, bounded `waitUntilFinished` (wired to the agent's shared `shutdownSignal` so waits abort cleanly when the agent or managed broker stops), `updateProgress`, `log`, delay and priority updates (requiring a runnable job), log retention, deduplication, `promote` (requiring a delayed job), and explicit `removeChildDependency`.
 
-Every v2.9.3 job snapshot must explicitly contain all three topology fields:
-`parentId` as a string or `null`, plus `childrenIds` and `dependsOn` as arrays.
-An absent field is not interpreted as an empty relationship. A partial root or
-seed stops the traversal with an error; a partial referenced node is shown as
-unavailable with the malformed-field reason.
+### `Job.updateProgress` rules
 
-::: warning Destructive operations outside Flow Job methods
-Bunqueue v2.9.3 does not expose reverse-dependency inspection or
-topology-aware Cancel, Drain, Clean, Obliterate, DLQ Retry, or DLQ Purge.
-Deleting a referenced job can strand a parent in `waiting-children`, while a
-DLQ retry POST cannot atomically require the generation, state and topology
-seen by a prior GET; it can hit a different job recreated under the same ID.
-The dashboard therefore disables every manual, bulk and Copilot DLQ retry.
-Completed-job requeue is also disabled because `retryCompleted` does not
-reconstruct dependency registration or original flow order. Delete/purge paths
-fail closed, `maxAge`/`maxEntries` retention is read-only and omitted from DLQ
-policy saves, and auto-retry can only be disabled.
+Both Bunqueue progress forms are validated before contacting the broker:
+
+- Numeric progress accepts values in `0-100` with an optional string message.
+- Object progress accepts strict JSON up to **65,536 UTF-8 bytes** and uses Bunqueue's canonical wire encoding (numeric progress `0` with the serialized object in the progress-message field). Passing a separate message alongside object progress is rejected, as are cycles, custom prototypes, unsafe keys, sparse arrays, non-finite numbers, and excessive nesting.
+
+## Safety & limits
+
+::: warning Flow-unsafe mutations and worker-lease methods fail closed
+- Payload replacement (`updateData`), `retry`, `remove`, and `removeUnprocessedChildren` are disabled in the UI and rejected by both the browser transport and the agent (including direct service calls) because they lack atomic topology and generation preconditions.
+- Runtime worker-lease methods (`extendLock`, `moveToCompleted`, `moveToFailed`, `moveToWait`, `moveToDelayed`, `moveToWaitingChildren`, and process-local `discard()`) belong to the active Worker owning the lease token and are never exposed as operator buttons.
 :::
 
-## Runtime-only methods
+- **Create** and **Job methods** talk only to the local control agent's managed TCP port. If the dashboard targets another broker, commands fail closed rather than mutating the wrong server.
+- HTTP job ID validation preserves path-safe punctuation (`:`, `@`, `+`) and rejects spaces, `/`, `%`, `.`, and `..` on both input and server-returned neighbor IDs before issuing requests.
+- Recently viewed roots are stored per server target. When bearer auth is active, recent roots stay in memory only and reset with credentials.
 
-`extendLock`, `moveToCompleted`, `moveToFailed`, `moveToWait`,
-`moveToDelayed`, and `moveToWaitingChildren` belong to the worker that owns the
-active lease token. The dashboard never invents that token or turns those
-processor transitions into generic operator buttons. `discard()` is also
-process-local and non-awaitable. Use these inside the actual Worker processor;
-the page states this boundary beside the methods it can execute safely.
+## Related pages
 
-v2.9.3 stores every canonical child in both the parent's `childrenIds` and
-`dependsOn`. The dashboard collapses that symmetric metadata into one solid
-parent-to-child edge; otherwise every normal relationship would be drawn twice
-in opposite directions and create an artificial cycle. Dashed edges therefore
-represent additional dependency links, such as one sibling waiting for another.
-
-Click any node to inspect it in the side panel, or open it in the Job Inspector.
-The whole graph is computed and rendered in the browser, with no graph library
-and no extra server endpoint.
-
-The page never hides an incomplete or corrupt graph. It reports traversal caps,
-missing/malformed job snapshots, inconsistent parent/child backlinks, and real
-dependency cycles next to the graph. Recently viewed roots are stored per
-Bunqueue server target, so switching connections cannot surface ids from a
-different server. When bearer authentication is active, recent roots remain in
-memory only and reset with the credentials; tokens are never persisted or used
-as storage keys.
-
-## Try it
-
-The [live demo](https://egeominotti.github.io/bunqueue-dashboard/) ships a sample
-flow (an order that fans out to charge, ship, and notify, with a shipping-label
-child and a notify-depends-on-charge edge), so the page is populated out of the
-box.
+- [Job Inspector](/guide/job-inspector): inspect a node's full payload, logs, and click **View flow**.
+- [Workflow Engine](/guide/workflows): inspect durable multi-step workflows, signals, and saga compensations.
+- [Control Agent](/agent): review managed TCP pinning and `AGENT_TOKEN` security.
+- [Live Demo](https://egeominotti.github.io/bunqueue-dashboard/): explore a sample order-processing DAG preloaded in the browser.

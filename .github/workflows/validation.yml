@@ -62,14 +62,12 @@ jobs:
     name: Browser E2E (${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      VITE_ENABLE_COPILOT: ${{ matrix.suite == 'managed' && '1' || '0' }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - { suite: chromium, app: true, run: 'bunx playwright test --project=chromium' }
-          # Managed server, Workflow, Copilot, MCP and S3 (real MinIO) suite.
+          # Managed server, Workflow, MCP and S3 (real MinIO) suite.
           - { suite: managed, app: true, run: 'bunx playwright test -c playwright.managed.config.ts' }
           # Three-broker PostgreSQL Dashboard suite.
           - { suite: postgres-fleet, app: true, run: 'bun run test:e2e:browser:postgres-fleet' }

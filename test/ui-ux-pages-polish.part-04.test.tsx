@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueueOperationsPanel } from '../src/features/queue-operations/ui/QueueOperationsPanel';
 import { JobsPro } from '../src/pages/control/JobsPro';
 import { DlqConfigForm } from '../src/pages/control/queue/DlqConfigForm';
@@ -168,9 +168,9 @@ describe('Wave 3 U2 — JobsPro, QueueDetailPro workers/priority & 2.9.23 copy',
     expect(host.textContent).toContain('p10');
   });
 
-  test('S3BackupPro, DlqConfigForm & QueueOperationsPanel reference Bunqueue 2.9.23', async () => {
+  test('S3BackupPro, DlqConfigForm & QueueOperationsPanel use evergreen Bunqueue copy', async () => {
     const s3 = mount(createElement(S3BackupPro));
-    expect(s3.host.textContent).toContain('Configure and operate Bunqueue 2.9.23 S3 backups.');
+    expect(s3.host.textContent).toContain('Configure and operate Bunqueue S3 backups.');
 
     const dlq = mount(
       createElement(DlqConfigForm, {
@@ -185,7 +185,7 @@ describe('Wave 3 U2 — JobsPro, QueueDetailPro workers/priority & 2.9.23 copy',
         onSaved: () => {},
       })
     );
-    expect(dlq.host.textContent).toContain('Bunqueue v2.9.23');
+    expect(dlq.host.textContent).toContain('Bunqueue cannot prove');
 
     const qops = mount(
       createElement(QueueOperationsPanel, {
@@ -211,6 +211,6 @@ describe('Wave 3 U2 — JobsPro, QueueDetailPro workers/priority & 2.9.23 copy',
       })
     );
     await settle(15);
-    expect(qops.host.textContent).toContain('Live Bunqueue 2.9.23');
+    expect(qops.host.textContent).toContain('Live Bunqueue limit');
   });
 });

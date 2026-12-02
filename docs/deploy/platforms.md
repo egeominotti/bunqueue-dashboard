@@ -1,34 +1,37 @@
 ---
-title: Hosting platforms
-description: Deploy the bunqueue dashboard to Vercel, Netlify, Cloudflare Pages, GitHub Pages, Render, Fly.io, Railway, or Google Cloud Run. Copy-paste config for each.
+title: Hosting Platforms
+description: Deploy the bunqueue dashboard static build or Docker image to Vercel, Netlify, Cloudflare Pages, GitHub Pages, Render, Fly.io, Railway, and Google Cloud Run.
 ---
 
-# Hosting platforms
+# Hosting Platforms
 
-The dashboard builds to a static `dist/` folder, so it drops onto any host. Two
-families: **static hosts** (serve the files) and **container hosts** (run the
-Docker image).
+Deploy the dashboard on any managed host using either the **static SPA build** (`dist/`) or the published **[Docker image](/deploy/docker)** (`ghcr.io/egeominotti/bunqueue-dashboard:latest`).
 
-Everywhere, the build is the same:
+## Before you deploy
+
+Every static host uses the same **Bun** build:
 
 ```bash
-bun install && bun run build      # → dist/
+bun install && bun run build   # → dist/
 ```
 
-Set `VITE_BUNQUEUE_URL` to your server's origin (a build-time env var on the
-platform), or leave it and configure the target from the in-app
-**[Settings](/guide/settings)** page. On a static host the browser calls
-bunqueue **directly**, so that server needs **CORS** for your dashboard domain.
+Set `VITE_BUNQUEUE_URL` as a build-time variable on the platform, or leave it unset and enter your broker URL in **[Settings](/guide/settings)** at runtime. Never put secrets in `VITE_*`.
 
-Every static host also needs a **history-API fallback** (serve `index.html` for
-unknown paths) or deep links 404. That is the one config each platform below
-sets.
+On a static host, the browser calls Bunqueue directly, so enable CORS on your Bunqueue server for the hosted dashboard origin. Unknown routes must also rewrite to `/index.html` so React Router deep links and page refreshes do not `404`.
 
 ## Static hosts
 
+| Platform | Build command | Output | SPA fallback |
+| --- | --- | --- | --- |
+| Vercel | `bun run build` | `dist` | `vercel.json` |
+| Netlify | `bun run build` | `dist` | `netlify.toml` |
+| Cloudflare Pages | `bun run build` | `dist` | `public/_redirects` |
+| GitHub Pages | `VITE_BASE=/<repo>/ bun run build` | `dist` | `dist/404.html` |
+| Render | `bun install && bun run build` | `dist` | Dashboard Rewrite rule |
+
 ### Vercel
 
-`vercel.json` in the repo root:
+Add `vercel.json` to the repository root:
 
 ```json
 {
@@ -38,12 +41,11 @@ sets.
 }
 ```
 
-Set `VITE_BUNQUEUE_URL` under Project Settings, Environment Variables. Deploy
-with `vercel --prod` or connect the Git repo.
+Set `VITE_BUNQUEUE_URL` under **Project Settings → Environment Variables**, then deploy with `vercel --prod` or Git integration. Vercel serves matching files in `dist/` before applying the fallback rewrite.
 
 ### Netlify
 
-`netlify.toml` in the repo root:
+Add `netlify.toml` to the repository root:
 
 ```toml
 [build]
@@ -56,54 +58,54 @@ with `vercel --prod` or connect the Git repo.
   status = 200
 ```
 
+Netlify serves existing static files first and applies the `200` rewrite only to unmatched SPA routes.
+
 ### Cloudflare Pages
 
-- Build command: `bun run build`
-- Build output directory: `dist`
-- SPA fallback: add a `public/_redirects` file (Vite copies it into `dist`):
+Configure the build command as `bun run build` and the output directory as `dist` in the Cloudflare dashboard.
 
-```
+Add `public/_redirects` so Vite copies it into `dist/` automatically:
+
+```txt
 /*    /index.html    200
 ```
 
+Cloudflare Pages serves matching files in `dist/` first and falls back to `index.html` for client-side routes.
+
 ### GitHub Pages
 
-Served under a repo sub-path, so build with the base path and add a `404.html`
-that mirrors `index.html` (Pages serves it for unknown routes):
+Project sites serve under a repository sub-path, so set `VITE_BASE` with a trailing slash and copy `index.html` to `404.html` as the SPA fallback:
 
 ```bash
 VITE_BASE=/your-repo/ bun run build
 cp dist/index.html dist/404.html
 ```
 
-Publish `dist/` with `actions/deploy-pages`. This repo already does exactly this
-for the docs site in `.github/workflows/pages.yml`.
+Deploy `dist/` with `actions/deploy-pages`.
 
-### Render (static site)
+### Render (Static Site)
 
-- Build command: `bun install && bun run build`
-- Publish directory: `dist`
-- Add a rewrite rule: Source `/*`, Destination `/index.html`, Action **Rewrite**.
+Create a **Static Site** connected to your repository with build command `bun install && bun run build` and publish directory `dist`.
+
+Add a Redirect/Rewrite rule with Source `/*`, Destination `/index.html`, and Action **Rewrite**.
 
 ## Container hosts
 
-These run the [Docker image](/deploy/docker) (Caddy already handles the SPA
-fallback, so there is nothing extra to configure).
+Container hosts run the official [Docker image](/deploy/docker) on **port 80**. Caddy already handles `gzip`/`zstd` compression, security headers, and SPA history-API fallback with no extra config.
 
 ### Fly.io
 
 ```bash
 fly launch --image ghcr.io/egeominotti/bunqueue-dashboard:latest
+# Confirm internal_port = 80 in fly.toml, then deploy:
+fly deploy
 ```
 
-Ensure `fly.toml` has `internal_port = 80`, then `fly deploy`. Fly terminates
-TLS for you.
+Fly terminates TLS automatically.
 
 ### Railway
 
-New project, Deploy from the repo (Railway builds the `Dockerfile`), or Deploy
-an image and paste `ghcr.io/egeominotti/bunqueue-dashboard:latest`. Set the
-service port to **80**.
+Create a project from the repository (`Dockerfile`) or deploy the image `ghcr.io/egeominotti/bunqueue-dashboard:latest` directly, and set the service port to **80**.
 
 ### Google Cloud Run
 
@@ -115,11 +117,10 @@ gcloud run deploy bunqueue-dashboard \
   --region europe-west1
 ```
 
-Cloud Run injects TLS and a public URL, and scales to zero when idle.
+Cloud Run provides managed HTTPS, a public URL, and scale-to-zero automatically.
 
-## Want the API proxy and process control?
+## Same-origin proxy and Server Control
 
-All of the above serve the **static** build (no control agent, browser talks to
-bunqueue directly). For a same-origin `/api` proxy **and** Server Control, run
-the **[all-in-one server](/deploy/pm2)** on a VM (PM2 / systemd) or as a
-container, and point these platforms' proxy or your load balancer at it.
+::: info Static builds have no control agent
+All platforms on this page deploy the **static SPA**. There is no control agent, and browsers connect to Bunqueue directly unless you mount a custom [Caddyfile](/deploy/docker#same-origin-api-proxy) on a container host. For a built-in same-origin `/api/*` proxy and **[Server Control](/guide/server)**, deploy the **[all-in-one server](/deploy/pm2)** on a VM under PM2 or systemd.
+:::

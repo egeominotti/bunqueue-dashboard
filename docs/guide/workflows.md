@@ -1,79 +1,62 @@
 ---
 title: Workflow Engine
-description: Inspect Bunqueue Workflow Engine executions, durable decisions, signals, nested runs, and saga compensation.
+description: Inspect Bunqueue Workflow Engine executions, durable decisions, signals, nested runs, and saga compensations.
 ---
 
 # Workflow Engine
 
-**Where:** use the dedicated **Workflow** sidebar section.
+Inspect durable workflow executions from SQLite and operate live handlers: start runs, send durable signals, resume or abandon saga compensations, and archive terminal records.
 
-- **Overview** (`/workflows`) is the command-center view.
-- **Job Flows** (`/flows`) renders parent/child and dependency DAGs.
-- **Executions** (`/workflows/executions`) browses the active store.
-- **Waiting & Signals** (`/workflows/waiting`) isolates parked executions.
-- **Compensation** (`/workflows/compensation`) combines `compensating` and
-  `compensation-stuck` runs and exposes every per-step rollback outcome.
-- **Archive** (`/workflows/archive`) audits retained terminal executions.
+**Routes:** `/workflows` (Overview), `/workflows/executions`, `/workflows/waiting`, `/workflows/compensation`, and `/workflows/archive`.
 
-The Workflow Engine page reads Bunqueue 2.9.23's persisted execution contract
-from the configured SQLite `dataPath`. It shows active and archived executions,
-exact workflow/state filters, durable step progress, attempts, results,
-idempotency keys, loop occurrences, signals, branch decisions, definition
-identity, parent/child executions, pivot state, failure reasons, and every saga
-compensation outcome.
+Nested sections show clickable parent breadcrumbs (`Workflows / <Section>`) in the Topbar. Filters, active/archive store, offset, selected execution, and detail tabs stay encoded in the URL for shareable links and Back/Forward history.
 
-The control agent opens SQLite read-only for observability and decodes the
-Engine's official structured-clone MessagePack blobs. List responses contain
-bounded summaries; the selected execution is decoded separately with explicit
-blob, depth, node, and string limits. An absent `workflow_executions` table is
-shown as an uninitialized store rather than as a broken page.
+## What you see across views
 
-Filters, active/archive store, page offset, selected execution, and the
-Summary/History/Payloads tab are encoded in the URL. Copying the address or
-using Back/Forward therefore restores the same operator context; incompatible
-or malformed parameters are removed before any request is issued.
+| Route | Purpose |
+| --- | --- |
+| `/workflows` | Command-center overview: runtime status, start execution, recover orphans, reload definitions |
+| `/workflows/executions` | Filter and browse active executions by workflow name and state |
+| `/workflows/waiting` | Isolate parked runs awaiting durable events and send signals |
+| `/workflows/compensation` | Combine `compensating` and `compensation-stuck` runs and inspect every per-step rollback outcome |
+| `/workflows/archive` | Audit retained terminal executions, archive old terminal runs, or clean eligible active terminal rows |
+
+Each execution shows durable step progress, attempts, results, idempotency keys, loop occurrences, signals, branch decisions, definition identity, parent/child executions, pivot state, failure reasons, and per-step saga compensation outcomes.
 
 ## Connect the live Engine
 
-Workflow handlers are application code, so the dashboard never fabricates them
-or edits SQLite. Put their absolute module path in
-`BUNQUEUE_WORKFLOW_MODULE` under **Server → Extra environment**, then start the
-managed Bunqueue server. The module can export either:
+Workflow handlers are user application code, so the dashboard never fabricates handlers or writes to SQLite directly. Configure these variables under **Server -> Extra environment** ([Server Control](/guide/server)) and start the managed Bunqueue server:
 
-- `workflows`, an array of official Bunqueue `Workflow` definitions; or
-- `registerWorkflowRuntime(engine)` (or a default function) that registers the
-  definitions and handlers on the supplied `Engine`.
+| Environment variable | Role | Default |
+| --- | --- | --- |
+| `BUNQUEUE_WORKFLOW_MODULE` | Absolute path to the JS/TS module exporting your workflows | None |
+| `BUNQUEUE_WORKFLOW_QUEUE_NAME` | Internal step queue used by the Engine | `__wf:steps` |
+| `BUNQUEUE_WORKFLOW_CONCURRENCY` | Worker concurrency (`1-1000`) | `5` |
 
-An optional `workflowNames` string array lets callback-style modules populate
-the start-execution suggestions. Registrations performed inside the callback are
-also discovered automatically. `BUNQUEUE_WORKFLOW_QUEUE_NAME` selects the
-Engine's internal step queue (default `__wf:steps`) and
-`BUNQUEUE_WORKFLOW_CONCURRENCY` sets worker concurrency from 1 to 1000 (default
-`5`). The runtime panel reports both effective values. The agent creates one
-persistent official `Engine` against the managed TCP port and `dataPath`,
-serializes commands, and closes it before server stop/restart. **Reload
-definitions** re-imports the module and replaces the Engine cleanly.
+Your module can export either a `workflows` array of official Bunqueue `Workflow` definitions, or a `registerWorkflowRuntime(engine)` (or default) function that registers definitions and handlers on the supplied `Engine`.
 
-## Operator controls
+An optional `workflowNames` string array populates start-execution suggestions for callback-style modules (registrations inside the callback are also discovered automatically). The runtime panel displays the effective queue name and concurrency.
 
-- **Overview** starts a named workflow with JSON input, recovers orphaned
-  executions, reloads definitions, and shows the authoritative command result.
-- **Waiting & Signals** sends an exact durable event name and optional JSON
-  payload to the selected waiting execution.
-- **Compensation** resumes a stuck unwind or explicitly abandons its remaining
-  compensations after confirmation.
-- **Archive** can move `completed`/`failed` executions older than the chosen
-  age into retention. Its separate cleanup action permanently deletes only
-  eligible terminal rows still in the active execution store; it never deletes
-  archive records, and the confirmation states that boundary explicitly.
+## Controls, options & behavior
 
-Every command is pinned to the Bunqueue target managed by the local agent. A
-remote/mismatched target, stopped server, missing module, malformed body, or
-non-terminal maintenance request fails closed. When `AGENT_TOKEN` is set, the
-normal agent bearer-token policy applies to every mutation.
+- The control agent opens the configured SQLite `dataPath` read-only for observability and decodes Bunqueue's official structured-clone MessagePack blobs. List views return bounded summaries; the selected execution is decoded separately under explicit blob, depth, node, and string limits. An absent `workflow_executions` table renders cleanly as an uninitialized store.
+- Runtime status polling is strictly observational and never imports handlers or starts workers.
+- Opening a Workflow page triggers an authenticated, idempotent initialization `POST` when a module is configured. If `AGENT_TOKEN` is required, enter it in the auth prompt and initialization resumes automatically.
+- **Reload definitions** is an explicit command that re-imports `BUNQUEUE_WORKFLOW_MODULE` and swaps the Engine cleanly. The agent also closes the Engine before server stop or restart.
+- Operator actions are scoped to each section: start a workflow with JSON input or recover orphans on `/workflows`; deliver an exact event name and optional JSON payload on `/workflows/waiting`; resume or abandon stuck compensations (after confirmation) on `/workflows/compensation`; archive old `completed`/`failed` executions or permanently delete eligible terminal rows still in the active store on `/workflows/archive`.
 
-Runtime status reads are observational: polling does not import handlers or start workers.
-Opening the Workflow page initializes configured handlers through an authenticated,
-idempotent POST. If the agent requests a token, enter it in the normal authentication
-prompt; initialization resumes after credentials change. Reload definitions remains an
-explicit command that replaces the Engine.
+## Safety & limits
+
+::: warning Managed-target pinning and `AGENT_TOKEN` enforcement
+Every Workflow Engine command is pinned to the local control agent's managed TCP port and `dataPath`. A remote or mismatched target, stopped server, missing module, malformed request body, or non-terminal maintenance request fails closed. Whenever `AGENT_TOKEN` is set, every mutation requires a valid bearer token.
+:::
+
+- Cleanup permanently deletes only eligible terminal rows in the active execution store; it never deletes archive records, and the confirmation states that boundary explicitly.
+- In Fleet setups, Workflow Engine storage uses each profile's local agent `dataPath` and is not merged automatically with PostgreSQL queue storage.
+
+## Related pages
+
+- [Job Flows](/guide/flows): visualize and run `FlowProducer` parent/child job DAGs.
+- [Server Control](/guide/server): set `BUNQUEUE_WORKFLOW_MODULE` and manage the broker process.
+- [Fleet](/guide/fleet): compare node-local Workflow storage with shared PostgreSQL queues.
+- [Control Agent](/agent): review agent authentication, target pinning, and lifecycle handling.

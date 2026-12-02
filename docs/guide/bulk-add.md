@@ -1,50 +1,78 @@
 ---
 title: Bulk Add Jobs
-description: Import distinct jobs from a JSON array, NDJSON, or a file into one Bunqueue queue.
+description: Import up to 10,000 distinct Bunqueue jobs from a JSON array, NDJSON, or file with full RepeatOptions, structured backoff, and single-pass validation.
 ---
 
 # Bulk Add Jobs
 
-Open **Bulk Add Jobs** at `/jobs/bulk-add`. Choose a queue and paste a JSON array or
-newline-delimited JSON, or load a file. This screen imports distinct jobs; use
-[Add Job](/guide/add-job) to submit one job or repeat a single payload.
+Import up to 10,000 distinct jobs into one queue from a JSON array, newline-delimited JSON (NDJSON), or a file. Use [Add Job](/guide/add-job) to submit a single job or identical copies of one payload.
 
-## Import
+**Route:** `/jobs/bulk-add` (Topbar breadcrumb: **Jobs / Bulk Add**)
 
-1. Choose the input mode. **spec** accepts job options alongside `data`;
-   **raw** treats each entry as the job's data.
-2. Paste or load your input. The preview reports the parsed job count and any
-   validation error before submission.
-3. Select an existing queue or enter a new queue name. Set optional default
-   priority, attempts, backoff and timeout values.
-4. Submit and inspect the accepted count, then open [Jobs Explorer](/guide/jobs)
-   for that queue to inspect the stored jobs.
+## What you see
 
-Example job specs:
+The screen has two cards:
+
+- **Jobs input (left):** mode selector (**spec** vs **raw**), file picker, JSON/NDJSON editor, and live parsed count and validation feedback.
+- **Target & defaults (right):** queue picker (with autocomplete or a new queue name), optional fallback **Priority**, **Max attempts**, **Backoff (ms)**, **Timeout (ms)**, and the submit row with result counts.
+
+## What you can do
+
+1. Pick an input mode:
+   - **spec:** each item is an object containing `data` and optional per-job fields (which override form defaults).
+   - **raw:** each item is stored directly as the job's `data` payload using form defaults.
+2. Paste a JSON array, paste NDJSON (one JSON value per line), or load a file from disk.
+3. Choose an existing queue or type a new queue name, optionally enter defaults, and submit.
+4. Check the distinct accepted ID count, then inspect the stored jobs in [Jobs Explorer](/guide/jobs).
 
 ```json
 [
-  { "name": "welcome", "data": { "recipient": "first" }, "priority": 1 },
-  { "name": "welcome", "data": { "recipient": "second" }, "delay": 5000 }
+  {
+    "name": "welcome",
+    "data": { "userId": "u-101" },
+    "priority": 1,
+    "backoff": { "type": "exponential", "delay": 1000, "maxDelay": 30000 }
+  },
+  {
+    "name": "digest",
+    "data": { "region": "eu" },
+    "repeat": { "pattern": "0 9 * * *", "tz": "UTC", "limit": 30 }
+  }
 ]
 ```
 
-Per-job options override defaults. Malformed JSON, unsupported options, invalid
-numbers and unsafe dependency specifications are rejected before the request.
-Use [Job Flows](/guide/flows) to construct dependency graphs.
+## Controls, options & behavior
 
-## Limits and results
+### Supported `spec` fields
 
-The form accepts at most **10,000 jobs** and applies **64 MiB** bounds to input
-bytes and the serialized request. A reverse proxy or server may impose a smaller
-request limit. Split large imports when needed.
+| Field(s) | Validation rules |
+| --- | --- |
+| `data` | Required in `spec` mode; any JSON-serializable value (max 10 MiB UTF-8 per job). |
+| `name` | Non-empty string (max 256 characters); defaults to `default`. |
+| `priority`, `delay`, `maxAttempts`, `timeout`, `ttl`, `timestamp` | Safe integers within server bounds. When `groupId` is set, `priority` must be between `0` and `2,097,151`. |
+| `backoff` | Non-negative ms number or `{ "type": "fixed" \| "exponential", "delay": number, "maxDelay"?: number }`. |
+| `repeat` | Full `RepeatOptions`: `pattern` (cron) or `every` (ms), plus optional `limit`, `tz`, `startDate`, `endDate`, `immediately`, `offset`, `jobId`. ISO dates normalize to epoch ms. Cannot be combined with top-level `jobId`/`customId` or `dependsOn`. |
+| `jobId` / `customId` | Optional custom identity (supply one spelling; conflicting spellings are rejected; max 1,024 characters). |
+| `uniqueKey`, `dedup` | `dedup` (`{ ttl?, extend?, replace? }`) requires `uniqueKey`; `extend` and `replace` are mutually exclusive; `extend` requires `ttl`. |
+| `groupId`, `groupMaxSize` | `groupMaxSize` (`>= 1`) requires `groupId`. |
+| `stallTimeout`, `stackTraceLimit`, `tags`, `dependsOn` | Bulk metadata; `stackTraceLimit` accepts `0` to `10,000`. |
+| `removeOnComplete`, `removeOnFail`, `durable`, `lifo` | Explicit booleans. |
 
-The result is based on the returned job IDs, not just HTTP success. Deduplication
-can reduce the number of distinct accepted IDs. The dashboard does not
-transparently retry imports: after an ambiguous network failure, inspect the
-queue before submitting again.
+::: details Endpoints and single-pass encoding
+- Queue autocomplete polls `GET /dashboard/queues` every 30 s.
+- Sends a single `POST /queues/:q/jobs/bulk` request using single-pass captured-JSON encoding (`encodedBulkJobRequest`), preventing nested `toJSON` or getter mutations between validation and transmission.
+:::
 
-The browser suite imports two distinct jobs through this page and independently
-reads their queue count from the real broker. Validation and response-contract
-tests cover malformed inputs, limits and stale server selections. See
-[Testing & verification](/testing) for the full scope.
+## Safety & limits
+
+- **Size and count limits:** max **10,000 jobs** per import, **10 MiB** per job payload, and **64 MiB** on both input bytes and serialized request body. Reverse proxies or servers may enforce smaller limits.
+- **Strict preflight rejection:** unknown options, invalid numbers, duplicate batch `jobId`/`customId` values, intra-batch dependency cycles, and unsafe flow/DAG fields (`parentId`, `childrenIds`, dependency-failure flags) fail validation before any request leaves the browser. Use [Job Flows](/guide/flows) for dependency graphs.
+- **Distinct ID reporting:** success counts reflect distinct job IDs returned by the server rather than the HTTP status alone. Server-side deduplication can produce fewer distinct IDs than input items.
+- **No automatic retries:** after an ambiguous network failure, the dashboard never transparently retries the batch. Check the queue before submitting again.
+
+## Related pages
+
+- [Add Job](/guide/add-job): interactive form for one job or identical copies
+- [Job Flows](/guide/flows): atomic parent-child dependency DAGs
+- [Jobs Explorer](/guide/jobs): filter, inspect, and export jobs in a queue
+- [Testing & Verification](/testing): bulk validation and broker integration tests

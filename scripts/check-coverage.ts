@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 /**
  * Aggregate coverage floor. Bun's own `coverageThreshold` (bunfig.toml) is
- * applied PER FILE, so a single legitimately low-coverage module (the lazily
- * loaded copilot tools, UI hooks) would fail every run no matter how good the
+ * applied PER FILE, so a single legitimately low-coverage module (lazily
+ * loaded modules, UI hooks) would fail every run no matter how good the
  * overall suite is. This script instead sums the lcov report produced by
  * `bun test --coverage --coverage-reporter=lcov` and enforces a floor on the
  * TOTALS, which is the number that should never erode.

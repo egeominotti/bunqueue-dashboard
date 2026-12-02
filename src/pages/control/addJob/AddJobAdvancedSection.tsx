@@ -102,9 +102,7 @@ export function AddJobAdvancedSection({
       </div>
 
       <div className="mt-4 border-t border-line/60 pt-4">
-        <div className="mb-3 text-[11px] uppercase tracking-wider text-faint">
-          Repeat (Bunqueue 2.9.23)
-        </div>
+        <div className="mb-3 text-[11px] uppercase tracking-wider text-faint">Repeat</div>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
           <NumberField
             label="Repeat every (ms)"

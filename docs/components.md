@@ -1,107 +1,89 @@
 ---
 title: Components & stores
-description: "The dashboard's UI kit, Zustand stores, and shared lib: what each component and hook does, and how to reuse it."
+description: "Reference for the dashboard layout shell, UI primitives, Zustand stores, and shared hooks under src/components and src/lib."
 ---
 
 # Components, stores & shared lib
 
-Reference for everything under `src/components/` and the non-API modules
-under `src/lib/`, the pieces every page is built from. See
-[architecture.md](architecture.md) for how these fit together and
-[pages.md](pages.md) for what each page does with them.
+This page documents the layout shell, UI primitives, Zustand stores, and non-API helpers under `src/components/` and `src/lib/`. See [Architecture](architecture.md) for how data flows through them and [Pages & routes](pages.md) for where each page mounts.
 
 ## Layout shell (`src/components/layout/`)
 
-- **`AppLayout.tsx`**, the only layout in the app. `flex h-screen` row:
-  `Sidebar` + a column of `Topbar` and a scrollable `<main>` holding
-  `<Outlet/>`. Every route in `App.tsx` renders inside this one shell.
-- **`Sidebar.tsx`**, the `NAV` constant (a `NavGroup[]`) is the single source
-  of truth for what's navigable and for the command palette. It renders root
-  Overview/Fleet links plus Queues, Workflow, Monitoring, Control, and
-  Management sections. Below the nav, `ConnectionBadge` is a live profile
-  selector and health indicator; changing it atomically retargets the whole
-  app. `ThemeToggle` (flips
-  `themeStore`), and `SidebarFooter`.
-- **`SidebarFooter.tsx`**, identity card at the very bottom (bq logo badge +
-  current host from `connectionStore` + a settings shortcut).
-- **`Topbar.tsx`**, a sticky header showing a breadcrumb-style title
-  (`TITLES` record keyed by pathname, falls back to `"bunqueue"`) and a
-  settings-link avatar. See [known-issues.md](known-issues.md) for the routes
-  its title map doesn't cover.
+Every route in `src/App.tsx` renders inside `AppLayout.tsx`, which arranges `Sidebar`, `Topbar`, and a scrollable `<main>` holding `<Outlet/>`.
 
-## UI kit (`src/components/ui/`)
+| File | Role |
+| --- | --- |
+| `AppLayout.tsx` | Root shell (`flex h-screen`). Provides a skip-to-content link, nested `<main>` scroll reset (`useRouteScrollReset`), app-wide and per-page `ErrorBoundary` wrappers (resetting on `location.key`), `<Suspense fallback={<PageSkeleton />}>`, and modal focus arbitration through `globalModalStore`. Mounts `CommandPalette`, `AuthGate`, `Toaster`, and `AlertEngine`. |
+| `Sidebar.tsx` | Exports `NAV` (34 destinations across six groups), shared with `CommandPalette`. Renders desktop navigation, an off-canvas mobile drawer with focus trapping, `AlertBreachBadge` (live breach count from `useAlertRuntimeStore`), `ConnectionBadge`, `ThemeToggle`, and `SidebarFooter`. |
+| `pageTitle.ts` | Defines `TITLES` for all 45 static routes plus dynamic `/queues/:name` and `/queues-classic/:name` handling (with `try/catch` around `decodeURIComponent`). `titleFor(pathname)` returns `'Page not found'` for unknown paths, and `useDocumentTitle()` syncs `document.title`. |
+| `Topbar.tsx` | Sticky header showing nested breadcrumbs (`breadcrumbFor` covers `/jobs/bulk-add`, `/metrics/history`, `/workflows/*`, and queue detail routes) or `titleFor(pathname)`. Includes the mobile drawer toggle, `ActiveNodePill` (shown below `lg`), live-demo badge, Command Palette button, and Settings link. |
+| `ConnectionBadge.tsx` | Polls `api.health()` every 15 s and displays `connecting`, `connected`, `degraded` (HTTP 503 `ok: false`), or `offline` alongside a live profile `<select>` switcher. |
+| `SidebarFooter.tsx` | Bottom identity card showing active profile name, host, configured node count, and Settings shortcut (plus a demo-only install prompt when `isDemo()` is true). |
 
-Small, dependency-free primitives. No component library, everything here is
-hand-rolled Tailwind + inline SVG.
+App-wide overlays live directly under `src/components/`:
 
-| File | Exports | Notes |
+- `CommandPalette.tsx` (`Cmd/Ctrl-K` or `command-palette:open` event): multi-token search across `NAV` destinations, configured profiles, direct jumps, and actions. Claims `globalModalStore` priority `80`.
+- `AuthGate.tsx`: handles `auth:required` events scoped separately to server vs agent 401 failures. Claims priority `100` so keyboard shortcuts cannot preempt a credential challenge.
+- `AlertEngine.tsx`: mounts `useAlertEngine()` once at shell level.
+- `ErrorBoundary.tsx`: recoverable error boundary reset on any navigation via `location.key`.
+
+## UI primitives (`src/components/ui/`)
+
+The UI kit has zero external component or icon dependencies. Everything is built with Tailwind CSS tokens and inline SVG.
+
+| File | Exports | Behavior |
 | --- | --- | --- |
-| `Card.tsx` | `Card`, `CardHeader`, `SectionTitle` | `Card` is a bordered/padded box (`padded={false}` to manage your own padding, e.g. for tables). `CardHeader` puts a title + optional icon + optional right-aligned action on one row. |
-| `StatCard.tsx` | `StatCard`, `StatTone` | Label/value/optional-hint block; `tone` maps to a text colour (`default`/`green`/`red`/`blue`/`amber`/`accent`); `compact` shrinks padding/font for dense grids. |
-| `StatusBadge.tsx` | `StatusBadge`, `StatusDot` | `StatusBadge` is the pill used everywhere a job/queue state is shown, its `STYLES` map (`waiting`/`active`/`completed`/`failed`/`delayed`/`prioritized`/`paused`/`waiting-children`/`stalled`) is the canonical colour-per-state mapping; reuse it (`<StatusBadge status={x}/>`) rather than re-deriving colours. `StatusDot` is the smaller "Live"/"Paused"/"Healthy" indicator used in page headers. |
-| `Button.tsx` | `Button`, `IconButton` | `Button` variants: `default`/`ghost`/`accent`/`danger`/`warning`/`success`; sizes `sm`/`md`. `IconButton` is a square 32px button for row actions (defaults to `ghost`). Neither manages a loading spinner, callers pass `disabled={busy}` themselves. |
-| `CopyButton.tsx` | `CopyButton` | Copies `value` via `navigator.clipboard.writeText`, flashes a check icon for 1.5s. Fails silently if the Clipboard API is unavailable (insecure context / permissions), no error surfaced, by design (a copy button isn't worth an error banner). Added for `JobInspector`'s copyable job/custom IDs; reusable anywhere an ID needs copying. |
-| `form.tsx` | `Label`, `Field`, `Input`, `Select`, `Toggle`, `SegmentedControl` | `Field` = `Label` + child, the standard label/control pairing used in every form on the site. `Input`/`Select` share one Tailwind class string (`controlClass`) so they always look identical. `Toggle` is a bespoke switch (not a native checkbox, `role="switch"`). `SegmentedControl<T>` is the pill-group filter (e.g. status tabs on `JobsPro`/`LogsPro`), generic over the option type so callers get type-checked `value`/`onChange`. |
-| `feedback.tsx` | `Spinner`, `LoadingState`, `EmptyState`, `ErrorState` | The three states every polled page cycles through: `LoadingState` (first load, no data yet), `ErrorState` (first load failed, shows `error.message` + an optional retry button), `EmptyState` (loaded successfully, nothing to show, icon + title + hint + optional action). Convention: check `loading && !data` before `error && !data` before rendering content, so a slow-but-eventually-successful load doesn't flash an error. |
-| `Pagination.tsx` | `Pagination` | The shared pager under **every** list table. Two modes: pass `total` (known count, from server endpoints that return it, or a fully-loaded client list) to get "X to Y of Z" and a disabled Next on the last page; pass `hasNext` instead (unknown total, `GET /queues/:q/jobs/list` returns none) to drive Next off "did this page come back full". `page` is 0-based; it self-hides when a single page of known data fits. Callers keep a `const [page,setPage]=useState(0)` and either refetch with `offset=page*PAGE_SIZE` (server pagination) or `slice` the in-memory list (client pagination). Reset page to 0 when a filter/queue changes. |
-| `PageHeader.tsx` | `PageHeader` | Every page's top block: `title` + optional `live` dot (green `StatusDot`) + `description` + right-aligned `actions` + optional `back` control. |
-| `AreaChart.tsx` | `AreaChart`, `ChartSeries` | Pure-SVG multi-series line/area chart, no charting library. Renders a **rolling window**, `x` maps linearly over `points.length`, it does not know about real timestamps, so all series passed to one chart must share the same sampling cadence (see `useThroughputSeries`). Only consumer today is `MetricsPro`'s throughput chart. See [known-issues.md](known-issues.md) for its `NaN`/`Infinity` sensitivity. |
-| `icons.tsx` | `Icon*` (24 icons) | Inline SVG, one export per icon, all built on a shared `<Icon>` wrapper (`stroke="currentColor"`, `1.75` width) so they inherit text colour and size uniformly via `className`. No icon package dependency. |
+| `AreaChart.tsx` | `AreaChart`, `ChartSeries` | Pure-SVG memoized multi-series line and area chart. Used in three places: `MetricsPro`, `Benchmark`, and `QueueDetailPro`. Supports pointer hover crosshairs with a floating readout tooltip and sanitizes `NaN`, `Infinity`, and negative values to `0` (`clampNonNegative`) so bad points never break SVG paths. |
+| `Button.tsx` | `Button`, `IconButton` | `Button` variants: `default`, `ghost`, `accent`, `danger`, `warning`, `success` (`sm`, `md`). `IconButton` renders a 32 px square action button. Callers manage `disabled={busy}`. |
+| `Card.tsx` | `Card`, `CardHeader`, `SectionTitle` | Bordered surface container (`padded={false}` for full-bleed tables) and header bar with optional icon and right-aligned action slot. |
+| `CopyButton.tsx` | `CopyButton` | Copies via `navigator.clipboard.writeText`, falling back to a hidden-textarea `execCommand('copy')` on plain-HTTP origins. Flashes a green checkmark on success or a red `✕` on failure for 1.5 s, with a polite live-region announcement and focus restoration. |
+| `feedback.tsx` | `Spinner`, `LoadingState`, `SkeletonBlock`, `PageSkeleton`, `EmptyState`, `OfflineBanner`, `ErrorState` | Standard loading, skeleton, empty, stale-snapshot amber banner, and error states. Polled pages check `loading && !data`, then `error && !data`, then render content (with `OfflineBanner` if `error && data`). |
+| `form.tsx` | `Label`, `Field`, `Input`, `Select`, `Toggle`, `SegmentedControl` | Accessible form primitives. `Field` wires `label` to input with `useId`; `Toggle` uses `role="switch"`; `SegmentedControl<T>` provides type-checked option tabs. |
+| `icons.tsx` | `Icon*` (32 icons) | Inline SVG icons sharing one `<Icon>` wrapper (`stroke="currentColor"`, `strokeWidth="1.75"`). |
+| `PageHeader.tsx` | `PageHeader` | Page title, optional live green `StatusDot`, description, right-aligned `actions`, and optional `back` link. |
+| `Pagination.tsx` | `Pagination` | Shared 0-based table pager supporting known-total mode (`total`) and unknown-total mode (`hasNext`). Self-hides when one page fits. |
+| `SafeLink.tsx` | `SafeLink` | Renders React Router `<Link>` when inside a router context and falls back to plain `<a href>` in isolated tests. |
+| `SearchInput.tsx` | `SearchInput` | Clearable filter input with optional search icon, inline `×` clear button that restores focus, and Escape-to-clear keyboard support. |
+| `StatCard.tsx` | `StatCard`, `StatTone` | Metric card with label, tabular value, optional hint, `compact` mode, and tone (`default`, `green`, `red`, `blue`, `amber`, `accent`). |
+| `StatusBadge.tsx` | `StatusBadge`, `StatusDot` | Canonical state-to-color pill (`waiting`, `active`, `completed`, `failed`, `delayed`, `prioritized`, `paused`, `waiting-children`, `stalled`). Falls back to `unknown` when `status` is empty or undefined. |
+| `Toaster.tsx` | `Toaster` | Fixed bottom-right `aria-live="polite"` toast stack backed by `toastStore`. Stays mounted even when empty so screen readers announce the first toast. |
 
-## Stores (`src/components/dashboard/stores/`, Zustand + `persist`)
+## Stores (`src/components/dashboard/stores/`) {#stores}
 
-All four stores use `zustand/middleware`'s `persist` to `localStorage`, so
-settings survive a refresh. `test/setup.ts` shims `localStorage` so these
-import cleanly under `bun test`.
+Seven Zustand stores manage global client state: **five persisted** to `localStorage` (using `resilientStateStorage.ts` where guarded, never writing credentials to disk) and **two memory-only**. `test/setup.ts` shims `localStorage` so stores import cleanly under `bun test`.
 
-- **`connectionStore.ts`**, named profiles containing Bunqueue API and paired
-  agent URLs, an active profile id, two memory-only credentials per profile,
-  and `refreshMs`. Up to 32 canonical, credential-free profile records persist
-  in schema v4; v1-v3 blobs migrate without restoring tokens. Server/agent
-  clients and SSE re-read the active identity on every request. Captured target
-  clients freeze one profile and its exact credentials for multi-step commands,
-  while `usePolledData` treats any profile/URL/token change as a new generation
-  and aborts obsolete work.
-- **`themeStore.ts`**, `{ theme: 'dark'|'light' }`. `applyTheme()` sets
-  `document.documentElement.dataset.theme` (which Tailwind's `light:` variant
-  keys off, see architecture.md) and the native `color-scheme` CSS property.
-  `initTheme()` is called once from `main.tsx` **before** the first render so
-  there's no flash-of-wrong-theme; `onRehydrateStorage` re-applies it after
-  the persisted value loads.
-- **`alertsStore.ts`**, `{ channels, rules }`, local-only; the routed Alerts
-  page evaluates enabled rules against the active profile.
-- **`s3Store.ts`**, S3 connection-settings draft for `S3BackupPro`, local
-  only, never sent to the server (see [pages.md](pages.md)).
+### Persisted stores (5)
 
-## Shared `lib/` (non-API)
+| Store | Persisted data | Memory-only exclusions |
+| --- | --- | --- |
+| `connectionStore.ts` | Up to 32 canonical broker profiles (`id`, `name`, `baseUrl`, `agentBaseUrl`), `activeProfileId`, and `refreshMs` (schema v4 via `connectionPersistence.ts`). `captureConnectionProfileTarget()` freezes an immutable profile + credential snapshot for multi-step commands. | Server `token` and `agentToken` per profile. Migrating v1-v3 blobs never restores old tokens. |
+| `themeStore.ts` | `{ theme: 'dark' \| 'light' }`. `applyTheme()` updates `data-theme` and `color-scheme`. `initTheme()` runs before first paint alongside an inline script in `index.html`. | None. |
+| `alertsStore.ts` | Threshold rules and non-secret channel metadata for `/alerts`. | Webhook and Slack secret destination URLs. |
+| `s3Store.ts` | Non-secret S3 bucket, region, endpoint, interval, retention, and prefix drafts for `S3BackupPro`. | `accessKeyId` and `secretAccessKey` (stripped by `partialize`). |
 
-- **`format.ts`**, every number/time/byte formatter used across the app
-  (`formatNumber`, `formatPercent`, `formatDateTime`, `formatRelativeTime`, `formatDuration`, `formatUptime`, `formatBytes`, `errorRate`, `jobDuration`).
-  Pure functions, fully unit-tested in `test/format.test.ts`. Always reach for
-  one of these instead of formatting inline, consistency (`.` thousands
-  separators, `it-IT`-style datetimes) depends on it.
-- **`cn.ts`**, a 4-line className joiner (`cn(...parts)` → filters falsy, joins with spaces). Not `clsx`/`tailwind-merge`; no dedup or conflict
-  resolution, just concatenation. Fine because Tailwind classes here are
-  written statically, not dynamically composed in ways that would conflict.
-- **`jobActions.ts`**, `actionGates(state)`, the single source of truth for
-  "which job actions may the dashboard safely expose". This is deliberately
-  narrower than what the upstream server would accept: DLQ retry and
-  completed-job requeue always fail closed. Shared by
-  `JobInspector` (single-job actions) and `JobsPro` (per-row + bulk actions)
-  so the two pages can never drift on what's legal, see
-  [api-mapping.md](api-mapping.md#job-action-gating) for the full state table.
-- **`usePolledData.ts`** / **`useActivityStream.ts`** / **`useThroughputSeries.ts`**
-the three data-fetching hooks; see [architecture.md](architecture.md#data-flow).
-  Notes worth knowing when writing a page:
-  - `usePolledData(fetcher, deps, { intervalMs })`, the optional third arg
-    overrides the global refresh for that hook. Use a large value (e.g.
-    `{ intervalMs: 30000 }`) for a rarely-changing queue-name **dropdown** so it
-    doesn't re-poll on the fast activity cadence. The hook is **self-scheduling**
-    (one fetch in flight at a time), **pauses while the tab is hidden**, and
-    **sequence-guards** stale resolutions, so it's safe to include `page` in
-    `deps` and refetch on page change without racing.
-  - `useThroughputSeries()` returns `{ push, complete, fail, depth }` rolling
-    windows (one 1s poller feeds all four) plus a `depthTrend(depth)` helper that
-    returns the backlog slope (`draining` / `accumulating` / `steady`), used by
-    MetricsPro's Queue Depth chart.
-- **`sse.ts`**, the fetch-based SSE frame reader; see architecture.md.
+### Memory-only stores (2)
+
+| Store | Purpose |
+| --- | --- |
+| `globalModalStore.ts` | Arbitrates focus-trapping surfaces so two modals never compete. Priority order: `authentication` (100), `command-palette` (80), `database-row` (40), `mobile-navigation` (20). Exports `mayRestoreModalFocus()`. |
+| `toastStore.ts` | Transient feedback stack capped at 5 visible toasts (4 s TTL for `info`/`success`, 8 s for `error`). Exports the imperative `toast.success()`, `toast.error()`, and `toast.info()` helpers for non-React call sites. |
+
+An additional runtime-only store, `useAlertRuntimeStore` in `src/lib/useAlertEngine.ts`, holds currently breaching alert IDs for the sidebar badge.
+
+## Shared `src/lib/` hooks & utilities
+
+| Module | Purpose |
+| --- | --- |
+| `usePolledData.ts` | Self-scheduling polling hook. Always runs its first fetch (`createPollGate`), pauses while hidden (`document.hidden`), pauses on HTTP 401, tags reads with `[activeProfileId, baseUrl, agentBaseUrl, token, agentToken]` + `deps`, aborts stale work, keeps last good data on refresh error, and skips re-renders when serialized JSON is unchanged. |
+| `useScopedState.ts` | Synchronously resets local component state to `initial` whenever `scope` changes, avoiding stale-frame flashes and cascading `useEffect` resets. |
+| `useActivityStream.ts` | Subscribes to `/events` or `/events/queues/:q` via `sse.ts`. Keeps 250 recent events, cumulative counters, demand-driven 150 ms batch flushes, a 1 s rate timer, visibility pausing, bounded reconnect backoff, and HTTP 401 stop. |
+| `rollingRate.ts` | Exports `RollingRateCounter`: O(1) rolling-window event rate over fixed circular `Uint32Array` buckets (default 5,000 ms window / 100 ms buckets) driven by monotonic `performance.now()`. Also normalizes untrusted SSE job payloads. |
+| `sse.ts` | Fetch-based SSE frame parser supporting `Authorization: Bearer` headers, `Last-Event-ID` replay, and strict `Content-Type: text/event-stream` validation. |
+| `useThroughputSeries.ts` | Independent 1 s `bq.overview()` sampler returning `{ push, complete, fail, depth }` rolling windows and `depthTrend()` (`draining`, `accumulating`, `steady`). |
+| `useAlertEngine.ts` | Evaluates enabled `alertsStore` rules every 15 s against live server metrics with edge-triggered breach detection, per-rule cooldowns, toasts, and optional browser `Notification` delivery. |
+| `usePageShortcuts.ts` | Page keyboard ergonomics: `/` focuses the page filter input and `r` invokes `onRefresh`. Automatically disabled while typing in editable elements or when any modal is open. |
+| `useControlActionGuard.ts` · `useServerActionGuard.ts` | Synchronous ref- and module-level mutexes that prevent same-tick double submissions and invalidate UI ownership on unmount, target switch, or credential change. `useServerActionGuard` also exports `assertSuccessfulMutationResponse()`. |
+| `jobActions.ts` | Re-exports `shared/flowOperationPolicy.ts::actionGates`, the single source of truth for job action gating across `JobInspector` and `JobsPro`. |
+| `exportFile.ts` | Dependency-free browser download helpers (`downloadFile`, `downloadJson`, `toCsv`, `downloadCsv`) with RFC-4180 quoting, spreadsheet formula-injection prefixing, and delayed blob URL revocation for large exports. |
+| `format.ts` | Consistent number, percentage, datetime, relative-time, duration, uptime, byte, and error-rate formatters (tested in `test/format.test.ts`). |
+| `cn.ts` · `cloneJob.ts` · `cronPreview.ts` · `retryableLazy.ts` · `useRouteScrollReset.ts` | Small single-purpose helpers for class joining, Job Inspector cloning, browser-local cron run previews, retryable route chunks, and nested `<main>` scroll resets. |

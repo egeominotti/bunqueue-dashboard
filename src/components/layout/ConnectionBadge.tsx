@@ -1,5 +1,6 @@
+import { memo } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
-import { api } from '@/lib/api';
+import { serverInfoApi } from '@/lib/bq/serverApi';
 import { cn } from '@/lib/cn';
 import { usePolledData } from '@/lib/usePolledData';
 
@@ -13,7 +14,7 @@ const STATE_META: Record<ConnectionState, { dot: string; label: string }> = {
 };
 
 /** Passive, honest health indicator shared by desktop and mobile navigation. */
-export function ConnectionBadge() {
+export const ConnectionBadge = memo(function ConnectionBadge() {
   const baseUrl = useConnectionStore((s) => s.baseUrl);
   const profiles = useConnectionStore((s) => s.profiles);
   const activeProfileId = useConnectionStore((s) => s.activeProfileId);
@@ -22,7 +23,7 @@ export function ConnectionBadge() {
   // degraded (for example, disk full). That differs from a transport failure.
   const { data, error, loading } = usePolledData(
     async (signal) => {
-      const health = await api.health(signal);
+      const health = await serverInfoApi.health(signal);
       if (!health || typeof health.ok !== 'boolean') throw new Error('Malformed health response');
       return { healthy: health.ok };
     },
@@ -71,4 +72,4 @@ export function ConnectionBadge() {
       <span className="sr-only">{meta.label}</span>
     </div>
   );
-}
+});

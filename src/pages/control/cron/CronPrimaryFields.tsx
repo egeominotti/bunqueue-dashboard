@@ -95,7 +95,7 @@ export function CronPrimaryFields({
           <div className="min-w-56 flex-1">
             <Field
               label="Cron expression"
-              hint="Standard 5-field syntax, 6 fields with leading seconds, or an official @hourly/@daily-style shortcut. Croner extensions L/W/#/? are rejected by Bunqueue 2.9."
+              hint="Standard 5-field syntax, 6 fields with leading seconds, or an official @hourly/@daily-style shortcut. Croner extensions L/W/#/? are rejected by Bunqueue."
             >
               <Input
                 name="cron-expression"

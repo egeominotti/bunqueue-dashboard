@@ -9,14 +9,12 @@ import { create } from 'zustand';
 export type GlobalModalOwner =
   | 'authentication'
   | 'command-palette'
-  | 'copilot'
   | 'database-row'
   | 'mobile-navigation';
 
 const PRIORITY: Record<GlobalModalOwner, number> = {
   authentication: 100,
   'command-palette': 80,
-  copilot: 60,
   'database-row': 40,
   'mobile-navigation': 20,
 };

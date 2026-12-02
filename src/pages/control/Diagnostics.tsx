@@ -254,8 +254,7 @@ function CliDiagnosticsCard() {
     <Card className="mt-6">
       <CardHeader title="CLI diagnostics" />
       <p className="mb-3 text-xs text-muted">
-        Run Bunqueue 2.9.23 built-in CLI diagnostics directly on the server host or inside
-        containers.
+        Run Bunqueue built-in CLI diagnostics directly on the server host or inside containers.
       </p>
       <div className="grid gap-3 md:grid-cols-2">
         <div className="rounded-lg border border-line bg-surface-2 px-3 py-2">
