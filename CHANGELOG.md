@@ -15,6 +15,19 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-02
+
+### Added
+
+- **Verified one-line native installers (`install.sh` and `install.ps1`):** added POSIX shell (macOS/Linux `arm64`/`x64`, including Apple Silicon Rosetta detection) and Windows PowerShell installers published at the GitHub Pages root (`/install.sh`, `/install.ps1`) with rate-limit-free release tag resolution, mandatory `SHA256SUMS` verification, atomic binary replacement, `--version` pinning, `--dir`, and `--uninstall`.
+- **Full standalone CLI ergonomics (`scripts/serveCli.ts`, `scripts/serveRuntime.ts`):** added strict CLI flags (`-p/--port`, `--host`, `-u/--url`, `--agent-port`, `--base-path`, `--attach`, `-o/--open`, `-v/--version`, `-h/--help`), clean exit-code-2 validation errors, `LOG_FORMAT=json` support across `agent/logger.ts`, interactive loopback port fallback when default ports are occupied (computing `allowedOrigins` strictly from the bound port), readable TTY startup banner with non-blocking `/health` reachability probe, and friendly `EADDRINUSE` diagnostics.
+- **Turnkey Docker runtime `/api` proxy and Compose stack (`docker/Caddyfile.proxy`, `docker/entrypoint.sh`, `docker-compose.yml`):** enabled `-e BUNQUEUE_URL=http(s)://host[:port]` at container runtime with strict input validation, zero runtime disk writes (`read_only: true` compatible, `admin off`, `auto_https off`), SSE flushing (`flush_interval -1`), upstream `Host` forwarding, cookie stripping, build-time `caddy validate`, and a root `docker-compose.yml` wiring `ghcr.io/egeominotti/bunqueue:latest` and `ghcr.io/egeominotti/bunqueue-dashboard:latest` on loopback host ports.
+
+### Changed
+
+- **Relaxed end-user Bun runtime floor (`>= 1.4.0`):** separated CI/dev/Docker exact pinning (`.bun-version` checked by `scripts/check-bun-version.ts`) from end-user runtime compatibility (`assertSupportedBunVersion` across `scripts/serve.ts`, `scripts/dev.ts`, `agent/index.ts`, and `engines.bun: ">=1.4.0"`) so `bunx bunqueue-dashboard` works on newer Bun releases without crashing.
+- **Updated installation documentation:** refreshed `README.md`, `docs/quickstart.md`, and `docs/deploy/*` with the one-line native installer, CLI flags, runtime Docker `BUNQUEUE_URL` proxy, and `docker-compose.yml`.
+
 ## [1.1.3] - 2026-12-02
 
 ### Added
@@ -1714,7 +1727,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.3...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.4...HEAD
+[1.1.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.0...v1.1.1

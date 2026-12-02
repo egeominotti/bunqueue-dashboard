@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { assertRequiredBunVersion, REQUIRED_BUN_VERSION } from './bunVersion';
+import { assertRequiredBunVersion, MIN_BUN_VERSION, REQUIRED_BUN_VERSION } from './bunVersion';
 
 const root = resolve(import.meta.dir, '..');
-const expectedEngine = '1.4.5';
+const expectedEngine = `>=${MIN_BUN_VERSION}`;
 const workflows = ['ci.yml', 'ci-gate.yml', 'docker.yml', 'lighthouse.yml', 'pages.yml', 'release.yml', 'validation.yml', 'resilience.yml'];
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -23,9 +23,9 @@ async function main(): Promise<void> {
     engines?: { bun?: string };
     devDependencies?: Record<string, string>;
   };
-  assert(pkg.packageManager === `bun@${REQUIRED_BUN_VERSION}`, 'packageManager must pin Bun 1.4.5');
-  assert(pkg.engines?.bun === expectedEngine, 'engines.bun must pin Bun 1.4.5');
-  assert(pkg.devDependencies?.['bun-types'] === '1.4.5', 'bun-types must pin Bun 1.4.5');
+  assert(pkg.packageManager === `bun@${REQUIRED_BUN_VERSION}`, `packageManager must pin Bun ${REQUIRED_BUN_VERSION}`);
+  assert(pkg.engines?.bun === expectedEngine, `engines.bun must be ${expectedEngine}`);
+  assert(pkg.devDependencies?.['bun-types'] === REQUIRED_BUN_VERSION, `bun-types must pin Bun ${REQUIRED_BUN_VERSION}`);
 
   const dockerfile = await text('Dockerfile');
   assert(

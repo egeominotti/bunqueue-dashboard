@@ -72,7 +72,7 @@ spec:
 | Approach | Setup | CORS needed? |
 | --- | --- | --- |
 | Direct | Build with `--build-arg VITE_BUNQUEUE_URL=https://queue.example.com`, or set the URL in **[Settings](/guide/settings)** | Yes |
-| Same-origin `/api` (ConfigMap) | Mount a custom `Caddyfile` at `/etc/caddy/Caddyfile` proxying `/api/*` to `bunqueue.<ns>.svc.cluster.local:6790` (see [Docker](/deploy/docker#same-origin-api-proxy)) | No |
+| Same-origin `/api` (`BUNQUEUE_URL` env) | Set `BUNQUEUE_URL=http://bunqueue.<ns>.svc.cluster.local:6790` on the container (or mount a custom `Caddyfile` at `/etc/caddy/Caddyfile`; see [Docker](/deploy/docker#quick-run-with-runtime-api-proxy)) | No |
 | Same-origin `/api` (Ingress) | Add a separate Ingress for `/api` stripping `/api` before forwarding to Bunqueue (keeps rewrite rules off static assets) | No |
 
 ::: warning Protect `/api` on Ingress

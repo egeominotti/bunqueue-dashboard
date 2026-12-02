@@ -88,6 +88,9 @@ jobs:
       - name: SPA fallback (404 -> index.html)
         run: cp dist/index.html dist/404.html
 
+      - name: Publish standalone installer scripts
+        run: cp install.sh install.ps1 dist/
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:

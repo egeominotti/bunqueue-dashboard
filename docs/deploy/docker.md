@@ -1,87 +1,95 @@
 ---
 title: Docker
-description: Run bunqueue dashboard as a multi-arch Caddy container with gzip/zstd compression, wget health checks, and an optional /api proxy.
+description: Run bunqueue dashboard as a multi-arch Caddy container with runtime BUNQUEUE_URL /api proxying, read-only rootfs support, and turnkey Docker Compose.
 ---
 
 # Docker
 
-The Docker image uses a multi-stage Bun + Caddy Alpine build (the pinned Bun Alpine builder image to Caddy Alpine) for `linux/amd64` and `linux/arm64`. Caddy serves the SPA on **port 80** with gzip/zstd, security headers, immutable `/assets/*` caching, and SPA fallback.
+The Docker image uses a multi-stage Bun + Caddy Alpine build for `linux/amd64` and `linux/arm64`. Caddy serves the SPA on **port 80** with gzip/zstd, security headers, immutable `/assets/*` caching, SPA fallback, `admin off`, and `auto_https off` (compatible with `--read-only` containers).
 
-## Quick run
+## Quick run with runtime `/api` proxy
 
-Images live at `ghcr.io/egeominotti/bunqueue-dashboard` (`:<version>` pinned, `:latest` stable, `:edge` main):
+Images live at `ghcr.io/egeominotti/bunqueue-dashboard` (`:<version>` pinned, `:latest` stable, `:edge` main). Pass `BUNQUEUE_URL` at runtime to enable the built-in same-origin `/api/*` reverse proxy (with SSE flushing, upstream `Host` forwarding, and cookie stripping) without mounting a custom `Caddyfile`:
 
-<CopyCommand command="docker run --rm -p 8080:80 ghcr.io/egeominotti/bunqueue-dashboard:latest" label="Copy Docker run command" />
+<CopyCommand command="docker run --rm -p 127.0.0.1:8080:80 -e BUNQUEUE_URL=http://host.docker.internal:6790 ghcr.io/egeominotti/bunqueue-dashboard:latest" label="Copy Docker run command" />
 
-Open `http://localhost:8080` and set your Bunqueue URL in **[Settings](/guide/settings)**.
+Open `http://127.0.0.1:8080`.
 
-## Docker Compose
-
-```yaml
-services:
-  dashboard:
-    image: ghcr.io/egeominotti/bunqueue-dashboard:latest
-    ports: ["8080:80"]
-    restart: unless-stopped
-```
-
-Start with `docker compose up -d`.
-
-## Custom default server URL
-
-`VITE_BUNQUEUE_URL` is a build argument (not a runtime env var). Operators can still override it at runtime in **[Settings](/guide/settings)**:
+To run as a static SPA with no built-in proxy (configuring broker URLs from **[Settings](/guide/settings)** instead), omit `BUNQUEUE_URL`:
 
 ```bash
-docker build --build-arg VITE_BUNQUEUE_URL=https://queue.example.com -t bunqueue-dashboard .
-docker run --rm -p 8080:80 bunqueue-dashboard
-```
-
-## Same-origin API proxy
-
-To avoid browser CORS, leave `VITE_BUNQUEUE_URL` unset (so the UI calls `/api/*`) and mount a custom `Caddyfile` at `/etc/caddy/Caddyfile:ro`:
-
-```txt
-:80 {
-	root * /usr/share/caddy
-	encode gzip zstd
-	header {
-		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
-		X-Frame-Options "DENY"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "no-referrer"
-	}
-	handle_path /api/* {
-		reverse_proxy bunqueue:6790
-	}
-	handle /assets/* {
-		@asset file
-		@missing not file
-		header @asset Cache-Control "public, max-age=31536000, immutable"
-		header @missing Cache-Control "no-store"
-		file_server
-	}
-	handle {
-		header Cache-Control "no-cache"
-		try_files {path} /index.html
-		file_server
-	}
-}
-```
-
-Mount it alongside Bunqueue in Compose:
-
-```yaml
-services:
-  dashboard:
-    image: ghcr.io/egeominotti/bunqueue-dashboard:latest
-    ports: ["8080:80"]
-    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
-    restart: unless-stopped
+docker run --rm -p 127.0.0.1:8080:80 ghcr.io/egeominotti/bunqueue-dashboard:latest
 ```
 
 ::: warning Protect a public `/api/*` proxy
 Forwarding `/api/*` exposes Bunqueue's admin API. Enable `AUTH_TOKENS` on Bunqueue (entered per session in **[Settings](/guide/settings)**) or require authentication in front of Caddy. Never bake tokens into `VITE_*`.
 :::
+
+## Turnkey Docker Compose (Bunqueue + Dashboard)
+
+The repository root includes a production-ready `docker-compose.yml` that starts Bunqueue with persistent SQLite storage and wires the dashboard on `127.0.0.1:8080` with `read_only: true`:
+
+```yaml
+services:
+  bunqueue:
+    image: ghcr.io/egeominotti/bunqueue:latest
+    ports:
+      - "127.0.0.1:${BUNQUEUE_TCP_PORT:-6789}:6789"
+      - "127.0.0.1:${BUNQUEUE_HTTP_PORT:-6790}:6790"
+    volumes:
+      - bunqueue-data:/app/data
+    environment:
+      TCP_PORT: "6789"
+      HTTP_PORT: "6790"
+      DATA_PATH: /app/data/bunqueue.db
+      NODE_ENV: production
+      AUTH_TOKENS: ${BUNQUEUE_AUTH_TOKENS:-}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:6790/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  dashboard:
+    image: ghcr.io/egeominotti/bunqueue-dashboard:latest
+    depends_on:
+      bunqueue:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8080}:80"
+    environment:
+      BUNQUEUE_URL: http://bunqueue:6790
+    read_only: true
+    restart: unless-stopped
+
+volumes:
+  bunqueue-data:
+```
+
+Start the stack with `docker compose up -d`.
+
+## Runtime `BUNQUEUE_URL` validation
+
+The container entrypoint (`docker/entrypoint.sh`) validates `BUNQUEUE_URL` strictly before launching Caddy:
+
+- Accepted format: `http://host[:port]` or `https://host[:port]` (IPv4, DNS hostname, or bracketed IPv6; optional single trailing slash).
+- Rejected (fail-closed exit `1`): paths, whitespace, line breaks, braces, out-of-range ports, or non-HTTP schemes.
+- Zero runtime file writes: the entrypoint switches between two build-validated immutable Caddyfiles (`/etc/caddy/Caddyfile` and `/etc/caddy/Caddyfile.proxy`), so `--read-only` works out of the box.
+
+## Custom default server URL (build-time)
+
+If you prefer direct cross-origin requests without `/api/*` proxying, bake a default origin with `VITE_BUNQUEUE_URL` (operators can still override it at runtime in **[Settings](/guide/settings)**):
+
+```bash
+docker build --build-arg VITE_BUNQUEUE_URL=https://queue.example.com -t bunqueue-dashboard .
+docker run --rm -p 127.0.0.1:8080:80 bunqueue-dashboard
+```
+
+## Custom Caddyfile (advanced)
+
+Leave `BUNQUEUE_URL` unset and bind-mount your own config at `/etc/caddy/Caddyfile:ro` when you need custom headers, TLS termination, or extra proxy routes.
 
 ## Health check
 

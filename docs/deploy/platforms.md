@@ -122,5 +122,5 @@ Cloud Run provides managed HTTPS, a public URL, and scale-to-zero automatically.
 ## Same-origin proxy and Server Control
 
 ::: info Static builds have no control agent
-All platforms on this page deploy the **static SPA**. There is no control agent, and browsers connect to Bunqueue directly unless you mount a custom [Caddyfile](/deploy/docker#same-origin-api-proxy) on a container host. For a built-in same-origin `/api/*` proxy and **[Server Control](/guide/server)**, deploy the **[all-in-one server](/deploy/pm2)** on a VM under PM2 or systemd.
+All platforms on this page deploy the **static SPA**. There is no control agent, and browsers connect to Bunqueue directly unless you set `-e BUNQUEUE_URL=...` (or mount a custom [Caddyfile](/deploy/docker#quick-run-with-runtime-api-proxy)) on a container host. For a built-in same-origin `/api/*` proxy and **[Server Control](/guide/server)**, deploy the **[all-in-one server](/deploy/pm2)** on a VM under PM2 or systemd.
 :::

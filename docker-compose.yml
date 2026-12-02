@@ -1,0 +1,36 @@
+services:
+  bunqueue:
+    image: ghcr.io/egeominotti/bunqueue:latest
+    ports:
+      - "127.0.0.1:${BUNQUEUE_TCP_PORT:-6789}:6789"
+      - "127.0.0.1:${BUNQUEUE_HTTP_PORT:-6790}:6790"
+    volumes:
+      - bunqueue-data:/app/data
+    environment:
+      TCP_PORT: "6789"
+      HTTP_PORT: "6790"
+      DATA_PATH: /app/data/bunqueue.db
+      NODE_ENV: production
+      AUTH_TOKENS: ${BUNQUEUE_AUTH_TOKENS:-}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:6790/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  dashboard:
+    image: ghcr.io/egeominotti/bunqueue-dashboard:latest
+    depends_on:
+      bunqueue:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8080}:80"
+    environment:
+      BUNQUEUE_URL: http://bunqueue:6790
+    read_only: true
+    restart: unless-stopped
+
+volumes:
+  bunqueue-data:

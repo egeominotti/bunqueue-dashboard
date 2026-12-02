@@ -16,7 +16,7 @@ bunqueue dashboard compiles to a static single-page app for Bunqueue. Pick a dep
 | Control agent | None (no process lifecycle or local SDK bridges) | Loopback agent (`127.0.0.1:6800`) bridged at `/agent/*` |
 | Scaling model | Stateless, multi-replica, CDN-friendly | Single host alongside Bunqueue |
 
-<CopyCommand command="bunx bunqueue-dashboard" label="Copy all-in-one launch command" />
+<CopyCommand command="curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh && bunqueue-dashboard --open" label="Copy native install command" />
 
 ::: tip Which mode to pick
 Use the **Static SPA** to observe and drive an existing Bunqueue broker behind your own proxy or CDN. Use the **All-in-one server** on a VM when you also want **[Server Control](/guide/server)** (start, stop, restart, live logs), local [control agent](/agent) bridges, or a built-in `/api/*` proxy without CORS.
@@ -65,7 +65,7 @@ Every API request targets a base URL resolved in this order:
 | Strategy | Setup | Trade-off |
 | --- | --- | --- |
 | Direct (cross-origin) | Set `VITE_BUNQUEUE_URL` or enter the broker URL in Settings | No proxy config. Bunqueue must allow the dashboard origin via CORS. |
-| Same-origin proxy | Leave `VITE_BUNQUEUE_URL` unset and proxy `/api/*` to Bunqueue | No CORS. Built into the [all-in-one server](/deploy/pm2) or added to [Caddy](/deploy/docker#same-origin-api-proxy). |
+| Same-origin proxy | Leave `VITE_BUNQUEUE_URL` unset and proxy `/api/*` to Bunqueue | No CORS. Built into the [all-in-one server](/deploy/pm2) and [Docker (`-e BUNQUEUE_URL=...`)](/deploy/docker#quick-run-with-runtime-api-proxy). |
 
 ## Authentication
 
@@ -82,13 +82,11 @@ For a remote or reverse-proxied all-in-one server, both bridges fail closed with
 
 ## Attach-only external mode
 
-By default, the all-in-one server manages a Bunqueue child process. When systemd, Docker, or Kubernetes already owns Bunqueue, run the all-in-one server in attach-only mode:
+By default, the all-in-one server manages a Bunqueue child process. When systemd, Docker, or Kubernetes already owns Bunqueue, run the all-in-one server in attach-only mode (`--attach` or `BUNQUEUE_MANAGED=0`):
 
 ```bash
-BUNQUEUE_MANAGED=0 \
-BUNQUEUE_URL=http://127.0.0.1:6790 \
 BUNQUEUE_TOKEN="$SERVER_TOKEN" \
-bunx bunqueue-dashboard
+bunqueue-dashboard --attach --url http://127.0.0.1:6790
 ```
 
 In this mode, **[Server Control](/guide/server)** probes `BUNQUEUE_URL/health`, labels the broker **External**, and hides Start, Stop, Restart, and launch-config controls.

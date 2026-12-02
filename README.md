@@ -37,22 +37,63 @@
 
 ## Quickstart
 
-Requires **[Bun](https://bun.sh)**. One command serves the UI, proxies `/api/*` to your Bunqueue server, and starts the local control agent:
+Pick the fastest install method for your environment. All standalone methods serve the UI, proxy `/api/*` to your Bunqueue server, and run the local control agent in one process.
+
+### Native binary (macOS / Linux, no Bun required)
 
 ```bash
-bunx bunqueue-dashboard
+curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh
+bunqueue-dashboard --open
 ```
 
-Open **`http://127.0.0.1:8080`**. From there you can open **Control → Server** and press **Start** to run Bunqueue locally with live logs, or open **Settings** to connect to an existing broker (or pass `BUNQUEUE_URL=http://127.0.0.1:6790`).
+Windows PowerShell:
+
+```powershell
+irm https://egeominotti.github.io/bunqueue-dashboard/install.ps1 | iex
+bunqueue-dashboard --open
+```
+
+The installer verifies `SHA256SUMS` before installing and replaces binaries atomically. Pin a release with `--version <tag>` or remove it with `--uninstall`.
+
+### With `bunx` (if Bun is already installed)
+
+```bash
+bunx bunqueue-dashboard --open
+```
+
+### With Docker
+
+```bash
+docker run --rm -p 127.0.0.1:8080:80 \
+  -e BUNQUEUE_URL=http://host.docker.internal:6790 \
+  ghcr.io/egeominotti/bunqueue-dashboard:latest
+```
+
+Or launch Bunqueue and the dashboard together using the root [`docker-compose.yml`](./docker-compose.yml):
+
+```bash
+docker compose up -d
+```
+
+Open **`http://127.0.0.1:8080`**. With the native binary or `bunx`, open **Control -> Server** and press **Start** to run Bunqueue locally with live logs, or pass `--url http://127.0.0.1:6790 --attach` to connect to an external broker.
 
 ### Install options
 
 | Method | How to run | Control Agent & `/api` Proxy |
 | --- | --- | :---: |
-| **bunx / npm** (recommended) | `bunx bunqueue-dashboard` | Yes |
-| **Standalone binary** (5 platforms) | [GitHub Releases](https://github.com/egeominotti/bunqueue-dashboard/releases/latest) (macOS, Linux, Windows) | Yes |
-| **Docker** (multi-arch Caddy image) | `docker run --rm -p 8080:80 ghcr.io/egeominotti/bunqueue-dashboard:latest` | Static SPA only |
+| **Native binary** (recommended, 5 platforms) | `curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh \| sh` | Yes |
+| **bunx / npm** | `bunx bunqueue-dashboard --open` | Yes |
+| **Docker** (multi-arch Caddy image) | `docker run --rm -p 8080:80 -e BUNQUEUE_URL=... ghcr.io/egeominotti/bunqueue-dashboard:latest` | `/api` proxy via `BUNQUEUE_URL` |
+| **Docker Compose** (Bunqueue + Dashboard) | `docker compose up -d` | `/api` proxy wired automatically |
 | **From source** | `bun install && bun start` | Yes |
+
+### Common CLI flags
+
+```bash
+bunqueue-dashboard --port 9000 --url http://127.0.0.1:6790 --attach --open
+```
+
+Supported flags: `-p, --port`, `--host`, `-u, --url`, `--agent-port`, `--base-path`, `--attach`, `-o, --open`, `-v, --version`, `-h, --help`.
 
 See the **[Deployment docs](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/)** for Docker Compose, Kubernetes, PM2, systemd, reverse proxies, Vercel, Netlify, Cloudflare Pages, Fly.io, Railway, and Cloud Run.
 

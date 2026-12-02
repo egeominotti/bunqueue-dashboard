@@ -11,18 +11,20 @@ The all-in-one server (`scripts/serve.ts`) serves the SPA, proxies `/api/*` same
 
 ::: code-group
 
-```bash [npm (Bun)]
-bunx bunqueue-dashboard
-# or install globally:
-bun add -g bunqueue-dashboard && bunqueue-dashboard
+```bash [Native installer (macOS / Linux)]
+curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh
+bunqueue-dashboard --open
 ```
 
-```bash [Standalone binary]
-# 5 platforms: linux-x64, linux-arm64, darwin-x64, darwin-arm64, windows-x64.exe
-# Replace <version> with a release tag from GitHub Releases:
-curl -fsSL -o bunqueue-dashboard \
-  "https://github.com/egeominotti/bunqueue-dashboard/releases/download/<version>/bunqueue-dashboard-<version>-linux-x64"
-chmod +x bunqueue-dashboard && ./bunqueue-dashboard
+```powershell [Native installer (Windows)]
+irm https://egeominotti.github.io/bunqueue-dashboard/install.ps1 | iex
+bunqueue-dashboard --open
+```
+
+```bash [npm (Bun)]
+bunx bunqueue-dashboard --open
+# or install globally:
+bun add -g bunqueue-dashboard && bunqueue-dashboard
 ```
 
 ```bash [Build binary]
@@ -37,9 +39,11 @@ bun run scripts/serve.ts
 
 :::
 
-Checksums (`SHA256SUMS`) and provenance attestations are attached to every release on [GitHub Releases](https://github.com/egeominotti/bunqueue-dashboard/releases).
+Checksums (`SHA256SUMS`) and provenance attestations are attached to every release on [GitHub Releases](https://github.com/egeominotti/bunqueue-dashboard/releases). The native installer verifies `SHA256SUMS` automatically before installing and supports `--version <tag>`, `--dir <path>`, and `--uninstall`.
 
-## Environment variables
+## CLI flags and environment variables
+
+CLI flags override environment variables: `-p/--port`, `--host`, `-u/--url`, `--agent-port`, `--base-path`, `--attach` (`BUNQUEUE_MANAGED=0`), `-o/--open`, `-v/--version`, and `-h/--help`.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -52,9 +56,10 @@ Checksums (`SHA256SUMS`) and provenance attestations are attached to every relea
 | `AGENT_ALLOWED_HOSTS` | loopback | Extra allowed `Host` headers (required with `0.0.0.0`) |
 | `TRUST_PROXY` | _unset_ | Set `1` only when a proxy overwrites `X-Forwarded-Host` |
 | `BASE_PATH` | `/` | Runtime sub-path mount (e.g. `/internal/queue`) |
-| `BUNQUEUE_MANAGED` | `1` | Set `0` for attach-only external broker mode |
+| `BUNQUEUE_MANAGED` | `1` | Set `0` (or pass `--attach`) for attach-only external broker mode |
 | `AGENT_CONFIG_PATH` | `.bunqueue-dashboard/config.json` | Saved config file (`0600`/`0700`, one path per agent) |
 | `LOG_LEVEL` | `info` | Built-in NDJSON logger (`trace` `debug` `info` `warn` `error` `fatal`) |
+| `LOG_FORMAT` | auto | Set `json` to force NDJSON logs even on an interactive TTY |
 
 Use an absolute `AGENT_CONFIG_PATH` under PM2 or systemd and never share it across two agents. Setting `BUNQUEUE_MANAGED=0` hides process controls and rejects lifecycle edits and stopped-only backup restores with `409`.
 

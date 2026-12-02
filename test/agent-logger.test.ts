@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { formatLogEntry } from '../agent/logger';
+import { formatLogEntry, shouldUsePrettyLogs } from '../agent/logger';
 
 describe('agent logger serialization boundary', () => {
   test('emits valid NDJSON for BigInt and cycles', async () => {
@@ -69,6 +69,14 @@ describe('agent logger serialization boundary', () => {
     expect(line).toContain('real message');
     expect(line).toContain('[Unserializable log fields]');
     expect(line).not.toContain('forged');
+  });
+
+  test('disables pretty output when LOG_FORMAT=json even on a TTY', () => {
+    expect(shouldUsePrettyLogs(true, {})).toBe(true);
+    expect(shouldUsePrettyLogs(false, {})).toBe(false);
+    expect(shouldUsePrettyLogs(true, { LOG_FORMAT: 'json' })).toBe(false);
+    expect(shouldUsePrettyLogs(true, { LOG_FORMAT: 'JSON' })).toBe(false);
+    expect(shouldUsePrettyLogs(true, { LOG_FORMAT: 'pretty' })).toBe(true);
   });
 });
 
