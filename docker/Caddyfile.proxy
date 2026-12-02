@@ -1,0 +1,44 @@
+# Caddy config for serving the bunqueue dashboard SPA with a same-origin
+# /api/* reverse proxy to BUNQUEUE_URL (validated by docker/entrypoint.sh).
+#
+# - flush_interval -1 streams SSE (/api/events) immediately without buffering.
+# - header_up Host {upstream_hostport} preserves upstream TLS SNI / host routing.
+# - header_up -Cookie keeps dashboard cookies scoped to the dashboard origin.
+
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	root * /usr/share/caddy
+	encode gzip zstd
+	header {
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+
+	handle_path /api/* {
+		reverse_proxy {$BUNQUEUE_URL} {
+			flush_interval -1
+			header_up Host {upstream_hostport}
+			header_up -Cookie
+		}
+	}
+
+	handle /assets/* {
+		@asset file
+		@missing not file
+		header @asset Cache-Control "public, max-age=31536000, immutable"
+		header @missing Cache-Control "no-store"
+		file_server
+	}
+
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

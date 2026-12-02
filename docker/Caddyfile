@@ -1,5 +1,7 @@
 # Caddy config for serving the bunqueue dashboard SPA.
 #
+# - Global admin off + auto_https off: no unused :2019 admin socket and no
+#   runtime disk writes (compatible with read-only root filesystems).
 # - History-API fallback: unknown *routes* return index.html so React Router
 #   deep links and refreshes work.
 # - Fingerprinted /assets/* are the exception: a miss 404s (never falls back to
@@ -9,6 +11,11 @@
 #
 # The container listens on :80. Put TLS in front of it (a load balancer, an
 # ingress controller, or Caddy's own automatic HTTPS on a public domain).
+
+{
+	admin off
+	auto_https off
+}
 
 :80 {
 	root * /usr/share/caddy
