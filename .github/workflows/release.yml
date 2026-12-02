@@ -9,8 +9,8 @@ name: Release
 # dist/ is zipped and attached with generated notes.
 #
 # Note: tags created here use GITHUB_TOKEN, which by design does NOT trigger
-# other workflows — so docker.yml's semver/latest images still come from
-# manually pushed v* tags; `edge` already tracks every main push.
+# other workflows. docker.yml therefore also reads package.json on pushes to
+# main and publishes `latest`, `<version>`, `<major>.<minor>`, and `edge`.
 
 on:
   push:
@@ -57,6 +57,13 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
 
       - name: Install dependencies
         run: bun install --frozen-lockfile

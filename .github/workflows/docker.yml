@@ -1,20 +1,31 @@
 name: Docker
 
 # Builds the dashboard container and publishes it to the GitHub Container
-# Registry (ghcr.io/<owner>/<repo>). Runs on pushes to main (tagged `edge`) and
-# on version tags `v*` (tagged with the semver + `latest`). Multi-arch
-# (amd64 + arm64) via Buildx: the build stage runs once natively and the runtime
-# stage only copies files, so no QEMU emulation is needed. GitHub Actions layer cache.
+# Registry (ghcr.io/<owner>/<repo>).
+#
+# - On pull requests: builds the native linux/amd64 image and smoke-tests both
+#   static SPA mode and runtime -e BUNQUEUE_URL proxy mode under --read-only
+#   (no push).
+# - On pushes to main: waits for the CI Stability gate, runs the container
+#   smoke test, and publishes multi-arch (amd64 + arm64) images tagged with
+#   `edge`, `latest`, `<version>`, `<major>.<minor>`, and `sha-<short>` (using
+#   package.json as the single source of truth so `:latest` never drifts behind
+#   releases tagged with GITHUB_TOKEN).
+# - On manual version tags `v*`: runs full validation, smoke-tests, and pushes
+#   semver + `latest` tags with SBOM and SLSA provenance attestation.
 
 on:
   push:
     branches: [main]
     tags: ['v*']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
   group: docker-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel an in-flight GHCR push or provenance attestation on main/tags.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -30,16 +41,91 @@ env:
 jobs:
   gate:
     name: Validation
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/ci-gate.yml
+
+  smoke:
+    name: Container smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Validate docker-compose.yml
+        run: docker compose config --quiet
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build local test image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: bunqueue-dashboard:ci-smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke-test static SPA, runtime BUNQUEUE_URL proxy, and fail-closed validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          cid=""
+          cleanup() {
+            if [ -n "$cid" ]; then docker rm -f "$cid" >/dev/null 2>&1 || true; fi
+          }
+          trap cleanup EXIT
+
+          cid=$(docker run -d --read-only -p 127.0.0.1:18081:80 bunqueue-dashboard:ci-smoke)
+          for _ in $(seq 1 15); do
+            if curl -fsSI http://127.0.0.1:18081/ >/dev/null 2>&1; then break; fi
+            sleep 0.5
+          done
+          curl -fsSI http://127.0.0.1:18081/ | grep -qi 'X-Frame-Options: DENY'
+          docker rm -f "$cid" >/dev/null
+          cid=""
+
+          cid=$(docker run -d --read-only -p 127.0.0.1:18082:80 -e BUNQUEUE_URL=http://127.0.0.1:6790 bunqueue-dashboard:ci-smoke)
+          for _ in $(seq 1 15); do
+            if curl -fsSI http://127.0.0.1:18082/ >/dev/null 2>&1; then break; fi
+            sleep 0.5
+          done
+          curl -fsSI http://127.0.0.1:18082/ | grep -qi 'Content-Security-Policy:'
+          docker rm -f "$cid" >/dev/null
+          cid=""
+
+          if docker run --rm -e 'BUNQUEUE_URL=http://bad:6790 { respond 200 }' bunqueue-dashboard:ci-smoke >/dev/null 2>&1; then
+            echo "Expected invalid BUNQUEUE_URL to fail closed"
+            exit 1
+          fi
 
   build-push:
     name: Build & push image
-    needs: gate
+    needs: [gate, smoke]
+    if: github.event_name != 'pull_request' && needs.gate.result == 'success' && needs.smoke.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Resolve package version for main releases
+        id: pkg
+        run: |
+          VER=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' package.json | head -1)
+          if printf '%s\n' "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "version=${VER}" >> "$GITHUB_OUTPUT"
+            echo "minor=${VER%.*}" >> "$GITHUB_OUTPUT"
+            echo "stable=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=" >> "$GITHUB_OUTPUT"
+            echo "minor=" >> "$GITHUB_OUTPUT"
+            echo "stable=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -56,12 +142,14 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # latest=auto tags `latest` on the newest semver tag (never on main).
           flavor: |
             latest=auto
           tags: |
             type=ref,event=branch
             type=edge,branch=main
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' && steps.pkg.outputs.stable == 'true' }}
+            type=raw,value=${{ steps.pkg.outputs.version }},enable=${{ github.ref == 'refs/heads/main' && steps.pkg.outputs.stable == 'true' }}
+            type=raw,value=${{ steps.pkg.outputs.minor }},enable=${{ github.ref == 'refs/heads/main' && steps.pkg.outputs.stable == 'true' }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,format=short

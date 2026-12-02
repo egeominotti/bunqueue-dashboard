@@ -30,13 +30,17 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
+          set -euo pipefail
           for attempt in $(seq 1 170); do
             state=$(gh api "repos/$REPO/commits/$SHA/check-runs?check_name=Stability%20gate&filter=latest" \
-              --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last | "\(.status) \(.conclusion)"' || echo 'unknown')
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last | "\(.status) \(.conclusion)"' 2>/dev/null || echo 'unknown')
             case "$state" in
               'completed success') echo "CI Stability gate passed for $SHA"; exit 0 ;;
               completed*) echo "CI Stability gate concluded: $state"; exit 1 ;;
             esac
+            if [ $((attempt % 4)) -eq 1 ]; then
+              echo "Waiting for CI Stability gate on $SHA (attempt $attempt/170, state: ${state:-pending})..."
+            fi
             sleep 15
           done
           echo "Timed out waiting for the CI Stability gate of $SHA"
