@@ -1,13 +1,10 @@
 ---
-title: "Web dashboard for bunqueue with full queue control and server lifecycle"
-description: "bunqueue dashboard is a free, open source web UI for safely operating a bunqueue server: queues, jobs, dead-letter queue, cron, webhooks, workers, live activity, and the server process itself. Try the live demo, no server required."
+title: "Web dashboard for Bunqueue with queue control and server lifecycle"
+description: "Open-source web UI for Bunqueue: queues, jobs, DLQ, cron, webhooks, flows, workflows, metrics, SQLite, S3 backups, and server lifecycle."
 layout: home
 ---
 
 <script setup>
-// Public assets and raw-HTML srcs are NOT base-rewritten by VitePress (only
-// markdown links/images are), so the tour video must be resolved explicitly,
-// because the docs deploy under /bunqueue-dashboard/docs/ on Pages.
 import { withBase } from 'vitepress'
 </script>
 
@@ -15,130 +12,170 @@ import { withBase } from 'vitepress'
 
 <section class="lp-hero">
 
-<p class="lp-chip">bunqueue dashboard</p>
+<p class="lp-pill"><span class="lp-pill-dot" aria-hidden="true"></span>Open source · Bunqueue · Bun · MIT</p>
 
-<h1 class="lp-h1">The only queue dashboard that also<br>runs the server</h1>
+<h1 class="lp-h1">The web dashboard for<br><span class="lp-h1-accent">running Bunqueue</span></h1>
 
-<p class="lp-sub">A free, open source web UI that <strong>safely operates</strong> a bunqueue server (a fast, Redis-free, Bun-native background-job queue): queues, jobs, dead-letter queue, cron, webhooks, workers and live activity, plus start / stop / restart of the server process itself. Built for Bun developers and AI-agent builders who want to <em>operate</em> their queue, not just watch it. It uses Bunqueue's public HTTP API plus its pinned public client/CLI behind a tiny loopback control agent, and fails closed when the v2.9.3 contract cannot make a mutation atomic.</p>
+<p class="lp-sub">Manage queues, jobs, flows, workflows, live metrics, read-only SQLite, S3 backups, and the Bunqueue server process from one browser tab. Built on Bunqueue's public API with fail-closed safety checks.</p>
 
 <p class="lp-ctas">
-<a class="lp-btn lp-btn-primary" href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer">Open the live demo</a>
-<a class="lp-btn" href="./quickstart">Quick start</a>
-<a class="lp-btn" href="https://github.com/egeominotti/bunqueue-dashboard">GitHub</a>
+<a class="lp-btn lp-btn-primary" href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer">Try Live Demo →</a>
+<a class="lp-btn" href="./quickstart">Quickstart</a>
+<a class="lp-btn" href="https://github.com/egeominotti/bunqueue-dashboard" target="_blank" rel="noreferrer">GitHub</a>
 </p>
 
-<a class="lp-window" href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer" aria-label="Open the live demo of the bunqueue dashboard">
-<span class="lp-window-bar"><span class="lp-dot"></span><span class="lp-dot"></span><span class="lp-dot"></span><span class="lp-live">● live demo, click to drive it</span></span>
+<div class="lp-cmd-wrap">
+<CopyCommand command="bunx bunqueue-dashboard" />
+</div>
 
-![The bunqueue dashboard overview: stat cards, queue health grid and a live activity feed](./screenshots/overview.png){.lp-window-shot}
+<a class="lp-window" href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer" aria-label="Open the live demo of bunqueue dashboard">
+<span class="lp-window-bar">
+<span class="lp-dot"></span>
+<span class="lp-dot"></span>
+<span class="lp-dot"></span>
+<span class="lp-window-url">egeominotti.github.io/bunqueue-dashboard</span>
+<span class="lp-live"><span class="lp-live-dot" aria-hidden="true"></span>Live demo · click to try</span>
+</span>
+
+![bunqueue dashboard overview showing stat cards, queue health grid, and live SSE activity feed](./screenshots/overview.png){.lp-window-shot}
 
 </a>
 
 </section>
 
 <section class="lp-proof" aria-label="Project facts">
-<span>MIT license</span>
-<span>Zero-dependency npm package</span>
-<span>Standalone binaries for 5 platforms</span>
-<span>Multi-arch Docker image</span>
-<a href="./known-issues">Limits documented honestly →</a>
+<span>MIT License</span>
+<span>Built on Bun</span>
+<span>5-Platform Binaries</span>
+<span>Multi-Arch Docker</span>
+<span>Zero Telemetry</span>
+<a href="./known-issues">Known limits →</a>
 </section>
 
 <section class="lp-section">
 
-<p class="lp-chip">Overview</p>
+<p class="lp-chip">Features</p>
 
-## Features {.lp-title}
+## Everything you need to run Bunqueue {.lp-title}
 
-<p class="lp-lead">Everything an operator needs to run a bunqueue server from the browser, from state-gated job actions right through to the process lifecycle. Every card below is a shipped page you can open in the demo right now.</p>
+<p class="lp-lead">Every screen talks to Bunqueue through its public HTTP API or pinned SDK behind a loopback control agent. Try every page in the <a href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer">live demo</a>.</p>
 
 <div class="lp-cards">
 
-<article class="lp-card"><span class="lp-num">1</span>
+<article class="lp-card">
+<span class="lp-icon" aria-hidden="true">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+</span>
 
-### State-gated job actions
+### Queues &amp; Priority Buckets
 
-Add and inspect jobs, promote delayed work, and update eligible job data, priority, delay or progress. DLQ retry, completed-job requeue and destructive Cancel fail closed under the v2.9.3 contract. <a href="./guide/job-inspector">Job Inspector →</a>
+Pause or resume queues in one click. Check active per-queue workers, priority histograms, rate limits, concurrency, stall/DLQ settings, and Queue SDK group/dedup controls.
 
-</article>
-
-<article class="lp-card"><span class="lp-num">2</span>
-
-### Live activity stream
-
-A Server-Sent-Events feed with automatic reconnect shows jobs flowing in real time. It is built on fetch, so it works with bearer-token auth, unlike EventSource. <a href="./guide/logs">Live logs →</a>
+<a class="lp-card-link" href="./guide/queues">Queues &amp; Control →</a>
 
 </article>
 
-<article class="lp-card"><span class="lp-num">3</span>
+<article class="lp-card">
+<span class="lp-icon" aria-hidden="true">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+</span>
 
-### DLQ triage
+### Full Job Control
 
-A fleet-wide dead-letter dashboard plus a single-queue triage surface: failure reasons, per-attempt history and CSV export. Manual, bulk and Copilot retry remain unavailable because the GET + POST sequence has no atomic generation/state/topology precondition; purge is disabled too. <a href="./guide/dlq-control">DLQ Control →</a>
+Add single jobs or 10,000-job batches with full `RepeatOptions` (`pattern` or `every`), `backoff.maxDelay`, `stallTimeout`, and `dedup`. Inspect payloads, logs, `progressMessage`, bounded Wait, and Clone.
 
-</article>
-
-<article class="lp-card"><span class="lp-num">4</span>
-
-### Cron manager
-
-Schedule by cron expression or interval-in-ms with a next-runs preview, then list and delete existing schedules. <a href="./guide/cron">Cron →</a>
+<a class="lp-card-link" href="./guide/job-inspector">Job Inspector →</a>
 
 </article>
 
-<article class="lp-card"><span class="lp-num">5</span>
+<article class="lp-card">
+<span class="lp-icon" aria-hidden="true">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+</span>
 
-### Webhooks
+### Job Flows &amp; Workflows
 
-Register endpoints with event scoping and an optional HMAC secret; watch success/failure counts, toggle, delete. <a href="./guide/webhooks">Webhooks →</a>
+Inspect parent/child/dependency DAGs, create all five `FlowProducer` shapes, paginate dependencies, and manage durable Workflow executions, signals, and saga compensation.
 
-</article>
-
-<article class="lp-card"><span class="lp-num">6</span>
-
-### Server lifecycle
-
-The one thing HTTP can't do, namely starting, stopping and restarting the bunqueue process, is delegated to a small loopback-bound agent with an Origin + Host allowlist, locked CORS and a bearer token required for remote or proxied access. <a href="./guide/server">Server Control →</a>
+<a class="lp-card-link" href="./guide/flows">Flows &amp; Workflows →</a>
 
 </article>
 
-<article class="lp-card"><span class="lp-num">7</span>
+<article class="lp-card">
+<span class="lp-icon" aria-hidden="true">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+</span>
 
-### SQLite inspector
+### Live SSE &amp; Metrics
 
-Browse tables, schema and indexes, page through rows, run SELECT-only queries with EXPLAIN and CSV/JSON export, all over a read-only connection, capped at 500 rows. <a href="./guide/database">Database →</a>
+Stream job events over fetch-based SSE with bearer auth. Watch 60-second throughput and backlog charts with hover crosshairs, p50/p95/p99 latencies, 7-day history, and Prometheus configs.
 
-</article>
-
-<article class="lp-card"><span class="lp-num">8</span>
-
-### Metrics & throughput
-
-Rolling live throughput charts, error-rate gauge, per-operation latency percentiles (push / pull / ack × p50 / p95 / p99). <a href="./guide/metrics">Metrics →</a>
+<a class="lp-card-link" href="./guide/metrics">Metrics &amp; Logs →</a>
 
 </article>
 
-<article class="lp-card"><span class="lp-num">9</span>
+<article class="lp-card">
+<span class="lp-icon" aria-hidden="true">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>
+</span>
 
-### Client-side alerts
+### Server Lifecycle &amp; Fleet
 
-Threshold rules on queue depth, failures, error rate and latency, evaluated in the browser, with in-app toasts and desktop notifications. <a href="./user-guide">Alerts →</a>
+Start, stop, restart, edit launch env vars, tail live process logs, and trigger zero-downtime `SIGHUP` TLS certificate reloads. Monitor multi-broker PostgreSQL clusters from one Fleet view.
 
-</article>
-
-<article class="lp-card"><span class="lp-num">10</span>
-
-### Benchmark
-
-Push and drain load runs against any queue, in count or duration mode, with a live chart and run history. <a href="./guide/benchmark">Benchmark →</a>
+<a class="lp-card-link" href="./guide/server">Server Control →</a>
 
 </article>
 
-<article class="lp-card"><span class="lp-num">11</span>
+<article class="lp-card">
+<span class="lp-icon" aria-hidden="true">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+</span>
 
-### Flow DAG viewer
+### SQLite, S3 Backups &amp; MCP
 
-Explore parent/child/dependency DAGs, create every official FlowProducer shape, and operate safe Flow Job methods. <a href="./guide/flows">Job Flows →</a>
+Browse SQLite tables and run `SELECT`-only queries in timeout-enforced workers, manage S3 snapshots and guarded restores, and set up `bunqueue-mcp` over stdio or Streamable HTTP.
+
+<a class="lp-card-link" href="./guide/database">Database &amp; Backups →</a>
+
+</article>
+
+<article class="lp-card">
+<span class="lp-icon" aria-hidden="true">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+</span>
+
+### Search, Failures &amp; DLQ
+
+Search jobs across profiles with saved views, group failures by error signature, and inspect dead-letter attempts with CSV export. Unsafe retries stay disabled until atomic checks exist.
+
+<a class="lp-card-link" href="./guide/native-operations">Native Operations →</a>
+
+</article>
+
+<article class="lp-card">
+<span class="lp-icon" aria-hidden="true">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+</span>
+
+### Cron, Webhooks &amp; Benchmark
+
+Schedule cron expressions or intervals with preset chips and next-runs preview, register HMAC-signed webhooks, and run isolated throughput benchmarks with live charts.
+
+<a class="lp-card-link" href="./guide/cron">Cron &amp; Automation →</a>
+
+</article>
+
+<article class="lp-card">
+<span class="lp-icon" aria-hidden="true">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+</span>
+
+### Fail-Closed Safety &amp; `⌘K`
+
+Every write checks job state and atomicity first. Tokens stay in browser memory only. Press `⌘K` anywhere to open a page, job ID, queue, global search, or broker profile.
+
+<a class="lp-card-link" href="./known-issues">Safety Model →</a>
 
 </article>
 
@@ -150,146 +187,122 @@ Explore parent/child/dependency DAGs, create every official FlowProducer shape, 
 
 <p class="lp-chip">Tour</p>
 
-## See it in action {.lp-title}
+## 30-second product tour {.lp-title}
 
-<p class="lp-lead">A real control surface, not a read-only viewer, so every screen in this tour is a live page you can drive in the <a href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer">demo</a>.</p>
+<p class="lp-lead">Every view in this clip runs live in the <a href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer">browser demo</a> with seeded queues, jobs, flows, and SQLite data.</p>
 
-<video class="lp-video" :src="withBase('/tour.mp4')" autoplay muted loop playsinline preload="metadata" aria-label="A guided tour of the bunqueue dashboard: overview, queues, jobs, DLQ, flows, the SQLite inspector, and the AI Copilot"></video>
+<div class="lp-video-frame">
+<video class="lp-video" :src="withBase('/tour.mp4')" autoplay muted loop playsinline preload="metadata" aria-label="Video tour of bunqueue dashboard covering overview, queues, jobs, DLQ, flows, and SQLite inspector"></video>
+</div>
 
 </section>
 
 <section class="lp-section">
 
-<p class="lp-chip">Surface</p>
+<p class="lp-chip">Guides</p>
 
-## Everything you can drive {.lp-title}
+## Browse by section {.lp-title}
 
 <div class="lp-tiles">
-<a href="./guide/queues"><strong>Queues</strong><span>pause · resume · desired-state limits · flow-safe controls</span></a>
-<a href="./guide/jobs"><strong>Jobs</strong><span>add · inspect · promote · guarded metadata edits</span></a>
-<a href="./guide/dlq"><strong>DLQ</strong><span>reasons · attempt history · CSV · read-only retry controls</span></a>
-<a href="./guide/cron"><strong>Cron</strong><span>expressions or intervals · next-runs preview</span></a>
-<a href="./guide/webhooks"><strong>Webhooks</strong><span>event scoping · HMAC secrets · delivery stats</span></a>
-<a href="./guide/workers"><strong>Workers</strong><span>health · last seen · stale-record cleanup</span></a>
-<a href="./guide/server"><strong>Server</strong><span>start · stop · restart · live process logs</span></a>
-<a href="./guide/database"><strong>Database</strong><span>read-only SQLite tables · schema · queries</span></a>
+<a href="./guide/queues"><strong>Queues &amp; Detail</strong><span>Pause/resume · workers · priority buckets · limits</span></a>
+<a href="./guide/jobs"><strong>Jobs Explorer</strong><span>8 states · server pagination · promote · CSV</span></a>
+<a href="./guide/add-job"><strong>Add &amp; Bulk Jobs</strong><span>RepeatOptions · backoff.maxDelay · dedup · NDJSON</span></a>
+<a href="./guide/dlq"><strong>Dead Letter Queue</strong><span>Failure reasons · attempt history · CSV triage</span></a>
+<a href="./guide/flows"><strong>Job Flows</strong><span>DAG viewer · 5 FlowProducer shapes · pagination</span></a>
+<a href="./guide/workflows"><strong>Workflow Engine</strong><span>Executions · waiting signals · saga compensation</span></a>
+<a href="./guide/cron"><strong>Cron Jobs</strong><span>Expressions or ms · timezone · priority · presets</span></a>
+<a href="./guide/webhooks"><strong>Webhooks</strong><span>Event filters · HMAC signing · delivery stats</span></a>
+<a href="./guide/metrics"><strong>Metrics &amp; History</strong><span>Hover crosshairs · latency percentiles · Prometheus</span></a>
+<a href="./guide/server"><strong>Server Control</strong><span>Start/stop/restart · SIGHUP TLS reload · live logs</span></a>
+<a href="./guide/fleet"><strong>Multi-Broker Fleet</strong><span>Shared PostgreSQL topology · atomic node switch</span></a>
+<a href="./guide/database"><strong>SQLite &amp; Backups</strong><span>Read-only SQL runner · S3 snapshots · MCP setup</span></a>
 </div>
 
 </section>
 
 <section class="lp-section">
 
-<p class="lp-chip">Process</p>
+<p class="lp-chip">Setup</p>
 
-## Up and running in four steps {.lp-title}
+## Running in three steps {.lp-title}
 
-<p class="lp-lead">The priority is simplicity: one command serves the dashboard, proxies the API and runs the control agent. No clone, no build.</p>
+<p class="lp-lead">One command starts the SPA, `/api` proxy, and local control agent. No clone or build step needed.</p>
 
-<div class="lp-step">
-<div class="lp-step-text">
-<span class="lp-num">Step 1</span>
+<div class="lp-steps">
 
-### Run it
+<div class="lp-step-card">
+<span class="lp-step-badge">01 · Start</span>
 
-One process serves the dashboard on `http://127.0.0.1:8080`, proxies `/api/*` to your bunqueue server and runs the control agent.
+### Run the all-in-one server
 
-</div>
-<div class="lp-step-media">
+Run `bunx bunqueue-dashboard` or download a standalone binary. It serves the UI on `http://127.0.0.1:8080`, proxies `/api/*`, and starts the loopback control agent.
 
-```bash
-bunx bunqueue-dashboard
-```
+![Server Control showing process status, launch configuration, and live logs](./screenshots/server.png)
 
 </div>
-</div>
 
-<div class="lp-step">
-<div class="lp-step-text">
-<span class="lp-num">Step 2</span>
+<div class="lp-step-card">
+<span class="lp-step-badge">02 · Connect</span>
 
-### Point it at your server
+### Attach or start Bunqueue
 
-Create one or more named server + paired-agent profiles in Settings. Tokens stay in memory and are isolated per profile; defaults may come from `BUNQUEUE_URL` / `VITE_BUNQUEUE_URL`.
+Save up to 32 named server and agent profiles in **Settings** (tokens stay in memory only), or press **Start** in **Server Control** to run Bunqueue locally.
 
-</div>
-<div class="lp-step-media">
-
-![The Settings page: Bunqueue connection profiles and refresh interval](./screenshots/settings.png)
+![Settings page with named broker and control agent profiles](./screenshots/settings.png)
 
 </div>
-</div>
 
-<div class="lp-step">
-<div class="lp-step-text">
-<span class="lp-num">Step 3</span>
+<div class="lp-step-card">
+<span class="lp-step-badge">03 · Use it</span>
 
-### …or let it run the server for you
+### Manage every queue safely
 
-From **Control ▸ Server** the agent starts, stops and restarts the bunqueue process, with an editable launch config and a colour-coded live log tail.
+Press `⌘K` to jump anywhere, inspect jobs, filter live SSE logs, change limits, and explore DAGs. Destructive actions require confirmation or fail closed when unsafe.
 
-</div>
-<div class="lp-step-media">
-
-![Server Control: lifecycle buttons, launch config and live process logs](./screenshots/server.png)
+![Jobs Explorer with status filters, multi-select, and state-gated controls](./screenshots/jobs.png)
 
 </div>
-</div>
 
-<div class="lp-step">
-<div class="lp-step-text">
-<span class="lp-num">Step 4</span>
-
-### Drive it
-
-Explore jobs, triage the DLQ, schedule cron, watch live activity. Destructive actions are confirmed and name their target; everything else is one click.
-
-</div>
-<div class="lp-step-media">
-
-![The Jobs explorer: filters, multi-select and state-gated bulk actions](./screenshots/jobs.png)
-
-</div>
 </div>
 
 </section>
 
 <section class="lp-section">
 
-<p class="lp-chip">Get started</p>
+<p class="lp-chip">Install</p>
 
-## How to install {.lp-title}
+## Four ways to run it {.lp-title}
 
-<p class="lp-lead">Four ways to run it, pick the one that fits. All of them serve the same app.</p>
+<p class="lp-lead">Every option serves the same app.</p>
 
 ::: code-group
 
-```bash [Bun 1.4 (recommended)]
+```bash [Bun (recommended)]
 bunx bunqueue-dashboard
-# → http://127.0.0.1:8080, serves the SPA plus the /api proxy and control agent
+# http://127.0.0.1:8080 (UI + /api proxy + control agent)
 ```
 
 ```bash [Standalone binary]
-# Download the binary for your platform from the GitHub Releases page,
-# then make it executable and run it, nothing else to install:
+# Download for macOS, Linux, or Windows from GitHub Releases:
 chmod +x bunqueue-dashboard-v*-darwin-arm64
 ./bunqueue-dashboard-v*-darwin-arm64
-# → http://localhost:8080
+# http://127.0.0.1:8080 (no Bun install required)
 ```
 
 ```bash [Docker]
-docker run --rm -p 8080:80 ghcr.io/egeominotti/bunqueue-dashboard:edge
-# → http://localhost:8080, set the server URL from the Settings page
+docker run --rm -p 8080:80 ghcr.io/egeominotti/bunqueue-dashboard:latest
+# http://localhost:8080 (static Caddy SPA; set URL in Settings)
 ```
 
 ```bash [From source]
-bun install
-bun start
-# agent (http://127.0.0.1:6800) + dashboard (http://localhost:5273) together
+git clone https://github.com/egeominotti/bunqueue-dashboard.git
+cd bunqueue-dashboard && bun install && bun start
+# Agent (:6800) + Dashboard (:5273) together
 ```
 
 :::
 
-**[Full quickstart guide →](/quickstart)**
+<p style="margin-top: 22px;"><a class="lp-btn" href="./quickstart">Open the Quickstart →</a></p>
 
 </section>
 
@@ -297,73 +310,65 @@ bun start
 
 <p class="lp-chip">FAQ</p>
 
-## Frequent questions {.lp-title}
+## Common questions {.lp-title}
 
-<div class="lp-faq">
+<div class="lp-faq-list">
 
-<article class="lp-card">
+<details class="lp-faq-item" open>
+<summary>Does it modify my Bunqueue server or database?</summary>
+<div class="lp-faq-body">
+<p>No. Standard screens call Bunqueue's public HTTP API (<code>:6790</code>). Flow, Workflow, Queue SDK, and S3 backup controls call the pinned public <code>bunqueue</code> client or CLI through the local loopback agent. The SQLite inspector opens a read-only connection in a timeout-enforced worker and allows <code>SELECT</code>-style queries only.</p>
+</div>
+</details>
 
-### What is this, and why not just curl the API?
+<details class="lp-faq-item" open>
+<summary>Is the control agent safe to expose on a network?</summary>
+<div class="lp-faq-body">
+<p>Direct listeners bind to <code>127.0.0.1</code> only and enforce locked CORS, an Origin allowlist, and a Host allowlist against DNS rebinding. Any LAN or reverse-proxied deployment returns <code>403</code> unless you configure <code>AGENT_TOKEN</code> for <code>/agent/*</code> and <code>BUNQUEUE_TOKEN</code> for <code>/api/*</code>. See <a href="./agent">Control Agent security</a>.</p>
+</div>
+</details>
 
-A complete operator surface over bunqueue's HTTP API: scheduling, triage, limits, live activity and process lifecycle in one UI, with every job action gated by the job's real state, instead of hand-rolled curl scripts and guesswork about which action a job will accept.
+<details class="lp-faq-item">
+<summary>Where are my tokens and secrets stored?</summary>
+<div class="lp-faq-body">
+<p>In browser memory only. Server tokens, agent tokens, S3 credentials, and alert channel URLs are never written to <code>localStorage</code> and must never be placed in <code>VITE_*</code> build variables.</p>
+</div>
+</details>
 
-</article>
+<details class="lp-faq-item">
+<summary>Why are DLQ retry, cancel, and purge disabled?</summary>
+<div class="lp-faq-body">
+<p>Bunqueue's HTTP endpoints for those actions do not yet support atomic generation, state, or reverse-dependency checks. A retry or delete could hit a recreated job or break a parent Flow DAG. The dashboard keeps them disabled and documents each gap in <a href="./known-issues">Known Issues</a>.</p>
+</div>
+</details>
 
-<article class="lp-card">
+<details class="lp-faq-item">
+<summary>Can I run it against an existing Docker, Kubernetes, or systemd broker?</summary>
+<div class="lp-faq-body">
+<p>Yes. Start the all-in-one server with <code>BUNQUEUE_MANAGED=0 BUNQUEUE_URL=http://127.0.0.1:6790</code> for attach-only mode (process controls and stopped-only backup restores are hidden and rejected with <code>409</code>), or deploy the <a href="./deploy/docker">static Docker image</a>.</p>
+</div>
+</details>
 
-### Does it touch my server's code or data?
+<details class="lp-faq-item">
+<summary>Does it support multiple brokers with PostgreSQL?</summary>
+<div class="lp-faq-body">
+<p>Yes. Add up to 32 named broker and agent profiles in <a href="./guide/settings">Settings</a>, then open <a href="./guide/fleet">Fleet</a> to check shared PostgreSQL namespaces, control each broker process, and switch the active node atomically.</p>
+</div>
+</details>
 
-No. It never modifies Bunqueue. Ordinary operations use the public HTTP API; Flow and Workflow controls use the pinned public client through the loopback agent. Source-mode backup controls invoke the installed CLI, while the standalone executable embeds that same pinned backup command in an isolated worker so it never recursively launches itself. The compile and E2E gates make any internal CLI layout drift fail visibly during an upgrade. The SQLite inspector opens its own read-only connection and accepts SELECT-style statements only, so it cannot write even if asked to.
+<details class="lp-faq-item">
+<summary>Does it send any telemetry?</summary>
+<div class="lp-faq-body">
+<p>No. The app makes no analytics calls and only contacts the Bunqueue servers, S3 endpoints, or webhooks you configure.</p>
+</div>
+</details>
 
-</article>
-
-<article class="lp-card">
-
-### Is the control agent safe to run?
-
-The agent can spawn processes, so it's locked down: a direct loopback listener, an Origin allowlist with CORS never set to `*`, and a Host-header allowlist against DNS rebinding. Truly local access can remain zero-config; a LAN or reverse-proxied `/agent` bridge requires `AGENT_TOKEN` on every route, while the all-in-one `/api` proxy separately requires `BUNQUEUE_TOKEN`. The full threat model is in <a href="./agent">the agent docs</a>.
-
-</article>
-
-<article class="lp-card">
-
-### Where do my tokens and secrets live?
-
-In memory only. Server tokens, agent tokens, S3 keys and webhook targets are deliberately excluded from localStorage, so re-enter them per session or use authentication at your front proxy. Never put secrets in `VITE_*` variables: they become plaintext in the public bundle.
-
-</article>
-
-<article class="lp-card">
-
-### Can I try it without a bunqueue server?
-
-Yes, the <a href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer">live demo</a> runs the real app against fixture data in your browser. Every page works, no backend required.
-
-</article>
-
-<article class="lp-card">
-
-### How do I deploy it?
-
-Four ways: the prebuilt npm package (`bunx bunqueue-dashboard`), a standalone binary for linux/macOS/windows, the multi-arch Docker image, or from source. The binary embeds the SPA, the API proxy and the agent in one file.
-
-</article>
-
-<article class="lp-card">
-
-### What doesn't it do?
-
-Alerts are evaluated in the browser while a tab is open, so it's not away-from-desk paging. S3 credentials remain session-only even though configuration and operations are available in the UI. Mutations that v2.9.3 cannot make atomic are intentionally disabled, including every DLQ retry and completed-job requeue. DLQ <code>maxAge</code>/<code>maxEntries</code> are shown read-only and omitted from saves; auto-retry can only be disabled. Every verified contract gap is listed on the <a href="./known-issues">known issues</a> page.
-
-</article>
-
-<article class="lp-card">
-
-### Is my data sent anywhere?
-
-The dashboard does not send analytics. The Copilot is switched off in official builds; only a custom build that enables it sends Copilot requests, directly from your browser to your configured model provider. Remote broker/agent connections, configured S3 operations and broker webhook deliveries also contact the endpoints you choose.
-
-</article>
+<details class="lp-faq-item">
+<summary>Can I try it without installing Bunqueue?</summary>
+<div class="lp-faq-body">
+<p>Yes. The <a href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer">live demo</a> runs the real UI in your browser against an in-memory Bunqueue and agent shim. Every screen works immediately.</p>
+</div>
+</details>
 
 </div>
 
@@ -371,11 +376,14 @@ The dashboard does not send analytics. The Copilot is switched off in official b
 
 <section class="lp-final">
 
-## Drive your queue server from the browser
+## Start using bunqueue dashboard
+
+<p>Launch locally with one command or test every screen in the live demo.</p>
 
 <p class="lp-ctas">
-<a class="lp-btn lp-btn-primary" href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer">Open the live demo</a>
-<a class="lp-btn" href="./quickstart">Quick start</a>
+<a class="lp-btn lp-btn-primary" href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer">Open Live Demo →</a>
+<a class="lp-btn" href="./quickstart">Quickstart</a>
+<a class="lp-btn" href="./user-guide">User Guide</a>
 </p>
 
 </section>

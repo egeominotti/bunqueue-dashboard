@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { IconArrowRight, IconQueues, IconSearch } from '@/components/ui/icons';

@@ -1,210 +1,140 @@
 ---
-title: PM2
-description: Run the all-in-one bunqueue dashboard server under PM2, with SPA, same-origin API proxy, and the control agent. Ecosystem file, env vars, and startup on boot.
+title: PM2 & All-in-One
+description: Run the all-in-one bunqueue dashboard server under PM2 or systemd with same-origin /api proxy, loopback control agent, and remote token auth.
 ---
 
-# PM2
+# PM2 & All-in-One
 
-Use this when you run bunqueue on a box and want the dashboard to **also manage
-the process** (start / stop / restart with live logs). PM2 keeps the
-**all-in-one server** alive, restarts it on crash, and brings it back on reboot.
+The all-in-one server (`scripts/serve.ts`) serves the SPA, proxies `/api/*` same-origin, and runs the loopback **[control agent](/agent)** on `127.0.0.1:6800` in a single process. Run it under PM2 or systemd on the Bunqueue host.
 
-The all-in-one server (`scripts/serve.ts`) does three jobs in one process:
+## Install
 
-1. serves the dashboard SPA,
-2. proxies `/api/*` to your bunqueue server **same-origin** (no CORS), and
-3. runs the **control agent** on `127.0.0.1` for Server Control.
+::: code-group
 
-## Get the server
+```bash [npm (Bun)]
+bunx bunqueue-dashboard
+# or install globally:
+bun add -g bunqueue-dashboard && bunqueue-dashboard
+```
 
-Pick one:
+```bash [Standalone binary]
+# 5 platforms: linux-x64, linux-arm64, darwin-x64, darwin-arm64, windows-x64.exe
+# Replace <version> with a release tag from GitHub Releases:
+curl -fsSL -o bunqueue-dashboard \
+  "https://github.com/egeominotti/bunqueue-dashboard/releases/download/<version>/bunqueue-dashboard-<version>-linux-x64"
+chmod +x bunqueue-dashboard && ./bunqueue-dashboard
+```
 
-```bash
-# A) Install from npm (needs Bun 1.4.5; dependencies are installed normally).
-bun add -g bunqueue-dashboard        # then: bunqueue-dashboard
-# one-off, no install:  bunx bunqueue-dashboard
+```bash [Build binary]
+git clone https://github.com/egeominotti/bunqueue-dashboard.git
+cd bunqueue-dashboard && bun install && bun run build:bin
+```
 
-# B) Download a standalone binary from the GitHub Releases (no runtime needed).
-#    Assets: bunqueue-dashboard-<tag>-<os>-<arch>  (linux/macos x64+arm64, windows x64)
-#    Replace <tag> with the latest release tag, e.g. v0.0.15:
-curl -L -o bunqueue-dashboard \
-  https://github.com/egeominotti/bunqueue-dashboard/releases/latest/download/bunqueue-dashboard-<tag>-linux-x64
-chmod +x bunqueue-dashboard
-
-# C) Build the binary yourself (needs Bun 1.4.5).
-bun run build:bin      # → ./bunqueue-dashboard
-
-# D) Run from source (needs Bun 1.4.5).
+```bash [From source]
+bun install && bun run build && bun scripts/gen-embed.ts
 bun run scripts/serve.ts
 ```
 
-## Configure it
+:::
 
-All configuration is via environment variables:
+Checksums (`SHA256SUMS`) and provenance attestations are attached to every release on [GitHub Releases](https://github.com/egeominotti/bunqueue-dashboard/releases).
+
+## Environment variables
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PORT` | `8080` | Port the dashboard + `/api` proxy listen on |
-| `BIND_ADDR` | `127.0.0.1` | Interface the dashboard binds to; set `0.0.0.0` for direct LAN access (no reverse proxy) |
-| `BUNQUEUE_URL` | `http://localhost:6790` | The bunqueue server to proxy to |
-| `AGENT_PORT` | `6800` | Control agent port (always bound to `127.0.0.1`) |
-| `AGENT_TOKEN` | _unset_ | Agent bearer token; required on every `/agent/*` request when LAN/proxy access is configured |
-| `BUNQUEUE_TOKEN` | _unset_ | Admin-API bearer; required on every `/api/*` request when LAN/proxy access is configured |
-| `AGENT_ALLOWED_ORIGINS` | dev + local origins | Exact external browser origins; their hostnames are also admitted by the Host gate |
-| `AGENT_ALLOWED_HOSTS` | loopback names | Extra Host header names/IPs admitted on every dashboard route |
-| `TRUST_PROXY` | _unset_ | Set `1` only when a trusted proxy overwrites `X-Forwarded-Host` because it rewrites `Host` |
-| `LOG_LEVEL` | `info` | pino log level (`debug` / `info` / `warn` / `error`) |
+| `PORT` / `BIND_ADDR` | `8080` / `127.0.0.1` | HTTP port and bind address (`0.0.0.0` for LAN) |
+| `BUNQUEUE_URL` | `http://localhost:6790` | Upstream Bunqueue HTTP origin |
+| `AGENT_PORT` | `6800` | Loopback control agent port (`127.0.0.1`) |
+| `AGENT_TOKEN` | _unset_ | Bearer token for `/agent/*` (required remotely) |
+| `BUNQUEUE_TOKEN` | _unset_ | Bearer token for `/api/*` (required remotely) |
+| `AGENT_ALLOWED_ORIGINS` | loopback | Exact allowed browser origins (also allows their hosts) |
+| `AGENT_ALLOWED_HOSTS` | loopback | Extra allowed `Host` headers (required with `0.0.0.0`) |
+| `TRUST_PROXY` | _unset_ | Set `1` only when a proxy overwrites `X-Forwarded-Host` |
+| `BASE_PATH` | `/` | Runtime sub-path mount (e.g. `/internal/queue`) |
+| `BUNQUEUE_MANAGED` | `1` | Set `0` for attach-only external broker mode |
+| `AGENT_CONFIG_PATH` | `.bunqueue-dashboard/config.json` | Saved config file (`0600`/`0700`, one path per agent) |
+| `LOG_LEVEL` | `info` | Built-in NDJSON logger (`trace` `debug` `info` `warn` `error` `fatal`) |
 
-::: tip Secure the agent
-The direct agent port only binds `127.0.0.1`, but the all-in-one server also
-bridges it at `/agent`. Any non-loopback bind, trusted-proxy mode, forwarding
-header, or explicit non-loopback Host/origin switches that bridge to remote
-policy: `AGENT_TOKEN` is then mandatory on **reads and writes**. Enter it when
-the dashboard lock screen prompts; it stays in browser memory for that session.
-The same remote policy disables `/api/*` unless `BUNQUEUE_TOKEN` is configured;
-enter that value as the Server token in Settings. The two tokens are separate
-credentials and should be rotated independently.
-:::
+Use an absolute `AGENT_CONFIG_PATH` under PM2 or systemd and never share it across two agents. Setting `BUNQUEUE_MANAGED=0` hides process controls and rejects lifecycle edits and stopped-only backup restores with `409`.
 
-## PM2 ecosystem file
+## Remote, LAN, and reverse-proxy security
 
-Save as `ecosystem.config.cjs` next to the binary:
+Any non-loopback `BIND_ADDR`, `TRUST_PROXY=1`, forwarding header, or non-loopback `Host`/`Origin` enables **remote policy**. Both bridges fail closed with `403` unless their separate tokens are set:
 
-```js
-module.exports = {
-  apps: [
-    {
-      name: 'bunqueue-dashboard',
-      script: './bunqueue-dashboard', // the compiled binary
-      env: {
-        PORT: 8080,
-        BUNQUEUE_URL: 'http://localhost:6790',
-        AGENT_TOKEN: 'change-me',
-        BUNQUEUE_TOKEN: 'change-api-token',
-        // Required for https://dashboard.example.com through a proxy that
-        // preserves Host. Replace this with the exact external origin.
-        AGENT_ALLOWED_ORIGINS: 'https://dashboard.example.com',
-      },
-      autorestart: true,
-      max_restarts: 10,
-    },
-  ],
-};
-```
+- `AGENT_TOKEN` gates every `/agent/*` read and write (`Authorization: Bearer` or `x-agent-token`).
+- `BUNQUEUE_TOKEN` gates every `/api/*` call and is forwarded upstream (match it in Bunqueue `AUTH_TOKENS` if upstream auth is enabled).
 
-Running from source or from the npm global install instead of the binary? Use
-Bun as the interpreter:
+Enter both tokens per session in **[Settings](/guide/settings)**. They stay in browser memory only.
 
-```js
-// from source:      script: 'scripts/serve.ts', interpreter: 'bun',
-// from npm global:  script: 'bunqueue-dashboard', interpreter: 'bun',
-```
+### Reverse proxy (recommended: preserve `Host`)
 
-## Reverse proxy
-
-Prefer preserving the external Host. This nginx shape needs no
-`TRUST_PROXY`; `AGENT_ALLOWED_ORIGINS` in the PM2 example both admits the Host
-and declares the exact browser origin:
+Preserve `Host` and list the public origin in `AGENT_ALLOWED_ORIGINS` (no `TRUST_PROXY` needed):
 
 ```nginx
-server {
-  listen 443 ssl;
-  server_name dashboard.example.com;
-
-  location / {
-    proxy_pass http://127.0.0.1:8080;
-    proxy_set_header Host $http_host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-  }
+location / {
+  proxy_pass http://127.0.0.1:8080;
+  proxy_set_header Host $http_host;
+  proxy_set_header X-Forwarded-Proto $scheme;
 }
 ```
 
-If the proxy must rewrite `Host`, its replacement Host must also be loopback or
-listed in `AGENT_ALLOWED_HOSTS`. It must **overwrite** `X-Forwarded-Host` with
-the external authority; then opt in to trusting that value:
+If your proxy must rewrite `Host`, keep the rewritten `Host` on loopback or in `AGENT_ALLOWED_HOSTS`, overwrite `X-Forwarded-Host $http_host` (never pass client headers through), and set `TRUST_PROXY=1`.
 
-```nginx
-proxy_set_header Host 127.0.0.1:8080;
-proxy_set_header X-Forwarded-Host $http_host;
-```
+### Direct LAN (`BIND_ADDR=0.0.0.0`)
 
-```js
-TRUST_PROXY: '1',
-AGENT_ALLOWED_ORIGINS: 'https://dashboard.example.com',
-AGENT_TOKEN: 'change-me',
-BUNQUEUE_TOKEN: 'change-api-token',
-```
+Wildcard binds cannot infer LAN IPs or DNS aliases. Set both tokens plus every reachable origin in `AGENT_ALLOWED_ORIGINS` (otherwise every route returns `403 Host not allowed`).
 
-Never pass through a client-supplied `X-Forwarded-Host` when `TRUST_PROXY=1`.
-The Host allowlist is still evaluated against the rewritten raw `Host` before
-the forwarded value is considered.
+## Run under PM2
 
-::: warning Protect the API proxy too
-`/api/*` forwards Bunqueue's administrative HTTP API. A LAN/proxied all-in-one
-server fails closed until `BUNQUEUE_TOKEN` is set, and then requires that bearer
-on every request. Enter the same value in Settings. If Bunqueue itself enables
-`AUTH_TOKENS`, make it one of those tokens because Authorization is forwarded
-upstream. Host and Origin checks remain CSRF/rebinding defenses, not auth.
-:::
-
-## Direct LAN access
-
-A wildcard bind cannot infer which LAN IP or alias clients will put in `Host`.
-List every reachable origin (or list bare names/IPs in `AGENT_ALLOWED_HOSTS`),
-and configure the mandatory agent token:
+Save `ecosystem.config.cjs`:
 
 ```js
-BIND_ADDR: '0.0.0.0',
-AGENT_ALLOWED_ORIGINS: 'http://192.168.1.50:8080,http://dashboard.lan:8080',
-AGENT_TOKEN: 'change-me',
-BUNQUEUE_TOKEN: 'change-api-token',
+module.exports = {
+  apps: [{
+    name: 'bunqueue-dashboard',
+    script: './bunqueue-dashboard', // or 'bunqueue-dashboard' with interpreter: 'bun'
+    env: {
+      PORT: 8080,
+      BUNQUEUE_URL: 'http://localhost:6790',
+      AGENT_CONFIG_PATH: '/var/lib/bunqueue-dashboard/config.json',
+      AGENT_TOKEN: 'replace-with-agent-token',
+      BUNQUEUE_TOKEN: 'replace-with-api-token',
+      AGENT_ALLOWED_ORIGINS: 'https://dashboard.example.com',
+    },
+  }],
+};
 ```
-
-Without that allowlist, `/`, assets, `/api` and `/agent` all fail closed with
-`403 Host not allowed`. A fixed `BIND_ADDR=192.168.1.50` admits that concrete
-address automatically, but aliases still need to be listed.
-
-## Start, persist, boot
 
 ```bash
 pm2 start ecosystem.config.cjs
-pm2 save          # remember the process list
-pm2 startup       # print the command to start PM2 on boot, then run it
+pm2 save && pm2 startup
 ```
 
-Useful day-to-day:
+## Run under systemd
 
-```bash
-pm2 logs bunqueue-dashboard     # tail logs
-pm2 restart bunqueue-dashboard  # after a config change
-pm2 status                      # health at a glance
-```
-
-Open `http://localhost:8080` (or your reverse-proxied domain). Because `/api`
-is proxied same-origin, there is no CORS to configure, and **Server Control**
-works because the control agent runs in the same process. On LAN/proxy access,
-the first agent request prompts for `AGENT_TOKEN`; the credential is kept only
-in memory and must be re-entered after a reload. Enter `BUNQUEUE_TOKEN` in the
-Server-token prompt/Settings for `/api`; it is also held only in browser memory.
-
-## Prefer systemd?
-
-The binary is a plain executable, so a unit works just as well:
+Save `/etc/systemd/system/bunqueue-dashboard.service`:
 
 ```ini
 [Unit]
 Description=bunqueue dashboard
-After=network.target
+After=network-online.target
 
 [Service]
 ExecStart=/opt/bunqueue-dashboard/bunqueue-dashboard
 Environment=PORT=8080
 Environment=BUNQUEUE_URL=http://localhost:6790
-Environment=AGENT_TOKEN=change-me
-Environment=BUNQUEUE_TOKEN=change-api-token
+Environment=AGENT_CONFIG_PATH=/var/lib/bunqueue-dashboard/config.json
+Environment=AGENT_TOKEN=replace-with-agent-token
+Environment=BUNQUEUE_TOKEN=replace-with-api-token
+Environment=AGENT_ALLOWED_ORIGINS=https://dashboard.example.com
 Restart=on-failure
 
 [Install]
 WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now bunqueue-dashboard
 ```

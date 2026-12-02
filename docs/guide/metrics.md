@@ -1,62 +1,56 @@
 ---
 title: Metrics
-description: "A live, read-only dashboard that shows how well your server is keeping up right now: throughput, backlog trend, error rate, latency, and a per-queue…"
+description: Watch live 60-second throughput, queue depth trends, operation latency percentiles, and per-queue counts with interactive chart crosshairs.
 ---
 
 # Metrics
 
-A live, read-only dashboard that shows how well your server is keeping up right now: throughput, backlog trend, error rate, latency, and a per-queue breakdown.
+Track live broker performance in a read-only dashboard: rolling throughput, backlog depth trends, TCP operation latency, and per-queue job counts.
 
-**Where:** open `/metrics` from the sidebar.
-
-For broker-retained completed and terminal-failed minute buckets, use
-`/metrics/history`; [native operations](native-operations.md) explains its
-coverage, retention and paired-agent requirements. `/monitoring` exports
-configuration for external Prometheus/Alertmanager.
+**Route:** `/metrics` (click **Metric history** in the header to open broker-retained minute buckets at `/metrics/history`).
 
 ![Metrics](../screenshots/metrics.png)
 
-## What you'll see
+## What you see
 
-The page updates on its own, there's nothing to click to refresh. At the top a **Live** dot tells you the connection is healthy. Below it, stat cards give you the headline numbers, two charts show trends over the last 60 seconds, and tables break down latency and per-queue counts.
+Four KPI cards (**Total Completed** abbreviated like `5.8K`, **Total Failed**, **Push/sec**, and **Pull/sec**) sit above two rolling 60-second charts, health panels, latency percentiles, and a paginated queue table:
 
-| Element | What it tells you |
+| Panel | What it shows |
 | --- | --- |
-| **Total Completed** | Retained completed jobs. Shown abbreviated (e.g. `5.8K`, `3.4M`), so it trades exact digits for readability. |
-| **Total Failed** | Current failed jobs summed across queues, shown as an exact count. |
-| **Push/sec** / **Pull/sec** | How many jobs per second are currently being added and taken off the queues. |
-| **Live Throughput** chart | Jobs per second over a rolling 60-second window, pushed, completed, and failed. The legend above it shows each series' current value. |
-| **Queue Depth** chart | Your backlog (waiting + prioritized + active + delayed + waiting-children jobs) over time, with a big current number and a trend label: `draining`, `steady`, or `accumulating`. |
-| **Error Rate** card | Failed jobs as a percentage of everything processed, plus the matching success rate and the exact completed/failed counts. |
-| **Server Overview** card | Current server-wide counts, queued, processing, delayed, dead-letter, totals pushed/pulled, and uptime. |
-| **Operation Latency** table | Network round-trip time per operation (`push`, `pull`, `ack`), average plus p50/p95/p99. |
-| **Per-Queue Metrics** table | One row per queue with its status and job counts (waiting, active, completed, failed). |
+| **Live Throughput** (`AreaChart`) | Jobs per second over a rolling 60-second window (`Pushed`, `Completed`, `Failed`) with live legend values |
+| **Queue Depth** (`AreaChart`) | Total non-terminal backlog (`waiting + prioritized + active + delayed + waiting-children`) with a live `draining`, `steady`, or `accumulating` trend label |
+| **Error Rate** | Failed share of processed jobs (red above 5%) alongside success rate |
+| **Server Overview** | Standard waiting, processing, delayed, dead-letter, pushed and pulled totals since restart, and uptime |
+| **Operation Latency** | TCP round-trip time in milliseconds (`Avg`, `p50`, `p95`, `p99`) for `push`, `pull`, and `ack` (`p99` above 100 ms highlights amber) |
+| **Per-Queue Metrics** | 15 queues per page with status pill and `Waiting`, `Prioritized`, `Active`, `Completed`, and `Failed` counts |
 
-::: tip Watch the trend, not just the number
-On the Queue Depth chart, the trend label matters more than the raw figure. A backlog of 40,000 that's `draining` is fine; the same number `accumulating` means you're falling behind. The label turns green when draining and red when accumulating.
+::: tip Read the Queue Depth trend label
+A large backlog labeled `draining` (green) means workers are catching up. A smaller backlog labeled `accumulating` (red) means incoming work is outpacing consumers.
 :::
 
 ## What you can do
 
-This screen is observe-only, there are no buttons that change server state, no forms, and no per-job actions. What you can do is read it:
+- Hover or drag your pointer across **Live Throughput** or **Queue Depth** to display a vertical crosshair, highlighted data points, and a floating tabular readout showing the sample offset and exact per-series values.
+- Click any queue name in **Per-Queue Metrics** to open `/queues/:name` (where job and worker IDs offer inline copy buttons and the **Metric history** link opens `/metrics/history?queue=<name>` pre-filled for that queue), or click **Metric history** in the header.
+- Page through **Per-Queue Metrics** (15 rows per page), and click **Retry** on an offline banner if a poll fails.
 
-- **Watch throughput and depth live.** The charts and the header **Live** dot update automatically, roughly once a second.
-- **Read the depth trend** to judge whether you're keeping up, instead of eyeballing a single number.
-- **Page through the per-queue table** using the next/previous controls when you have more than 15 queues.
-- **Retry the connection.** If the server becomes unreachable, an offline banner with a **Retry** button appears under the header, click it to reconnect.
+## Controls, options & behavior
 
-## Good to know
+- A **1-second sampler** polls `GET /dashboard` for the KPI cards, both 60-second charts, Error Rate, Server Overview, and Operation Latency.
+- `GET /queues/summary` polls on the global refresh interval (default `3000 ms`) for **Per-Queue Metrics** and recorded failed totals.
+- The header **Live** dot lights up only when **both** `GET /dashboard` and `GET /queues/summary` have data with no active error. Each feed surfaces its own offline banner independently.
+- When the browser tab is hidden, the 60-second chart window freezes without backfilling. Switching back resumes appending samples immediately.
 
-- **Charts start empty.** The 60-second window builds up from the moment you open the page, there's no saved history. Leave it open for about a minute to fill the full window.
-- **A hidden tab freezes the charts.** When you switch away, updates pause and don't backfill. The series simply resume when you come back, so a real-world gap compresses into adjacent samples.
-- **Total Completed is abbreviated** (`5.8K`, `3.4M`) and loses exact digits. For precise completed and failed counts, read the footer of the **Error Rate** card.
-- **Latency is network time, not job time.** The Operation Latency table measures the round-trip for each `push`/`pull`/`ack` request, not how long jobs wait in the queue or take to run. The p99 column is tinted amber to draw your eye to tail latency.
-- **The Live dot requires both feeds.** The queue summary and live telemetry must both have data without a current error. Failures have separate banners; an unknown metric is displayed as a dash.
-- **The Error Rate turns red above 5%.** That's your at-a-glance signal that failures are climbing.
+## Safety & limits
 
-::: details Under the hood (for developers)
-- Live cards, both charts and the latency table are fed by a 1-second sampler that calls `GET /dashboard`.
-- The per-queue table comes from `GET /queues/summary`, polled on the global refresh interval (default 3s).
-- Both calls use the shape-verified `bq` client against the bunqueue HTTP API, not the control agent. Backlog depth (waiting + prioritized + active + delayed + waiting-children) is computed client-side each tick.
-- Earlier bugs are fixed here: the latency percentiles read real per-operation values, and uptime is scaled correctly. See [Known issues](/known-issues) for the remaining classic-page quirks.
-:::
+- This screen is observe-only and exposes no mutating controls.
+- Both 60-second charts start empty when you open `/metrics` and do not persist history. Use `/metrics/history` for broker-retained `1h`, `24h`, and `7d` minute buckets.
+- Operation Latency measures broker TCP round-trip time for `push`, `pull`, and `ack` commands, not queue wait time or job execution time.
+- **Total Completed** uses compact formatting (`5.8K`, `3.4M`). Check [Overview](/guide/overview) or [Queues](/guide/queues) for exact integer counts.
+
+## Related pages
+
+- [Search, Failures & History](/guide/native-operations): inspect retained `1h`, `24h`, and `7d` queue buckets (`/metrics/history?queue=`) and export Prometheus rules (`/monitoring`).
+- [Queues](/guide/queues): open `/queues/:name` for per-queue backlog sparklines, active workers, and priority buckets.
+- [Alerts](/guide/alerts): set browser-local P99 latency, count, and error-rate threshold rules.
+- [Known Issues](/known-issues): platform notes and classic-page differences.

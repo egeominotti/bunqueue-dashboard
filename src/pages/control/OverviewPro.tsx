@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { Card } from '@/components/ui/Card';
 import { ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';

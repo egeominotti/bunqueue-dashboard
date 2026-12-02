@@ -1,169 +1,87 @@
 ---
 title: Development
-description: "Set up, run, build, and test the bunqueue dashboard locally: the one-command dev launcher, the quality gate, and the project layout."
+description: "Local development workflow for the bunqueue dashboard: pinned Bun version, dev launcher, bun run quality stages, linting/formatting rules, and the additive page checklist."
 ---
 
 # Development
 
-This repository uses Bun **1.4.5** everywhere. `.bun-version` is the canonical
-pin consumed by local version managers and every GitHub Actions workflow;
-`bun run version:check` rejects drift in the runtime, package metadata, Docker
-base image, type definitions, CI, or publish job.
+This repository pins **Bun** (version pinned in `.bun-version`) across `.bun-version`, `package.json`, `bun-types`, Docker base images, and CI workflows. `bun run version:check` fails on any Bun version or Playwright container image drift.
 
-New here? Start with the [Quickstart](quickstart.md) for a guided first run, then
-use the [deployment overview](deploy/index.md#how-the-dashboard-finds-your-server)
-to choose how the dashboard connects to bunqueue. Control-agent environment
-variables are documented under [Control agent configuration](agent.md#configuration).
-This page is the day-to-day workflow: run, gate, and how to add a page additively.
+If you are setting up the dashboard for the first time, start with [Quickstart](quickstart.md) and [Deployment](deploy/index.md). Control-agent environment variables live in [Control agent configuration](agent.md#configuration).
 
-## Run
+## Running locally
 
 ```bash
 bun install
-bun start                   # agent + dashboard together (Ctrl-C stops both)
+bun start
 ```
 
-`bun start` (`scripts/dev.ts`) is the one-command path. Prefer separate
-processes? The granular commands still work:
+`bun start` (`scripts/dev.ts`) launches Vite and the control agent directly with no intermediate `bun run` wrappers, so `SIGTERM` forwards cleanly and shutdown drains up to 35 s. To run them separately:
 
 ```bash
-bun run agent               # control agent (start/stop/restart) → 127.0.0.1:6800
-bun dev                     # dashboard → http://localhost:5273
+bun run agent   # 127.0.0.1:6800
+bun dev         # http://localhost:5273 (strictPort: true)
 ```
 
-Point it at a server via **Settings** (or `VITE_BUNQUEUE_URL`). In dev, `/api/*`
-is proxied to `http://localhost:6790`.
+Configure target brokers in Settings (or via `VITE_BUNQUEUE_URL`). In dev mode, Vite proxies `/api/*` to `http://localhost:6790`.
 
-## Quality gate
+## The `bun run quality` pipeline
 
-```bash
-bun run quality
-```
+`bun run quality` runs the six blocking stages executed by CI (`.github/workflows/ci.yml`), Release, Docker, and Pages:
 
-This is the exact blocking gate run by the
-[CI workflow](https://github.com/egeominotti/bunqueue-dashboard/actions/workflows/ci.yml)
-on every push and pull request. Release, Pages, and Docker run the same command
-before publishing. It executes, in order:
+| Stage | Scripts | Scope |
+| --- | --- | --- |
+| `quality:static` | `version:check`, `architecture`, `check`, `build`, `size`, `docs:build`, `audit:high` | Pinned Bun and Playwright versions; 300-line TS/TSX cap; native typecheck + Oxlint + `bun fmt --check`; production Vite build; JS bundle budgets; VitePress build and dead-link check; blocking HIGH/CRITICAL dependency audit (zero ID exceptions; transitive fixes pinned in `overrides`). |
+| `quality:unit` | `test:coverage` | `bun test` with aggregate logic floors (88% lines / 89% functions), per-module critical floors (`scripts/criticalCoveragePolicy.ts`), and module inventory enforcement (`scripts/check-test-inventory.ts`). |
+| `quality:runtime-a` | `test:e2e:tls`, `test:e2e:upgrade`, `test:e2e:flow`, `test:e2e:workflow` | Real Bunqueue TLS bridges, SQLite upgrade migration, FlowProducer/Flow Job contracts, and Workflow Engine runtime controls. |
+| `quality:runtime-b` | `test:e2e:queue-operations`, `test:e2e:postgres-fleet` | Queue SDK bridge plus three authenticated brokers and agents sharing PostgreSQL (Docker required). |
+| `quality:runtime-c` | `test:package`, `test:runtime` | Packs the npm tarball, installs it in a clean consumer outside the repo, and tests both the packaged bin and the source standalone server. |
+| `quality:runtime-d` | `test:soak` | Short database and control-agent resilience run (100,000 rows, at least 30 s). |
 
-- `bun run version:check`: enforce the Bun version pin.
-- `bun run architecture`: enforce the TypeScript source file size budget.
-- `bun run check`: native typechecking, Oxlint and a Bun formatting check (`bun run check:fix`
-  applies safe lint fixes, then formats files).
-- `bun run build`: strict typechecks for `src/`, `agent/`, `scripts/`, examples and browser fixtures, then the
-  production Vite build.
-- `bun run size`: initial-load and total JavaScript bundle budgets.
-- `bun run docs:build`: the VitePress production build, including dead-link checks.
-- `bun run test:coverage`: the complete Bun test suite plus aggregate coverage floors.
-- `bun run test:e2e`: disposable Bunqueue 2.9.23 TLS, SQLite migration, Flow/Workflow/Queue contracts
-  plus three authenticated brokers and agents sharing PostgreSQL 18.6 (Docker required).
-- `bun run test:package`: packs, installs, starts, and probes the published binary
-  from a clean temporary consumer.
-- `bun run audit:high`: a blocking dependency audit for HIGH and CRITICAL advisories.
-
-CI also runs `bun run test:e2e:browser` as a separate blocking matrix on Chromium, Firefox, and
-WebKit. The suite uses the production bundle, a non-root `BASE_PATH`, an authenticated disposable
-Bunqueue 2.9.23 process, and a temporary database. It verifies the token gate, full sidebar
-navigation, SSE reconnection after an actual upstream restart, confirmed Cron mutations, and
-automated WCAG A/AA rules. Operational browser tests also submit and inspect jobs, import bulk
-jobs, reconcile a 40-job benchmark, execute SQLite queries, operate webhook entries, inspect
-DLQ failures, receive live logs and evaluate alert rules. For a local first run:
+Playwright browser suites run separately:
 
 ```bash
 bun run test:e2e:browser:install
 bun run test:e2e:browser
+bun run test:e2e:browser:managed
+bun run test:e2e:browser:postgres-fleet
+bun run test:e2e:docs
 ```
 
-For multi-node UI verification, also run `bun run test:e2e:browser:postgres-fleet`
-(Docker and Chromium required). This command is separate from `quality` and the regular browser
-matrix. The Chromium CI job also runs `bun run test:e2e:browser:managed` for managed lifecycle,
-Workflow, Flow, MCP, local S3 and scripted Copilot transport/tool checks. See [Testing & verification](testing.md) for the coverage of each section and external
-service prerequisites. `bun run test:e2e:docs` separately checks clean documentation URLs
-on desktop/mobile and search/navigation after the VitePress build.
+See [Testing & verification](testing.md) for ports, coverage policy, and soak commands.
 
-The audit has no ID-specific exceptions: any HIGH or CRITICAL advisory fails the
-gate. Transitive fixes are pinned through `overrides` in `package.json`.
+## Typechecking, linting, formatting & file size
 
-Notes:
-- `bun run typecheck` uses Bun's native type checker for the frontend, agent/scripts,
-  examples and browser tests. Each command passes `--no-script` to bypass the
-  aggregate `check` script; `bun run check` runs typechecking, linting and formatting.
-- `.oxlintrc.json` configures Oxlint, and native `bun fmt` reads `.oxfmtrc.json`
-  directly without installing oxfmt. Oxlint runs the JavaScript, TypeScript, Oxc, Unicorn, React, and
-  JSX accessibility plugins with the project's curated severities; `oxlint-tsgolint`
-  provides the type-aware rules. The local `dashboard-policy/no-implicit-any-let`
-  rule preserves the extra declaration check without importing the TypeScript compiler.
-  React Compiler adoption diagnostics (`refs`, `set-state-in-effect`, `purity` and
-  `preserve-manual-memoization`) remain visible as warnings; this build does not
-  enable React Compiler. Rules of Hooks, global mutations and state immutability
-  remain blocking. Narrow exceptions cover render probes in the test harness and
-  three event-handler mutations of mutable refs.
-  The lint scripts run Oxlint with Bun. The native formatter keeps the established
-  two-space, 100-column, single-quote style and deterministic imports.
-  `src/index.css` (Tailwind v4 at-rules), `agent/`, and `scripts/` are excluded from
-  formatting and linting. They are not skipped by typechecking: `tsconfig.json`
-  covers `src/`, while `tsconfig.agent.json` covers both Bun runtime directories
-  (except the generated `scripts/embedded.gen.ts`).
-- The unused Twoslash integration and the standalone TypeScript compiler dependency
-  have been removed. VitePress still supplies normal Shiki syntax highlighting.
-- `bunfig.toml` preloads `test/setup.ts` (a `localStorage` shim) so store imports
-  work under `bun test`.
+`bun run typecheck` runs native `bun check --no-script` across four configs: `tsconfig.json` (`src/`), `tsconfig.agent.json` (`agent/` and `scripts/`, excluding generated `scripts/embedded.gen.ts`), `tsconfig.examples.json`, and `tsconfig.e2e.json`.
 
-## Adding a page (additive)
+`bun run lint` runs Oxlint (`.oxlintrc.json`) with `typeAware: true` (`oxlint-tsgolint`), plugins (`eslint`, `typescript`, `unicorn`, `oxc`, `react`, `jsx-a11y`), `reportUnusedDisableDirectives: "error"`, and the local JS rule `dashboard-policy/no-implicit-any-let`. Keep lint output at 0 errors and 0 warnings. Rules of Hooks, immutability, and unused disable directives fail the build, while React Compiler adoption rules (`refs`, `set-state-in-effect`, `purity`, `preserve-manual-memoization`) emit warnings.
 
-1. Create `src/pages/control/MyPage.tsx` (a new file). Use `bq` for data, the
-   `ui/*` kit for layout (see [components.md](components.md)), `usePolledData`
-   for polling.
-2. Wire it in `src/App.tsx` (a new `<Route>`).
-3. Add a nav item in `src/components/layout/Sidebar.tsx`'s `NAV` array (reuse
-   an existing icon or add one to `ui/icons`).
-4. If the page shows a job/queue state, drive its state-dependent buttons off
-   `lib/jobActions.ts::actionGates` rather than re-deriving which actions are
-   dashboard-authorized, see
-   [api-mapping.md](api-mapping.md#job-action-gating). Upstream endpoint
-   acceptance alone is not authorization: the shared gates intentionally keep
-   DLQ retry and completed-job requeue false.
+`bun run format` (`bun fmt`) and `bun run format:check` (`bun fmt --check`) read `.oxfmtrc.json` directly (2-space indent, 100-column width, single quotes, sorted imports). `bun run check:fix` runs `lint:fix` followed by `format`. `src/index.css`, `agent/`, and `scripts/` are excluded from linting and formatting, while `agent/` and `scripts/` remain strictly typechecked.
 
-**Both steps 2 and 3 are required**: a route with no nav entry (or vice versa)
-is a dead end. The route-completeness tests compare the registered routes,
-sidebar destinations, and page-title map; do not leave a new page outside that
-contract.
+`bun run architecture` (`scripts/check-file-size.ts`) enforces a hard **300-line cap** on every `.ts` and `.tsx` file in the repository. Split growing pages into focused submodules or feature slices instead of expanding one file. `bunfig.toml` preloads `test/setup.ts` (`localStorage` shim) for all `bun test` runs.
 
-**Do not rewrite existing pages or the `api.ts` client.** Corrected behaviour goes
-in a new page using `bq`. If you find a live bug while working nearby, check
-[known-issues.md](known-issues.md) first, it may already be tracked, and add
-it there if not, rather than silently patching something out of scope.
+## Adding a page (additive checklist)
 
-## Conventions
+Add new features as Pro pages or hexagonal feature slices without rewriting existing Classic pages or `src/lib/api.ts`:
 
-- Data: `usePolledData(() => bq.x())` returns `{ data, error, loading, refetching, refetch }`.
-  Render `LoadingState` on first load, `ErrorState` on failure with data absent, otherwise the content (keep last data while refreshing).
-- Actions: call `bq.*` then `refetch()`; guard destructive ops with
-  `window.confirm`; surface failures inline.
-- Formatting: use `lib/format` (`formatNumber` uses `.` thousands; times are
-  relative; durations from `startedAt`/`completedAt`).
-- Styling: Tailwind tokens (`bg-surface`, `text-muted`, `border-line`, `text-accent`), `.tnum` for numbers, mono for IDs.
-- Keep files focused; prefer new small components over growing a page past ~300 lines.
+1. Create `src/pages/control/MyPage.tsx` (or `src/features/<capability>/{domain,application,infrastructure,ui}` for complex transports) using `bq`, `src/components/ui/*`, `usePolledData`, `useScopedState`, and `useServerActionGuard` / `useControlActionGuard`.
+2. Lazy-load the component with `retryableLazy` and add its `<Route>` in `src/App.tsx`.
+3. Add the destination to `NAV` in `src/components/layout/Sidebar.tsx` (which also registers it in `CommandPalette`), reusing or adding an icon in `src/components/ui/icons.tsx`.
+4. Add the route title to `TITLES` in `src/components/layout/pageTitle.ts` (and a `NESTED_CRUMBS` entry in `src/components/layout/Topbar.tsx` if hierarchical). Route-completeness tests verify that `App.tsx`, `Sidebar.tsx`, and `pageTitle.ts` stay synchronized.
+5. Drive any job-lifecycle controls from `src/lib/jobActions.ts::actionGates` rather than re-deriving state permissions, and add focused tests under `test/`.
 
-## Tests
+::: warning Keep Classic pages untouched
+Do not rewrite existing `src/pages/*` Classic pages or `src/lib/api.ts` for new capabilities. Put new or corrected behavior in Pro pages backed by `bq`. Check [Known issues](known-issues.md) before modifying unrelated code.
+:::
 
-Use `bun test` for a fast local iteration and `bun run test:coverage` for the
-same suite with the CI coverage floor. Tests live under `test/` and cover pure
-logic, stores and clients, component regressions, SSE parsing, and control-agent
-behaviour. Add focused regression coverage there for every bug fix or new
-testable behaviour.
+## Coding conventions
 
-## Dependency compatibility
+- Poll with `usePolledData((signal) => bq.x(signal), deps)`. Render `LoadingState` on first load, `ErrorState` on first-load failure, and `OfflineBanner` above retained data on refresh failures.
+- Acquire a lease via `useServerActionGuard` or `useControlActionGuard` before mutating, validate responses with `assertSuccessfulMutationResponse()`, call `refetch()`, guard destructive actions with `window.confirm`, and surface feedback inline plus via `toast.*`.
+- Format numbers, bytes, and timestamps through `src/lib/format.ts`. Style with semantic Tailwind tokens (`bg-surface`, `text-muted`, `border-line`, `text-accent`, `text-success`, `text-warning`, `text-danger`), `.tnum` on numeric columns, and monospace on IDs.
 
-`ai` **7.0.154** includes the browser completion-rejection fix upstream, so the
-former local patch is no longer required. Keep the managed Copilot Stop regression
-enabled when upgrading the SDK and providers.
+## Dependency notes
 
-The `bunqueue-v2-9-2` alias deliberately remains at 2.9.2: it is the historical
-database producer used to validate upgrades, not the bundled or default broker.
+A legacy Bunqueue alias stays pinned in `devDependencies` strictly as the historical SQLite fixture producer for `test:e2e:upgrade` (validating upgrades from older Bunqueue schemas), not as the bundled or default broker.
 
-The documentation theme renders Mermaid 12 through its public lazy-loaded API.
-The local Markdown fence and Vue component replace `vitepress-plugin-mermaid`, whose
-latest peer range only accepts Mermaid 10/11. This allows the supported KaTeX 0.18
-security fixes without an incompatible override. Mermaid runs only after browser
-mount with `securityLevel: strict`; SSR emits the diagram container. The docs browser
-suite verifies both diagrams, hydration and repeat navigation without duplicate SVGs.
+`docs/.vitepress/config.ts` compiles ```` ```mermaid ```` fences into a lazy-loaded client component (`securityLevel: 'strict'`, SSR container only), avoiding `vitepress-plugin-mermaid` peer conflicts while keeping Mermaid and KaTeX security fixes current.

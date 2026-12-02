@@ -150,7 +150,7 @@ describe('Bunqueue 2.9.23 agent TLS reload (SIGHUP) & ServerControl', () => {
       { onPatch: noop, onPortChange: noop }
     );
     const fields = h.render(createElement(ConfigFormFields, fProps));
-    expect(fields.host.textContent).toContain('2.9.23');
+    expect(fields.host.textContent).toContain('Bunqueue completed-history controls');
     expect(fields.host.textContent).not.toContain('2.9.3');
   });
 });

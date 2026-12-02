@@ -128,7 +128,7 @@ export function jobDataReadOnlyReason(
     !Array.isArray(data) &&
     FLOW_METADATA_KEYS.some((key) => Object.hasOwn(data, key));
   if (job.parentId || (job.childrenIds?.length ?? 0) > 0 || hasReservedFlowData) {
-    return 'Data is read-only for Flow jobs because Bunqueue v2.9.3 replaces the full payload and would remove structural metadata.';
+    return 'Data is read-only for Flow jobs because Bunqueue replaces the full payload and would remove structural metadata.';
   }
   return null;
 }

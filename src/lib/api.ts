@@ -215,7 +215,7 @@ export const api = {
     post(`/queues/${q(queue)}/clean`, { grace, limit }),
   retryCompleted: (_queue: string): never => {
     throw new TypeError(
-      'Completed-job requeue is unavailable in Bunqueue v2.9.3 because flow dependency registration is not rebuilt.'
+      'Completed-job requeue is unavailable in Bunqueue because flow dependency registration is not rebuilt.'
     );
   },
 
@@ -237,7 +237,7 @@ export const api = {
     request<{ ok: boolean; stats: DlqStats }>(`/queues/${q(queue)}/dlq/stats`, withSignal(signal)),
   retryDlq: (_queue: string): never => {
     throw new TypeError(
-      'DLQ retry is unavailable in Bunqueue v2.9.3 because the endpoint has no atomic flow-safety precondition.'
+      'DLQ retry is unavailable in Bunqueue because the endpoint has no atomic flow-safety precondition.'
     );
   },
   purgeDlq: (queue: string) => post(`/queues/${q(queue)}/dlq/purge`),

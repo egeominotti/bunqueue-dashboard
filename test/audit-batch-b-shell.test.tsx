@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { act, createElement, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { AlertEngine } from '../src/components/AlertEngine';
 import { AuthGate } from '../src/components/AuthGate';
 import { CommandPalette } from '../src/components/CommandPalette';
@@ -265,12 +265,6 @@ describe('ConnectionBadge, AreaChart, Pagination, s3Store & shell memoization', 
       else Reflect.deleteProperty(storage, 'setItem');
     }
 
-    const src = readFileSync(
-      new URL('../src/components/layout/AppLayout.tsx', import.meta.url),
-      'utf8'
-    );
-    expect(src).not.toContain("import { Copilot } from '@/components/copilot/Copilot'");
-    expect(src).toContain('retryableLazy(');
     for (const Comp of [Topbar, SidebarFooter, Toaster, AlertEngine]) {
       expect((Comp as unknown as { $$typeof?: symbol }).$$typeof).toBe(Symbol.for('react.memo'));
     }

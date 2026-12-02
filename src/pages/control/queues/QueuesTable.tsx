@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { IconButton } from '@/components/ui/Button';
 import { IconArrowRight, IconPause, IconPlay, IconQueues } from '@/components/ui/icons';
 import type { QueueSummaryFull } from '@/lib/bqTypes';

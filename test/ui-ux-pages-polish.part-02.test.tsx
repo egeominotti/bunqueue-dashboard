@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { JobFull, WorkerFull } from '../src/lib/bqTypes';
 import { JobActionsPanel } from '../src/pages/control/job/JobActionsPanel';
 import { JobInspectorContent } from '../src/pages/control/jobInspector/JobInspectorContent';

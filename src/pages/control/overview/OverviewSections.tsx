@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Card } from '@/components/ui/Card';
 import { IconArrowRight } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';

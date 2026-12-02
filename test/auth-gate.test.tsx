@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { AuthGate } from '../src/components/AuthGate';
 import { getBaseUrl, useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
 import { bq } from '../src/lib/bq';

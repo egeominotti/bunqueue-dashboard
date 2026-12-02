@@ -1,4 +1,4 @@
-import { Link, useInRouterContext } from 'react-router-dom';
+import { Link, useInRouterContext } from 'react-router';
 import { IconButton } from '@/components/ui/Button';
 import { IconTrash } from '@/components/ui/icons';
 import { Pagination } from '@/components/ui/Pagination';

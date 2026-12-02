@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
 import { QueueDetailPro } from '../src/pages/control/QueueDetailPro';
 import { ensureDom, settle } from './domSetup';

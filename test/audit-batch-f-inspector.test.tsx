@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement, Fragment, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, useNavigate } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
 import { bq } from '../src/lib/bq';
 import type { JobFull } from '../src/lib/bqTypes';

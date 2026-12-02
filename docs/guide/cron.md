@@ -1,72 +1,71 @@
 ---
 title: Cron Jobs
-description: "This screen lets you set up jobs that run on a repeating schedule, then see them all in one place."
+description: Schedule repeatable jobs with Bunqueue cron expressions, preset chips, timezone and priority controls, structured backoff, and confirmed deletion.
 ---
 
 # Cron Jobs
 
-This screen lets you set up jobs that run on a repeating schedule, then see them all in one place.
+Create and manage repeatable job schedules backed by Bunqueue and Bun's native cron parser, with explicit last-writer-wins confirmation and full spawned-job configuration.
 
-**Where:** open `/cron` from the sidebar.
+**Route:** `/cron` (alias `/cron-manager`).
 
 ![Cron Jobs](../screenshots/cron.png)
 
-## What you'll see
+## What you see
 
-At the top is a **Create schedule via upstream upsert** card. Below it is a table listing every schedule already registered on the server, 15 rows per page. A **live** indicator shows the list is refreshing on its own.
+At the top is the **Create schedule via upstream upsert** form. Below it, a live table lists every registered schedule at 15 rows per page:
 
-Each row is one schedule:
-
-| Column | What it tells you |
+| Column | Content |
 | --- | --- |
-| **Name** | The schedule's unique name. |
-| **Queue** | The queue that receives a job every time the schedule fires. |
-| **Schedule** | When it fires, a cron expression like `0 9 * * *`, or `every <N>ms` for an interval schedule. |
-| **Next Run** | The local date and time of the next run. |
-| **Runs** | How many times this schedule has fired so far. |
-
-Each row also has a trash icon at the end for deleting that schedule.
+| **Name** | Unique schedule identifier |
+| **Queue** | Clickable link to `/queues/:name` |
+| **Job name** | Worker routing name (`default` if unset) |
+| **Schedule** | Cron expression (for example `0 9 * * *`) or `every <N>ms` |
+| **Timezone** | Configured IANA timezone (or a dash for server default) |
+| **Priority** | Scheduled job priority (or a dash) |
+| **Next Run** | Local date and time of the next scheduled firing |
+| **Runs** | Execution count, shown as `executions / maxLimit` when capped |
+| **Delete** | Trash icon to remove the schedule after confirmation |
 
 ## What you can do
 
-**Submit a schedule upsert**, fill in the form and click **Submit upsert**:
+### Create a schedule upsert
 
-1. Enter a **Name** (for example `daily-report`) and a **Queue** (for example `reports`). Both are required.
-2. Set the **Spawned job name** workers will receive. It defaults to `default` and is separate from schedule data.
-3. Pick how it repeats with the mode toggle:
-   - **cron**, enter a **Cron expression** (for example `0 9 * * *` or `0 */10 * * * *` with leading seconds).
-   - **every**, enter an interval in **milliseconds** (a whole number greater than 0).
-4. Optionally set **Data (JSON)**, the payload attached to every job this schedule creates. It must be valid JSON; leave it as `{}` if you don't need one.
-5. Open **Advanced options** for timezone/priority/execution limits, overlap and restart policy, cron deduplication (`ttl`/`extend`/`replace`), and spawned-job retry, timeout, delay, stall timeout, and removal policy.
-6. Click **Submit upsert**. The confirmation explicitly asks you to authorize last-writer-wins behavior. On an exact name/queue acknowledgement the form clears and a green **Cron upsert acknowledged** badge appears. This is an acknowledgement, not proof that no concurrent writer replaced it afterward.
+1. Enter a unique **Name** and choose a **Queue** (populated via a `<datalist>` from active queues, or type any new queue name).
+2. Set the **Spawned job name** workers route on (defaults to `default`, separate from job payload).
+3. Choose **cron** or **every**:
+   - In **cron** mode, enter a cron expression or click a **preset chip** (`Every 5m`, `Hourly`, `Daily 09:00`, `Midnight`). A live preview shows the next three browser-local fire times and notes the server timezone.
+   - In **every** mode, enter a positive interval in **milliseconds** (for example `300000` for 5 minutes).
+4. Provide valid JSON in **Data (JSON)** (leave `{}` if none is needed).
+5. Expand **Advanced options** as needed:
+   - Configure **Timezone (IANA)**, **Priority**, **Max executions (`maxLimit`)**, **Unique key**, and explicit toggles (`prevent overlap`, `skip if no worker`, `run immediately`, `skip missed on restart`).
+   - Configure **Cron deduplication** (`Dedup TTL (ms)`, `extend TTL`, `replace duplicate`).
+   - Configure **Spawned-job options**, including `Max attempts`, **structured backoff** (`Backoff (ms)`, `Backoff strategy`: `flat`, `fixed`, or `exponential`, and `Backoff max delay (ms)` sent as `{ type, delay, maxDelay? }`), `Timeout (ms)`, `Delay (ms)`, `Stall timeout (ms)`, `remove on complete`, and `remove on fail`.
+6. Click **Submit upsert** and confirm the last-writer-wins prompt.
 
-The button is disabled while it's working, so a fast double-click can't create the same schedule twice. Creation also re-fetches the cron list immediately before POST and fails closed if the name now exists.
+### Delete a schedule
 
-::: warning Upstream creation is not atomic
-`POST /crons` is an upsert in Bunqueue v2.9.3 and has no create-only or version precondition. The dashboard refuses a name already observed and rechecks immediately before POST, but a simultaneous client can still race between that GET and POST. The UI never claims atomic creation; use a globally unique name and continue only when last-writer-wins is acceptable.
+Click the trash icon on any row and confirm to call `DELETE /crons/:name`. Deletion is permanent; errors appear in an alert banner above the form.
+
+## Controls, options & behavior
+
+- Polls `GET /crons` on the global refresh interval (default `3000 ms`, pausing when hidden or on HTTP 401), polls `GET /queues/summary` every `30 s` for the **Queue** `<datalist>`, and mutates via `POST /crons` (after an immediate `GET /crons` preflight) and `DELETE /crons/:name`.
+- Cron validation matches Bunqueue and Bun's native cron parser: standard **5-field** syntax (including Bun's optional leading `+` on numeric values), **6-field** syntax with leading seconds, and official `@yearly`, `@annually`, `@monthly`, `@weekly`, `@daily`, `@midnight`, and `@hourly` presets. Seven-field years and Croner-only `L`, `W`, `#`, and `?` extensions are rejected before submission.
+- Every overlap, worker, and restart toggle initializes to Bunqueue defaults and is transmitted explicitly so turning a switch off cannot silently fall back to an `on` server default.
+
+## Safety & limits
+
+::: warning `POST /crons` is a last-writer-wins upsert
+Bunqueue has no create-only or version precondition on `POST /crons`. The form refuses already-observed names and re-fetches `GET /crons` immediately before posting, failing closed if the name appears. A simultaneous write from another client between that preflight and `POST` can still race. Use globally unique schedule names and confirm only when last-writer-wins is acceptable.
 :::
 
-**Delete a schedule**, click the trash icon on its row.
+- Schedules cannot be edited or paused in place. Delete the schedule, wait for the table to refresh, and submit a replacement upsert.
+- Legacy Croner-only persisted schedules (`L`, `W`, `#`, `?`, or 7 fields) created on older Bunqueue releases can make newer brokers fail closed on startup. Remove or rewrite them before upgrading.
+- Interval schedules use milliseconds (`30000` is 30 seconds, not 30 minutes).
 
-::: warning
-Deleting asks you to confirm first, then removes the schedule permanently. If a delete fails, the reason is shown in a red banner above the form rather than passing silently.
-:::
+## Related pages
 
-## Good to know
-
-- **No editing or pausing.** The form refuses an already observed name; delete it, wait for refresh, then submit a replacement upsert. The unavoidable absent-name race remains documented above.
-- **Intervals are in milliseconds.** `every 300000ms` is 5 minutes, it's easy to type seconds by mistake. The field only checks that the number is a positive whole number, not that the size is sensible.
-- **Cron syntax follows Bunqueue 2.9 and Bun 1.4.** The dashboard accepts standard five-field expressions (including Bun's optional leading `+` on numeric values), six fields with leading seconds, and the official `@yearly`, `@annually`, `@monthly`, `@weekly`, `@daily`, `@midnight`, and `@hourly` shortcuts. Seven-field years and Croner-only `L`, `W`, `#`, and `?` extensions are rejected before submission.
-- **Upgrade old persisted schedules first.** A Croner-only definition created before Bunqueue 2.9 can make the broker fail closed at startup. Update or remove it while still running Bunqueue 2.8, then upgrade.
-- **Switches mirror the submitted value.** Overlap and missed-run defaults are
-  initialized to the v2.9.3 defaults and every switch is sent explicitly, so
-  an off switch cannot silently fall back to an on server default.
-- **You may reach this screen from more than one link.** An older, list-and-delete-only version of this page also exists. The sidebar's **Cron Jobs** entry always opens this full version. See [Known issues](/known-issues) for details.
-
-::: details Under the hood (for developers)
-- Uses the `bq` client, not the legacy `api`.
-- **List:** `GET /crons` (a flat `{ ok, crons[] }` response), polled on the global refresh interval (default 3s, floored at 500ms), one request in flight at a time.
-- **Create:** `POST /crons` with `{ name, queue, data, schedule? | repeatEvery?, timezone?, priority?, maxLimit?, dedup?, jobOptions?, … }`.
-- **Delete:** `DELETE /crons/:name`.
-- A logically-failed create or delete (HTTP 200 with `ok: false`) surfaces as an error rather than a silent no-op.
-:::
+- [Queues](/guide/queues): inspect the destination queue receiving scheduled jobs.
+- [Add Job](/guide/add-job): enqueue one-off jobs with matching retry and backoff options.
+- [Jobs Explorer](/guide/jobs): track jobs spawned by your cron schedules.
+- [Known Issues](/known-issues): documented upstream upsert behavior and classic-route notes.

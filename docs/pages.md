@@ -1,185 +1,134 @@
 ---
 title: Pages & routes
-description: "The verified route-to-page-to-API-client table for every page in the dashboard, both classic and Pro."
+description: "Verified route table from src/App.tsx, all 34 sidebar destinations, and behavior summaries for Pro, Native Operations, and Classic pages."
 ---
 
-# Pages
+# Pages & routes
 
-Every route registered in `src/App.tsx`, what it renders, which API client it
-uses, and what it actually does. Verified against the current source; where a
-route's label in the sidebar doesn't match the page family you'd expect, that's
-called out explicitly below.
+Every route registered in `src/App.tsx` renders inside one `AppLayout` shell (`Sidebar`, `Topbar`, and a scrollable `<main>` `<Outlet/>`), with app-wide and per-page `ErrorBoundary` wrappers (resetting on `location.key`) and a single `<Suspense fallback={<PageSkeleton />}>`.
 
-## How to read this page
+Two page families coexist by design: Pro pages (`src/pages/control/*`, using `lib/bq.ts`) serve every primary operational path, while Classic pages (`src/pages/*`, using `lib/api.ts`) stay routable off-nav at `*-classic` paths under the additive convention. Newer capabilities live in hexagonal slices under `src/features/*`.
 
-Two page families coexist by design (see [architecture.md](architecture.md)):
+## Route table {#route-table}
 
-- **Pro** (`src/pages/control/*`), the corrected, complete-control surface.
-  Uses `lib/bq.ts`. This is where new work happens.
-- **Classic** (`src/pages/*`, first-gen), the original read-mostly view pages.
-  Uses `lib/api.ts`. Kept intact per the additive rule; not actively extended.
+Verified directly against `src/App.tsx`:
 
-Every nav-reachable single-node operation uses the Pro client except the shared
-`/settings` page and browser-local `/alerts`; `/fleet` intentionally uses
-captured direct targets so it can probe inactive profiles. Each classic page
-remains routable at a `-classic` suffix.
-
-## Route table (from `src/App.tsx`)
-
-| Path | Component | Family | Client |
+| Path | Component | Family | Client / data source |
 | --- | --- | --- | --- |
-| `/` | `control/OverviewPro` | Pro | `bq` |
-| `/fleet` | `Fleet` | Multi-node operations | direct target-pinned server + agent probes |
-| `/overview-classic` | `Overview` | Classic | `api` |
-| `/queues` | `control/QueuesOverview` | **Pro** | `bq` |
-| `/queues/:name` | `control/QueueDetailPro` | **Pro** | `bq` |
-| `/queues-classic` | `Queues` | Classic | `api` |
-| `/queues-classic/:name` | `QueueDetail` | Classic | `api` |
-| `/jobs` | `control/JobsPro` | **Pro** | `bq` |
-| `/search` | `discovery/GlobalSearch` | Native operations | captured-profile `bq` HTTP reads |
-| `/failures` | `discovery/FailureDiagnostics` | Native operations | captured-profile `bq` jobs + DLQ reads |
-| `/jobs-classic` | `Jobs` | Classic | `api` |
-| `/dlq` | `control/DlqPro` | **Pro** | `bq` |
-| `/dlq-classic` | `Dlq` | Classic | `api` |
-| `/cron` | `control/CronManager` | **Pro** | `bq` |
-| `/cron-manager` | redirect → `/cron` | n/a (legacy alias) | n/a |
-| `/cron-classic` | `Cron` | Classic | `api` |
-| `/workflows` | `control/Workflows` | Pro | `bq` + agent Engine/SQLite adapter |
-| `/workflows/executions` | `control/Workflows` | Pro | active execution explorer |
-| `/workflows/waiting` | `control/Workflows` | Pro | durable waiting/signal control |
-| `/workflows/compensation` | `control/Workflows` | Pro | saga compensation control |
-| `/workflows/archive` | `control/Workflows` | Pro | archive audit + maintenance |
-| `/flows` | `control/Flows` | Pro | `bq` + agent FlowProducer adapter |
-| `/metrics` | `control/MetricsPro` | **Pro** | `bq` |
-| `/metrics/history` | `metric-history/MetricHistory` | Native operations | target-pinned agent public Queue client |
-| `/monitoring` | `monitoring/MonitoringSetup` | Native configuration | Prometheus exports and native Webhook links |
-| `/metrics-classic` | `Metrics` | Classic | `api` |
-| `/workers` | `control/WorkersPro` | **Pro** | `bq` |
-| `/workers-classic` | `Workers` | Classic | `api` |
-| `/logs` | `control/LogsPro` | **Pro** | `bq` + SSE |
-| `/logs-classic` | `Logs` | Classic | `api` |
-| `/server` | `control/ServerControl` | Pro | `bq` (+ control agent) |
-| `/add-job` | `control/AddJob` | Pro | `bq` |
-| `/jobs/bulk-add` | `control/BulkAddJobs` | Pro | `bq` |
-| `/job` | `control/JobInspector` | Pro | `bq` |
-| `/queue-control` | `control/QueueControl` | Pro | `bq` |
-| `/dlq-control` | `control/DlqControl` | Pro | `bq` |
-| `/webhooks` | `control/Webhooks` | Pro | `bq` |
-| `/diagnostics` | `control/Diagnostics` | Pro | `bq` |
-| `/alerts` | `Alerts` | Client-side rules (see below) | `alertsStore` + `useAlertEngine` |
-| `/benchmark` | `control/Benchmark` | Pro | `bq` |
-| `/database` | `control/Database` | Pro, read-only SQLite inspector via the control agent's `/db/*` endpoints | `bq.db` (agent) |
-| `/mcp` | `control/McpServer` | Pro (static setup guide) | none |
-| `/usage` | `control/UsagePro` | **Pro** | `bq` |
-| `/usage-classic` | `Usage` | Classic | `api` |
-| `/s3` | `control/S3BackupPro` | **Pro** | `bq` + `s3Store` |
-| `/s3-classic` | `S3Backup` | Classic | `api` |
-| `/settings` | `Settings` | Classic (the only settings page) | `api`, `connectionStore`, `themeStore` |
-| `*` | `NotFound` | n/a | n/a |
+| `/` | `pages/control/OverviewPro` | Pro | `bq` + SSE |
+| `/fleet` | `pages/Fleet` | Multi-node | Captured direct server + agent probes |
+| `/queues` | `pages/control/QueuesOverview` | Pro | `bq` |
+| `/queues/:name` | `pages/control/QueueDetailPro` | Pro | `bq` |
+| `/jobs` | `pages/control/JobsPro` | Pro | `bq` |
+| `/search` | `features/discovery/GlobalSearch` | Native ops | Captured-profile `bq` reads |
+| `/failures` | `features/discovery/FailureDiagnostics` | Native ops | Captured-profile `bq` jobs + DLQ reads |
+| `/dlq` | `pages/control/DlqPro` | Pro | `bq` |
+| `/cron` | `pages/control/CronManager` | Pro | `bq` |
+| `/cron-manager` | `<Navigate to="/cron" replace />` | Redirect | Legacy bookmark alias |
+| `/flows` | `pages/control/Flows` | Pro | `bq` + agent `/flows/*` |
+| `/workflows` | `pages/control/Workflows` | Pro | `bq` + agent `/workflows/*` (Overview) |
+| `/workflows/executions` | `pages/control/Workflows` | Pro | Active execution explorer |
+| `/workflows/waiting` | `pages/control/Workflows` | Pro | Durable waiting & signal control |
+| `/workflows/compensation` | `pages/control/Workflows` | Pro | Saga compensation control |
+| `/workflows/archive` | `pages/control/Workflows` | Pro | Archive audit & maintenance |
+| `/metrics` | `pages/control/MetricsPro` | Pro | `bq` + 1 s sampler |
+| `/metrics/history` | `features/metric-history/MetricHistory` | Native ops | Agent `/queue-operations/:q/metrics` |
+| `/monitoring` | `features/monitoring/MonitoringSetup` | Native ops | Prometheus exports + Webhook links |
+| `/workers` | `pages/control/WorkersPro` | Pro | `bq` |
+| `/logs` | `pages/control/LogsPro` | Pro | `bq` + SSE (`useActivityStream`) |
+| `/alerts` | `pages/Alerts` | Client-side | `alertsStore` + `useAlertEngine` |
+| `/server` | `pages/control/ServerControl` | Pro | `bq` + agent `/control/*` |
+| `/add-job` | `pages/control/AddJob` | Pro | `bq` |
+| `/jobs/bulk-add` | `pages/control/BulkAddJobs` | Pro | `bq` |
+| `/job` | `pages/control/JobInspector` | Pro | `bq` |
+| `/queue-control` | `pages/control/QueueControl` | Pro | `bq` + agent `/queue-operations/*` |
+| `/dlq-control` | `pages/control/DlqControl` | Pro | `bq` |
+| `/webhooks` | `pages/control/Webhooks` | Pro | `bq` |
+| `/diagnostics` | `pages/control/Diagnostics` | Pro | `bq` |
+| `/benchmark` | `pages/control/Benchmark` | Pro | `bq` |
+| `/database` | `pages/control/Database` | Pro | Agent `/db/*` (read-only SQLite) |
+| `/mcp` | `pages/control/McpServer` | Pro | Static setup & tool reference |
+| `/usage` | `pages/control/UsagePro` | Pro | `bq` |
+| `/s3` | `pages/control/S3BackupPro` | Pro | `bq` + agent `/backup/*` + `s3Store` |
+| `/settings` | `pages/Settings` | Shared | `api`, `connectionStore`, `themeStore` |
+| `/overview-classic` | `pages/Overview` | Classic | `api` |
+| `/queues-classic` | `pages/Queues` | Classic | `api` |
+| `/queues-classic/:name` | `pages/QueueDetail` | Classic | `api` |
+| `/jobs-classic` | `pages/Jobs` | Classic | `api` |
+| `/dlq-classic` | `pages/Dlq` | Classic | `api` |
+| `/cron-classic` | `pages/Cron` | Classic | `api` |
+| `/metrics-classic` | `pages/Metrics` | Classic | `api` |
+| `/workers-classic` | `pages/Workers` | Classic | `api` |
+| `/logs-classic` | `pages/Logs` | Classic | `api` |
+| `/usage-classic` | `pages/Usage` | Classic | `api` |
+| `/s3-classic` | `pages/S3Backup` | Classic | `api` |
+| `*` | `pages/NotFound` | Fallback | None |
 
-`/cron-manager` was a duplicate route serving the same `CronManager` page as
-`/cron`; it is now a `<Navigate replace>` redirect to `/cron` so old bookmarks
-keep working.
+## Sidebar navigation {#sidebar-page-mapping}
 
-## Sidebar → page mapping {#sidebar-page-mapping}
+`src/components/layout/Sidebar.tsx` (`NAV`, shared with `CommandPalette`) exposes **34 destinations** across six groups:
 
-`src/components/layout/Sidebar.tsx` (`NAV`, also consumed by the Cmd/Ctrl-K
-command palette) groups nav items into five sections plus root Overview/Fleet:
+| Group | Items (34 total) |
+| --- | --- |
+| Root (2) | Overview (`/`) · Fleet (`/fleet`) |
+| Queues (6) | Queues (`/queues`) · Jobs (`/jobs`) · Global search (`/search`) · Failures (`/failures`) · Dead Letter Queue (`/dlq`) · Cron Jobs (`/cron`) |
+| Workflow (6) | Overview (`/workflows`) · Job Flows (`/flows`) · Executions (`/workflows/executions`) · Waiting & Signals (`/workflows/waiting`) · Compensation (`/workflows/compensation`) · Archive (`/workflows/archive`) |
+| Monitoring (6) | Metrics (`/metrics`) · Metric history (`/metrics/history`) · Monitoring setup (`/monitoring`) · Workers (`/workers`) · Logs (`/logs`) · Alerts (`/alerts`) |
+| Control (9) | Server (`/server`) · Add Job (`/add-job`) · Bulk Add (`/jobs/bulk-add`) · Job Inspector (`/job`) · Queue Control (`/queue-control`) · DLQ Control (`/dlq-control`) · Webhooks (`/webhooks`) · Diagnostics (`/diagnostics`) · Benchmark (`/benchmark`) |
+| Management (5) | Database (`/database`) · MCP (`/mcp`) · Usage (`/usage`) · S3 Backup (`/s3`) · Settings (`/settings`) |
 
-- **Root**: Overview · Fleet.
-- **Queues**: Queues (QueuesOverview) · Jobs (JobsPro) · Dead Letter Queue
-  (DlqPro) · Cron Jobs (CronManager).
-- **Workflow**: Overview · Job Flows · Executions · Waiting & Signals ·
-  Compensation · Archive.
-- **Monitoring**: Metrics (MetricsPro) · Workers (WorkersPro) · Logs
-  (LogsPro) · Alerts.
-- **Control**: Server · Add Job · Bulk Add · Job Inspector · Queue Control ·
-  DLQ Control · Webhooks · Diagnostics · Benchmark, all Pro, all `bq`.
-- **Management**: Database · MCP · Usage (UsagePro) · S3 Backup (S3BackupPro)
-  · Settings (classic).
+::: info Three DLQ routes by design
+`/dlq` (`DlqPro`) is the cross-queue dashboard, `/dlq-control` (`DlqControl`) is the focused single-queue triage view, and `/dlq-classic` (`Dlq`) is the retained classic page.
+:::
 
-There are still **three DLQ pages** (`DlqPro` at `/dlq`, `DlqControl` at
-`/dlq-control`, classic `Dlq` at `/dlq-classic`), intentional per the additive
-rule, not an oversight: `/dlq` is the cross-queue dashboard, `/dlq-control` the
-single-queue triage surface.
+## Overview, Fleet & native operations
 
-## Home & Control (Pro, `bq`)
-
-| Route | Page | Behaviour |
+| Route | Page | Behavior |
 | --- | --- | --- |
-| `/` | `OverviewPro` | Connection banner (host · uptime · RAM) that flips to an amber "Connection lost, showing last known data / Stale" state when a poll fails after the first success; two rows of stat cards, a Queue Health grid, and a live Recent Activity feed from `useActivityStream()`. |
-| `/fleet` | `Fleet` | Polls every configured Bunqueue API and paired agent independently, groups matching PostgreSQL target/namespace members, drives per-node Start/Stop/Restart, and atomically selects the node used by every other page. |
-| `/server` | `ServerControl` | Start/Stop/Restart via the control agent (amber "agent unreachable" banner + disabled lifecycle buttons when the agent poll dies); storage row (SQLite main/WAL/total-on-disk/last-modified); always-editable config form with port validation, a "Save & restart" shortcut and a "restart to apply" hint; colour-coded live process-log tail (`stdout`/`stderr`/`sys`). |
-| `/add-job` | `AddJob` | Enqueue with every option the v2.9.3 HTTP single-push route forwards, including tags/group/dependencies, structured backoff and interval repeat policy; single or repeated copies via a `Count` field (validated, ≤10000). |
-| `/jobs/bulk-add` | `BulkAddJobs` | Bulk enqueue: paste a JSON array or NDJSON (one JSON value per line). Spec mode preserves the validated operator-safe v2.9.3 `JobInput` subset and maps `jobId`/`customId` correctly; raw mode keeps the whole item as data. Flow topology/failure fields belong to the atomic Flow API, while inert compatibility-only fields are rejected instead of implying support. |
-| `/job` | `JobInspector` | Look up a job by ID (deep-linkable via `?id=`). Kv overview, editable Data, separately fetched Result, Error + stacktrace, Timeline, Backoff preview, logs and children. Promote and eligible metadata/progress writes are state-gated; DLQ retry and completed-job requeue are unavailable. 404 ("Job not found") is distinguished from network/5xx errors. |
-| `/queue-control` | `QueueControl` | Per-queue counts; guarded pause/resume and promote-delayed, with retry-completed and flow-unsafe Drain/Clean visible but disabled; blind desired-state rate/concurrency controls with explicit window/TTL, typed clear and receipts; Stall/DLQ forms where auto-retry can only be disabled and `maxAge`/`maxEntries` are read-only and omitted from saves. |
-| `/cron` | `CronManager` | Create a schedule (cron expression *or* interval-in-ms, live next-runs preview) with v2.9.3 dedup and complete spawned-job options, then list/delete schedules. |
-| `/dlq-control` | `DlqControl` | Single-queue DLQ triage. Removal, row retry, Retry-all and Purge are unavailable under the v2.9.3 atomicity policy. |
-| `/dlq` | `DlqPro` | Cross-queue DLQ dashboard with filters, pagination and CSV export. Individual removal, row/global/queue retry and Purge are unavailable. |
-| `/webhooks` | `Webhooks` | Create (URL, optional queue scope, optional HMAC secret, event checkboxes from `WEBHOOK_EVENTS`), list with success/failure counts and last-triggered, enable/disable toggle, delete (confirmed). |
-| `/diagnostics` | `Diagnostics` | Health/version/uptime/disk cards, a manual Ping button (round-trip ms), WS/SSE client counts, storage error, memory (heap/RSS), lifetime totals. |
-| `/benchmark` | `Benchmark` | Interactive load benchmark on a random per-tab queue, with empty-queue safety preflight, exact run-id accounting, foreign-job restoration, presets, live throughput chart and run history. |
-| `/flows` | `Flows` | Three-part Flow console: HTTP DAG explorer; all five official `FlowProducer` creation methods; safe Flow Job inspections, dependency/result reads, bounded wait, and durable mutations through the managed TCP adapter. |
-| `/workflows` | `Workflows` | Temporal-style command centre over Bunqueue's persisted Workflow Engine state, with live Engine start/recover/reload controls. Dedicated routes provide execution exploration, durable signals, saga compensation, and terminal archive/cleanup. |
-| `/database` | `Database` | Read-only SQLite inspector over the agent: tables, schema/indexes/DDL, sortable + filterable data grid, row detail drawer, and a query runner (SELECT-only allowlist, 500-row cap, history, EXPLAIN, CSV/JSON export). |
-| `/mcp` | `McpServer` | Static setup/reference guide for the `bunqueue-mcp` stdio MCP server: config snippets with copy buttons, not a live monitor. |
+| `/` | `OverviewPro` | Connection banner (host, uptime, memory) that flips to an amber stale state on refresh error; two stat-card rows, Queue Health grid, and live Recent Activity feed via `useActivityStream()`. |
+| `/fleet` | `Fleet` | Independently probes every configured Bunqueue API and paired control agent, groups identical PostgreSQL target + namespace members, triggers per-node Start/Stop/Restart, and switches the active profile atomically. |
+| `/search` | `GlobalSearch` | Bounded cross-profile, cross-queue job and correlation-ID search over non-claiming `bq` reads with URL state, saved browser views, scan budget indicators, and one-click profile-aware drill-in to Job Inspector. |
+| `/failures` | `FailureDiagnostics` | Groups terminal failures and DLQ evidence across selected profiles with error signatures, attempt history, and source drill-in. |
+| `/metrics/history` | `MetricHistory` | Native retained completion and terminal-failure bucket history (`1h`, `24h`, `7d`) from the target-pinned `Queue.getMetrics` agent bridge; reports unavailable when unmanaged. |
+| `/monitoring` | `MonitoringSetup` | Generates Prometheus scrape configs and Alertmanager metric rules targeting `/prometheus`, alongside direct links to native broker Webhooks. |
 
-## Queues / Jobs / Metrics / Logs / Usage / S3 (Pro, `bq`)
+## Control & operations (Pro)
 
-| Route | Page | Behaviour |
+| Route | Page | Behavior |
 | --- | --- | --- |
-| `/queues` | `QueuesOverview` | Queue list over `bq.queuesSummary()` (search, totals, client-side pagination); click a row to drill into `QueueDetailPro`. |
-| `/queues/:name` | `QueueDetailPro` | Verified single-queue drill-in on the same building blocks as `QueueControl`, with Obliterate visibly disabled, a live backlog-depth sparkline, recent jobs, and links to Jobs/DLQ. |
-| `/jobs` | `JobsPro` | Single-queue, server-paginated job explorer with queue and status filters, page and bounded full CSV exports, stat cards and checkbox multi-select. Promote is the only enabled row/bulk job-lifecycle mutation; DLQ retry and completed-job requeue fail closed via the shared `actionGates`. |
-| `/metrics` | `MetricsPro` | Live throughput area chart (rolling 60s via `useThroughputSeries`), error/success-rate gauge, server-overview Kv list, per-queue counts table. Latency strip reads the real per-operation percentiles (`push`/`pull`/`ack` × p50/p95/p99). |
-| `/logs` | `LogsPro` | Paginated, filterable (queue/status/search) view over the same live SSE stream `useActivityStream` drives on `OverviewPro`, a fuller UI over the identical 250-event ring buffer, not a separate data source. |
-| `/workers` | `WorkersPro` | Searchable, paginated registered-workers table over `bq.workers()`, with active/stale status and confirmed registry cleanup only for stale workers reporting zero active jobs. The cleanup does not stop the process. |
-| `/usage` | `UsagePro` | Cumulative totals, error rate, runtime, and an honest Storage health card from `bq.storage()` (red "Disk full, writes suspended" when `diskFull`). Renders uptime correctly (`stats.uptime` is ms). |
-| `/s3` | `S3BackupPro` | S3-compatible environment builder plus live Bunqueue 2.9.23 CLI status/list/backup operations. The agent applies only whitelisted `S3_*` keys and permits restore only while stopped with typed confirmation and an unchanged database snapshot. |
+| `/server` | `ServerControl` | Managed Start / Stop / Restart (with connection-count blast-radius confirmations) plus zero-downtime Reload TLS (`SIGHUP`, POSIX when `TLS_CERT_FILE` and `TLS_KEY_FILE` are set). Shows SQLite storage panel, always-editable config form with optimistic `configRevision` CAS and "Save & restart", colour-coded live process log tail, and amber stale banner if the agent disconnects. In `BUNQUEUE_MANAGED=0` external mode, renders read-only status. |
+| `/add-job` | `AddJob` | Full Bunqueue enqueue form: first-class `name`, JSON payload, priority, delay, timeout, attempts, structured `backoff` (`fixed`/`exponential` + `maxDelay`), tags, `groupId` + `groupMaxSize`, `dependsOn`, `stallTimeout`, `stackTraceLimit`, `uniqueKey` + `dedup` (`ttl`/`extend`/`replace`), and full `RepeatOptions` (`every` or `pattern`, `limit`, `tz`, `startDate`, `endDate`, `immediately`, plus optional JSON override). Auto-routes through `/jobs/bulk` when bulk-only fields or `Count` (`1-10,000`) are used. Supports pre-fill via Clone from `JobInspector`. |
+| `/jobs/bulk-add` | `BulkAddJobs` | Paste a JSON array or NDJSON. Spec mode preserves the validated `JobInput` subset (translating `jobId` to `customId`, enforcing 10,000-job / 64 MiB captured-JSON caps); Raw mode treats each item as `data`. |
+| `/job` | `JobInspector` | Deep-linkable lookup by Job ID (`?id=`) or Custom ID (`?custom=`). Displays Kv metadata, editable Data (runnable non-Flow jobs), Result + JSON export, Error + stacktrace preview (262 KiB cap), Timeline, Backoff curve, Logs, and Children. Header includes Clone (pre-fills `/add-job`), View flow, and JSON download. State-gated action rail exposes Promote, Priority (+ LIFO), Delay, Progress with optional `progressMessage` (active jobs), and cancellable Wait for completion (15 s, non-terminal jobs). Distinguishes 404 from 5xx/network errors. |
+| `/queue-control` | `QueueControl` | Queue selector, live counts, guarded Pause/Resume and Promote Delayed, blind desired-state Rate Limit / Concurrency forms paired with live target-pinned Queue SDK readback, Group policy and job inspection, Event-journal trim, and Stall / DLQ config forms (DLQ retention display-only; Drain/Clean/Retry-completed disabled). |
+| `/cron` | `CronManager` | Schedule creation via cron expression (with 4 presets: Every 5m, Hourly, Daily 09:00, Midnight, plus browser-local next-runs preview) or interval ms. Exposes IANA `timezone`, `priority`, `maxLimit`, `uniqueKey`, overlap/worker/startup flags, `dedup` (`ttl`/`extend`/`replace`), and spawned-job options (structured backoff + `maxDelay`, `stallTimeout`, timeouts, cleanup flags), with explicit upsert preflight and confirmed deletion. |
+| `/dlq-control` | `DlqControl` | Single-queue DLQ triage table with fail-closed notices for retry, removal, and purge. |
+| `/dlq` | `DlqPro` | Cross-queue DLQ dashboard with queue/reason/search filters, pagination, Job Inspector links, and CSV export. |
+| `/webhooks` | `Webhooks` | Create (URL, optional queue scope, HMAC secret, event checkboxes), inspect delivery counts, toggle enable/disable, and confirmed delete. |
+| `/diagnostics` | `Diagnostics` | Concurrent probes of `/health`, `/storage`, `/stats`, `/healthz`, `/live`, `/ready`, and `/metrics`. Displays status/version/uptime/disk cards, manual Ping (RTT ms), TCP / WebSocket / SSE client counts, memory + manual GC, on-demand Heap stats, Prometheus endpoint card, lifetime totals, and copyable CLI diagnostics commands (`bunqueue doctor --json`, `bunqueue healthcheck`). |
+| `/benchmark` | `Benchmark` | Isolated load generator on a random per-tab queue with empty-queue preflight, exact run-ID accounting, lease-token worker pool, foreign-job safety restoration, presets, live `AreaChart`, and run history. |
+| `/flows` | `Flows` | HTTP DAG explorer, all five official `FlowProducer` creation modes, 14 safe Flow Job inspections (including paginated `getDependencies`), bounded completion wait, and safe durable mutations via the managed TCP adapter. |
+| `/workflows/*` | `Workflows` | Temporal-style Workflow Engine console across five routes: overview stats/runtime controls (`initialize`/`reload`/`start`/`recover`), active executions, durable waiting/signals, saga compensation (`resume`/`abandon`), and terminal archive/cleanup. |
+| `/database` | `Database` | Read-only SQLite inspector via agent `/db/*`: DB metadata, table list, schema/indexes/DDL, sortable + filterable data grid, row/cell detail drawer, 64 KiB slab-streamed CSV export, and read-only SQL runner (`SELECT`/`WITH`/`EXPLAIN`/`VALUES`/`PRAGMA`, 500-row cap, history, `EXPLAIN`, CSV/JSON export). |
+| `/mcp` | `McpServer` | Static setup and inventory reference for `bunqueue-mcp`: stdio and opt-in Streamable HTTP (`BUNQUEUE_MCP_TRANSPORT=http`) configs, safety and profile flags (`BUNQUEUE_MCP_CONFIRM=destructive`, `BUNQUEUE_MCP_PROFILE=agent`, `BUNQUEUE_MCP_WORKFLOW_DB`, `bunqueue-mcp --doctor --json`), all 79 default tools across 12 categories, plus opt-in Workflow and Dynamic toolset tools, 5 resources, and 3 prompts. |
 
-## Alerts (client-side)
+## Queues, Jobs, Monitoring & Management (Pro)
 
-`/alerts` (`src/pages/Alerts.tsx` + `alertsStore`) manages threshold rules and
-channels; the rules are evaluated **in the browser** by `useAlertEngine`
-(mounted app-wide via `AlertEngine`): 15s poll, edge-triggered breach
-detection, per-rule cooldown, in-app toast + optional desktop Notification.
-Delivery channels (email/webhook/slack) have **no backend** in bunqueue OSS, so
-see [known-issues.md](known-issues.md) for the real limits.
-
-## First-gen view pages (Classic, `api`)
-
-These predate the Pro pages. All are off-nav (`-classic` routes) and
-superseded by a Pro page, but their shared API shapes and basic readouts remain
-correct and regression-safe.
-
-| Route | Page | Behaviour |
+| Route | Page | Behavior |
 | --- | --- | --- |
-| `/overview-classic` | `Overview` | Stat cards + throughput + resources + a compact workers/crons summary. |
-| `/queues-classic` | `Queues` | Paginated queue list with client-side page search and global header totals. |
-| `/queues-classic/:name` | `QueueDetail` | Membership-verified drill-in: guarded pause/resume, disabled Drain/Obliterate, counts, recent jobs and blind desired-state policy cards. |
-| `/jobs-classic` | `Jobs` | Bounded cross-queue explorer with safe display names and no destructive Cancel action. |
-| `/dlq-classic` | `Dlq` | Single-queue DLQ table using the real nested `{ job, enteredAt, reason, attempts[] }` shape. |
-| `/cron-classic` | `Cron` | List + delete only (no create form, use `/cron`). |
-| `/metrics-classic` | `Metrics` | Kv dumps of the raw `/dashboard` payload (latency/collections/totals/memory), useful for inspecting the raw shape. |
-| `/workers-classic` | `Workers` | Registered-workers table, no status/unregister. |
-| `/logs-classic` | `Logs` | Same SSE feed as `LogsPro`, with event type, queue, timestamp and job id. |
-| `/usage-classic` | `Usage` | Cumulative totals + runtime + honest storage health and disk-full timestamp. |
-| `/s3-classic` | `S3Backup` | Read-only storage status + a static list of the server env vars that configure S3 backup. |
+| `/queues` | `QueuesOverview` | Queue inventory over `bq.queuesSummary()` with search, global totals, and client pagination; rows drill into `/queues/:name`. |
+| `/queues/:name` | `QueueDetailPro` | Deep-linkable per-queue operations: 8 state stat cards, recent jobs, connected queue workers (`QueueWorkersCard` via `/queues/:q/workers`), priority bucket histogram (`PriorityHistogram` via `/queues/:q/priority-counts`), live backlog-depth `AreaChart`, lifecycle/limits/Stall/DLQ controls, Obliterate visibly disabled, and links to Add Job, Metric History, Jobs, and DLQ. |
+| `/jobs` | `JobsPro` | Single-queue server-paginated explorer with queue/state filters, page and bounded full CSV exports, stat cards, and checkbox multi-select (Promote is the only enabled lifecycle mutation via `actionGates`). |
+| `/metrics` | `MetricsPro` | Rolling 60 s throughput and backlog `AreaChart`s (`useThroughputSeries`), error/success gauge, real per-operation latencies (`push`/`pull`/`ack` × p50/p95/p99), server overview Kv list, and per-queue counts table. |
+| `/logs` | `LogsPro` | Filterable, paginated UI over the live 250-event SSE ring buffer (`useActivityStream`). |
+| `/workers` | `WorkersPro` | Searchable, paginated worker registry with full telemetry: name and copyable ID, host and PID, linked queues, active/stale status, concurrency slots, linked current job ID, active/processed/failed counts, uptime, sortable Failed and Last Seen columns, isolated quarantine banner for malformed upstream rows, and confirmed registry-only cleanup for stale workers reporting zero active jobs. |
+| `/usage` | `UsagePro` | Cumulative server counters, error rate, uptime (scaled from ms), and honest Storage health card (`diskFull` warning). |
+| `/s3` | `S3BackupPro` | S3 env builder (`s3Store`, credentials memory-only) plus live Bunqueue backup status, object list, on-demand backup, and stop-gated snapshot-confirmed restore via the local agent. |
 
-## Settings
+## Alerts, Settings & Classic pages
 
-`/settings` (`Settings`) is shared by both families. It creates, edits, tests,
-selects, and removes named broker profiles (`baseUrl` + paired `agentBaseUrl`),
-keeps a separate in-memory server/agent token pair per profile, and controls
-theme plus the global poll-refresh interval. Switching profiles retargets all
-clients, streams, pollers, and agent adapters as one connection generation.
+`/alerts` (`Alerts`) manages browser-local threshold rules (`alertsStore`) evaluated every 15 s by `useAlertEngine` (mounted app-wide via `AlertEngine`) with edge-triggered breach detection, cooldowns, toasts, and optional desktop notifications. See [Known issues](known-issues.md) for browser-only and global-p99 limits.
 
-## Layout shell (every route)
+`/settings` (`Settings`) is shared across all page families. It manages up to 32 named connection profiles (`baseUrl` + `agentBaseUrl`), per-profile memory-only server/agent tokens, connection tests, theme toggle, and global poll interval.
 
-`App.tsx` wraps every route above in one `AppLayout` (`Sidebar` + `Topbar` +
-`<Outlet/>`), with two error boundaries (app-wide + per-page, reset on any
-navigation) and a single `<Suspense>` around the outlet so the shell never
-blanks during a lazy-chunk load. See [architecture.md](architecture.md) for the
-shell and [components.md](components.md) for `Sidebar`/`Topbar`/`SidebarFooter`
-details.
+The eleven off-nav Classic routes (`Overview`, `Queues`, `QueueDetail`, `Jobs`, `Dlq`, `Cron`, `Metrics`, `Workers`, `Logs`, `Usage`, `S3Backup`) use `lib/api.ts`. They stay aligned with live response shapes for regression safety while new work lands on Pro pages.

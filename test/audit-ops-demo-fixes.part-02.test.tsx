@@ -1,12 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
-import { useCopilotStore } from '../src/components/dashboard/stores/copilotStore';
-import { captureServerRequestTarget } from '../src/lib/bq';
-import { createModel } from '../src/lib/copilot/providers';
-import { buildTools } from '../src/lib/copilot/tools';
 import { demoApiResponse } from '../src/lib/demo/api';
 import { createDemoQueueOperations } from '../src/lib/demo/queueOperations';
 import { sseResponse } from '../src/lib/demo/responses';
@@ -26,7 +22,6 @@ beforeEach(() => {
     agentToken: '',
     refreshMs: 60_000,
   });
-  useCopilotStore.getState().clear();
 });
 
 afterEach(() => {
@@ -53,37 +48,7 @@ function mount(element: ReturnType<typeof createElement>): HTMLElement {
   return host;
 }
 
-describe('Batch 5 audit regressions — copilot, demo mode & classic pages', () => {
-  test('Copilot: createModel trims model id and rejects blank; post-action abort does not mark approved mutation declined', async () => {
-    await expect(
-      createModel({ provider: 'openrouter', baseURL: '', apiKey: 'k', model: '   ' })
-    ).rejects.toThrow(/model/i);
-
-    const model = await createModel({
-      provider: 'openrouter',
-      baseURL: '',
-      apiKey: 'k',
-      model: '  openai/gpt-5.1  ',
-    });
-    expect((model as unknown as { modelId: string }).modelId).toBe('openai/gpt-5.1');
-
-    const ctrl = new AbortController();
-    globalThis.fetch = (async () => {
-      ctrl.abort();
-      return Response.json({ ok: true });
-    }) as typeof fetch;
-    const s = useCopilotStore.getState();
-    const msgId = s.startAssistant();
-    const tools = buildTools(msgId, captureServerRequestTarget(), ctrl.signal);
-    const exec = tools.pause_queue.execute?.({ queue: 'orders' }, {} as never);
-    await Promise.resolve();
-    const confirm = useCopilotStore.getState().pending[0];
-    s.resolveConfirm(confirm.id, true);
-    await exec;
-    const ev = useCopilotStore.getState().messages.find((m) => m.id === msgId)?.tools?.[0];
-    expect(ev?.status).toBe('done');
-  });
-
+describe('Batch 5 audit regressions — demo mode & classic pages', () => {
   test('Demo mode: /agent prefix, /workflows/runtime/initialize, /jobs/:id/children, jobs/dlq pagination, SSE filter/cancel, read-only queueOps', async () => {
     const prevHref = window.location.href;
     const prevWindowFetch = window.fetch;

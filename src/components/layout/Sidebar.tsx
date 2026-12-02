@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router';
+import { useAlertRuntimeStore } from '@/components/dashboard/stores/alertRuntimeStore';
 import { useThemeStore } from '@/components/dashboard/stores/themeStore';
 import {
   IconAlerts,
@@ -22,7 +23,7 @@ import {
   IconWorkers,
 } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
-import { useAlertRuntimeStore } from '@/lib/useAlertEngine';
+import { prefetchRoute } from '@/lib/routePrefetch';
 import { ConnectionBadge } from './ConnectionBadge';
 import { SidebarFooter } from './SidebarFooter';
 
@@ -159,6 +160,8 @@ const SidebarNav = memo(function SidebarNav({ open }: { open: boolean }) {
                 key={to}
                 to={to}
                 end={end}
+                onMouseEnter={() => prefetchRoute(to)}
+                onFocus={() => prefetchRoute(to)}
                 className={({ isActive }) =>
                   cn(
                     'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',

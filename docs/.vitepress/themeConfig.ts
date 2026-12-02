@@ -1,67 +1,84 @@
 import type { DefaultTheme } from 'vitepress';
 
-/** Navigation mirrors the dashboard groups so every control surface stays discoverable. */
+/** Navigation mirrors the dashboard sidebar so every control surface stays discoverable. */
 export function createThemeConfig(base: string): DefaultTheme.Config {
   return {
     logo: '/logo.svg',
+    siteTitle: 'bunqueue dashboard',
     nav: [
       { text: 'Quickstart', link: '/quickstart' },
-      { text: 'User guide', link: '/user-guide' },
+      { text: 'User Guide', link: '/user-guide' },
       { text: 'Deploy', link: '/deploy/' },
-      { text: 'Architecture', link: '/architecture' },
-      { text: 'API', link: '/api-mapping' },
+      {
+        text: 'Reference',
+        items: [
+          { text: 'Architecture', link: '/architecture' },
+          { text: 'API Mapping', link: '/api-mapping' },
+          { text: 'Control Agent', link: '/agent' },
+          { text: 'Pages & Routes', link: '/pages' },
+          { text: 'Components & Stores', link: '/components' },
+          { text: 'Development', link: '/development' },
+          { text: 'Testing & Verification', link: '/testing' },
+          { text: 'Known Issues', link: '/known-issues' },
+        ],
+      },
+      {
+        text: 'Live Demo',
+        link: 'https://egeominotti.github.io/bunqueue-dashboard/',
+        target: '_blank',
+      },
       { text: 'llms.txt', link: `${base}llms.txt`, target: '_blank' },
     ],
     sidebar: [
       {
-        text: 'Getting started',
+        text: 'Start Here',
         items: [
           { text: 'Quickstart', link: '/quickstart' },
-          { text: 'User guide (index)', link: '/user-guide' },
+          { text: 'User Guide', link: '/user-guide' },
           { text: 'Development', link: '/development' },
-          { text: 'Testing & verification', link: '/testing' },
+          { text: 'Testing & Verification', link: '/testing' },
         ],
       },
       {
-        text: 'Deploy',
+        text: 'Deployment',
         items: [
           { text: 'Overview', link: '/deploy/' },
           { text: 'Docker', link: '/deploy/docker' },
           { text: 'Kubernetes', link: '/deploy/kubernetes' },
-          { text: 'PM2', link: '/deploy/pm2' },
-          { text: 'Hosting platforms', link: '/deploy/platforms' },
+          { text: 'PM2 & All-in-One', link: '/deploy/pm2' },
+          { text: 'Hosting Platforms', link: '/deploy/platforms' },
         ],
       },
       {
-        text: 'Guide · Home',
+        text: 'Home & Fleet',
         items: [
           { text: 'Overview', link: '/guide/overview' },
           { text: 'Fleet', link: '/guide/fleet' },
         ],
       },
       {
-        text: 'Guide · Queues',
+        text: 'Queues & Jobs',
         items: [
           { text: 'Queues', link: '/guide/queues' },
           { text: 'Jobs Explorer', link: '/guide/jobs' },
-          { text: 'Native operations', link: '/guide/native-operations' },
+          { text: 'Search, Failures & History', link: '/guide/native-operations' },
           { text: 'Dead Letter Queue', link: '/guide/dlq' },
           { text: 'Cron Jobs', link: '/guide/cron' },
-          { text: 'Flows', link: '/guide/flows' },
+          { text: 'Job Flows', link: '/guide/flows' },
           { text: 'Workflow Engine', link: '/guide/workflows' },
         ],
       },
       {
-        text: 'Guide · Monitoring',
+        text: 'Monitoring',
         items: [
           { text: 'Metrics', link: '/guide/metrics' },
           { text: 'Workers', link: '/guide/workers' },
-          { text: 'Logs', link: '/guide/logs' },
+          { text: 'Live Logs', link: '/guide/logs' },
           { text: 'Alerts', link: '/guide/alerts' },
         ],
       },
       {
-        text: 'Guide · Control',
+        text: 'Control',
         items: [
           { text: 'Server Control', link: '/guide/server' },
           { text: 'Add Job', link: '/guide/add-job' },
@@ -75,34 +92,34 @@ export function createThemeConfig(base: string): DefaultTheme.Config {
         ],
       },
       {
-        text: 'Guide · Management',
+        text: 'Management',
         items: [
           { text: 'Database', link: '/guide/database' },
           { text: 'MCP Server', link: '/guide/mcp' },
-          { text: 'Copilot', link: '/guide/copilot' },
           { text: 'Usage', link: '/guide/usage' },
           { text: 'S3 Backup', link: '/guide/s3' },
           { text: 'Settings', link: '/guide/settings' },
         ],
       },
       {
-        text: 'Guide · Appendix',
-        collapsed: true,
-        items: [{ text: 'Classic pages', link: '/guide/classic' }],
-      },
-      {
-        text: 'Architecture & internals',
+        text: 'Reference',
+        collapsed: false,
         items: [
           { text: 'Architecture', link: '/architecture' },
-          { text: 'Pages & routes', link: '/pages' },
-          { text: 'Components & stores', link: '/components' },
-          { text: 'Control agent', link: '/agent' },
-          { text: 'API mapping', link: '/api-mapping' },
+          { text: 'Pages & Routes', link: '/pages' },
+          { text: 'Components & Stores', link: '/components' },
+          { text: 'Control Agent', link: '/agent' },
+          { text: 'API Mapping', link: '/api-mapping' },
+          { text: 'Known Issues', link: '/known-issues' },
         ],
       },
       {
-        text: 'Project',
-        items: [{ text: 'Known issues', link: '/known-issues' }],
+        text: 'Appendix',
+        collapsed: true,
+        items: [
+          { text: 'Classic Pages', link: '/guide/classic' },
+          { text: 'Copilot (removed)', link: '/guide/copilot' },
+        ],
       },
     ],
     outline: { level: [2, 3], label: 'On this page' },
@@ -116,8 +133,8 @@ export function createThemeConfig(base: string): DefaultTheme.Config {
       text: 'Edit this page on GitHub',
     },
     footer: {
-      message: 'Drives a bunqueue server over its public HTTP API plus a local control agent.',
-      copyright: 'MIT · bunqueue dashboard',
+      message: 'Open-source web control plane for Bunqueue · MIT License',
+      copyright: 'bunqueue dashboard',
     },
   };
 }

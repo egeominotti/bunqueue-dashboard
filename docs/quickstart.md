@@ -1,105 +1,82 @@
 ---
 title: Quickstart
-description: Get the bunqueue dashboard running in one command, then point it at a bunqueue server or let the control agent start one for you.
+description: Start bunqueue dashboard in one command, connect to an existing Bunqueue broker, or run one locally through the control agent.
 ---
 
 # Quickstart
 
-Get the dashboard running in under a minute, then connect it to a bunqueue
-server. Prefer to look before you install? Open the
-[live demo](https://egeominotti.github.io/bunqueue-dashboard/), the full
-dashboard running on sample data with no server needed.
+Start **bunqueue dashboard** locally in under a minute. To explore the UI before installing anything, open the [live demo](https://egeominotti.github.io/bunqueue-dashboard/) in your browser.
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) 1.4.5, pinned by the repository, CI and published package.
-- A bunqueue server to drive, or let the control agent start one for you (step 3).
+You need **[Bun](https://bun.sh)** (version pinned in `.bun-version`), or one of the prebuilt [standalone binaries](https://github.com/egeominotti/bunqueue-dashboard/releases/latest) that run without Bun installed.
 
-## The one-liner: run from npm
+You also need a **Bunqueue** server, or you can let the built-in control agent launch one for you in Step 2.
 
-No clone, no build, the
-[`bunqueue-dashboard` npm package](https://www.npmjs.com/package/bunqueue-dashboard)
-ships the prebuilt dashboard and installs the exact compatible Bunqueue client:
+## 1. Start the dashboard
 
-```bash
-bunx bunqueue-dashboard
-```
+### With `bunx` (recommended)
 
-Open **`http://127.0.0.1:8080`**. One process serves the UI, proxies `/api/*`
-to your bunqueue server (`BUNQUEUE_URL`, default `http://localhost:6790`), and
-runs the [control agent](/agent) on `127.0.0.1:6800` so the **Server** page can
-start / stop / restart bunqueue for you.
+<CopyCommand command="bunx bunqueue-dashboard" />
 
-Configure with env vars: `PORT` · `BIND_ADDR` · `BUNQUEUE_URL` · `AGENT_PORT` ·
-`AGENT_ALLOWED_ORIGINS` · `AGENT_ALLOWED_HOSTS` · `AGENT_TOKEN` · `BUNQUEUE_TOKEN` ·
-`TRUST_PROXY` · `BASE_PATH` · `BUNQUEUE_MANAGED` · `BUNQUEUE_START_CMD`. LAN and
-reverse-proxy deployments require an explicit Host/origin allowlist plus
-`AGENT_TOKEN` for `/agent` and `BUNQUEUE_TOKEN` for `/api`; see
-[PM2 deployment](/deploy/pm2).
-To install it permanently instead of running via `bunx`:
+Open **`http://127.0.0.1:8080`**. That single process serves the web UI, proxies `/api/*` to your Bunqueue server (`BUNQUEUE_URL`, default `http://localhost:6790`), and runs the local [control agent](/agent) on `127.0.0.1:6800` for process lifecycle, SDK operations, S3 backups, and read-only SQLite inspection.
+
+To install it globally instead of running through `bunx`:
 
 ```bash
 bun add -g bunqueue-dashboard
 bunqueue-dashboard
 ```
 
-Then jump to [step 3](#_3-connect-a-server). Prefer to hack on it or run the
-dev setup? Take the source route:
-
-## From source
-
-### 1. Install
+### From source
 
 ```bash
 git clone https://github.com/egeominotti/bunqueue-dashboard.git
 cd bunqueue-dashboard
 bun install
-```
-
-### 2. Run
-
-```bash
 bun start
 ```
 
-One command boots the control agent and the dashboard together, and stops both
-on `Ctrl-C`:
+`bun start` launches both processes together and stops both on `Ctrl+C`:
 
-| Service | URL | Role |
+| Service | Local URL | Role |
 | --- | --- | --- |
-| Dashboard | `http://localhost:5273` | the UI (`/api` is proxied to `:6790`) |
-| Control agent | `http://127.0.0.1:6800` | starts / stops / restarts the server process |
+| Dashboard | `http://localhost:5273` | Vite dev UI (`/api/*` proxied to `:6790`) |
+| Control Agent | `http://127.0.0.1:6800` | Process lifecycle, SDK bridges, and SQLite reader |
 
-Open **`http://localhost:5273`**.
+## 2. Connect or start Bunqueue
 
-## 3. Connect a server
+### Launch Bunqueue from the UI
 
-Two ways, pick either:
+Open **[Server Control](/guide/server)** (`/server`), check the launch command (default `bunx bunqueue start`, using the pinned Bunqueue version in `package.json`), and press **Start**. Process output streams live below the config form.
 
-- **Let the agent start one.** Open **Control ▸ Server**, set the launch command,
-  and press **Start**. The dashboard manages the process and tails its logs live.
-  See [Server Control](/guide/server).
-- **Point at existing servers.** Open **[Settings](/guide/settings)** and add one
-  profile per Bunqueue API + paired agent (with their separate tokens), or seed
-  the first server URL at build time with `VITE_BUNQUEUE_URL`. For multiple
-  PostgreSQL-backed brokers, verify and operate them from [Fleet](/guide/fleet).
+### Connect to existing servers
 
-When the all-in-one dashboard connects to a broker owned by systemd, Docker or
-Kubernetes, launch it with `BUNQUEUE_MANAGED=0 BUNQUEUE_URL=http://127.0.0.1:6790`.
-The Server page becomes an attach-only health view and all child-process controls
-are removed. Backup restore also fails closed because only the external supervisor
-can prove that the broker has released its database.
+Open **[Settings](/guide/settings)** (`/settings`) and add a profile for each Bunqueue API and paired control agent (up to 32 profiles). Tokens stay in browser memory only.
+
+### Attach to an external broker (Docker, Kubernetes, systemd)
+
+Run with `BUNQUEUE_MANAGED=0` so process controls are hidden and stopped-only backup restores are rejected:
+
+```bash
+BUNQUEUE_MANAGED=0 BUNQUEUE_URL=http://127.0.0.1:6790 bunx bunqueue-dashboard
+```
+
+::: warning Exposing beyond localhost
+Loopback access works with zero configuration. Any LAN or reverse-proxied setup returns `403` until you configure `AGENT_TOKEN` (for `/agent/*`), `BUNQUEUE_TOKEN` (for `/api/*`), and an explicit Host/Origin allowlist (`AGENT_ALLOWED_ORIGINS` and `AGENT_ALLOWED_HOSTS`). See [PM2 & All-in-One Deployment](/deploy/pm2).
+:::
+
+## 3. Keyboard shortcuts
+
+Press **`⌘K` / `Ctrl+K`** anywhere to open the command palette. From there you can jump to any screen, inspect a job by ID or custom ID, open a queue, run global search, or switch broker profiles.
+
+On list views, press **`/`** to focus the filter input and **`r`** to refresh immediately.
 
 ## Next steps
 
-- Take the [illustrated tour of every screen](/user-guide).
-- [Add your first job](/guide/add-job), then watch it in the
-  [Jobs Explorer](/guide/jobs).
-- Ship it: [Docker, Kubernetes, PM2, or a hosting platform](/deploy/).
-- Press **Cmd / Ctrl-K** anywhere for the command palette.
-
-::: tip Already have a server?
-The dashboard never modifies Bunqueue. Most screens use its HTTP API; Flow,
-Workflow and backup operations go through the loopback agent using the pinned
-public Bunqueue client/CLI, so point the agent at the same server and data path.
-:::
+<DocCards :columns="2" :items="[
+  { title: 'User Guide', description: 'Walkthrough of all 34 screens, controls, and safety boundaries.', link: '/user-guide', badge: 'Start' },
+  { title: 'Add Your First Job', description: 'Enqueue jobs with RepeatOptions, backoff.maxDelay, dedup, or NDJSON bulk import.', link: '/guide/add-job' },
+  { title: 'Deploy to Production', description: 'Docker, Kubernetes, PM2, systemd, reverse proxies, and cloud platforms.', link: '/deploy/' },
+  { title: 'Multi-Broker Fleet', description: 'Monitor and operate multiple Bunqueue brokers sharing PostgreSQL.', link: '/guide/fleet' }
+]" />

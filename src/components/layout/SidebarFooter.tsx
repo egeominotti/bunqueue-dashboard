@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { IconSettings } from '@/components/ui/icons';

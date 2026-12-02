@@ -1,46 +1,30 @@
-# How the dashboard works
+# bunqueue dashboard documentation source
 
-Internal reference for the bunqueue dashboard. Everything here was verified
-against the current source (not written from memory or assumption), where
-the code has a rough edge, it's documented rather than glossed over.
+Read the published docs site at **[egeominotti.github.io/bunqueue-dashboard/docs](https://egeominotti.github.io/bunqueue-dashboard/docs/)**, or browse the Markdown files directly here.
 
-- [user-guide.md](user-guide.md), **illustrated tour of every page**: screenshots of the main operator pages plus what each section shows, the actions it offers, and its
-  gotchas. Start here if you want to *use* the dashboard rather than hack on it.
-- [architecture.md](architecture.md), components, data flow, the two API
-  clients, the control agent, theming.
-- [pages.md](pages.md), every route, exactly which component it renders, which API client it uses, and what it does. Start here if you're not sure
-  which page owns a piece of functionality, several routes render a
-  different page family than their path would suggest.
-- [components.md](components.md), the UI kit, layout shell, Zustand stores, and shared `lib/` helpers that every page is built from.
-- [agent.md](agent.md), the local control agent that starts/stops/restarts
-  the bunqueue server process, and its `/control/*` endpoints.
-- [api-mapping.md](api-mapping.md), endpoint map, request bodies, **verified response-shape gotchas**, the job-action state-gating table, and
-  the "strict mode" `{ok:false}`-on-HTTP-200 handling.
-- [known-issues.md](known-issues.md), verified, honest list of current bugs
-  and limitations, each with the exact file to look at.
-- [testing.md](testing.md), reproducible real-server checks and a section-by-section coverage matrix.
-- [development.md](development.md), run / build / test / lint, and how to
-  add a page (additively).
+Every page matches the current codebase, **Bunqueue**, and **Bun**. Upstream limits are documented explicitly instead of hidden.
 
-## One-paragraph overview
+## Getting started
 
-The dashboard is a Vite + React 19 single-page app. It **reads** from a
-bunqueue server's HTTP API by polling (`usePolledData`, interval from the
-connection store) and by subscribing to the Server-Sent Events stream
-(`useActivityStream`) for live job activity. It **writes** through the same
-HTTP API (pause, add job, promote, rate-limit, …), with every job action gated
-by the job's actual current state and the atomic guarantees available in the
-v2.9.3 server contract (`lib/jobActions.ts`). DLQ retry and completed-job
-requeue remain unavailable even when a prior read looks safe; see
-[known-issues.md](known-issues.md). The one thing HTTP cannot do, manage the
-server *process*, is delegated to a tiny local **control agent** (`agent/`)
-that the dashboard calls over `/control/*` to start, stop and restart
-bunqueue. Loopback use can stay zero-config; when the agent is exposed or
-proxied beyond loopback, `AGENT_TOKEN` is mandatory and every agent route is
-authenticated. The dashboard proxy also keeps remote control disabled unless
-that token is configured; see [agent.md](agent.md).
+| File | Description |
+| --- | --- |
+| [quickstart.md](quickstart.md) | One-command startup (`bunx bunqueue-dashboard`), source setup, and attach-only mode |
+| [user-guide.md](user-guide.md) | Index of all 29 section guides in [`guide/`](guide/) |
+| [deploy/index.md](deploy/index.md) | Static SPA vs all-in-one server: Docker, Kubernetes, PM2, systemd, and cloud hosts |
 
-Two API clients coexist: `src/lib/api.ts` (original view pages, the
-**classic** family) and `src/lib/bq.ts` (the complete, shape-verified, strict-error-checked client behind every `pages/control/*` **Pro** page). New
-work always uses `bq`. The two families overlap by design, see
-[pages.md](pages.md#sidebar-page-mapping) for exactly where and why.
+## Reference and internals
+
+| File | Description |
+| --- | --- |
+| [architecture.md](architecture.md) | System layout, hexagonal feature slices, polling/SSE data flow, and two-client model |
+| [pages.md](pages.md) | Route, component, and API client table from `src/App.tsx` |
+| [components.md](components.md) | Layout shell, UI kit, Zustand stores, and shared `src/lib/` hooks |
+| [agent.md](agent.md) | Loopback control agent: lifecycle, `SIGHUP` TLS reload, SDK bridges, SQLite reader, and security |
+| [api-mapping.md](api-mapping.md) | Verified Bunqueue HTTP and agent endpoints, payload shapes, and `actionGates` |
+| [known-issues.md](known-issues.md) | Active fail-closed limits, design constraints, and resolved history |
+| [development.md](development.md) | Local dev setup, Bun tooling, quality gates, and additive conventions |
+| [testing.md](testing.md) | Unit tests, runtime suites, PostgreSQL fleet, and Playwright E2E |
+
+## Summary
+
+The dashboard is a **React + Vite** SPA backed by two clients: `src/lib/bq.ts` (strict, shape-verified client used by every Pro page and feature slice) and `src/lib/api.ts` (kept for legacy `*-classic` pages). It reads **Bunqueue** via generation-guarded HTTP polling (`usePolledData`) and fetch-based Server-Sent Events (`useActivityStream`), gates job mutations centrally in `src/lib/jobActions.ts`, and delegates process supervision, `SIGHUP` TLS reloads, Flow/Workflow/Queue SDK operations, S3 backups, and read-only SQLite queries to the loopback **control agent** (`agent/`).

@@ -172,9 +172,9 @@ export function QueueOperationsPanel({
         action={busy ? <span className="font-mono text-xs text-accent">{busy}...</span> : undefined}
       />
       <p className="mb-5 max-w-3xl text-xs leading-5 text-faint">
-        Live Bunqueue 2.9.23 limit, group, deduplication, metric, and event-journal contracts,
-        including group pause, pending jobs, and priority counts. Requests are pinned to the server
-        managed by this control agent.
+        Live Bunqueue limit, group, deduplication, metric, and event-journal contracts, including
+        group pause, pending jobs, and priority counts. Requests are pinned to the server managed by
+        this control agent.
       </p>
       <div className="mb-5 flex flex-wrap items-end gap-3 border-b border-line pb-5">
         <div className="w-48">

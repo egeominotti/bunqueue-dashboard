@@ -1,11 +1,32 @@
-import { memo } from 'react';
-import { useAlertEngine } from '@/lib/useAlertEngine';
+import { memo, Suspense, useEffect } from 'react';
+import { useAlertRuntimeStore } from '@/components/dashboard/stores/alertRuntimeStore';
+import { useAlertsStore } from '@/components/dashboard/stores/alertsStore';
+import { retryableLazy } from '@/lib/retryableLazy';
+
+const AlertEngineRunner = /* @__PURE__ */ retryableLazy(() =>
+  import('./AlertEngineRunner').then((m) => ({ default: m.AlertEngineRunner }))
+);
 
 /**
- * Headless: runs the client-side alert evaluation loop for the whole app. Mounted
- * once in AppLayout so alerts fire regardless of which page is open.
+ * Headless alert engine gate mounted once in AppLayout. Keeps the full alert
+ * polling engine out of the initial bundle and completely idle when no alert
+ * rules are enabled.
  */
 export const AlertEngine = memo(function AlertEngine() {
-  useAlertEngine();
-  return null;
+  const hasEnabledRules = useAlertsStore((s) => s.rules.some((rule) => rule.enabled));
+
+  useEffect(() => {
+    if (hasEnabledRules) return;
+    const prev = useAlertRuntimeStore.getState();
+    if (prev.breaching.length > 0 || prev.status !== 'idle' || prev.error !== null) {
+      useAlertRuntimeStore.setState({ breaching: [], status: 'idle', error: null });
+    }
+  }, [hasEnabledRules]);
+
+  if (!hasEnabledRules) return null;
+  return (
+    <Suspense fallback={null}>
+      <AlertEngineRunner />
+    </Suspense>
+  );
 });

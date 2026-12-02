@@ -1,69 +1,73 @@
 ---
 title: Webhooks
-description: "Register HTTP callbacks so bunqueue pushes job events to your own endpoint the moment they happen, no polling on your side."
+description: Register, enable, disable, and delete Bunqueue HTTP job-event webhooks with write-only HMAC secrets, queue deep-links, and automatic broker retries.
 ---
 
 # Webhooks
 
-Register HTTP callbacks so bunqueue pushes job events to your own endpoint the moment they happen, no polling on your side.
+Register HTTP callback URLs so Bunqueue pushes job lifecycle events to your endpoints as they occur, without polling from your services.
 
-**Where:** open `/webhooks` from the sidebar.
+**Route:** `/webhooks`
 
 ![Webhooks](../screenshots/webhooks.png)
 
-## What you'll see
+## What you see
 
-A header with a **Live** indicator (the page refreshes on its own), an **Add webhook** card that's always available, and a table of the callbacks you've registered. Each row is one webhook.
+A **Live** header sits above the **Add webhook** form and a client-paginated table (15 rows per page) listing every registered callback.
 
-| Element | What it tells you |
+| Column | Content |
 | --- | --- |
-| **URL** | Where bunqueue POSTs the event. Long URLs are trimmed to fit, hover to see the rest. |
-| **Events** | Which job events this hook is subscribed to (for example `job.completed, job.failed`). |
-| **Queue** | The queue it watches. **`all`** means it fires for every queue. |
-| **Success / Fail** | How many deliveries have succeeded (green) or failed (red when non-zero). Running totals. |
-| **Last** | When the hook last fired, shown as relative time (for example "20s ago"). |
-| **Enabled** | A switch showing whether deliveries are currently active. |
-
-::: tip Reading the counters
-A climbing **Fail** count with **Success** stuck at 0 usually means the receiving endpoint is unreachable or rejecting every call. Bunqueue performs delivery retries; the dashboard displays the counters and does not provide manual redelivery. Check the receiving endpoint and the broker logs.
-:::
+| **URL** | Target endpoint URL (truncated to fit, full URL on hover) with a copy button. |
+| **Events** | Subscribed event pills (`job.pushed`, `job.started`, `job.completed`, `job.failed`, `job.progress`). |
+| **Queue** | Clickable link to `/queues/:name`, or `all` when watching every queue. |
+| **Success / Fail** | Running delivery totals (green successes, red non-zero failures). |
+| **Last** | Relative timestamp of the latest delivery attempt (full date/time on hover). |
+| **Enabled** | Active toggle switch and delete icon. |
 
 ## What you can do
 
-**Add a webhook.** Fill in the **Add webhook** card and submit:
+### Register a webhook
 
-1. Enter a **URL** (required).
-2. Optionally set a **Queue**, leave it blank to watch every queue.
-3. Optionally set a **Secret**, an HMAC signing secret to verify calls came from bunqueue.
-4. Pick one or more **event pills** (at least one is required). `job.completed` and `job.failed` are selected by default; available events are `job.pushed`, `job.started`, `job.completed`, `job.failed`, and `job.progress`.
-5. Click **Add**. The button shows "Adding…" while it works, then the new hook appears in the table.
+1. Enter an external callback **URL** (required, max 2,048 characters).
+2. Optionally choose a **Queue** (focusing the input loads an autocomplete datalist of active queues; leave blank for all queues).
+3. Optionally provide an HMAC signing **Secret** (masked, write-only).
+4. Pick one or more event pills (`job.completed` and `job.failed` start selected).
+5. Click **Add webhook**. URL and Secret clear on success while Queue and Events stay populated so you can add related hooks quickly.
 
-If the URL is empty or no events are picked, you'll see "URL and at least one event are required" and nothing is sent. After a successful add, the URL and Secret fields clear while your queue and event choices stay, handy for adding a similar hook.
+### Enable, disable, or remove a webhook
 
-**Enable or disable a hook.** Flip the **Enabled** switch on any row. Deliveries stop or resume immediately; the registration and its counters are kept either way.
+- Flip the **Enabled** switch on any row to stop or resume deliveries immediately without clearing its counters. Rapid clicks on the same row are coalesced and reconciled with the server even if an intermediate request fails.
+- Click the trash icon and confirm (`Remove webhook for <url>?`) to delete a hook permanently along with its counters.
 
-**Remove a hook.** Click the trash icon on its row.
-
-::: warning Removing is permanent
-Deleting a webhook asks you to confirm ("Remove webhook for &lt;url&gt;?"), then removes it along with its counters. There's no undo, you'd have to add it again.
+::: tip Troubleshooting failing webhooks
+A rising **Fail** counter with **Success** stuck at `0` means the receiving service is unreachable or rejecting requests. Bunqueue retries deliveries automatically; inspect your receiver and broker logs in [Server Control](/guide/server).
 :::
 
-## Good to know
+## Controls, options & behavior
 
-- **There's no edit.** To change a hook's URL, events, queue, or secret, delete it and add a new one.
-- **The secret is write-only.** You can set a signing secret, but the page never shows it back to you.
-- **Delivery retries belong to Bunqueue.** Version 2.9.23 defaults to 3 retries with a 1,000 ms base delay (`WEBHOOK_MAX_RETRIES`, `WEBHOOK_RETRY_DELAY_MS`); the delay grows between attempts. The dashboard has no manual resend action.
-- **Endpoint safety:** Bunqueue rejects loopback and private network callback URLs. Local browser tests exercise registration, enable/disable and deletion with an unused queue and a reserved `.invalid` URL; they do not prove outbound delivery or signature verification.
-- **Empty and offline states are clear.** With no hooks yet, you'll see "No webhooks" and a prompt to add one. If the connection drops, the last table stays on screen with a **Retry** button, and a failed enable/disable/delete shows a red banner instead of silently snapping back.
-- **The list pages at 15 rows.** Large lists are split into pages of 15 in your browser, fine for typical use. See [Known issues](/known-issues) for notes on client-side pagination.
+- **No edit action:** to change a webhook's URL, queue, events, or secret, remove it and create a new one.
+- **Write-only secret:** the HMAC signing secret is never returned by the server or shown again in the UI.
+- **Automatic broker retries:** Bunqueue performs delivery retries internally, defaulting to **3 retries** with a **1,000 ms** base delay (`WEBHOOK_MAX_RETRIES`, `WEBHOOK_RETRY_DELAY_MS`). Manual resend is not provided.
+- **Broker-local in PostgreSQL mode:** webhooks live per broker process, not in shared PostgreSQL storage. Register hooks on each broker that needs to emit callbacks (see [Fleet](/guide/fleet)).
 
-::: details Under the hood (for developers)
-This screen uses the bunqueue HTTP API on `:6790` (the `bq` client), not the control agent:
-
-- List: `GET /webhooks`, the payload is wrapped in `{ ok, data: { webhooks, stats } }`; `stats` is returned but unused.
-- Create: `POST /webhooks` with `{ url, events, queue?, secret? }`.
-- Enable/disable: `PUT /webhooks/:id/enabled` with `{ enabled }`.
-- Delete: `DELETE /webhooks/:id`.
-
-The list is polled on the global refresh interval (default 3000 ms, configurable in Settings), pauses while the tab is hidden, and refetches after every change. There is no SSE stream on this page.
+::: details Endpoints and polling
+- Uses the Bunqueue HTTP API directly (never the control agent):
+  - `GET /webhooks` (polled on the global refresh interval, default 3 s; pauses when hidden or on HTTP 401; no SSE)
+  - `POST /webhooks` (`{ url, events, queue?, secret? }`)
+  - `PUT /webhooks/:id/enabled` (`{ enabled }`)
+  - `DELETE /webhooks/:id`
+- Focusing the Queue input fetches `GET /queues/summary` once per connection scope for autocomplete suggestions.
+- Pagination is client-side at 15 rows per page.
 :::
+
+## Safety & limits
+
+- **Loopback and private URLs blocked:** Bunqueue refuses loopback (`localhost`, `127.0.0.1`, `[::1]`) and private network callback URLs to prevent SSRF.
+- **Guarded writes:** add, toggle, and delete actions are pinned to the active connection scope so profile switches cannot apply stale updates.
+
+## Related pages
+
+- [Alerts](/guide/alerts): browser-local threshold alerts (separate from broker webhooks)
+- [Search, Failures & History](/guide/native-operations): Prometheus scrape configuration and Alertmanager rules
+- [Fleet](/guide/fleet): shared vs broker-local boundaries in PostgreSQL clusters
+- [Known Issues](/known-issues): client-side pagination notes

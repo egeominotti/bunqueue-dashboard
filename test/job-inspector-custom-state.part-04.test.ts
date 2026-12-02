@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
 import { JobInspector } from '../src/pages/control/JobInspector';
 import { ensureDom, settle } from './domSetup';
@@ -125,7 +125,7 @@ describe('Job Inspector custom-id lookup', () => {
       expect(discards).toBe(0);
       expect(dataUpdates).toBe(0);
       expect(currentSearch).toBe('?id=waiting-job');
-      expect(host.textContent).toContain('Cancel/delete/discard: Unavailable in Bunqueue v2.9.3');
+      expect(host.textContent).toContain('Cancel/delete/discard: Unavailable in Bunqueue');
       expect(host.textContent).not.toContain('Discard (to DLQ)');
       expect(host.textContent).not.toContain('Save data');
       expect(host.textContent).toContain('Data is read-only for Flow jobs');

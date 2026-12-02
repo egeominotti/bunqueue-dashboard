@@ -15,6 +15,24 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-02
+
+### Added
+
+- **AI agent repository harness:** added canonical `AGENTS.md`, scoped subdirectory guides (`src/AGENTS.md`, `agent/AGENTS.md`, `docs/AGENTS.md`), `.github/copilot-instructions.md`, `.graphifyignore`, and mechanical guardrail checker `scripts/check-harness.ts` (`bun run harness` and fast inner loop `bun run agent:check`) wired into `quality:static`.
+- **Hover and focus route prefetching:** added shared lazy loader registry `src/lib/routePrefetch.ts` wired into `App.tsx` and `Sidebar.tsx` to warm route chunks before click (deduplicated and skipped under `saveData` or `2g` connections).
+- **Redesigned documentation theme and components:** added custom VitePress obsidian/snow design tokens matching the dashboard, `CopyCommand.vue` (one-click terminal copy), `DocCards.vue` navigation grids, dark-themed Mermaid styling, and accessible `<details>` FAQ accordions.
+
+### Changed
+
+- **Complete README and docs rewrite:** rewrote `README.md` and all 44 documentation pages under `docs/` from scratch with concise human-written English, minimal copy-paste examples, and evergreen copy without hardcoded product or runtime patch versions. Updated UI descriptions across `src/` to be version-agnostic as well.
+- **Faster initial load and smaller bundle (`121.7 KB` to `118.6 KB` gzip):** switched `ConnectionBadge` from legacy `api.health()` to `serverInfoApi.health()` (evicting legacy `src/lib/api.ts` from the initial entry chunk), split `useAlertRuntimeStore` out of `useAlertEngine.ts`, and lazily mounted `AlertEngineRunner` only when at least one alert rule is enabled.
+- **Dependency cleanup and updates:** migrated directly from `react-router-dom` to `react-router` (`8.5.3`) and refreshed transitive dependencies (`bun update`), reaching 0 vulnerabilities across all audited packages.
+
+### Removed
+
+- **Disabled Copilot stack and redundant dependencies:** removed the disabled-by-default Copilot UI, store, runtime, and tests along with `ai`, `@ai-sdk/anthropic`, `@ai-sdk/google`, `@ai-sdk/openai`, `@ai-sdk/openai-compatible`, `zod`, `@types/node`, `react-router-dom`, and all 12 obsolete `package.json` overrides.
+
 ## [1.1.2] - 2026-12-02
 
 ### Added
@@ -1696,7 +1714,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.3...HEAD
+[1.1.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.0.5...v1.1.0

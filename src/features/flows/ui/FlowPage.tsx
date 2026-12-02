@@ -18,7 +18,7 @@ export function FlowPage() {
     <div>
       <PageHeader
         title="Job Flows"
-        description="Inspect Bunqueue 2.9.23 parent, child, and dependency topology as an operational DAG."
+        description="Inspect Bunqueue parent, child, and dependency topology as an operational DAG."
         actions={
           explorer.mode === 'explore' &&
           explorer.graph && (

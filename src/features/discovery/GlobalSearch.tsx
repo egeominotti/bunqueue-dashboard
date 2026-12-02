@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { LoadingState } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/PageHeader';

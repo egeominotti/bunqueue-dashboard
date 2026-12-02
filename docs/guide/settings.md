@@ -1,78 +1,62 @@
 ---
 title: Settings
-description: "Configure named Bunqueue broker and control-agent profiles, credentials, theme, and polling."
+description: Manage up to 32 named Bunqueue server and control-agent profiles, memory-only credentials, dark/light theme, and global polling intervals.
 ---
 
 # Settings
 
-Settings owns the Dashboard's complete connection fleet. Each named profile
-pairs one Bunqueue HTTP API with the control agent responsible for that broker.
+Configure named connection profiles pairing each Bunqueue HTTP API with its control agent, test connections before saving, and set the dashboard theme and poll interval.
 
-**Where:** open `/settings` from the sidebar.
+**Route:** `/settings`
 
 ![Settings](../screenshots/settings.png)
 
-## Connection profiles
+## What you see
 
-| Element | Purpose |
+The screen has two cards side by side: **Bunqueue fleet connections** on the left and **Appearance & refresh** on the right.
+
+| Control | Purpose |
 | --- | --- |
-| **Active node** | Select the broker every ordinary Dashboard page currently drives. The same selector is always available under the sidebar. |
-| **Add node / Remove** | Create a profile (up to 32) or remove the selected one. The final profile cannot be removed. |
-| **Node name** | Human-readable fleet identity, for example `broker-eu-1`. |
-| **Server URL** | Bunqueue HTTP API, such as `/api` or `https://broker-1.example/api`. |
-| **Control agent URL** | The agent paired with this exact broker, such as `/agent` or `https://broker-1.example/agent`. |
-| **Bearer token** | Optional Bunqueue/bridge server credential for this profile only. |
-| **Agent token** | Independent `AGENT_TOKEN` for this profile's control agent. It is never sent to Bunqueue's HTTP API. |
+| **Active node** | Selects which profile drives every dashboard page. Also accessible from the sidebar footer, `⌘K` / `Ctrl+K` (**Switch node**), and the mobile topbar active-node pill. |
+| **Add node / Remove** | Creates up to **32** named profiles or deletes the selected one (the last remaining profile cannot be deleted). |
+| **Node name** | Display label for the node (up to 64 characters, for example `broker-eu-1`). |
+| **Server URL** | Bunqueue HTTP API base URL (such as `/api` or `https://broker-1.example/api`). |
+| **Control agent URL** | Paired control agent base URL (such as `/agent` or `https://broker-1.example/agent`). |
+| **Bearer token** | Optional server `AUTH_TOKENS` credential for this profile (memory-only). |
+| **Agent token** | Optional `AGENT_TOKEN` for this profile's control agent (memory-only; never sent to Bunqueue). |
+| **Theme** | Switches immediately between **Dark** and **Light**. |
+| **Refresh interval** | Global polling cadence: **1**, **2**, **3** (default), **5**, or **10** seconds. |
 
-Click **Save** to validate and apply the complete draft atomically. Invalid,
-credential-bearing, protocol-relative, query-bearing, fragment-bearing, or
-non-HTTP(S) targets fail closed. Relative mount paths such as `/api` and
-`/agent` are supported.
+## What you can do
 
-**Test connection** probes the Bunqueue `/health` endpoint currently typed in
-the form and checks its complete health/version shape. **Test agent** probes
-the typed `/control/status` target and checks its lifecycle response. Both use
-the unsaved draft credentials, have a ten-second deadline, and are cancelled
-when the draft, profile, or page changes.
+### Add, test, and save a profile
 
-Switching the active profile changes the server URL, agent URL, and both token
-scopes in one state transition. Every poller, live stream, Flow/Workflow/Queue
-adapter, Database/S3 request, benchmark, alert read, and Copilot command follows
-the new identity. In-flight work is aborted or sequence-discarded, so rows from
-one node cannot remain actionable against another.
+1. Click **Add node** (or pick an existing profile in **Active node**) and enter the node name, Server URL, Control agent URL, and optional tokens.
+2. Click **Test connection** to probe `GET /health` or **Test agent** to probe `GET /control/status`. Both use the unsaved fields in the form, enforce a 10-second timeout, validate the full response shape, and cancel if you edit the draft, switch profiles, or leave the page.
+3. Click **Save** to validate and commit the full draft atomically.
 
-## Three brokers on PostgreSQL
+### Switch nodes atomically
 
-Create three profiles and pair each Bunqueue API with its own agent. Configure
-all brokers with the same `BUNQUEUE_POSTGRES_URL` and
-`BUNQUEUE_POSTGRES_NAMESPACE`, then open [Fleet](/guide/fleet). Fleet verifies
-the topology and lets you operate any node without first making it active.
+Switching the active profile updates the server URL, agent URL, and both token scopes in a single state transition. Every active poller, SSE stream, Flow/Workflow/Queue adapter, Database/S3 call, Benchmark run, and Alert poll follows the new profile; in-flight requests from the previous node are aborted or discarded so rows from one broker never mutate another.
 
-PostgreSQL shares queue state; it does not make process lifecycle, process
-logs, in-memory webhooks, or the agent's Workflow Engine SQLite store global.
-The Fleet guide lists every shared and node-local boundary.
+### Configure a PostgreSQL multi-broker fleet
 
-## Appearance and refresh
+Create one profile per broker and pair each Bunqueue API URL with its own control agent URL. Point all brokers at the same `BUNQUEUE_POSTGRES_URL` and `BUNQUEUE_POSTGRES_NAMESPACE`, then open [Fleet](/guide/fleet). Fleet probes inactive profiles directly with their own credentials without changing your active dashboard selection.
 
-- **Theme** switches between Dark and Light immediately and persists.
-- **Refresh interval** controls ordinary polling at 1, 2, 3, 5, or 10 seconds.
-  Feature-specific intervals still apply where documented (Fleet uses 10s,
-  alerts use 15s, and the throughput sampler uses 1s).
+## Controls, options & behavior
 
-## Persistence and security
+- **Polling rules:** standard pages follow the selected refresh interval and automatically pause while the browser tab is hidden or after an HTTP 401 response (until credentials change or you manually retry). Feature-specific timers remain independent: Fleet polls every 10 s, Alerts every 15 s, and live throughput / benchmark server counts every 1 s.
+- **Schema v4 migration:** older browser storage entries (v1-v3) are sanitized automatically into schema v4 and rewritten without legacy token fields or unsafe URL authorities.
 
-- Profile names, canonical server/agent URLs, active profile id, theme, and
-  refresh interval persist in browser storage.
-- Server and agent tokens are stored only in module memory, isolated by profile,
-  never serialized, and erased on reload or tab close.
-- Legacy v1-v3 connection blobs are sanitized into schema v4 and immediately
-  rewritten without legacy token fields or unsafe authorities.
-- A blocked/full browser store does not lose the live edit: Settings reports
-  that it was saved for this session only.
-- Fleet probing applies each inactive profile's own credentials directly and
-  never temporarily retargets the active Dashboard.
+## Safety & limits
 
-::: tip Test before saving
-Both connection tests use the fields currently typed in the form. This lets
-you verify a new broker and its agent before applying the pair globally.
-:::
+- **Strict URL validation:** **Save** rejects non-HTTP(S) schemes, URLs containing embedded credentials (`user:pass@`), protocol-relative URLs (`//...`), query strings, and fragments. Relative mount paths such as `/api` and `/agent` are allowed.
+- **Memory-only secrets:** Bearer tokens and Agent tokens live strictly in module memory, isolated per profile, and are erased on reload or tab close. Profile names, canonical URLs, active profile ID, theme, and refresh interval persist in browser storage.
+- **Blocked-storage fallback:** if browser storage is unavailable or full, live edits still apply in memory and Settings reports that changes were saved for the current session only.
+
+## Related pages
+
+- [Fleet](/guide/fleet): monitor and operate multiple PostgreSQL-backed profiles together
+- [Server Control](/guide/server): manage the active node's Bunqueue process and env vars
+- [Control Agent](/agent): securing the agent with `AGENT_TOKEN` and proxy headers
+- [Quickstart](/quickstart): initial local setup and default ports

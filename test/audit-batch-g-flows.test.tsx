@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
 import type { FlowOperationsRepository } from '../src/features/flows/application/FlowOperationsRepository';
 import { readRecentFlows, recentFlowsStorageKey } from '../src/features/flows/domain/recentFlows';

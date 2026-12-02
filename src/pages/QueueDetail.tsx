@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { IconArrowRight, IconChevronLeft, IconPause, IconPlay } from '@/components/ui/icons';

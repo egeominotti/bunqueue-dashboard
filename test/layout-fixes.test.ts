@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { act, createElement, type RefObject } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { useCopilotStore } from '../src/components/dashboard/stores/copilotStore';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { AppLayout } from '../src/components/layout/AppLayout';
 import { useRouteScrollReset } from '../src/lib/useRouteScrollReset';
 import { ensureDom, renderHook, settle } from './domSetup';
@@ -97,8 +96,8 @@ describe('mobile navigation modal', () => {
       await settle(2);
       expect(nav?.getAttribute('role')).toBe('dialog');
 
-      const copilot = host.querySelector<HTMLButtonElement>('[aria-label="Open Copilot"]');
-      copilot?.focus();
+      const main = host.querySelector<HTMLElement>('#main');
+      main?.focus();
       act(() =>
         window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
       );
@@ -127,83 +126,6 @@ describe('mobile navigation modal', () => {
           Reflect.deleteProperty(globalThis, 'cancelAnimationFrame');
         }
         window.matchMedia = previousMatchMedia;
-      }
-    }
-  });
-});
-
-describe('Copilot modal in AppLayout', () => {
-  test('isolates the actual shell across its dedicated wrapper and restores it', async () => {
-    ensureDom();
-    // The Copilot is off by default; exercise a build that opts in.
-    const previousCopilotFlag = process.env.VITE_ENABLE_COPILOT;
-    process.env.VITE_ENABLE_COPILOT = '1';
-    useCopilotStore.getState().setOpen(false);
-    const previousRequestAnimationFrame = globalThis.requestAnimationFrame;
-    const previousCancelAnimationFrame = globalThis.cancelAnimationFrame;
-    globalThis.requestAnimationFrame = (callback: FrameRequestCallback) =>
-      setTimeout(() => callback(performance.now()), 0) as unknown as number;
-    globalThis.cancelAnimationFrame = (id: number) => clearTimeout(id);
-    const host = document.createElement('div');
-    document.body.appendChild(host);
-    const root = createRoot(host);
-    try {
-      act(() =>
-        root.render(
-          createElement(
-            MemoryRouter,
-            { initialEntries: ['/'] },
-            createElement(
-              Routes,
-              {},
-              createElement(
-                Route,
-                { path: '/', element: createElement(AppLayout) },
-                createElement(Route, { index: true, element: createElement('h1', {}, 'Page') })
-              )
-            )
-          )
-        )
-      );
-
-      await settle(15);
-      const trigger = host.querySelector<HTMLButtonElement>('[aria-label="Open Copilot"]');
-      act(() => trigger?.click());
-      await settle(30);
-
-      const content = host.querySelector<HTMLElement>('#app-content');
-      const nav = host.querySelector<HTMLElement>('#app-nav');
-      const layer = host.querySelector<HTMLElement>('#copilot-layer');
-      expect(host.querySelector('[role="dialog"]')).not.toBeNull();
-      expect(content?.inert).toBe(true);
-      expect(content?.getAttribute('aria-hidden')).toBe('true');
-      expect(nav?.inert).toBe(true);
-      expect(layer?.inert).toBe(false);
-
-      act(() =>
-        document.dispatchEvent(
-          new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
-        )
-      );
-      await settle(5);
-      expect(content?.inert).toBe(false);
-      expect(content?.getAttribute('aria-hidden')).toBeNull();
-      expect(nav?.inert).toBe(false);
-    } finally {
-      act(() => root.unmount());
-      host.remove();
-      useCopilotStore.getState().setOpen(false);
-      if (previousCopilotFlag === undefined) delete process.env.VITE_ENABLE_COPILOT;
-      else process.env.VITE_ENABLE_COPILOT = previousCopilotFlag;
-      if (previousRequestAnimationFrame) {
-        globalThis.requestAnimationFrame = previousRequestAnimationFrame;
-      } else {
-        Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
-      }
-      if (previousCancelAnimationFrame) {
-        globalThis.cancelAnimationFrame = previousCancelAnimationFrame;
-      } else {
-        Reflect.deleteProperty(globalThis, 'cancelAnimationFrame');
       }
     }
   });

@@ -176,7 +176,7 @@ export async function resolveFlowRoot(
     }
     if (hops >= MAX_PARENT_HOPS) {
       throw new FlowSnapshotError(
-        `Flow parent chain exceeds the Bunqueue 2.9.3 limit of ${MAX_PARENT_HOPS} levels`
+        `Flow parent chain exceeds the Bunqueue limit of ${MAX_PARENT_HOPS} levels`
       );
     }
     seen.add(parent);

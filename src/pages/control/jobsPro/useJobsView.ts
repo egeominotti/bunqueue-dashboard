@@ -1,5 +1,5 @@
 import { type Dispatch, type SetStateAction, useLayoutEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import type { QueueSummaryFull } from '@/lib/bqTypes';
 import {
   currentControlConnectionEpoch,

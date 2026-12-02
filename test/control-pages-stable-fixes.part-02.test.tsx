@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
 import type { QueueOperationsRepository } from '../src/features/queue-operations/application/QueueOperationsRepository';
 import { QueueOperationsPanel } from '../src/features/queue-operations/ui/QueueOperationsPanel';

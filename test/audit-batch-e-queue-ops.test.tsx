@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
 import type { QueueOperationsRepository } from '../src/features/queue-operations/application/QueueOperationsRepository';
 import { parseMetrics } from '../src/features/queue-operations/infrastructure/bqQueueOperationsRepository';

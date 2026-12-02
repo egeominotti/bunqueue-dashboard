@@ -1,79 +1,80 @@
 ---
 title: Overview
-description: "A single screen that shows, at a glance, whether your bunqueue server is healthy and what your queues are doing right now."
+description: Live Bunqueue server health, top loaded queues, and a real-time SSE job activity feed.
 ---
 
 # Overview
 
-A single screen that shows, at a glance, whether your bunqueue server is healthy and what your queues are doing right now.
+Check server health, inspect the six busiest queues, and watch live job events on one screen. Data refreshes automatically without manual reloads.
 
-**Where:** Home (the landing page).
+**Route:** `/` (press `⌘K` on macOS or `Ctrl+K` on Windows/Linux to open the Command Palette from any screen).
 
 ![Overview](../screenshots/overview.png)
 
-## What you'll see
+## What you see
 
-At the top, a wide banner tells you if the dashboard is connected. Below it are two rows of headline numbers, a grid of your busiest queues, and a live feed of recent job events. Everything updates on its own, you don't need to refresh.
+Overview opens with a connection status banner, two rows of summary cards, the six most loaded queues, and a live event feed.
 
-**Connection banner**
+### Connection banner
 
-| State | What it means |
+| State | Meaning |
 | --- | --- |
-| Green dot · "bunqueue server connected" · **Online** | The latest check reached the server; the numbers are fresh. |
-| Amber dot · "Connection lost, showing last known data" · **Stale** | The latest check failed; you're seeing the last numbers received, which may be a little old. |
+| **Online** (green dot) | The latest poll reached Bunqueue and displayed numbers are current. |
+| **Stale** (amber dot) | The latest poll failed. The last known snapshot stays visible with a relative timestamp and a **Retry** button. |
 
-The line under the banner always shows the server address, how long it's been running (uptime), and how much memory it's using.
+The subtitle shows the connected host, server uptime, and RSS memory.
 
-**Health row**
+### Health and throughput cards
 
-| Element | What it tells you |
-| --- | --- |
-| Error Rate | Recorded failed jobs divided by recorded processed jobs; unknown with no sample, red above 5%. |
-| Failed | Current failed jobs summed across queues. |
-| DLQ | Current dead-letter entries. |
+Linked stat cards open the matching operational screen when clicked.
 
-**Throughput and inventory row**
+| Card | Metric | Link |
+| --- | --- | --- |
+| **Error Rate** | Recorded failed jobs divided by recorded processed jobs (red above 5%, shown as a dash with no sample) | None |
+| **Failed** | Current failed jobs summed across queues | `/failures` |
+| **DLQ** | Current dead-letter entries | `/dlq` |
+| **Completed** | Retained completed jobs | None |
+| **Active** | Jobs currently running on workers | `/jobs?status=active` |
+| **Ready backlog** | Waiting plus prioritized jobs across queues | `/jobs?status=waiting` |
+| **Push/sec** and **Pull/sec** | Current rates with process-session totals (`since restart`) | None |
+| **Queues** | Total queues with active cron count underneath | `/queues` |
 
-| Element | What it tells you |
-| --- | --- |
-| Completed | Retained completed jobs. |
-| Active | Jobs being processed now. |
-| Ready backlog | Waiting plus prioritized jobs across queues. |
-| Push/sec / Pull/sec | Current rates, with process-session totals labelled since restart. |
-| Queues | Queue count, with active cron count beneath it. |
+### Queue Health and Recent Activity
 
-Uptime and memory appear in the connection banner. There is no API Keys card.
+Queue Health lists up to **6 queues** ranked worst-first by failed count, then ready backlog (`waiting + prioritized`). Click any card to open `/queues/:name`, or click **View All** to open the full table.
 
-**Queue Health — most loaded** shows up to six queues ranked by failed jobs,
-then ready backlog (waiting plus prioritized), rather than arbitrary list order.
-Each card links to its queue detail. Missing values use a dash (—).
+Recent Activity shows the 8 most recent live job events with a status dot, clickable queue name, clickable short Job ID (`/job?id=`), status, and relative timestamp. Click **View All** to open `/logs`.
 
-**Recent Activity**, a live feed of the last few job events, each with a colored status dot, the queue, a short job ID, the status, and how long ago it happened.
+## Global navigation shortcuts
 
-## What you can do
+The dashboard shell exposes four navigation tools across Overview and every other screen:
 
-This screen is for watching, not changing, there are no destructive actions here. You can:
+- Open the Command Palette with `⌘K` or `Ctrl+K` to jump to any page, switch broker nodes, toggle dark/light theme, or jump straight to a job ID, custom ID, queue name, or global search query.
+- Use clickable parent breadcrumbs in the Topbar when visiting nested routes such as `/queues/:name`, `/metrics/history`, and `/workflows/*`.
+- On mobile viewports, tap the active-node pill in the Topbar to check the current profile or open `/settings`.
+- Watch the red breaching-alerts badge (`1` to `99+`) beside **Alerts** in the Sidebar whenever browser-local alert rules are firing.
 
-- **Open a queue**, click any Queue Health card to jump into that queue's details.
-- **See all queues**, click **View All** next to Queue Health.
-- **See the full activity log**, click **View All** next to Recent Activity.
-- **Reconnect**, when the banner is amber, click **Retry** to check the server again right away.
+## Controls, options & behavior
 
-## Good to know
+Overview is read-only. Click **Retry** on the amber banner to reconnect immediately after a dropped poll.
 
-::: tip
-The screen refreshes on its own every few seconds. An amber "Stale" banner means only the *last* check failed, the server may still be up, and your numbers are simply a few seconds old. Click **Retry** to check again.
+- Polls `GET /dashboard` and `GET /queues/summary` in parallel on the global refresh interval (default `3000 ms`, configurable in Settings), with at most one request in flight per cycle.
+- Pauses polling automatically while the browser tab is hidden, and stops polling on **HTTP 401** until credentials change or you click **Retry**.
+- Recent Activity subscribes to `GET /events` using a 250-event ring buffer, an `O(1)` `RollingRateCounter`, demand-driven ~150 ms UI flushes, and a 2,000 ms reconnect backoff (stopping retries on HTTP 401).
+
+::: tip Missing values
+A dash (`"-"`) means a metric has not been sampled yet or has a zero denominator (such as Error Rate before any job finishes), not zero.
 :::
 
-- **Queue Health shows six queues.** If you have more, use **View All** to see them. The **Queues** number still counts every one.
-- **Recent Activity starts empty.** It fills as new events arrive and doesn't load past history. For the full picture, open the activity log via **View All**.
-- **A dash (—) means "not available yet,"** not zero.
+## Safety & limits
 
-For a plain-language list of current limits, see [Known issues](/known-issues).
+- Queue Health shows at most six cards. When you run more than six queues, the **Queues** card still counts all of them; open `/queues` to browse the rest.
+- Recent Activity does not backfill history. It starts empty when you load `/` and displays only events streamed during the current session.
+- Overview contains no mutating controls. Pause, resume, promote, and server lifecycle actions live on dedicated screens.
 
-::: details Under the hood (for developers)
-- Uses the shape-verified `bq` client plus a shared activity-stream hook.
-- Polls two endpoints together, `GET /dashboard` and `GET /queues/summary`, on the global refresh interval (default 3000 ms), with at most one request in flight.
-- Live events come from the `/events` SSE stream (250-event ring buffer, ~150 ms flush, 2000 ms reconnect backoff).
-- Deliberately two requests per poll, not one-per-queue: `/queues/summary` already carries every queue's counts.
-:::
+## Related pages
+
+- [Fleet](/guide/fleet): monitor and switch between multiple Bunqueue brokers and shared PostgreSQL clusters.
+- [Queues](/guide/queues): search, sort, pause, and drill into every queue.
+- [Live Logs](/guide/logs): filter and pause the full 250-event SSE activity stream.
+- [Known Issues](/known-issues): verified boundaries for the dashboard and Bunqueue.

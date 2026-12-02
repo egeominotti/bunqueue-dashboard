@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router';
 import { commandShortcutHint } from '@/components/commandPaletteCommands';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { IconMenu, IconSearch } from '@/components/ui/icons';

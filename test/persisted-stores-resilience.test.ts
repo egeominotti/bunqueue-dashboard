@@ -7,16 +7,12 @@ import {
   useAlertsStore,
 } from '../src/components/dashboard/stores/alertsStore';
 import {
-  COPILOT_STORAGE_KEY,
-  useCopilotStore,
-} from '../src/components/dashboard/stores/copilotStore';
-import {
   S3_STORAGE_KEY,
   sanitizedPersistedS3State,
   useS3Store,
 } from '../src/components/dashboard/stores/s3Store';
 
-const STORAGE_KEYS = [ALERTS_STORAGE_KEY, S3_STORAGE_KEY, COPILOT_STORAGE_KEY] as const;
+const STORAGE_KEYS = [ALERTS_STORAGE_KEY, S3_STORAGE_KEY] as const;
 
 function resetStores(): void {
   useAlertsStore.setState({ channels: [], rules: [] });
@@ -31,14 +27,6 @@ function resetStores(): void {
     pathPrefix: '',
     virtualHostedStyle: 'auto',
     retention: 7,
-  });
-  useCopilotStore.getState().cancelPending();
-  useCopilotStore.setState({
-    open: false,
-    config: { provider: 'anthropic', baseURL: '', model: 'claude-opus-4-8', apiKey: '' },
-    messages: [],
-    pending: [],
-    busy: false,
   });
   for (const key of STORAGE_KEYS) globalThis.localStorage.removeItem(key);
 }

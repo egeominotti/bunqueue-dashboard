@@ -1,52 +1,37 @@
 ---
 title: MCP Server
-description: Connect bunqueue to AI agents (Claude Desktop, Claude Code) over the Model Context Protocol, with 79 tools, 5 resources, and 3 prompts, in embedded or TCP mode.
+description: Connect Bunqueue to AI agents over stdio or Streamable HTTP with 79 default tools, 5 static resources, 2 resource templates, 3 prompts, and opt-in workflow and dynamic toolsets.
 ---
 
 # MCP Server
 
-bunqueue ships a Model Context Protocol server, `bunqueue-mcp`, that lets an AI
-agent (Claude Desktop, Claude Code) drive the queue with tools, resources, and
-prompts.
+Connect AI agents (Claude Desktop, Claude Code, and other MCP clients) to Bunqueue through the `bunqueue-mcp` Model Context Protocol server over **stdio** or **Streamable HTTP**.
 
-::: warning External MCP mutations bypass dashboard safety gates
-The upstream v2.9.3 MCP tool set includes Cancel, Discard, Drain, Obliterate,
-DLQ Retry and DLQ Purge. Those tools do not gain atomic
-generation/state/topology or reverse-dependency checks merely because an MCP
-client invokes them. The dashboard's own Copilot exposes only Promote, Pause
-and Resume mutations; its DLQ retry tool is absent. Grant the external MCP
-server write access only when you have independently established that flow
-topology cannot be stranded and that job-ID reuse cannot retarget the action.
-:::
-
-It is a separate **stdio** process, launched by the MCP client rather than by
-this dashboard, and it is not part of the HTTP API on `:6790`. That is why the
-dashboard's **MCP** page (and this guide) is a setup and reference, not a live
-monitor. The server needs the optional peer dependency
-`@modelcontextprotocol/sdk`.
+**Route:** `/mcp` (setup and capability reference; `bunqueue-mcp` runs as a separate process, so this page is not a live monitor)
 
 ## Install the runtime
 
-Install Bunqueue and its optional SDK in a dedicated directory:
+Install `bunqueue` and its optional peer dependency `@modelcontextprotocol/sdk` in a dedicated directory (`bun` must be on your MCP client's `PATH`):
 
 ```bash
 mkdir bunqueue-mcp-runtime
 cd bunqueue-mcp-runtime
-bun add --exact bunqueue@2.9.23 @modelcontextprotocol/sdk@1.32.2
+bun add bunqueue @modelcontextprotocol/sdk
 ```
 
-Replace `/absolute/path/bunqueue-mcp-runtime` below with that directory's absolute
-path. `bun` must be on the MCP client's PATH. Installing both packages explicitly
-avoids depending on an optional peer being supplied by a transient `bunx` cache.
-The dashboard's local regression uses this public executable over stdio and the
-real authenticated TCP broker.
+Verify package wiring, transport settings, and broker connectivity in JSON before attaching an agent:
 
-## Connection modes
+```bash
+bun /absolute/path/bunqueue-mcp-runtime/node_modules/.bin/bunqueue-mcp --doctor --json
+```
 
-### Embedded (default)
+## Transports & connection modes
 
-Direct SQLite access, with no running server. Point `DATA_PATH` at the bunqueue
-database file. Best for a local agent on the same machine.
+The `/mcp` screen provides tabs for **stdio** and **Streamable HTTP** with copyable configuration snippets.
+
+### 1. stdio (default)
+
+Launched directly by the MCP client. Use **Embedded** mode (direct SQLite via `DATA_PATH`) or **TCP** mode (remote Bunqueue TCP port `6789`, separate from HTTP `:6790`):
 
 ```json
 {
@@ -59,11 +44,6 @@ database file. Best for a local agent on the same machine.
   }
 }
 ```
-
-### TCP (remote server)
-
-Connect to a running bunqueue server over its TCP protocol port (`6789`, distinct
-from the HTTP admin API on `6790`). Use `BUNQUEUE_TOKEN` if the server has one.
 
 ```json
 {
@@ -82,53 +62,73 @@ from the HTTP admin API on `6790`). Use `BUNQUEUE_TOKEN` if the server has one.
 }
 ```
 
-## Where to put it
-
-For **Claude Desktop**, add the JSON above to `claude_desktop_config.json`. For
-**Claude Code**, register it from the CLI:
+Add the JSON to `claude_desktop_config.json` for Claude Desktop, or register it in Claude Code:
 
 ```bash
 claude mcp add bunqueue -- bun /absolute/path/bunqueue-mcp-runtime/node_modules/.bin/bunqueue-mcp
 ```
 
+### 2. Streamable HTTP
+
+Expose MCP over HTTP with `BUNQUEUE_MCP_TRANSPORT=http`:
+
+```bash
+BUNQUEUE_MCP_TRANSPORT=http \
+BUNQUEUE_MCP_HTTP_TOKEN=your-http-token \
+BUNQUEUE_MCP_CONFIRM=destructive \
+  bun /absolute/path/bunqueue-mcp-runtime/node_modules/.bin/bunqueue-mcp
+```
+
+| Environment variable | Purpose |
+| --- | --- |
+| `BUNQUEUE_MCP_TRANSPORT=http` | Enables Streamable HTTP transport instead of `stdio`. |
+| `BUNQUEUE_MCP_HTTP_HOST` / `PORT` / `PATH` | Bind host (`127.0.0.1`), port (`3333`), and URL path (`/mcp`). |
+| `BUNQUEUE_MCP_HTTP_TOKEN` | Bearer token; required whenever binding a non-loopback host. |
+| `BUNQUEUE_MCP_HTTP_ALLOWED_ORIGINS` | Allowed browser origins for CORS checks. |
+
 ## What it exposes
 
-### Tools (79, in 12 categories)
+### 79 default tools across 12 categories
 
-Every tool name is prefixed `bunqueue_`; the examples below drop the prefix.
+Every default tool name begins with `bunqueue_` (dropped below for brevity):
 
 | Category | Count | Examples |
 | --- | --- | --- |
-| Jobs | 13 | `add_job`, `get_job`, `get_jobs`, `get_job_result`, `wait_for_job`, `observe_job` |
-| Job management | 7 | `cancel_job`, `change_job_priority`, `promote_job`, `update_job_data` |
-| Consumption | 8 | `pull_job`, `pull_job_batch`, `ack_job`, `fail_job`, `job_heartbeat` |
-| Queues | 12 | `list_queues`, `pause_queue`, `resume_queue`, `drain_queue`, `obliterate_queue`, `list_jobs_page` |
-| Dead letter queue | 5 | `get_dlq`, `retry_dlq`, `purge_dlq`, `get_dlq_stats` |
-| Cron | 4 | `add_cron`, `list_crons`, `get_cron`, `delete_cron` |
-| Flows | 5 | `add_flow`, `add_flow_chain`, `get_flow`, `get_children_values` |
-| Rate limits | 5 | `set_rate_limit`, `set_concurrency`, `clear_rate_limit`, `get_queue_limits` |
-| Webhooks | 4 | `add_webhook`, `list_webhooks`, `remove_webhook`, `set_webhook_enabled` |
-| Workers | 4 | `register_worker`, `unregister_worker`, `worker_heartbeat` |
-| Handlers | 3 | `register_handler`, `list_handlers`, `unregister_handler` |
-| Monitoring | 9 | `get_stats`, `get_queue_stats`, `get_memory_stats`, `get_prometheus_metrics`, `diagnose_queue`, `get_capabilities` |
+| **Jobs** | 13 | `add_job`, `add_jobs_bulk`, `get_job`, `get_job_state`, `get_job_result`, `wait_for_job`, `observe_job`, `update_progress` |
+| **Job management** | 7 | `cancel_job`, `promote_job`, `update_job_data`, `change_job_priority`, `move_to_delayed`, `discard_job`, `change_delay` |
+| **Consumption** | 8 | `pull_job`, `pull_job_batch`, `ack_job`, `ack_job_batch`, `fail_job`, `job_heartbeat`, `extend_lock` |
+| **Queues** | 12 | `list_queues`, `count_jobs`, `get_jobs`, `get_job_counts`, `pause_queue`, `resume_queue`, `drain_queue`, `obliterate_queue`, `clean_queue`, `get_counts_per_priority`, `list_jobs_page` |
+| **Dead letter queue** | 5 | `get_dlq`, `get_dlq_stats`, `retry_dlq`, `purge_dlq`, `retry_completed` |
+| **Cron** | 4 | `add_cron`, `list_crons`, `get_cron`, `delete_cron` |
+| **Flows** | 5 | `add_flow`, `add_flow_chain`, `add_flow_bulk_then`, `get_flow`, `get_children_values` |
+| **Rate limits** | 5 | `set_rate_limit`, `clear_rate_limit`, `set_concurrency`, `clear_concurrency`, `get_queue_limits` |
+| **Webhooks** | 4 | `add_webhook`, `remove_webhook`, `list_webhooks`, `set_webhook_enabled` |
+| **Workers** | 4 | `register_worker`, `unregister_worker`, `worker_heartbeat`, `list_workers` |
+| **Handlers** | 3 | `register_handler`, `unregister_handler`, `list_handlers` |
+| **Monitoring** | 9 | `get_stats`, `get_queue_stats`, `get_storage_status`, `get_per_queue_stats`, `get_memory_stats`, `get_prometheus_metrics`, `compact_memory`, `diagnose_queue`, `get_capabilities` |
 
-### Resources (5)
+### Opt-in toolsets
 
-`bunqueue://queues`, `bunqueue://stats`, `bunqueue://workers`, `bunqueue://crons`,
-`bunqueue://webhooks`.
+- **Workflow tools (`BUNQUEUE_MCP_WORKFLOW_DB`):** point at the Workflow Engine SQLite store to expose `bunqueue_list_workflow_executions`, `bunqueue_get_workflow_execution`, and `bunqueue_signal_workflow`.
+- **Dynamic toolset / Agent profile (`BUNQUEUE_MCP_PROFILE=agent` or `BUNQUEUE_MCP_TOOLSETS=dynamic`):** activates compact agent defaults with on-demand discovery via `bunqueue_enable_toolsets`, `bunqueue_call_tool`, and `bunqueue_find_tools`.
 
-### Prompts (3)
+### Resources and prompts
 
-`bunqueue_debug_queue`, `bunqueue_health_report`, `bunqueue_incident_response`.
+- **5 static resources:** `bunqueue://queues`, `bunqueue://stats`, `bunqueue://workers`, `bunqueue://crons`, `bunqueue://webhooks`.
+- **2 resource templates:** `bunqueue://queue/{queue}`, `bunqueue://queue/{queue}/jobs/{state}/{offset}/{limit}`.
+- **3 prompts:** `bunqueue_debug_queue`, `bunqueue_health_report`, `bunqueue_incident_response`.
 
-## Verified TCP worker limitation
+## Safety & limits
 
-Historically, with Bunqueue **2.9.4**, `register_worker` could return `success: true` with worker
-ID `"0"`, while the broker registry contains a different real ID. A heartbeat
-using `"0"` returns `success: false`. Read `list_workers`, match a unique worker
-name and its queues, and use that actual ID for heartbeat and unregister.
-Check the tool's JSON `success` field as well as MCP's `isError` flag.
+::: warning External MCP mutations bypass dashboard flow-safety gates
+The upstream MCP tool set exposes `cancel_job`, `discard_job`, `drain_queue`, `obliterate_queue`, `retry_dlq`, `purge_dlq`, and `retry_completed` without atomic reverse-dependency or job-generation preconditions. Set `BUNQUEUE_MCP_CONFIRM=destructive` to require explicit confirmation for destructive tools, and grant write access only after verifying your queues are not flow-linked.
+:::
 
-The regression verifies registration, the real registry ID, a successful
-heartbeat, display in the dashboard and removal. It also reads the stats resource
-and health-report prompt. This is not a test of every external MCP mutation.
+- **Separate process boundary:** `bunqueue-mcp` talks directly to SQLite (`DATA_PATH`) or Bunqueue TCP (`:6789`), never through the dashboard control agent.
+- **Explicit credentials:** pass `BUNQUEUE_TOKEN` directly when targeting an authenticated broker.
+
+## Related pages
+
+- [Workflow Engine](/guide/workflows): Workflow SQLite database used with `BUNQUEUE_MCP_WORKFLOW_DB`
+- [Job Flows](/guide/flows): dependency trees affected by destructive queue or job mutations
+- [Diagnostics](/guide/diagnostics): CLI and HTTP server diagnostics

@@ -1,72 +1,60 @@
 ---
 title: Diagnostics
-description: "A single-glance health check for your bunqueue server, is it up, how long has it been running, is the disk full, what's connected, and how much memory is…"
+description: Inspect live Bunqueue health, TCP/WS/SSE connections, orchestrator probes, memory GC, heap stats, Prometheus scrape URL, and CLI diagnostic commands.
 ---
 
 # Diagnostics
 
-A single-glance health check for your bunqueue server, is it up, how long has it been running, is the disk full, what's connected, and how much memory is it using.
+Verify whether your Bunqueue server is healthy, ready for traffic, writing to disk, and within memory bounds, and run on-demand Ping, GC, and heap object checks.
 
-**Where:** open `/diagnostics` from the sidebar.
+**Route:** `/diagnostics`
 
 ![Diagnostics](../screenshots/diagnostics.png)
 
-## What you'll see
+## What you see
 
-The page opens with a row of status cards across the top, two cards below it (**Connectivity** and **Memory**), and a **Totals since restart** card at the bottom. Everything updates on its own, this is your first stop whenever the dashboard feels off.
+Diagnostics polls seven broker endpoints in parallel and stores each result or error separately so a partial failure never obscures working metrics.
 
-### Status row
-
-| Element | What it tells you |
+| Section | What it reports |
 | --- | --- |
-| **Status** | The server's overall health. Green when healthy, red when `degraded`. |
-| **Version** | The bunqueue server version (for example `v2.9.3`), or `—` if the server doesn't report one. |
-| **Uptime** | How long the server has been running (for example `52m`). |
-| **Disk** | `Healthy` (green) normally, or `Full` (red) when the server is out of disk space. |
-
-### Connectivity
-
-| Element | What it tells you |
-| --- | --- |
-| **WebSocket clients** | How many live WebSocket clients are attached to the server. |
-| **SSE clients** | How many live Server-Sent-Events subscribers are attached. The dashboard's own live activity stream counts as one, so `1` is normal while the dashboard is open. |
-| **Storage error** | The server's last storage error, or `none` when everything is fine. |
-
-### Memory
-
-| Element | What it tells you |
-| --- | --- |
-| **Heap used** | Memory the server is actively using (for example `75.0 MB`). |
-| **Heap total** | Memory the server has reserved for its heap. |
-| **RSS** | Total resident memory the server process is holding. |
-
-### Totals since restart
-
-Process-session counters since the server restarted: **Pushed** (jobs enqueued), **Pulled** (jobs handed to workers), **Completed** (jobs finished), and **Failed**. This card only appears when the server reports these totals.
+| **Status row** | **Status** (`healthy`, `degraded`, or `Unavailable`), **Version** (reported by `/health`), **Uptime**, and **Disk** (`Healthy`, `Degraded`, `Full`, or `Unavailable`). |
+| **Connectivity** | Live **TCP clients** (`health.connections.tcp`), **WebSocket clients**, **SSE clients**, and **Storage error** (`none` when healthy), plus the **Ping** button. |
+| **Memory** | **Heap used**, **Heap total**, and **RSS** in formatted bytes, plus **Compact (GC)**. |
+| **Orchestrator probes** | Separate live statuses for `/healthz`, `/live`, and `/ready` (degraded `/ready` payloads missing `storage` are handled cleanly instead of showing healthy). |
+| **JSON metrics** | Current `GET /metrics` pushed, pulled, completed, and failed counters. |
+| **CLI diagnostics** | Copyable Bunqueue host/container diagnostic commands: `bunqueue doctor --json` and `bunqueue healthcheck`. |
+| **Heap statistics** | On-demand `bun:jsc` object counts (`Objects`, `Protected`, `Global`) and top object types. |
+| **Prometheus & Totals** | Copyable Prometheus text scrape URL and process-session **Totals since restart** (`GET /stats`). |
 
 ## What you can do
 
-Most panels inspect the server. Manual actions include memory operations:
+- Click **Ping** in the Connectivity card to measure round-trip time from your browser via `GET /ping`. The latest result (`Ping · 12 ms` or `Ping · unreachable`) remains on the button until you click again.
+- Click **Compact (GC)** to trigger garbage collection on the broker and display reclaimed RSS (or confirm none was reclaimed).
+- Click **Load** (or **Refresh**) in **Heap statistics** to list internal object counts and top object types when tracking memory growth.
+- Copy the Prometheus scrape URL, or copy `bunqueue doctor --json` (config, TLS, storage, and runtime report) and `bunqueue healthcheck` (container HTTP probe) to run on the broker host.
 
-- **Ping** (in the Connectivity card header), measures the round-trip time to the server and shows the result on the button (for example `Ping · 34 ms`, or `Ping · unreachable` if it can't reach the server). The result stays until you ping again.
-- **Compact (GC)** requests garbage collection and reports the before/after RSS difference, or that no memory was reclaimed. This affects the server process.
-- **Load / Refresh** in **Heap statistics** requests object counts and top object types; the upstream endpoint forces GC before collecting them.
-- **Copy** in **Prometheus** copies the current scrape URL.
-- **Retry**, appears on the offline banner when the server can't be reached. Click it to re-check the server right away.
-
-::: tip
-Ping latency is measured from your browser, so it includes the full network path between you and the server, treat it as an end-to-end reachability check, not the server's internal processing time.
+::: tip An SSE client count of `1` is expected
+The dashboard's live activity stream holds one SSE connection while open, so `1` under **SSE clients** is normal behavior.
 :::
 
-## Good to know
+## Controls, options & behavior
 
-- **An SSE count of `1` is not a leak.** The dashboard's own live activity stream registers as one SSE client, so expect at least `1` while the dashboard tab is open.
-- **A degraded server still shows here.** If the server is unhealthy (for example the disk is full), the **Status** and **Disk** cards turn red but the page stays live and keeps updating, you won't lose visibility.
-- **Partial failures stay visible.** Each endpoint is captured independently. Missing disk data reads `Unavailable`, storage errors show their failure, and unavailable totals are omitted. The offline banner names partial refresh failures; unknown data is not labelled healthy.
-- **Orchestrator probes** display `/healthz`, `/live` and `/ready` independently. **JSON metrics** displays the `/metrics` response; the Prometheus text endpoint is a separate scrape target.
-
-::: details Under the hood (for developers)
-- Polls `GET /health`, `/storage`, `/stats`, `/healthz`, `/live`, `/ready` and `/metrics` together at the global refresh interval (default **3000 ms**). Each response or failure is retained independently.
-- The **Ping** button hits `GET /ping` on demand only and reports the browser-measured round-trip time; it is not part of the poll loop.
-- Memory values are reported in MB and uptime in seconds; the page formats them for display.
+::: details Endpoints and independent failure retention
+- Polls seven endpoints together on the global interval from [Settings](/guide/settings) (default 3,000 ms; pauses when hidden or on HTTP 401): `GET /health`, `/storage`, `/stats`, `/healthz`, `/live`, `/ready`, and `/metrics`.
+- Every probe is captured independently. If `/storage` or `/ready` fails, unaffected cards keep updating while banners name the failing probes. Missing disk or readiness data is never labeled healthy.
+- Manual actions invoke `GET /ping`, `POST /gc`, and `GET /heap-stats` on demand only.
+- Use **Monitoring setup** (`/monitoring`) to export full Prometheus scrape configs and alert templates.
 :::
+
+## Safety & limits
+
+- **GC pauses:** both **Compact (GC)** and **Heap statistics** force garbage collection in the Bunqueue server process, which can add a short pause on busy hosts.
+- **Browser-side Ping:** Ping measures full browser-to-broker round-trip latency (including network, reverse proxies, and TLS), not internal broker processing time.
+- **Prometheus auth:** when `METRICS_AUTH=true` is set on Bunqueue, Prometheus must pass a valid `AUTH_TOKENS` bearer token.
+
+## Related pages
+
+- [Server Control](/guide/server): process lifecycle, TLS reload, and live logs
+- [Usage](/guide/usage): read-only cumulative totals and storage status
+- [Metrics](/guide/metrics): rolling 60-second throughput charts and latency percentiles
+- [Search, Failures & History](/guide/native-operations): Prometheus scrape config and alert rules (`/monitoring`)

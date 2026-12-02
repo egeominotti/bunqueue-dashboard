@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { create } from 'zustand';
+import {
+  type AlertRuntime,
+  useAlertRuntimeStore,
+} from '@/components/dashboard/stores/alertRuntimeStore';
 import { METRIC_LABELS, useAlertsStore } from '@/components/dashboard/stores/alertsStore';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import {
@@ -20,6 +23,7 @@ import {
   createAlertTickClient,
 } from './alertEngineTransport';
 
+export { useAlertRuntimeStore };
 export type { Breach } from './alertEngineMetrics';
 export { allQueues, parseAlertOverview, parseAlertQueueSummary } from './alertEngineMetrics';
 export type { AlertQueueClient } from './alertEngineTransport';
@@ -27,22 +31,6 @@ export { alertConnectionIdentity } from './alertEngineTransport';
 
 const POLL_MS = 15_000;
 const COOLDOWN_MS = 60_000;
-
-interface AlertRuntime {
-  breaching: Breach[];
-  status: 'idle' | 'checking' | 'live' | 'degraded';
-  error: string | null;
-  connectionIdentity: string | null;
-  setBreaching: (breaches: Breach[]) => void;
-}
-
-export const useAlertRuntimeStore = create<AlertRuntime>((set) => ({
-  breaching: [],
-  status: 'idle',
-  error: null,
-  connectionIdentity: null,
-  setBreaching: (breaching) => set({ breaching }),
-}));
 
 function publishRuntime(next: Omit<AlertRuntime, 'setBreaching'>): void {
   const prev = useAlertRuntimeStore.getState();

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router';
 import { App } from '../src/App';
 import { NotFound } from '../src/pages/NotFound';
 

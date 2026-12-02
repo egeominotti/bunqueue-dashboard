@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import {
   mayRestoreModalFocus,
@@ -91,7 +91,6 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
   const profiles = useConnectionStore((s) => s.profiles);
   const activeProfileId = useConnectionStore((s) => s.activeProfileId);
   const activateProfile = useConnectionStore((s) => s.activateProfile);
-  const copilotEnabled = import.meta.env.VITE_ENABLE_COPILOT === '1';
   const shortcut = commandShortcutHint();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -106,9 +105,8 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
         profiles,
         activeProfileId,
         activateProfile,
-        copilotEnabled,
       }),
-    [navigate, toggleTheme, profiles, activeProfileId, activateProfile, copilotEnabled]
+    [navigate, toggleTheme, profiles, activeProfileId, activateProfile]
   );
 
   const filtered = useMemo(
@@ -176,7 +174,7 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
     (c: PaletteCommand | undefined) => {
       if (!c) return;
       // Release the command-palette modal slot first so commands that open
-      // another modal surface (such as Copilot) can claim focus cleanly.
+      // another modal surface can claim focus cleanly.
       close();
       c.run();
     },

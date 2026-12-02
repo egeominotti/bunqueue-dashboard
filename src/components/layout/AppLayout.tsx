@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useRef } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router';
 import { AlertEngine } from '@/components/AlertEngine';
 import { AuthGate } from '@/components/AuthGate';
 import { CommandPalette } from '@/components/CommandPalette';
@@ -11,15 +11,9 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PageSkeleton } from '@/components/ui/feedback';
 import { Toaster } from '@/components/ui/Toaster';
 import { cn } from '@/lib/cn';
-import { retryableLazy } from '@/lib/retryableLazy';
 import { useRouteScrollReset } from '@/lib/useRouteScrollReset';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
-
-// Pure: default builds drop the Copilot shell and copilotStore completely.
-const Copilot = /* @__PURE__ */ retryableLazy(() =>
-  import('@/components/copilot/Copilot').then((m) => ({ default: m.Copilot }))
-);
 
 export function AppLayout() {
   // Mobile nav drawer state is owned directly by globalModalStore so a higher-
@@ -105,7 +99,7 @@ export function AppLayout() {
       const last = items[items.length - 1];
       // Defensive recovery: if focus was moved outside programmatically (or
       // the initial transition focus was rejected), the next Tab returns to
-      // the drawer instead of reaching the Copilot FAB or skip link.
+      // the drawer instead of reaching the skip link or background controls.
       if (!nav?.contains(document.activeElement)) {
         e.preventDefault();
         (e.shiftKey ? last : first).focus();
@@ -184,9 +178,7 @@ export function AppLayout() {
             id="main"
             tabIndex={-1}
             className={cn(
-              // pb-24 clears the fixed Copilot FAB (bottom-right) so it never
-              // covers the last row / pagination controls on a scrolled page.
-              'flex-1 px-4 pt-5 pb-24 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-6 lg:px-8 lg:pt-6',
+              'flex-1 px-4 pt-5 pb-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-6 lg:px-8 lg:pt-6',
               // Lock content scroll while the drawer overlays it below lg.
               navVisible ? 'overflow-hidden' : 'overflow-y-auto'
             )}
@@ -204,19 +196,6 @@ export function AppLayout() {
         </div>
         <CommandPalette />
         <AuthGate />
-        {/* Off in every official build; `VITE_ENABLE_COPILOT=1 bun run build` opts in.
-            Inline so the bundler drops the Copilot and its AI SDK chunk entirely. */}
-        {import.meta.env.VITE_ENABLE_COPILOT === '1' && (
-          <div
-            id="copilot-layer"
-            inert={activeModal !== null && activeModal !== 'copilot' ? true : undefined}
-            aria-hidden={(activeModal !== null && activeModal !== 'copilot') || undefined}
-          >
-            <Suspense fallback={null}>
-              <Copilot />
-            </Suspense>
-          </div>
-        )}
         <Toaster />
         <AlertEngine />
       </div>

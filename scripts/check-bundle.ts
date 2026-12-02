@@ -2,7 +2,7 @@
 /**
  * Bundle-size budget. Measures the gzipped JavaScript of the INITIAL load — the
  * entry chunk plus everything it statically imports — and fails if it exceeds
- * the budget. Lazily-imported code (the demo shim, the AI copilot, etc.) is
+ * the budget. Lazily-imported code (the demo shim, lazy routes, etc.) is
  * loaded on demand and must NOT count against the initial-load budget, so it is
  * excluded via Vite's build manifest (dist/.vite/manifest.json). A separate,
  * generous cap on the grand total still catches a runaway dependency.

@@ -36,7 +36,7 @@ function assertNoUnsafeFields(job: BulkJobBody): void {
   const unsafe = UNSAFE_FIELDS.filter((field) => raw[field] !== undefined);
   if (unsafe.length)
     throw new TypeError(
-      `Unsupported Bunqueue v2.9.3 enqueue option(s): ${unsafe.join(', ')}. Flow topology must use the atomic flow API; inert compatibility fields are not sent.`
+      `Unsupported Bunqueue enqueue option(s): ${unsafe.join(', ')}. Flow topology must use the atomic flow API; inert compatibility fields are not sent.`
     );
 }
 
@@ -77,7 +77,9 @@ function assertGroupOptions(raw: Record<string, unknown>): void {
 function manageableId(field: string, id: string): void {
   const error = opaqueHttpIdError(id);
   if (error) {
-    throw new TypeError(`${field}: ${error}. The job would not be manageable through v2.9.3 HTTP.`);
+    throw new TypeError(
+      `${field}: ${error}. The job would not be manageable through Bunqueue HTTP.`
+    );
   }
 }
 
