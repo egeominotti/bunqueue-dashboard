@@ -11,14 +11,14 @@ export default defineConfig({
   reporter: 'list',
   outputDir: 'test-results/docs',
   use: {
-    baseURL: 'http://127.0.0.1:49556',
+    baseURL: 'http://127.0.0.1:29556',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'bun run docs:preview --host 127.0.0.1 --port 49556',
-    url: 'http://127.0.0.1:49556',
+    command: 'bun run docs:preview --host 127.0.0.1 --port 29556',
+    url: 'http://127.0.0.1:29556',
     reuseExistingServer: false,
     timeout: 30_000,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },

@@ -27,6 +27,7 @@ on:
 permissions:
   contents: read
   checks: read # read the CI Stability gate of this commit
+  actions: read # locate the CI run that validated this commit
   pages: write
   id-token: write
 

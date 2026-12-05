@@ -33,7 +33,7 @@ test('configures local S3, creates a real backup, restores it with the server st
   test.setTimeout(120_000);
   await unlockDashboard(page);
   await visit(page, '/s3');
-  await page.getByLabel('Endpoint', { exact: true }).fill('http://127.0.0.1:49390');
+  await page.getByLabel('Endpoint', { exact: true }).fill('http://127.0.0.1:29390');
   await page.getByLabel('Region', { exact: true }).fill('us-east-1');
   await page.getByLabel('Bucket name', { exact: true }).fill('dashboard-backups');
   await page.getByLabel('Access key ID', { exact: true }).fill('dashboard-test');

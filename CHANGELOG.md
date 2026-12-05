@@ -15,6 +15,18 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-05
+
+### Changed
+
+- **Release reuses CI validation:** on pushes to `main`, `release.yml` now waits for the commit's CI Stability gate through `ci-gate.yml` and publishes the `dist/` and native binaries that CI run already tested, instead of running the full quality, browser, and five-platform native matrix a second time. Version tags and manual runs still validate inside the release workflow. `ci-gate.yml` exposes the CI run id as `artifacts_run_id`.
+- **CI concurrency:** pull request runs still cancel superseded ones, but every `main` commit gets its own concurrency group, so Docker, Pages, and Release never wait on a cancelled or collapsed gate.
+- **Native artifact retention:** tested executables are kept for 3 days so a queued or re-run release can still reuse them.
+
+### Fixed
+
+- **Flaky browser E2E start (`EADDRINUSE`):** fixed E2E ports (`49380-49384`, MinIO `49390`, docs `49556`) sat inside the OS ephemeral range, so a client socket opened while seeding could take the dashboard port first. They now use `29380-29384`, `29390`, and `29556`.
+
 ## [1.2.1] - 2026-12-05
 
 ### Fixed
@@ -1786,7 +1798,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.6...v1.2.0
 [1.1.6]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.5...v1.1.6

@@ -241,4 +241,5 @@ jobs:
           name: native-${{ matrix.platform }}-${{ github.sha }}
           path: bunqueue-dashboard-${{ matrix.platform }}${{ matrix.suffix }}
           if-no-files-found: error
-          retention-days: 1
+          # Long enough for a queued or re-run release to reuse them.
+          retention-days: 3

@@ -39,7 +39,7 @@ export async function startMinio() {
       '--memory',
       '512m',
       '-p',
-      '127.0.0.1:49390:9000',
+      '127.0.0.1:29390:9000',
       '-e',
       'MINIO_ROOT_USER=dashboard-test',
       '-e',
@@ -53,7 +53,7 @@ export async function startMinio() {
     await exec('docker', ['exec', name, 'mkdir', '-p', '/data/dashboard-backups']);
     const deadline = Date.now() + 15_000;
     while (Date.now() < deadline) {
-      const ready = await fetch('http://127.0.0.1:49390/minio/health/ready', {
+      const ready = await fetch('http://127.0.0.1:29390/minio/health/ready', {
         signal: AbortSignal.timeout(1_000),
       }).then(
         (r) => r.ok,

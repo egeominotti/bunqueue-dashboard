@@ -8,6 +8,11 @@ name: Release
 # clobber). The complete quality/browser/native gate passes before publishing, and the tested
 # dist/ is zipped and attached with generated notes.
 #
+# On main pushes the gate is ci.yml's Stability gate for the same commit
+# (ci-gate.yml), and the release ships the dist/ and native binaries that CI
+# run already tested, so the matrix never runs twice. Tags and manual runs
+# still run the complete validation in this workflow.
+#
 # Note: tags created here use GITHUB_TOKEN, which by design does NOT trigger
 # other workflows. docker.yml therefore also reads package.json on pushes to
 # main and publishes `latest`, `<version>`, `<major>.<minor>`, and `edge`.
@@ -29,6 +34,8 @@ concurrency:
 
 permissions:
   contents: write
+  checks: read # read the CI Stability gate of this commit
+  actions: read # download the tested artifacts from that CI run
   id-token: write # mint the OIDC token for artifact provenance attestation
   attestations: write # write the attestation to the repo
 
@@ -81,7 +88,7 @@ jobs:
     name: Validation
     needs: preflight
     if: needs.preflight.outputs.should_run == 'true'
-    uses: ./.github/workflows/validation.yml
+    uses: ./.github/workflows/ci-gate.yml
     with:
       release_artifacts: true
 
@@ -99,11 +106,14 @@ jobs:
           # check (skip-if-already-released) work.
           fetch-depth: 0
 
+      # Empty artifacts_run_id means validation ran inside this workflow run.
       - name: Download validated application bundle
         uses: actions/download-artifact@v8
         with:
           name: dist-${{ github.sha }}
           path: dist
+          run-id: ${{ needs.validation.outputs.artifacts_run_id || github.run_id }}
+          github-token: ${{ needs.validation.outputs.artifacts_run_id && github.token || '' }}
 
       - name: Download executables tested on native runners for this SHA
         uses: actions/download-artifact@v8
@@ -111,6 +121,8 @@ jobs:
           pattern: native-*-${{ github.sha }}
           path: native-artifacts
           merge-multiple: true
+          run-id: ${{ needs.validation.outputs.artifacts_run_id || github.run_id }}
+          github-token: ${{ needs.validation.outputs.artifacts_run_id && github.token || '' }}
 
       - name: Resolve release tag
         id: ver
