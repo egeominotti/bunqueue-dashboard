@@ -1,6 +1,6 @@
 ---
 title: Settings
-description: Manage up to 32 named Bunqueue server and control-agent profiles, memory-only credentials, dark/light theme, and global polling intervals.
+description: Manage up to 32 named Bunqueue server and control-agent profiles, memory-only credentials, Cyber/Dark/Light themes, and global polling intervals.
 ---
 
 # Settings
@@ -24,7 +24,7 @@ The screen has two cards side by side: **Bunqueue fleet connections** on the lef
 | **Control agent URL** | Paired control agent base URL (such as `/agent` or `https://broker-1.example/agent`). |
 | **Bearer token** | Optional server `AUTH_TOKENS` credential for this profile (memory-only). |
 | **Agent token** | Optional `AGENT_TOKEN` for this profile's control agent (memory-only; never sent to Bunqueue). |
-| **Theme** | Switches immediately between **Dark** and **Light**. |
+| **Theme** | Switches immediately between **Cyber** (default neon terminal), **Dark** (calm graphite with softer colors), and **Light** (paper). Also available from the sidebar theme switcher, the topbar `[cyber]` chip (cycles themes), and `⌘K` / `Ctrl+K` (**Theme: …**). Every theme keeps text at WCAG AA contrast or better. |
 | **Refresh interval** | Global polling cadence: **1**, **2**, **3** (default), **5**, or **10** seconds. |
 
 ## What you can do

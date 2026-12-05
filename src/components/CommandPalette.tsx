@@ -87,7 +87,7 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const navigate = useNavigate();
-  const toggleTheme = useThemeStore((s) => s.toggle);
+  const theme = useThemeStore((s) => s.theme);
   const profiles = useConnectionStore((s) => s.profiles);
   const activeProfileId = useConnectionStore((s) => s.activeProfileId);
   const activateProfile = useConnectionStore((s) => s.activateProfile);
@@ -101,12 +101,12 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
     () =>
       buildPaletteCommands({
         navigate,
-        toggleTheme,
+        theme,
         profiles,
         activeProfileId,
         activateProfile,
       }),
-    [navigate, toggleTheme, profiles, activeProfileId, activateProfile]
+    [navigate, theme, profiles, activeProfileId, activateProfile]
   );
 
   const filtered = useMemo(

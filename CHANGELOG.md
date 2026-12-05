@@ -17,6 +17,10 @@ the GitHub Release body.
 
 ## [1.2.3] - 2026-12-05
 
+### Added
+
+- **Dark theme** next to Cyber and Light: calm graphite surfaces, periwinkle and sky accents, and softer status colors. Pick it from the new sidebar Cyber / Dark / Light switcher, Settings, the topbar chip (now cycles through the three themes), or `Cmd+K` / `Ctrl+K` (**Theme: Dark**). Saved preferences migrate automatically: the previous `dark` value meant the cyber look and stays on Cyber.
+
 ### Changed
 
 - **Larger, fluid type scale:** the root font size moves from `clamp(12.5px, 12px + 0.16vw, 14px)` to `clamp(14px, 13.25px + 0.18vw, 16px)` (about 10 to 13 percent larger on laptop widths), and every fixed `text-[9px]`/`text-[10px]`/`text-[11px]` utility is now `rem`-based so the whole hierarchy scales together.
@@ -26,6 +30,7 @@ the GitHub Release body.
 
 ### Fixed
 
+- Light theme cyan, success, and warning are slightly darker so they clear WCAG AA on the gray secondary surface too; a palette test now guards every theme's contrast.
 - Queues and Jobs tables fit common laptop widths at the larger type size without horizontal scrolling.
 
 ## [1.2.2] - 2026-12-05

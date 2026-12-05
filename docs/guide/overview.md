@@ -49,7 +49,7 @@ Recent Activity shows the 8 most recent live job events with a status dot, click
 
 The dashboard shell exposes four navigation tools across Overview and every other screen:
 
-- Open the Command Palette with `⌘K` or `Ctrl+K` to jump to any page, switch broker nodes, toggle dark/light theme, or jump straight to a job ID, custom ID, queue name, or global search query.
+- Open the Command Palette with `⌘K` or `Ctrl+K` to jump to any page, switch broker nodes, pick the Cyber, Dark, or Light theme, or jump straight to a job ID, custom ID, queue name, or global search query.
 - Use clickable parent breadcrumbs in the Topbar when visiting nested routes such as `/queues/:name`, `/metrics/history`, and `/workflows/*`.
 - On mobile viewports, tap the active-node pill in the Topbar to check the current profile or open `/settings`.
 - Watch the red breaching-alerts badge (`1` to `99+`) beside **Alerts** in the Sidebar whenever browser-local alert rules are firing.

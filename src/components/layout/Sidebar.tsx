@@ -1,7 +1,6 @@
 import { memo, useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { useAlertRuntimeStore } from '@/components/dashboard/stores/alertRuntimeStore';
-import { useThemeStore } from '@/components/dashboard/stores/themeStore';
 import {
   IconAlerts,
   IconArrowRight,
@@ -13,12 +12,10 @@ import {
   IconLightning,
   IconLogs,
   IconMetrics,
-  IconMoon,
   IconOverview,
   IconQueues,
   IconS3,
   IconSettings,
-  IconSun,
   IconUsage,
   IconWorkers,
 } from '@/components/ui/icons';
@@ -26,6 +23,7 @@ import { cn } from '@/lib/cn';
 import { prefetchRoute } from '@/lib/routePrefetch';
 import { ConnectionBadge } from './ConnectionBadge';
 import { SidebarFooter } from './SidebarFooter';
+import { ThemeSwitcher } from './ThemeSwitcher';
 
 export type NavItem = { to: string; label: string; icon: typeof IconOverview; end?: boolean };
 export type NavGroup = { section: string | null; items: NavItem[] };
@@ -109,22 +107,6 @@ const AlertBreachBadge = memo(function AlertBreachBadge() {
     >
       {count > 99 ? '99+' : count}
     </span>
-  );
-});
-
-const ThemeToggle = memo(function ThemeToggle() {
-  const theme = useThemeStore((s) => s.theme);
-  const toggle = useThemeStore((s) => s.toggle);
-  const dark = theme === 'dark';
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      className="flex min-h-[28px] w-full items-center gap-2 border-t border-line px-3 py-1.5 text-[0.786rem] text-muted transition-colors hover:bg-surface hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
-    >
-      {dark ? <IconSun className="size-3.5" /> : <IconMoon className="size-3.5" />}
-      {dark ? 'Light Mode' : 'Cyber Mode'}
-    </button>
   );
 });
 
@@ -238,7 +220,7 @@ export const Sidebar = memo(function Sidebar({
         <SidebarNav open={open} />
 
         <ConnectionBadge />
-        <ThemeToggle />
+        <ThemeSwitcher />
         <SidebarFooter />
       </div>
     </>

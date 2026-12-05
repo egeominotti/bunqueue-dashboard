@@ -93,6 +93,9 @@ test('persists appearance and refresh settings and verifies managed start, stop,
   await expect(page.getByLabel('Theme', { exact: true })).toHaveValue('light');
   await expect(page.getByLabel('Refresh interval', { exact: true })).toHaveValue('1000');
   await page.getByLabel('Theme', { exact: true }).selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByLabel('Theme', { exact: true }).selectOption('cyber');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'cyber');
   await visit(page, '/server');
   const generation = (await api(request, '/agent/control/status')).generation;
   page.once('dialog', (dialog) => dialog.accept());

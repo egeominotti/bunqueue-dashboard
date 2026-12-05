@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Link, useLocation } from 'react-router';
 import { commandShortcutHint } from '@/components/commandPaletteCommands';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
-import { useThemeStore } from '@/components/dashboard/stores/themeStore';
+import { nextTheme, themeLabel, useThemeStore } from '@/components/dashboard/stores/themeStore';
 import { IconMenu, IconSearch } from '@/components/ui/icons';
 import { isDemo } from '@/lib/demo/isDemo';
 import { titleFor, useDocumentTitle } from './pageTitle';
@@ -82,15 +82,15 @@ const ActiveNodePill = memo(function ActiveNodePill() {
 
 const TopbarModeChip = memo(function TopbarModeChip() {
   const theme = useThemeStore((s) => s.theme);
-  const toggle = useThemeStore((s) => s.toggle);
+  const cycle = useThemeStore((s) => s.cycle);
   return (
     <button
       type="button"
-      onClick={toggle}
-      title={theme === 'dark' ? 'Switch to light theme' : 'Switch to cyber dark theme'}
+      onClick={cycle}
+      title={`${themeLabel(theme)} theme. Switch to ${themeLabel(nextTheme(theme))}`}
       className="hidden items-center px-1.5 py-0.5 text-[0.786rem] text-faint transition-colors hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:inline-flex"
     >
-      [{theme === 'dark' ? 'cyber' : 'light'}]
+      [{theme}]
     </button>
   );
 });

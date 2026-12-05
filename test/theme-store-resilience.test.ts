@@ -7,13 +7,13 @@ const STORAGE_KEY = 'bq-dash-theme';
 beforeEach(() => {
   ensureDom();
   globalThis.localStorage.removeItem(STORAGE_KEY);
-  useThemeStore.setState({ theme: 'dark' });
+  useThemeStore.setState({ theme: 'cyber' });
 });
 
 afterEach(() => {
   globalThis.localStorage.removeItem(STORAGE_KEY);
-  useThemeStore.setState({ theme: 'dark' });
-  document.documentElement.dataset.theme = 'dark';
+  useThemeStore.setState({ theme: 'cyber' });
+  document.documentElement.dataset.theme = 'cyber';
   document.documentElement.style.colorScheme = 'dark';
 });
 
@@ -48,11 +48,11 @@ describe('themeStore resilient persistence', () => {
 
     await useThemeStore.persist.rehydrate();
 
-    expect(useThemeStore.getState().theme).toBe('dark');
-    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(useThemeStore.getState().theme).toBe('cyber');
+    expect(document.documentElement.dataset.theme).toBe('cyber');
     expect(JSON.parse(globalThis.localStorage.getItem(STORAGE_KEY) as string)).toEqual({
-      state: { theme: 'dark' },
-      version: 1,
+      state: { theme: 'cyber' },
+      version: 2,
     });
   });
 

@@ -1,10 +1,12 @@
 @import "tailwindcss";
 
-/* Dark [cyber] is the default look; `light:` overrides apply under [data-theme=light]. */
+/* Three themes share one token set: [cyber] (default neon terminal), [dark]
+   (calm graphite) and [light] (paper). `light:` overrides apply only under
+   [data-theme=light]; both dark themes use the base classes. */
 @custom-variant light (&:where([data-theme='light'], [data-theme='light'] *));
 
 :root,
-[data-theme="dark"] {
+[data-theme="cyber"] {
   --bg: #070a0f;
   --surface: #0b1018;
   --surface-2: #111827;
@@ -33,6 +35,35 @@
   --spark-3: #ff3b93;
 }
 
+/* Calm graphite dark: neutral surfaces, softer periwinkle/sky accents and
+   desaturated status colors. Every text token clears WCAG AA (>= 5.2:1) on
+   every surface, including the selected-row tint. */
+[data-theme="dark"] {
+  --bg: #111317;
+  --surface: #181b20;
+  --surface-2: #20242b;
+  --surface-active: #1d2a3d;
+  --line: #2a2e36;
+  --line-strong: #3d434e;
+  --line-cyan: #35608f;
+  --text: #e7e9ec;
+  --text-muted: #aeb5bf;
+  --text-faint: #949ca8;
+  --sidebar: #14161a;
+  --accent: #9aa8ff;
+  --accent-fg: #0f1220;
+  --cyan: #6fb6f2;
+  --cyan-fg: #08131d;
+  --success: #4fc88f;
+  --warning: #e2b552;
+  --danger: #f27b87;
+  --stipple: rgba(148, 156, 168, 0.3);
+  --spark-0: #e39a5b;
+  --spark-1: #6fb6f2;
+  --spark-2: #a99cf3;
+  --spark-3: #e58bb4;
+}
+
 [data-theme="light"] {
   --bg: #edf1f6;
   --surface: #ffffff;
@@ -40,18 +71,19 @@
   --surface-active: #dbf3f9;
   --line: #c5d0de;
   --line-strong: #64748b;
-  --line-cyan: #0e7490;
+  --line-cyan: #0c6a85;
   --text: #0f172a;
   --text-muted: #475569;
   --text-faint: #52627a;
   --sidebar: #f6f8fb;
   --accent: #be125c;
   --accent-fg: #ffffff;
-  --cyan: #0e7490;
+  --cyan: #0c6a85;
   --cyan-fg: #ffffff;
-  /* Darker shades: the bright cyber hues fail WCAG AA on white surfaces. */
-  --success: #047857;
-  --warning: #b45309;
+  /* Darker shades: the bright cyber hues fail WCAG AA on white surfaces; these
+     clear 4.5:1 on every light surface, including the gray --surface-2. */
+  --success: #036b4e;
+  --warning: #9f4708;
   --danger: #be123c;
   --stipple: rgba(82, 98, 122, 0.3);
   --spark-0: #ea580c;

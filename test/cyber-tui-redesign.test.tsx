@@ -39,14 +39,14 @@ beforeEach(() => {
   ensureDom();
   useGlobalModalStore.getState().reset();
   useConnectionStore.setState(initConn, true);
-  useThemeStore.setState({ theme: 'dark' });
+  useThemeStore.setState({ theme: 'cyber' });
 });
 
 afterEach(() => {
   for (const fn of undo.splice(0).reverse()) fn();
   useGlobalModalStore.getState().reset();
   useConnectionStore.setState(initConn, true);
-  useThemeStore.setState({ theme: 'dark' });
+  useThemeStore.setState({ theme: 'cyber' });
 });
 
 describe('Cyber TUI primitives & shell navigation', () => {
@@ -159,8 +159,14 @@ describe('Cyber TUI primitives & shell navigation', () => {
     expect(opens).toBe(1);
 
     act(() => themeBtn?.click());
+    expect(useThemeStore.getState().theme).toBe('dark');
+    expect(host.textContent).toContain('[dark]');
+    expect(themeBtn?.getAttribute('title')).toBe('Dark theme. Switch to Light');
+    act(() => themeBtn?.click());
     expect(useThemeStore.getState().theme).toBe('light');
     expect(host.textContent).toContain('[light]');
+    act(() => themeBtn?.click());
+    expect(useThemeStore.getState().theme).toBe('cyber');
   });
 
   test('useCyberListNav moves with j/k/arrows and invokes inspect and secondary callbacks', () => {

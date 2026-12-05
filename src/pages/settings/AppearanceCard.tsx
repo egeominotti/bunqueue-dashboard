@@ -1,5 +1,5 @@
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
-import { useThemeStore } from '@/components/dashboard/stores/themeStore';
+import { isTheme, THEMES, useThemeStore } from '@/components/dashboard/stores/themeStore';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Field, Select } from '@/components/ui/form';
 
@@ -36,10 +36,15 @@ export function AppearanceCard() {
             name="theme"
             autoComplete="off"
             value={theme}
-            onChange={(event) => setTheme(event.target.value as 'dark' | 'light')}
+            onChange={(event) => {
+              if (isTheme(event.target.value)) setTheme(event.target.value);
+            }}
           >
-            <option value="dark">Dark (Cyber)</option>
-            <option value="light">Light</option>
+            {THEMES.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}: {option.description}
+              </option>
+            ))}
           </Select>
         </Field>
         <Field label="Refresh interval">

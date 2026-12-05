@@ -14,7 +14,7 @@ Every route in `src/App.tsx` renders inside `AppLayout.tsx`, which arranges `Sid
 | File | Role |
 | --- | --- |
 | `AppLayout.tsx` | Root shell (`flex h-screen`). Provides a skip-to-content link, nested `<main>` scroll reset (`useRouteScrollReset`), app-wide and per-page `ErrorBoundary` wrappers (resetting on `location.key`), `<Suspense fallback={<PageSkeleton />}>`, and modal focus arbitration through `globalModalStore`. Mounts `CommandPalette`, `AuthGate`, `Toaster`, and `AlertEngine`. |
-| `Sidebar.tsx` | Exports `NAV` (34 destinations across six groups), shared with `CommandPalette`. Renders desktop navigation, an off-canvas mobile drawer with focus trapping, `AlertBreachBadge` (live breach count from `useAlertRuntimeStore`), `ConnectionBadge`, `ThemeToggle`, and `SidebarFooter`. |
+| `Sidebar.tsx` | Exports `NAV` (34 destinations across six groups), shared with `CommandPalette`. Renders desktop navigation, an off-canvas mobile drawer with focus trapping, `AlertBreachBadge` (live breach count from `useAlertRuntimeStore`), `ConnectionBadge`, `ThemeSwitcher` (Cyber / Dark / Light segmented control), and `SidebarFooter`. |
 | `pageTitle.ts` | Defines `TITLES` for all 45 static routes plus dynamic `/queues/:name` and `/queues-classic/:name` handling (with `try/catch` around `decodeURIComponent`). `titleFor(pathname)` returns `'Page not found'` for unknown paths, and `useDocumentTitle()` syncs `document.title`. |
 | `Topbar.tsx` | Sticky header showing nested breadcrumbs (`breadcrumbFor` covers `/jobs/bulk-add`, `/metrics/history`, `/workflows/*`, and queue detail routes) or `titleFor(pathname)`. Includes the mobile drawer toggle, `ActiveNodePill` (shown below `lg`), live-demo badge, Command Palette button, and Settings link. |
 | `ConnectionBadge.tsx` | Polls `api.health()` every 15 s and displays `connecting`, `connected`, `degraded` (HTTP 503 `ok: false`), or `offline` alongside a live profile `<select>` switcher. |
@@ -57,7 +57,7 @@ Seven Zustand stores manage global client state: **five persisted** to `localSto
 | Store | Persisted data | Memory-only exclusions |
 | --- | --- | --- |
 | `connectionStore.ts` | Up to 32 canonical broker profiles (`id`, `name`, `baseUrl`, `agentBaseUrl`), `activeProfileId`, and `refreshMs` (schema v4 via `connectionPersistence.ts`). `captureConnectionProfileTarget()` freezes an immutable profile + credential snapshot for multi-step commands. | Server `token` and `agentToken` per profile. Migrating v1-v3 blobs never restores old tokens. |
-| `themeStore.ts` | `{ theme: 'dark' \| 'light' }`. `applyTheme()` updates `data-theme` and `color-scheme`. `initTheme()` runs before first paint alongside an inline script in `index.html`. | None. |
+| `themeStore.ts` | `{ theme: 'cyber' \| 'dark' \| 'light' }` with `THEMES` metadata, `cycle()`, and `setTheme()`. `applyTheme()` updates `data-theme` and `color-scheme`. Storage v2 migrates the v1 `'dark'` value (the cyber look) to `'cyber'`. `initTheme()` runs before first paint alongside an inline script in `index.html` that applies the same migration. | None. |
 | `alertsStore.ts` | Threshold rules and non-secret channel metadata for `/alerts`. | Webhook and Slack secret destination URLs. |
 | `s3Store.ts` | Non-secret S3 bucket, region, endpoint, interval, retention, and prefix drafts for `S3BackupPro`. | `accessKeyId` and `secretAccessKey` (stripped by `partialize`). |
 
