@@ -19,7 +19,7 @@ the GitHub Release body.
 
 ### Added
 
-- **Dark theme** next to Cyber and Light: calm graphite surfaces, periwinkle and sky accents, and softer status colors. Pick it from the new sidebar Cyber / Dark / Light switcher, Settings, the topbar chip (now cycles through the three themes), or `Cmd+K` / `Ctrl+K` (**Theme: Dark**). Saved preferences migrate automatically: the previous `dark` value meant the cyber look and stays on Cyber.
+- **Dark theme** next to Cyber and Light: calm graphite surfaces, periwinkle and sky accents, and softer status colors. Pick it from the new sidebar Cyber / Dark / Light switcher (accessible name "Theme switcher"), Settings, the topbar chip (now cycles through the three themes), or `Cmd+K` / `Ctrl+K` (**Theme: Dark**). Saved preferences migrate automatically: the previous `dark` value meant the cyber look and stays on Cyber.
 
 ### Changed
 

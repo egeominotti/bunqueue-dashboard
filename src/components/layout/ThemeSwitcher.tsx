@@ -14,7 +14,11 @@ export const ThemeSwitcher = memo(function ThemeSwitcher() {
   const theme = useThemeStore((s) => s.theme);
   const setTheme = useThemeStore((s) => s.setTheme);
   return (
-    <div role="group" aria-label="Theme" className="flex gap-0.5 border-t border-line px-2 py-1.5">
+    <div
+      role="group"
+      aria-label="Theme switcher"
+      className="flex gap-0.5 border-t border-line px-2 py-1.5"
+    >
       {THEMES.map((option) => {
         const Icon = THEME_ICONS[option.id];
         const active = option.id === theme;

@@ -71,7 +71,7 @@ describe('theme variants', () => {
     act(() => root.render(<ThemeSwitcher />));
     try {
       const group = host.querySelector('[role="group"]');
-      expect(group?.getAttribute('aria-label')).toBe('Theme');
+      expect(group?.getAttribute('aria-label')).toBe('Theme switcher');
       const buttons = [...host.querySelectorAll('button')];
       expect(buttons.map((b) => b.textContent)).toEqual(['Cyber', 'Dark', 'Light']);
       expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual([
