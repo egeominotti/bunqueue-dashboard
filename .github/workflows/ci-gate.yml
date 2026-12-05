@@ -57,8 +57,21 @@ jobs:
             case "$state" in
               'completed success')
                 echo "CI Stability gate passed for $SHA"
-                run_id=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&status=success" \
-                  --jq '.workflow_runs | sort_by(.created_at) | last | .id // empty')
+                # Take the run id from the passed gate itself: its CI run can
+                # still be finishing other jobs, so a `status=success` run query
+                # races and used to come back empty (the release then looked
+                # for the artifacts in its own run).
+                run_id=$(gh api "repos/$REPO/commits/$SHA/check-runs?check_name=Stability%20gate&filter=latest" \
+                  --jq '[.check_runs[] | select(.app.slug == "github-actions" and .conclusion == "success")] | sort_by(.started_at) | last | (.details_url // "") | (try capture("/runs/(?<id>[0-9]+)").id catch "")')
+                if [ -z "$run_id" ]; then
+                  run_id=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push" \
+                    --jq '.workflow_runs | sort_by(.created_at) | last | .id // empty')
+                fi
+                if [ -z "$run_id" ]; then
+                  echo "Could not resolve the CI run that holds the artifacts of $SHA"
+                  exit 1
+                fi
+                echo "Tested artifacts come from CI run $run_id"
                 echo "run_id=${run_id}" >> "$GITHUB_OUTPUT"
                 exit 0 ;;
               completed*) echo "CI Stability gate concluded: $state"; exit 1 ;;
