@@ -158,7 +158,7 @@ jobs:
       # The image has no unzip, which setup-bun needs, so install the pinned Bun from npm on cache miss.
       - name: Install Bun pinned by .bun-version
         run: |
-          set -euo pipefail
+          set -eu
           if [ ! -x "$HOME/.bun-npm/bin/bun" ]; then
             npm install --global --prefix "$HOME/.bun-npm" "bun@$(cat .bun-version)"
           fi
