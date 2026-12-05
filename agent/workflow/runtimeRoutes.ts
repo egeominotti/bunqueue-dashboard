@@ -1,4 +1,4 @@
-import type { ExecutionState } from 'bunqueue/workflow';
+import type { CancelOptions, ExecutionState, StartOptions } from 'bunqueue/workflow';
 import { assertManagedTarget, type ManagedTargetPolicy } from '../managedTarget';
 import type { ServerConfig } from '../manager';
 import { readLimitedJsonBody } from '../server/jsonBody';
@@ -15,7 +15,7 @@ export interface WorkflowRuntimeRouteResponse {
   body: Record<string, unknown>;
 }
 
-const TERMINAL_STATES = new Set<ExecutionState>(['completed', 'failed']);
+const TERMINAL_STATES = new Set<ExecutionState>(['completed', 'failed', 'cancelled']);
 
 export async function routeWorkflowRuntimeRequest(
   request: Request,
@@ -49,6 +49,14 @@ export async function routeWorkflowRuntimeRequest(
     );
   }
   if (!serverRunning) throw new Error('Start the managed Bunqueue server before workflow control.');
+  if (pathname === '/workflows/runtime/health' && method === 'GET') {
+    return success(
+      await admitted(true, ({ config: current }) => {
+        if (!runtime.health) throw new Error('Workflow runtime health is not supported');
+        return runtime.health(current);
+      })
+    );
+  }
   if (pathname === '/workflows/runtime/initialize') {
     return success(await admitted(true, ({ config: current }) => runtime.initialize(current)));
   }
@@ -56,11 +64,20 @@ export async function routeWorkflowRuntimeRequest(
     return success(await admitted(true, ({ config: current }) => runtime.reload(current)));
   }
   if (pathname === '/workflows/start') {
-    const body = record(await workflowBody(request), ['workflowName', 'input']);
+    const body = record(await workflowBody(request), [
+      'workflowName',
+      'input',
+      'idempotencyKey',
+      'executionId',
+      'timeoutMs',
+    ]);
     const workflowName = bounded(body.workflowName, 'workflowName', 256);
+    const startOpts = parseStartOptions(body);
     return success({
       run: await admitted(true, ({ config: current }) =>
-        runtime.start(current, workflowName, body.input)
+        startOpts
+          ? runtime.start(current, workflowName, body.input, startOpts)
+          : runtime.start(current, workflowName, body.input)
       ),
     });
   }
@@ -80,7 +97,9 @@ export async function routeWorkflowRuntimeRequest(
     );
     return success({ affected });
   }
-  const match = pathname.match(/^\/workflows\/([^/]+)\/(signal|resume-compensation|abandon-compensation)$/);
+  const match = pathname.match(
+    /^\/workflows\/([^/]+)\/(signal|cancel|resume-compensation|abandon-compensation)$/
+  );
   if (!match) return null;
   let decodedId: string;
   try {
@@ -89,6 +108,15 @@ export async function routeWorkflowRuntimeRequest(
     throw new Error('Invalid URL-encoded workflow executionId');
   }
   const id = bounded(decodedId, 'executionId', 1024);
+  if (match[2] === 'cancel') {
+    const raw = await optionalWorkflowBody(request);
+    const cancelOpts = raw === undefined ? undefined : parseCancelOptions(record(raw, ['reason', 'compensate']));
+    const outcome = await admitted(true, ({ config: current }) => {
+      if (!runtime.cancel) throw new Error('Workflow cancellation is not supported');
+      return cancelOpts ? runtime.cancel(current, id, cancelOpts) : runtime.cancel(current, id);
+    });
+    return success(outcome ?? { applied: true });
+  }
   if (match[2] === 'signal') {
     const body = record(await workflowBody(request), ['event', 'payload']);
     const event = bounded(body.event, 'event', 256);
@@ -104,11 +132,20 @@ export async function routeWorkflowRuntimeRequest(
 }
 
 function isRuntimePath(pathname: string, method: string): boolean {
-  if (method === 'GET') return pathname === '/workflows/runtime';
+  if (method === 'GET') {
+    return pathname === '/workflows/runtime' || pathname === '/workflows/runtime/health';
+  }
   if (method !== 'POST') return false;
   return (
-    ['/workflows/runtime/initialize', '/workflows/runtime/reload', '/workflows/start', '/workflows/recover', '/workflows/archive', '/workflows/cleanup'].includes(pathname) ||
-    /^\/workflows\/[^/]+\/(signal|resume-compensation|abandon-compensation)$/.test(pathname)
+    [
+      '/workflows/runtime/initialize',
+      '/workflows/runtime/reload',
+      '/workflows/start',
+      '/workflows/recover',
+      '/workflows/archive',
+      '/workflows/cleanup',
+    ].includes(pathname) ||
+    /^\/workflows\/[^/]+\/(signal|cancel|resume-compensation|abandon-compensation)$/.test(pathname)
   );
 }
 
@@ -143,6 +180,51 @@ function workflowBody(request: Request): Promise<unknown> {
   });
 }
 
+async function optionalWorkflowBody(request: Request): Promise<unknown> {
+  if (!request.body) return undefined;
+  const text = await request.text();
+  if (!text.trim()) return undefined;
+  if (Buffer.byteLength(text, 'utf8') > MAX_WORKFLOW_BODY_BYTES) {
+    throw new Error('Workflow control body exceeds 1 MiB');
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error('Workflow control body must be valid JSON');
+  }
+}
+
+function parseStartOptions(body: Record<string, unknown>): StartOptions | undefined {
+  const options: StartOptions = {};
+  if (body.idempotencyKey !== undefined) {
+    options.idempotencyKey = bounded(body.idempotencyKey, 'idempotencyKey', 256);
+  }
+  if (body.executionId !== undefined) {
+    const id = bounded(body.executionId, 'executionId', 128);
+    if (/\s/.test(id)) throw new Error('Workflow executionId must not contain whitespace');
+    options.executionId = id;
+  }
+  if (body.timeoutMs !== undefined) {
+    if (!Number.isSafeInteger(body.timeoutMs) || (body.timeoutMs as number) < 1) {
+      throw new Error('Workflow timeoutMs must be a positive integer');
+    }
+    options.timeoutMs = body.timeoutMs as number;
+  }
+  return Object.keys(options).length > 0 ? options : undefined;
+}
+
+function parseCancelOptions(body: Record<string, unknown>): CancelOptions | undefined {
+  const options: CancelOptions = {};
+  if (body.reason !== undefined) options.reason = bounded(body.reason, 'reason', 512);
+  if (body.compensate !== undefined) {
+    if (typeof body.compensate !== 'boolean') {
+      throw new Error('Workflow compensate must be a boolean');
+    }
+    options.compensate = body.compensate;
+  }
+  return Object.keys(options).length > 0 ? options : undefined;
+}
+
 function bounded(value: unknown, label: string, maximum: number): string {
   if (typeof value !== 'string' || value.length < 1 || value.length > maximum) {
     throw new Error(`Workflow ${label} must contain 1–${maximum} characters`);
@@ -160,11 +242,11 @@ function boundedAge(value: unknown): number {
 
 function terminalStates(value: unknown): ExecutionState[] {
   if (!Array.isArray(value) || value.length < 1 || value.length > TERMINAL_STATES.size) {
-    throw new Error('Workflow maintenance states must contain completed and/or failed');
+    throw new Error('Workflow maintenance states must contain completed, failed, and/or cancelled');
   }
   const states = value.map((state) => {
     if (!TERMINAL_STATES.has(state as ExecutionState)) {
-      throw new Error('Workflow maintenance accepts only terminal completed/failed states');
+      throw new Error('Workflow maintenance accepts only terminal completed/failed/cancelled states');
     }
     return state as ExecutionState;
   });

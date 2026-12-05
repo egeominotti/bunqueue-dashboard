@@ -30,11 +30,12 @@ export function duplicateKeys(keys: string[]): string[] {
   return [...new Set(trimmed.filter((k, i, a) => k && a.indexOf(k) !== i))];
 }
 
-// Common Bunqueue 2.9.23 env knobs, offered as one-click add buttons.
+// Common Bunqueue server & PostgreSQL HA env knobs, offered as one-click add buttons.
 const PRESETS = [
   'AUTH_TOKENS',
   'LOG_LEVEL',
   'LOG_FORMAT',
+  'TRUST_PROXY',
   'TLS_CERT_FILE',
   'TLS_KEY_FILE',
   'METRICS_AUTH',
@@ -45,8 +46,19 @@ const PRESETS = [
   'BUNQUEUE_POSTGRES_NAMESPACE',
   'BUNQUEUE_POSTGRES_POOL_SIZE',
   'BUNQUEUE_POSTGRES_LEASE_DURATION_MS',
+  'BUNQUEUE_POSTGRES_STATEMENT_TIMEOUT_MS',
+  'BUNQUEUE_POSTGRES_LOCK_TIMEOUT_MS',
+  'BUNQUEUE_POSTGRES_IDLE_TRANSACTION_TIMEOUT_MS',
+  'BUNQUEUE_POSTGRES_MAX_CONCURRENT_OPERATIONS',
+  'BUNQUEUE_POSTGRES_MAX_QUEUED_OPERATIONS',
+  'BUNQUEUE_POSTGRES_MAX_SNAPSHOT_JOBS',
+  'BUNQUEUE_POSTGRES_MAX_SNAPSHOT_PAYLOAD_BYTES',
+  'BUNQUEUE_POSTGRES_POLL_INTERVAL_MS',
+  'BUNQUEUE_WORKFLOW_POSTGRES_URL',
+  'BUNQUEUE_WORKFLOW_POSTGRES_NAMESPACE',
   'BUNQUEUE_MAX_COMPLETED_JOBS',
   'BUNQUEUE_COMPLETED_RETENTION_MS',
+  'BUNQUEUE_MAX_REMOVED_RESULTS',
   'BUNQUEUE_REMOVED_RESULT_RETENTION_MS',
   'SHUTDOWN_TIMEOUT_MS',
   'WORKER_TIMEOUT_MS',
@@ -148,6 +160,15 @@ export function EnvVarsEditor({
           </button>
         </div>
       ))}
+
+      {used.has('BUNQUEUE_BROKER_ID') && (
+        <p className="text-xs text-warning">
+          Kubernetes HA warning: do not share a static <code>BUNQUEUE_BROKER_ID</code> across
+          replicas. Leave it unset for automatic per-pod IDs or bind it to{' '}
+          <code>metadata.name</code> via the Downward API so PostgreSQL session fencing stays unique
+          per pod.
+        </p>
+      )}
 
       {dupes.length > 0 && (
         <p className="text-xs text-warning">

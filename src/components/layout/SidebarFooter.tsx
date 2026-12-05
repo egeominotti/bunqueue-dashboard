@@ -9,27 +9,24 @@ const REPO_URL = 'https://github.com/egeominotti/bunqueue-dashboard';
 const DOCS_URL = 'https://egeominotti.github.io/bunqueue-dashboard/docs/';
 const INSTALL_CMD = 'bunx bunqueue-dashboard';
 
-/**
- * Demo-only conversion prompt: the hosted demo is the project's most-shared
- * surface, so give a wowed visitor a path to install / star / read the docs
- * instead of leaving them at a dead end. Only rendered under isDemo().
- */
 function DemoCta() {
   return (
-    <div className="mx-3 mb-2 rounded-lg border border-accent/30 bg-accent/5 p-3">
-      <p className="mb-2 text-[11px] font-medium leading-snug text-fg">
-        Like it? Run it on your own bunqueue server.
-      </p>
-      <div className="mb-2 flex items-center gap-1.5 rounded-md border border-line bg-surface-2 px-2 py-1">
-        <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-fg">{INSTALL_CMD}</code>
+    <div className="border-t border-line bg-bg/70 px-2.5 py-2">
+      <div className="mb-1.5 flex items-center gap-0.5 rounded-sm border border-line bg-surface px-1.5 py-0.5">
+        <code
+          className="min-w-0 flex-1 truncate text-[9px] tracking-tighter text-cyan"
+          title={INSTALL_CMD}
+        >
+          {INSTALL_CMD}
+        </code>
         <CopyButton value={INSTALL_CMD} />
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <a
           href={REPO_URL}
           target="_blank"
           rel="noreferrer"
-          className="flex flex-1 items-center justify-center gap-1 rounded-md bg-accent px-2 py-1.5 text-[11px] font-semibold text-accent-fg transition-opacity hover:opacity-90"
+          className="flex flex-1 items-center justify-center gap-1 rounded-sm border border-line-cyan bg-surface-active px-2 py-0.5 text-[10px] font-semibold text-cyan transition-colors hover:bg-surface-2"
         >
           <span aria-hidden>★</span> Star
         </a>
@@ -37,7 +34,7 @@ function DemoCta() {
           href={DOCS_URL}
           target="_blank"
           rel="noreferrer"
-          className="flex flex-1 items-center justify-center rounded-md border border-line px-2 py-1.5 text-[11px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+          className="flex flex-1 items-center justify-center rounded-sm border border-line bg-surface px-2 py-0.5 text-[10px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
         >
           Docs
         </a>
@@ -46,35 +43,27 @@ function DemoCta() {
   );
 }
 
-/** Bottom-of-sidebar identity/connection card (mirrors the reference layout). */
+/** Slim bottom-of-rail endpoint + settings strip (avoids duplicating ConnectionBadge's node name). */
 export const SidebarFooter = memo(function SidebarFooter() {
   const baseUrl = useConnectionStore((s) => s.baseUrl);
   const profiles = useConnectionStore((s) => s.profiles);
-  const activeProfileId = useConnectionStore((s) => s.activeProfileId);
-  const profile = profiles.find((candidate) => candidate.id === activeProfileId);
   const host = baseUrl === '/api' ? 'localhost:6790' : baseUrl.replace(/^https?:\/\//, '');
   return (
     <>
       {isDemo() && <DemoCta />}
-      <div className="mx-3 mb-3 flex items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-fuchsia-600 text-[11px] font-bold text-white">
-          bq
+      <div className="flex items-center justify-between gap-2 border-t border-line bg-bg px-3 py-1.5">
+        <span className="min-w-0 flex-1 truncate text-[10px] text-faint" title={baseUrl}>
+          {host}
         </span>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-xs font-medium text-fg">{profile?.name ?? 'bunqueue'}</div>
-          <div className="truncate font-mono text-[10px] text-faint" title={baseUrl}>
-            {host}
-          </div>
-          <div className="text-[9px] text-faint">
-            {profiles.length} configured node{profiles.length === 1 ? '' : 's'}
-          </div>
-        </div>
+        <span className="sr-only">
+          {profiles.length} configured node{profiles.length === 1 ? '' : 's'}
+        </span>
         <Link
           to="/settings"
           aria-label="Settings"
-          className="text-faint transition-colors hover:text-fg"
+          className="rounded-sm p-1 text-faint transition-colors hover:bg-surface-2 hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          <IconSettings className="size-4" />
+          <IconSettings className="size-3.5" />
         </Link>
       </div>
     </>

@@ -65,6 +65,7 @@ function StepItem({
           {duration !== undefined && <span>{formatDuration(duration)}</span>}
           {step.occurrence !== undefined && <span>Occurrence {step.occurrence}</span>}
           {step.loopIndex !== undefined && <span>Loop index {step.loopIndex}</span>}
+          {step.wakeAt !== undefined && <span>Wakes {formatDateTime(step.wakeAt)}</span>}
           {step.compensatable && <span>Compensatable</span>}
         </div>
         {step.idempotencyKey && (

@@ -5,11 +5,14 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { WorkflowStoreKind } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
 import { usePolledData } from '@/lib/usePolledData';
+import type { WorkflowControlRepository } from '../application/WorkflowControlRepository';
 import type { WorkflowRepository } from '../application/WorkflowRepository';
 import { isWorkflowDetailTab, type WorkflowDetailTab } from '../domain/workflowUrlState';
 import { ExecutionHistory } from './ExecutionHistory';
 import { ExecutionPayloads } from './ExecutionPayloads';
 import { ExecutionSummary } from './ExecutionSummary';
+import { WorkflowCancelControl } from './WorkflowCancelControl';
+import { refreshWorkflowViews } from './WorkflowDetailState';
 
 const TABS: Array<{ id: WorkflowDetailTab; label: string }> = [
   { id: 'summary', label: 'Summary' },
@@ -19,36 +22,46 @@ const TABS: Array<{ id: WorkflowDetailTab; label: string }> = [
 
 export const ExecutionDetail = memo(function ExecutionDetail({
   repository,
+  controlRepository,
   id,
   kind,
   onSelect,
+  onApplied,
 }: {
   repository: WorkflowRepository;
+  controlRepository?: WorkflowControlRepository;
   id: string;
   kind: WorkflowStoreKind;
   onSelect: (id: string) => void;
+  onApplied?: () => void | Promise<void>;
 }) {
   return (
     <ExecutionDetailContent
       key={`${kind}:${id}`}
       repository={repository}
+      controlRepository={controlRepository}
       id={id}
       kind={kind}
       onSelect={onSelect}
+      onApplied={onApplied}
     />
   );
 });
 
 function ExecutionDetailContent({
   repository,
+  controlRepository,
   id,
   kind,
   onSelect,
+  onApplied,
 }: {
   repository: WorkflowRepository;
+  controlRepository?: WorkflowControlRepository;
   id: string;
   kind: WorkflowStoreKind;
   onSelect: (id: string) => void;
+  onApplied?: () => void | Promise<void>;
 }) {
   const [params, setParams] = useSearchParams();
   const rawTab = params.get('tab');
@@ -122,6 +135,16 @@ function ExecutionDetailContent({
         {tab === 'history' && <ExecutionHistory execution={execution} />}
         {tab === 'payloads' && <ExecutionPayloads execution={execution} />}
       </div>
+      {kind === 'active' &&
+        controlRepository?.cancel &&
+        (execution.state === 'running' || execution.state === 'waiting') && (
+          <WorkflowCancelControl
+            key={execution.id}
+            repository={controlRepository}
+            executionId={execution.id}
+            onApplied={() => refreshWorkflowViews(refetch, onApplied)}
+          />
+        )}
     </DetailFrame>
   );
 }

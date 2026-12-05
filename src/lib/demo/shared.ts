@@ -17,6 +17,51 @@ export function demoCronDetail(name: string): Json {
   return found ? { ok: true, cron: found } : { ok: false, error: 'Cron job not found' };
 }
 
+export function demoCluster(): Json {
+  const now = Date.now();
+  return {
+    mode: 'postgres',
+    namespace: 'production',
+    brokerId: 'bq-k8s-pod-01',
+    staleThresholdMs: 30_000,
+    nodes: [
+      {
+        brokerId: 'bq-k8s-pod-01',
+        startedAt: now - 15_120_000,
+        heartbeatAt: now - 1_200,
+        uptimeMs: 15_120_000,
+        heartbeatAgeMs: 1_200,
+        status: 'online',
+        activeLeases: 14,
+        workers: 2,
+        isSelf: true,
+      },
+      {
+        brokerId: 'bq-k8s-pod-02',
+        startedAt: now - 14_880_000,
+        heartbeatAt: now - 1_800,
+        uptimeMs: 14_880_000,
+        heartbeatAgeMs: 1_800,
+        status: 'online',
+        activeLeases: 11,
+        workers: 2,
+        isSelf: false,
+      },
+      {
+        brokerId: 'bq-k8s-pod-03',
+        startedAt: now - 9_420_000,
+        heartbeatAt: now - 2_100,
+        uptimeMs: 9_420_000,
+        heartbeatAgeMs: 2_100,
+        status: 'online',
+        activeLeases: 9,
+        workers: 1,
+        isSelf: false,
+      },
+    ],
+  };
+}
+
 export function demoMetrics(): Json {
   const stats = F.stats.stats as Record<string, number>;
   return {

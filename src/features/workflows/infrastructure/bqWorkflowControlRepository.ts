@@ -2,7 +2,9 @@ import { getBaseUrl } from '@/components/dashboard/stores/connectionStore';
 import { agentRequest } from '@/lib/bq';
 import { decodedHttpPathSegment } from '@/lib/upstreamPaths';
 import type {
+  CancelWorkflowResult,
   WorkflowControlRepository,
+  WorkflowEngineHealth,
   WorkflowRuntimeStatus,
 } from '../application/WorkflowControlRepository';
 
@@ -27,13 +29,25 @@ export const bqWorkflowControlRepository: WorkflowControlRepository = {
     result<WorkflowRuntimeStatus>('/workflows/runtime', signal ? { signal } : undefined),
   initialize: () => result<WorkflowRuntimeStatus>('/workflows/runtime/initialize', post()),
   reload: () => result<WorkflowRuntimeStatus>('/workflows/runtime/reload', post()),
-  start: async (workflowName, input) =>
-    (
-      await result<{ run: { id: string; workflowName: string } }>(
+  health: (signal) =>
+    result<WorkflowEngineHealth>('/workflows/runtime/health', signal ? { signal } : undefined),
+  start: async (workflowName, input, options) => {
+    const body: Record<string, unknown> = { workflowName, input };
+    if (options?.idempotencyKey) body.idempotencyKey = options.idempotencyKey;
+    if (options?.executionId) body.executionId = options.executionId;
+    if (options?.timeoutMs !== undefined) body.timeoutMs = options.timeoutMs;
+    return (
+      await result<{ run: { id: string; workflowName: string; deduplicated?: boolean } }>(
         '/workflows/start',
-        post({ workflowName, input })
+        post(body)
       )
-    ).run,
+    ).run;
+  },
+  cancel: (executionId, options) =>
+    result<CancelWorkflowResult>(
+      `/workflows/${decodedHttpPathSegment(executionId, 'Workflow execution id')}/cancel`,
+      post(options)
+    ),
   signal: async (executionId, event, payload) => {
     await result(
       `/workflows/${decodedHttpPathSegment(executionId, 'Workflow execution id')}/signal`,

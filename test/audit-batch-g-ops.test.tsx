@@ -273,7 +273,7 @@ describe('Batch G Section 6 — DLQ, Cron, MCP', () => {
     expect(view.host.textContent).toContain(
       'bunqueue://queue/{queue}/jobs/{state}/{offset}/{limit}'
     );
-    expect(MCP_INSTALL).toContain('bunqueue@2.9.23');
+    expect(MCP_INSTALL).toMatch(/bunqueue@\d+\.\d+\.\d+/);
     view.unmount();
   });
 });

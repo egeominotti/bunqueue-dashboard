@@ -19,9 +19,10 @@ export function WorkflowMaintenancePanel({
   const [hours, setHours] = useState('720');
   const [completed, setCompleted] = useState(true);
   const [failed, setFailed] = useState(true);
+  const [cancelled, setCancelled] = useState(false);
   const commandScope = useMemo(
-    () => Symbol(`workflow-maintenance:${hours.length}:${completed}:${failed}`),
-    [completed, failed, hours]
+    () => Symbol(`workflow-maintenance:${hours.length}:${completed}:${failed}:${cancelled}`),
+    [cancelled, completed, failed, hours]
   );
   const command = useWorkflowCommand({
     operationGroup: 'maintenance',
@@ -31,6 +32,7 @@ export function WorkflowMaintenancePanel({
   const states: WorkflowTerminalState[] = [
     ...(completed ? (['completed'] as const) : []),
     ...(failed ? (['failed'] as const) : []),
+    ...(cancelled ? (['cancelled'] as const) : []),
   ];
   // Number('') is 0: a cleared age must not read as "every terminal run".
   const parsedHours = hours.trim() === '' ? Number.NaN : Number(hours);
@@ -89,6 +91,14 @@ export function WorkflowMaintenancePanel({
               onChange={(event) => setFailed(event.target.checked)}
             />
             Failed
+          </label>
+          <label className="flex h-9 items-center gap-2 text-xs text-muted">
+            <input
+              type="checkbox"
+              checked={cancelled}
+              onChange={(event) => setCancelled(event.target.checked)}
+            />
+            Cancelled
           </label>
         </div>
       </div>

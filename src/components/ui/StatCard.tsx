@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from '@/lib/cn';
 
-export type StatTone = 'default' | 'green' | 'red' | 'blue' | 'amber' | 'accent';
+export type StatTone = 'default' | 'green' | 'red' | 'blue' | 'amber' | 'accent' | 'cyan';
 
 const toneClass: Record<StatTone, string> = {
   default: 'text-fg',
@@ -11,6 +11,7 @@ const toneClass: Record<StatTone, string> = {
   blue: 'text-blue-400 light:text-blue-700',
   amber: 'text-warning',
   accent: 'text-accent',
+  cyan: 'text-cyan',
 };
 
 export function StatCard({
@@ -30,18 +31,34 @@ export function StatCard({
 }) {
   const content = (
     <>
-      <div className="text-[11px] font-medium uppercase tracking-wider text-faint">{label}</div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-faint">
+          {label}
+        </span>
+        {to && (
+          <span
+            aria-hidden="true"
+            className="text-[10px] text-faint transition-colors group-hover:text-cyan"
+          >
+            ▸
+          </span>
+        )}
+      </div>
       <div
-        className={cn('mt-2 font-semibold tnum', compact ? 'text-xl' : 'text-3xl', toneClass[tone])}
+        className={cn(
+          'mt-1 font-bold tracking-tight tnum',
+          compact ? 'text-lg' : 'text-xl sm:text-2xl',
+          toneClass[tone]
+        )}
       >
         {value}
       </div>
-      {hint != null && <div className="mt-1 text-xs text-faint">{hint}</div>}
+      {hint != null && <div className="mt-0.5 truncate text-[10px] text-faint">{hint}</div>}
     </>
   );
   const baseClass = cn(
-    'rounded-xl border border-line bg-surface',
-    compact ? 'px-4 py-3' : 'px-5 py-4'
+    'rounded-[5px] border border-line bg-surface',
+    compact ? 'px-3 py-2' : 'px-3.5 py-2.5'
   );
   if (to) {
     return (
@@ -49,7 +66,7 @@ export function StatCard({
         to={to}
         className={cn(
           baseClass,
-          'block transition-colors hover:border-line-strong hover:bg-surface-2/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+          'group block transition-colors hover:border-line-cyan hover:bg-surface-active/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan'
         )}
       >
         {content}

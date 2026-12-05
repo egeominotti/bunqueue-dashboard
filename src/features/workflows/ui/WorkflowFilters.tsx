@@ -9,6 +9,7 @@ export const WORKFLOW_STATES: Array<WorkflowStateFilter | ''> = [
   'waiting',
   'completed',
   'failed',
+  'cancelled',
   'compensating',
   'compensation-stuck',
   'compensation',

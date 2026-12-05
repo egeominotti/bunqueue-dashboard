@@ -107,11 +107,13 @@ export function McpServer() {
           </div>
           <div>
             <dt className="mb-1">
-              <Chip>BUNQUEUE_MCP_WORKFLOW_DB</Chip>
+              <Chip>BUNQUEUE_MCP_WORKFLOW_DB</Chip> /{' '}
+              <Chip>BUNQUEUE_MCP_WORKFLOW_POSTGRES_URL</Chip>
             </dt>
             <dd className="text-muted">
-              Points at the Workflow Engine SQLite store to register workflow inspection and signal
-              tools.
+              Points at either the SQLite or PostgreSQL Workflow Engine store (mutually exclusive,
+              zero-DDL fail-closed) to register workflow inspection and signal tools. Pair PG with{' '}
+              <Chip>BUNQUEUE_MCP_WORKFLOW_POSTGRES_NAMESPACE</Chip>.
             </dd>
           </div>
           <div>

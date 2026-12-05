@@ -148,6 +148,32 @@ const runtimeStatus = {
 const envelope = (result: unknown): Json => ({ ok: true, result });
 
 function controlResponse(segments: string[], method: string): Json | null {
+  if (segments[1] === 'runtime' && segments[2] === 'health' && method === 'GET') {
+    return envelope({
+      healthy: true,
+      backend: 'postgres',
+      ready: true,
+      closed: false,
+      workerRunning: true,
+      registeredWorkflows: runtimeStatus.workflowNames,
+      inFlightNodes: 1,
+      activeTimers: 1,
+      storageOk: true,
+      storageError: null,
+      waitSweeper: {
+        enabled: true,
+        lastRunAt: Date.now() - 800,
+        lastError: null,
+        processedCount: 12,
+      },
+      recoverySweeper: {
+        enabled: true,
+        lastRunAt: Date.now() - 3200,
+        lastError: null,
+        processedCount: 2,
+      },
+    });
+  }
   if (
     segments[1] === 'runtime' &&
     (segments.length === 2 || segments[2] === 'reload' || segments[2] === 'initialize')
@@ -163,6 +189,9 @@ function controlResponse(segments: string[], method: string): Json | null {
   }
   if (segments[1] === 'archive' || segments[1] === 'cleanup') {
     return envelope({ affected: 1 });
+  }
+  if (segments[2] === 'cancel') {
+    return envelope({ cancelled: true, state: 'cancelled' });
   }
   if (
     segments[2] === 'signal' ||
@@ -183,6 +212,7 @@ export function demoWorkflowResponse(segments: string[], search: string, method:
       waiting: 0,
       completed: 0,
       failed: 0,
+      cancelled: 0,
       compensating: 0,
       'compensation-stuck': 0,
     };

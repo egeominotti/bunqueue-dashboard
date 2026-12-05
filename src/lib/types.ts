@@ -51,13 +51,34 @@ export interface StorageStatus {
   [key: string]: unknown;
 }
 
-/** Exact GET /ready response union in Bunqueue 2.9.3. */
+export interface PostgresClusterBrokerNode {
+  brokerId: string;
+  startedAt: number;
+  heartbeatAt: number;
+  uptimeMs: number;
+  heartbeatAgeMs: number;
+  status: 'online' | 'stale';
+  activeLeases: number;
+  workers: number;
+  isSelf: boolean;
+}
+
+export interface PostgresClusterStatus {
+  mode: 'postgres';
+  namespace: string;
+  brokerId: string;
+  staleThresholdMs: number;
+  nodes: PostgresClusterBrokerNode[];
+}
+
+/** GET /ready response union (supports healthy, draining, and storage-degraded states). */
 export type ReadinessResponse =
-  | { ok: true; ready: true }
+  | { ok: true; ready: true; draining?: false }
   | {
       ok: false;
       ready: false;
-      storage: { diskFull: true; error: string | null; since: number | null };
+      draining?: boolean;
+      storage?: { diskFull: boolean; error: string | null; since: number | null };
     };
 
 /** Exact JSON counter payload returned by GET /metrics in Bunqueue 2.9.3. */
@@ -87,6 +108,7 @@ export interface OverviewResponse {
   workers: { total: number; active: number; list: WorkerInfo[]; truncated: boolean };
   crons: { total: number; list: CronInfo[]; truncated: boolean };
   storage: StorageStatus;
+  cluster?: PostgresClusterStatus;
   timestamp: number;
 }
 

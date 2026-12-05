@@ -1,18 +1,6 @@
 import { useEffect } from 'react';
 import { formatNumber } from '@/lib/format';
 
-/**
- * Shared pagination control. Two modes:
- *  - **known total** (`total` provided): shows "X–Y of Z" and computes the last
- *    page, so Next disables on the final page. Use for server endpoints that
- *    return a total (`/dashboard/queues`, `/queues/:q/dlq`) or client-side
- *    paginated full lists (crons, webhooks, workers, activity buffer).
- *  - **unknown total** (`hasNext` provided instead): shows "Page N" and drives
- *    Next off `hasNext`. Use for `/queues/:q/jobs/list`, which paginates by
- *    offset/limit but returns no total (hasNext = received === pageSize).
- *
- * `page` is 0-based. Renders nothing when there's only a single page of data.
- */
 export function Pagination({
   page,
   pageSize,
@@ -33,21 +21,15 @@ export function Pagination({
   const knownTotal = total != null;
   const pageCount = knownTotal ? Math.max(1, Math.ceil(total / pageSize)) : undefined;
 
-  // Self-correct when the total shrinks below the current page (entries retried/
-  // purged elsewhere): snap back to the last valid page so the caller re-fetches
-  // a real offset instead of showing a false empty state.
   useEffect(() => {
     if (knownTotal && page > (pageCount as number) - 1) onPageChange((pageCount as number) - 1);
   }, [knownTotal, page, pageCount, onPageChange]);
 
-  // Clamp derived display values so the one frame before the effect fires can't
-  // render an impossible "3 / 1".
   const shownPage = knownTotal ? Math.min(page, (pageCount as number) - 1) : page;
   const start = shownPage * pageSize;
   const canPrev = shownPage > 0;
   const canNext = knownTotal ? shownPage < (pageCount as number) - 1 : !!hasNext;
 
-  // Nothing to page through and nowhere to go: don't render a dead control.
   if (!canPrev && !canNext) return null;
 
   const summary = knownTotal
@@ -57,25 +39,27 @@ export function Pagination({
     : `Page ${shownPage + 1}`;
 
   return (
-    <div className={`mt-4 flex items-center justify-between text-sm text-faint ${className ?? ''}`}>
-      <span>{summary}</span>
-      <div className="flex items-center gap-2">
+    <div
+      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-[11px] text-faint ${className ?? ''}`}
+    >
+      <span className="tnum">{summary}</span>
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
           disabled={!canPrev}
           onClick={() => onPageChange(shownPage - 1)}
-          className="rounded-md px-3 py-1 text-xs hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 disabled:hover:text-faint"
+          className="rounded-sm border border-line bg-bg px-2 py-0.5 text-[11px] text-muted transition-colors hover:border-line-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 disabled:hover:border-line disabled:hover:text-muted"
         >
           Previous
         </button>
-        <span className="rounded-md bg-accent/15 px-2.5 py-1 text-xs font-medium text-accent tnum">
+        <span className="rounded-sm border border-line-cyan bg-surface-active px-2 py-0.5 text-[11px] font-semibold text-cyan tnum">
           {knownTotal ? `${shownPage + 1} / ${pageCount}` : shownPage + 1}
         </span>
         <button
           type="button"
           disabled={!canNext}
           onClick={() => onPageChange(shownPage + 1)}
-          className="rounded-md px-3 py-1 text-xs hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 disabled:hover:text-faint"
+          className="rounded-sm border border-line bg-bg px-2 py-0.5 text-[11px] text-muted transition-colors hover:border-line-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 disabled:hover:border-line disabled:hover:text-muted"
         >
           Next
         </button>

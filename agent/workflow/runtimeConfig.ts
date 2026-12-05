@@ -10,8 +10,15 @@ export interface WorkflowRuntimeStatus {
   workflowNames: string[];
   queueName?: string;
   concurrency?: number;
+  backend?: 'sqlite' | 'postgres';
+  postgresNamespace?: string;
   error?: string;
   needsInitialization?: boolean;
+}
+
+export interface WorkflowPostgresConfig {
+  url: string;
+  namespace: string;
 }
 
 export class WorkflowRuntimeUnavailableError extends Error {}
@@ -19,6 +26,7 @@ export class WorkflowRuntimeUnavailableError extends Error {}
 export interface WorkflowRuntimeOptions {
   queueName: string;
   concurrency: number;
+  postgres?: WorkflowPostgresConfig;
 }
 
 export interface RuntimeStatusSource extends WorkflowRuntimeOptions {
@@ -28,6 +36,24 @@ export interface RuntimeStatusSource extends WorkflowRuntimeOptions {
 
 export function configuredWorkflowModule(config: ServerConfig): string | undefined {
   return effectiveEnvironment(config, 'BUNQUEUE_WORKFLOW_MODULE')?.trim() || undefined;
+}
+
+export function configuredWorkflowPostgres(config: ServerConfig): WorkflowPostgresConfig | undefined {
+  const url = effectiveEnvironment(config, 'BUNQUEUE_WORKFLOW_POSTGRES_URL')?.trim() || undefined;
+  if (!url) return undefined;
+  if (!/^postgres(?:ql)?:\/\//i.test(url)) {
+    throw new WorkflowRuntimeUnavailableError(
+      'BUNQUEUE_WORKFLOW_POSTGRES_URL must start with postgres:// or postgresql://.'
+    );
+  }
+  const namespace =
+    effectiveEnvironment(config, 'BUNQUEUE_WORKFLOW_POSTGRES_NAMESPACE')?.trim() || 'default';
+  if (namespace.length > 128 || /[\u0000-\u001f\u007f]/.test(namespace)) {
+    throw new WorkflowRuntimeUnavailableError(
+      'BUNQUEUE_WORKFLOW_POSTGRES_NAMESPACE must contain 1–128 printable characters.'
+    );
+  }
+  return { url, namespace };
 }
 
 export function workflowRuntimeOptions(config: ServerConfig): WorkflowRuntimeOptions {
@@ -49,7 +75,8 @@ export function workflowRuntimeOptions(config: ServerConfig): WorkflowRuntimeOpt
       'BUNQUEUE_WORKFLOW_CONCURRENCY must be an integer between 1 and 1000.'
     );
   }
-  return { queueName, concurrency };
+  const postgres = configuredWorkflowPostgres(config);
+  return postgres ? { queueName, concurrency, postgres } : { queueName, concurrency };
 }
 
 export function workflowRuntimeSignature(
@@ -61,7 +88,9 @@ export function workflowRuntimeSignature(
   return JSON.stringify([
     path,
     modified,
-    config.dataPath,
+    options.postgres ? null : config.dataPath,
+    options.postgres?.url ?? null,
+    options.postgres?.namespace ?? null,
     config.tcpPort,
     managedConnection(config),
     options.queueName,
@@ -74,12 +103,15 @@ export function stoppedRuntimeStatus(
   modulePath: string
 ): WorkflowRuntimeStatus {
   try {
+    const { queueName, concurrency, postgres } = workflowRuntimeOptions(config);
     return {
       configured: true,
       ready: false,
       moduleName: basename(modulePath),
       workflowNames: [],
-      ...workflowRuntimeOptions(config),
+      queueName,
+      concurrency,
+      ...(postgres ? { backend: 'postgres' as const, postgresNamespace: postgres.namespace } : {}),
       error: 'Managed Bunqueue server is stopped.',
     };
   } catch (error) {
@@ -101,11 +133,37 @@ export function readyRuntimeStatus(active: RuntimeStatusSource): WorkflowRuntime
     workflowNames: active.workflowNames,
     queueName: active.queueName,
     concurrency: active.concurrency,
+    ...(active.postgres
+      ? { backend: 'postgres' as const, postgresNamespace: active.postgres.namespace }
+      : {}),
   };
 }
 
 export function messageOf(error: unknown): string {
   return safeErrorMessage(error);
+}
+
+export function quarantinedRuntimeError(active: {
+  initializationFailure?: string;
+  closeFailure?: string;
+}): WorkflowRuntimeUnavailableError {
+  const initialization =
+    active.initializationFailure !== undefined
+      ? ` Initialization failed: ${active.initializationFailure}.`
+      : '';
+  return new WorkflowRuntimeUnavailableError(
+    `Workflow Engine is quarantined.${initialization} Shutdown failed: ${active.closeFailure}. ` +
+      'Restart the control agent before running or reloading workflows.'
+  );
+}
+
+export function assertWorkflowName(value: unknown): string {
+  if (typeof value !== 'string' || value.length < 1 || value.length > 256) {
+    throw new WorkflowRuntimeUnavailableError(
+      'workflowNames must contain strings between 1 and 256 characters.'
+    );
+  }
+  return value;
 }
 
 function effectiveEnvironment(config: ServerConfig, key: string): string | undefined {

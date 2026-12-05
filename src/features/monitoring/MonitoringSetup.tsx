@@ -7,9 +7,11 @@ import { IconCheck, IconClose, IconCopy } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { downloadFile } from '@/lib/exportFile';
 import { prometheusAlertRules, prometheusScrapeConfig } from './configuration';
+import { KubernetesToolkit } from './KubernetesToolkit';
 
 export function MonitoringSetup() {
   const baseUrl = useConnectionStore((state) => state.baseUrl);
+  const [tab, setTab] = useState<'prometheus' | 'kubernetes'>('prometheus');
   let endpoint = '';
   try {
     const base = new URL(`${getBaseUrl().replace(/\/+$/, '')}/`, window.location.origin);
@@ -22,36 +24,73 @@ export function MonitoringSetup() {
     <div className="space-y-6">
       <PageHeader
         title="Monitoring setup"
-        description="Connect native Bunqueue telemetry to your monitoring infrastructure."
+        description="Connect native Bunqueue telemetry to Prometheus, Alertmanager, and Kubernetes Active-Active HA."
       />
-      <section className="space-y-3 rounded-xl border border-line bg-surface p-4 text-sm text-muted">
-        <h2 className="font-semibold text-fg">Native server integrations</h2>
-        <p>
-          <Link className="text-accent underline" to="/webhooks">
-            Native job events → Webhooks
-          </Link>{' '}
-          configure Bunqueue server event delivery, independent of the dashboard tab. These are job
-          events, not metric threshold rules.
-        </p>
-        <p>
-          <Link className="text-accent underline" to="/alerts">
-            Browser rules → Alerts
-          </Link>{' '}
-          evaluate only while this dashboard has an open tab; they are browser-local rules.
-        </p>
-        <p>
-          Native Prometheus endpoint:{' '}
-          {endpoint ? (
-            <a className="break-all text-accent underline" href={endpoint} data-native-prometheus>
-              {endpoint}
-            </a>
-          ) : (
-            'Unavailable; check the configured server URL.'
-          )}{' '}
-          This link does not attach dashboard credentials.
-        </p>
-      </section>
-      <ExportEditor key={baseUrl} endpoint={endpoint} />
+      <div
+        role="tablist"
+        aria-label="Monitoring setup sections"
+        className="flex gap-2 border-b border-line"
+      >
+        {(
+          [
+            ['prometheus', 'Prometheus & Alerts'],
+            ['kubernetes', 'Kubernetes HA & KEDA'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={
+              tab === id
+                ? 'border-b-2 border-accent px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+                : 'border-b-2 border-transparent px-4 py-2 font-mono text-xs uppercase tracking-wider text-faint hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'kubernetes' ? (
+        <KubernetesToolkit />
+      ) : (
+        <>
+          <section className="space-y-3 rounded-xl border border-line bg-surface p-4 text-sm text-muted">
+            <h2 className="font-semibold text-fg">Native server integrations</h2>
+            <p>
+              <Link className="text-accent underline" to="/webhooks">
+                Native job events → Webhooks
+              </Link>{' '}
+              configure Bunqueue server event delivery, independent of the dashboard tab. These are
+              job events, not metric threshold rules.
+            </p>
+            <p>
+              <Link className="text-accent underline" to="/alerts">
+                Browser rules → Alerts
+              </Link>{' '}
+              evaluate only while this dashboard has an open tab; they are browser-local rules.
+            </p>
+            <p>
+              Native Prometheus endpoint:{' '}
+              {endpoint ? (
+                <a
+                  className="break-all text-accent underline"
+                  href={endpoint}
+                  data-native-prometheus
+                >
+                  {endpoint}
+                </a>
+              ) : (
+                'Unavailable; check the configured server URL.'
+              )}{' '}
+              This link does not attach dashboard credentials.
+            </p>
+          </section>
+          <ExportEditor key={baseUrl} endpoint={endpoint} />
+        </>
+      )}
     </div>
   );
 }
@@ -209,7 +248,7 @@ function CopyConfigButton({ value, label }: { value: string; label: string }) {
         onClick={copy}
         aria-label={accessibleLabel}
         title={accessibleLabel}
-        className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="inline-flex size-[24px] shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         {state === 'copied' ? (
           <IconCheck className="size-3.5 text-success" />

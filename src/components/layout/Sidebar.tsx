@@ -43,8 +43,6 @@ export const NAV: NavGroup[] = [
   {
     section: 'Queues',
     items: [
-      // Exact matching prevents both Queues + a queue detail, or Jobs + Bulk
-      // Add, from being announced as the current page at the same time.
       { to: '/queues', label: 'Queues', icon: IconQueues, end: true },
       { to: '/jobs', label: 'Jobs', icon: IconJobs, end: true },
       { to: '/search', label: 'Global search', icon: IconEye, end: true },
@@ -107,7 +105,7 @@ const AlertBreachBadge = memo(function AlertBreachBadge() {
   return (
     <span
       aria-hidden="true"
-      className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full border border-danger/30 bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-danger tnum"
+      className="ml-auto inline-flex min-w-4 items-center justify-center rounded-sm bg-danger/15 px-1 py-0.5 text-[10px] font-bold leading-none text-danger tnum"
     >
       {count > 99 ? '99+' : count}
     </span>
@@ -122,10 +120,10 @@ const ThemeToggle = memo(function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      className="mx-3 mb-3 flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className="flex min-h-[28px] w-full items-center gap-2 border-t border-line px-3 py-1.5 text-[11px] text-muted transition-colors hover:bg-surface hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
     >
-      {dark ? <IconSun className="size-4" /> : <IconMoon className="size-4" />}
-      {dark ? 'Light Mode' : 'Dark Mode'}
+      {dark ? <IconSun className="size-3.5" /> : <IconMoon className="size-3.5" />}
+      {dark ? 'Light Mode' : 'Cyber Mode'}
     </button>
   );
 });
@@ -145,16 +143,16 @@ const SidebarNav = memo(function SidebarNav({ open }: { open: boolean }) {
     <nav
       ref={navRef}
       aria-label="Primary"
-      className="flex-1 overscroll-contain overflow-y-auto px-3 pb-4"
+      className="flex-1 overscroll-contain overflow-y-auto py-2"
     >
       {NAV.map((group) => (
-        <div key={group.section ?? 'root'} className="mb-4">
+        <div key={group.section ?? 'root'} className="mb-3">
           {group.section && (
-            <div className="px-2 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-wider text-faint">
+            <div className="px-3 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-widest text-faint">
               {group.section}
             </div>
           )}
-          <div className="flex flex-col gap-0.5">
+          <div className="flex flex-col">
             {group.items.map(({ to, label, icon: IconComp, end }) => (
               <NavLink
                 key={to}
@@ -164,20 +162,22 @@ const SidebarNav = memo(function SidebarNav({ open }: { open: boolean }) {
                 onFocus={() => prefetchRoute(to)}
                 className={({ isActive }) =>
                   cn(
-                    'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                    'group relative flex min-h-[26px] items-center gap-2 border-l-2 px-3 py-1 text-xs transition-colors',
+                    'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent',
                     isActive
-                      ? 'bg-surface-2 text-fg'
-                      : 'text-muted hover:bg-surface-2/60 hover:text-fg'
+                      ? 'border-cyan bg-surface-active font-semibold text-cyan'
+                      : 'border-transparent text-muted hover:bg-surface hover:text-fg'
                   )
                 }
               >
                 {({ isActive }) => (
                   <>
-                    {isActive && (
-                      <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-accent" />
-                    )}
-                    <IconComp className="size-[18px] shrink-0" />
+                    <IconComp
+                      className={cn(
+                        'size-3.5 shrink-0',
+                        isActive ? 'text-cyan' : 'text-faint group-hover:text-muted'
+                      )}
+                    />
                     <span className="truncate">{label}</span>
                     {to === '/alerts' && <AlertBreachBadge />}
                   </>
@@ -202,18 +202,15 @@ export const Sidebar = memo(function Sidebar({
 }) {
   return (
     <>
-      {/* Mobile overlay behind the drawer. */}
       {open && (
         <button
           type="button"
           aria-label="Close navigation"
           tabIndex={-1}
           onClick={onClose}
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/70 lg:hidden"
         />
       )}
-      {/* Static analysis cannot correlate these conditional props: aria-modal is present
-          only in the same branch where role="dialog". */}
       <div
         id="app-nav"
         role={open ? 'dialog' : 'complementary'}
@@ -222,19 +219,20 @@ export const Sidebar = memo(function Sidebar({
         inert={blocked ? true : undefined}
         aria-hidden={blocked || undefined}
         className={cn(
-          'flex w-60 shrink-0 flex-col border-r border-line bg-sidebar',
-          // Off-canvas drawer below lg; static column at lg and up. `invisible`
-          // (transitioned) keeps the closed drawer's ~20 links out of the tab
-          // order for keyboard/AT users while preserving the slide animation.
+          'flex w-52 shrink-0 flex-col border-r border-line bg-sidebar',
           'fixed inset-y-0 left-0 z-50 transition-[transform,visibility] lg:static lg:z-auto lg:translate-x-0',
           open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0 invisible lg:visible'
         )}
       >
-        <div className="flex items-center gap-2 px-5 py-5">
-          <span className="text-lg font-bold tracking-tight text-fg">bunqueue</span>
-          <span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
-            dash
-          </span>
+        <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line px-3">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="text-xs font-bold text-accent" aria-hidden="true">
+              (\(\
+            </span>
+            <span className="truncate text-xs font-bold tracking-tight text-accent">
+              bunqueue top
+            </span>
+          </div>
         </div>
 
         <SidebarNav open={open} />

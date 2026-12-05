@@ -1,6 +1,6 @@
 import type { InputHTMLAttributes, RefObject } from 'react';
 import { cn } from '@/lib/cn';
-import { IconClose, IconSearch } from './icons';
+import { IconClose } from './icons';
 
 export interface SearchInputProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -15,8 +15,8 @@ export interface SearchInputProps extends Omit<
 }
 
 /**
- * Clearable filter input with standardized focus ring, optional search icon,
- * inline `×` clear button, and Escape-to-clear keyboard ergonomics.
+ * Terminal `/filter` input: `/` prompt prefix, inline `×` clear button, and
+ * Escape-to-clear keyboard ergonomics.
  */
 export function SearchInput({
   value,
@@ -32,7 +32,12 @@ export function SearchInput({
   return (
     <div className={cn('relative', wrapperClassName)}>
       {showIcon && (
-        <IconSearch className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-cyan"
+        >
+          /
+        </span>
       )}
       <input
         ref={inputRef}
@@ -46,10 +51,10 @@ export function SearchInput({
           onKeyDown?.(event);
         }}
         className={cn(
-          'h-9 w-full rounded-lg border border-line bg-surface text-sm text-fg placeholder:text-faint transition-colors',
-          'focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-          showIcon ? 'pl-9' : 'pl-3',
-          value ? 'pr-8' : 'pr-3',
+          'h-8 w-full rounded-md border border-line bg-bg text-xs text-fg placeholder:text-faint transition-colors',
+          'hover:border-line-strong focus-visible:border-line-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+          showIcon ? 'pl-6' : 'pl-2.5',
+          value ? 'pr-7' : 'pr-2.5',
           className
         )}
         {...rest}
@@ -63,7 +68,7 @@ export function SearchInput({
             onChange('');
             inputRef?.current?.focus();
           }}
-          className="absolute right-1.5 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-faint transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="absolute right-1 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-faint transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <IconClose className="size-3.5" />
         </button>

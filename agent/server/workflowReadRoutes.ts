@@ -1,11 +1,17 @@
 import { readWithTimeout } from '../db/queryTimeout';
 import {
+  workflowExecutionPostgres,
+  workflowExecutionsPostgres,
+  workflowStatsPostgres,
+} from '../workflow/postgresRead';
+import type { WorkflowPostgresConfig } from '../workflow/runtimeConfig';
+import {
   type WorkflowStateFilter,
   type WorkflowStoreKind,
   WORKFLOW_STATES,
 } from '../workflows';
-import type { RouteResponse } from './types';
 import type { ManagedDatabaseAdmission } from './managedRuntime';
+import type { RouteResponse } from './types';
 
 function workflowKind(query: URLSearchParams): WorkflowStoreKind {
   const kind = query.get('kind') ?? 'active';
@@ -27,9 +33,13 @@ export async function routeWorkflowReadRequest(
   pathname: string,
   method: string,
   dataPath: string,
-  admission?: ManagedDatabaseAdmission
+  admission?: ManagedDatabaseAdmission,
+  postgres?: WorkflowPostgresConfig
 ): Promise<RouteResponse | null> {
   if (pathname === '/workflows/stats' && method === 'GET') {
+    if (postgres) {
+      return { status: 200, body: { ok: true, ...(await workflowStatsPostgres(postgres)) } };
+    }
     return withDatabase(dataPath, admission, async (path) => ({
       status: 200,
       body: { ok: true, ...(await readWithTimeout('workflowStats', [path], request.signal)) },
@@ -50,17 +60,24 @@ export async function routeWorkflowReadRequest(
     ) {
       throw new Error('Unknown workflow execution state');
     }
+    const listOptions = {
+      kind: workflowKind(query),
+      workflowName: query.get('workflowName') || undefined,
+      state: state as WorkflowStateFilter | undefined,
+      limit: integer(query, 'limit', 50),
+      offset: integer(query, 'offset', 0),
+    };
+    if (postgres) {
+      return {
+        status: 200,
+        body: { ok: true, ...(await workflowExecutionsPostgres(postgres, listOptions)) },
+      };
+    }
     return withDatabase(dataPath, admission, async (path) => ({
       status: 200,
       body: {
         ok: true,
-        ...(await readWithTimeout('workflowExecutions', [path, {
-          kind: workflowKind(query),
-          workflowName: query.get('workflowName') || undefined,
-          state: state as WorkflowStateFilter | undefined,
-          limit: integer(query, 'limit', 50),
-          offset: integer(query, 'offset', 0),
-        }], request.signal)),
+        ...(await readWithTimeout('workflowExecutions', [path, listOptions], request.signal)),
       },
     }));
   }
@@ -83,6 +100,12 @@ export async function routeWorkflowReadRequest(
     throw new Error('Invalid URL-encoded workflow execution id');
   }
   const kind = workflowKind(query);
+  if (postgres) {
+    const execution = await workflowExecutionPostgres(postgres, executionId, kind);
+    return execution
+      ? { status: 200, body: { ok: true, execution } }
+      : { status: 404, body: { ok: false, error: 'Workflow execution not found' } };
+  }
   return withDatabase(dataPath, admission, async (path) => {
     const execution = await readWithTimeout('workflowExecution', [path, executionId, kind], request.signal);
     return execution

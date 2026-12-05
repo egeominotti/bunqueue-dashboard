@@ -5,14 +5,21 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { LoadingState } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SafeLink } from '@/components/ui/SafeLink';
-import { StatCard } from '@/components/ui/StatCard';
 import {
   type FleetNodeSnapshot,
   postgresTopologyKey,
+  runFleetGc,
   runFleetLifecycle,
 } from '@/features/fleet/fleetClient';
+import {
+  buildClusterInventory,
+  computeAggregateFleetMetrics,
+  type FleetGcSummary,
+} from '@/features/fleet/fleetCluster';
+import { FleetClusterPanel } from '@/features/fleet/FleetClusterPanel';
 import { FleetNodeCard } from '@/features/fleet/FleetNodeCard';
 import { useFleetSnapshots } from '@/features/fleet/useFleetSnapshots';
+import { cn } from '@/lib/cn';
 
 function topologyGroups(nodes: readonly FleetNodeSnapshot[]) {
   const groups = new Map<string, FleetNodeSnapshot[]>();
@@ -23,10 +30,11 @@ function topologyGroups(nodes: readonly FleetNodeSnapshot[]) {
   }
   return [...groups.entries()].map(([key, members]) => {
     const status = members[0]?.agent.status;
+    const cluster = members[0]?.telemetry?.cluster;
     return {
       key,
-      target: status?.postgresTarget ?? 'configured PostgreSQL',
-      namespace: status?.postgresNamespace ?? 'default',
+      target: status?.postgresTarget ?? 'PostgreSQL Active-Active Cluster',
+      namespace: status?.postgresNamespace ?? cluster?.namespace ?? 'default',
       members,
     };
   });
@@ -40,11 +48,22 @@ export function Fleet() {
   const { data, error, loading, refetch } = useFleetSnapshots(profilesKey);
   const [busy, setBusy] = useState<Record<string, string>>({});
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
+  const [gcBusy, setGcBusy] = useState(false);
+  const [gcResult, setGcResult] = useState<FleetGcSummary | null>(null);
   const busyRef = useRef<Set<string>>(new Set());
   const actionControllers = useRef<Map<string, AbortController>>(new Map());
   const mounted = useRef(true);
   const actionGeneration = useRef(0);
   const topology = useMemo(() => topologyGroups(data ?? []), [data]);
+  const clusterRows = useMemo(() => buildClusterInventory(data ?? []), [data]);
+  const fleetMetrics = useMemo(
+    () => computeAggregateFleetMetrics(data ?? [], clusterRows),
+    [clusterRows, data]
+  );
+  const onlineProfileIds = useMemo(
+    () => (data ?? []).filter((node) => node.server.reachable).map((node) => node.target.id),
+    [data]
+  );
 
   useEffect(() => {
     mounted.current = true;
@@ -66,7 +85,31 @@ export function Fleet() {
     busyRef.current.clear();
     setBusy({});
     setActionErrors({});
+    setGcResult(null);
   }, [profilesKey]);
+
+  const compactAll = async () => {
+    if (gcBusy || onlineProfileIds.length === 0) return;
+    if (
+      !window.confirm(
+        `Run memory compaction (POST /gc) on ${onlineProfileIds.length} reachable broker${onlineProfileIds.length === 1 ? '' : 's'}?`
+      )
+    ) {
+      return;
+    }
+    const generation = actionGeneration.current;
+    setGcBusy(true);
+    setGcResult(null);
+    try {
+      const summary = await runFleetGc(onlineProfileIds);
+      if (mounted.current && generation === actionGeneration.current) {
+        setGcResult(summary);
+        void refetch();
+      }
+    } finally {
+      if (mounted.current && generation === actionGeneration.current) setGcBusy(false);
+    }
+  };
 
   const act = async (snapshot: FleetNodeSnapshot, action: 'start' | 'stop' | 'restart') => {
     const id = snapshot.target.id;
@@ -131,20 +174,33 @@ export function Fleet() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-        <StatCard label="Configured nodes" value={profiles.length} compact />
-        <StatCard
-          label="Healthy APIs"
-          value={
-            !data
+      <dl className="mb-4 grid grid-cols-1 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface font-mono sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <div className="flex items-baseline justify-between gap-2 px-3.5 py-2.5">
+          <dt className="text-[11px] uppercase tracking-wider text-faint">Configured nodes</dt>
+          <dd className="text-base font-bold tnum text-fg">{profiles.length}</dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-2 px-3.5 py-2.5">
+          <dt className="text-[11px] uppercase tracking-wider text-faint">Healthy APIs</dt>
+          <dd
+            className={cn(
+              'text-base font-bold tnum',
+              !data
+                ? 'text-muted'
+                : data.every((node) => node.server.healthy)
+                  ? 'text-success'
+                  : 'text-warning'
+            )}
+          >
+            {!data
               ? `—/${profiles.length}`
-              : `${data.filter((node) => node.server.healthy).length}/${profiles.length}`
-          }
-          tone={!data ? 'default' : data.every((node) => node.server.healthy) ? 'green' : 'amber'}
-          compact
-        />
-        <StatCard label="PostgreSQL clusters" value={topology.length} compact />
-      </div>
+              : `${data.filter((node) => node.server.healthy).length}/${profiles.length}`}
+          </dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-2 px-3.5 py-2.5">
+          <dt className="text-[11px] uppercase tracking-wider text-faint">PostgreSQL clusters</dt>
+          <dd className="text-base font-bold tnum text-cyan">{topology.length}</dd>
+        </div>
+      </dl>
 
       {error && (
         <div
@@ -154,6 +210,15 @@ export function Fleet() {
           Fleet refresh failed: {error.message}
         </div>
       )}
+
+      <FleetClusterPanel
+        metrics={fleetMetrics}
+        rows={clusterRows}
+        gcBusy={gcBusy}
+        gcResult={gcResult}
+        canGc={onlineProfileIds.length > 0}
+        onGcAll={() => void compactAll()}
+      />
 
       {topology.length > 0 && (
         <Card className="mb-6">
@@ -195,10 +260,10 @@ export function Fleet() {
       )}
 
       <p className="mt-5 text-xs leading-relaxed text-faint">
-        PostgreSQL-backed queues, jobs, flows, crons, workers, limits, durable metrics and events
-        are visible through every healthy broker in the same target and namespace. Lifecycle,
-        process logs/configuration and in-memory webhooks are node-local; Workflow Engine storage
-        uses each profile&apos;s agent data path.
+        Active-Active PostgreSQL brokers share queues, jobs, flows, crons, workers, broker sessions
+        (bunqueue_brokers), and events across every pod in the same namespace. Connecting a single
+        Kubernetes Service VIP automatically discovers every peer pod via /dashboard. Lifecycle,
+        process logs/configuration, and in-memory webhooks remain node-local.
       </p>
     </div>
   );

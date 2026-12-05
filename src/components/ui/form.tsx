@@ -13,7 +13,7 @@ export function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: st
   return (
     <label
       htmlFor={htmlFor}
-      className="text-[11px] font-medium uppercase tracking-wider text-faint"
+      className="text-[10px] font-semibold uppercase tracking-wider text-faint"
     >
       {children}
     </label>
@@ -33,16 +33,10 @@ export function Field({
   children: ReactNode;
 }) {
   const autoId = useId();
-  // Wire label→control (htmlFor/id) when there's a single element child — the
-  // common case. An explicit id is respected; multi-node children (e.g. the
-  // env-vars editor) keep the visual label only, as before.
   let control: ReactNode = children;
   let htmlFor = explicitHtmlFor;
   if (!explicitHtmlFor && isValidElement(children)) {
     const el = children as ReactElement<{ id?: string }>;
-    // Do not point a <label> at a layout wrapper (`<div>`, `<span>`, …). Compound
-    // fields must provide htmlFor explicitly so the label targets the actual
-    // input instead of a non-labellable element.
     const labellableControl =
       (typeof el.type === 'string' && ['input', 'select', 'textarea'].includes(el.type)) ||
       el.type === Input ||
@@ -53,17 +47,17 @@ export function Field({
     }
   }
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1">
       <Label htmlFor={htmlFor}>{label}</Label>
       {control}
-      {hint && <p className="text-xs leading-relaxed text-faint">{hint}</p>}
+      {hint && <p className="text-[11px] leading-relaxed text-faint">{hint}</p>}
     </div>
   );
 }
 
 const controlClass =
-  'h-9 rounded-lg border border-line bg-surface-2 px-3 text-sm text-fg placeholder:text-faint ' +
-  'transition-colors focus-visible:border-accent focus-visible:outline-2 ' +
+  'h-8 rounded-md border border-line bg-bg px-2.5 text-xs text-fg placeholder:text-faint ' +
+  'transition-colors hover:border-line-strong focus-visible:border-line-cyan focus-visible:outline-2 ' +
   'focus-visible:outline-offset-2 focus-visible:outline-accent';
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
@@ -76,7 +70,7 @@ export function Select({
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & { children: ReactNode }) {
   return (
-    <select className={cn(controlClass, 'w-full cursor-pointer pr-8', className)} {...props}>
+    <select className={cn(controlClass, 'w-full cursor-pointer pr-7', className)} {...props}>
       {children}
     </select>
   );
@@ -102,16 +96,16 @@ export function Toggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        'relative inline-flex h-6 w-11 items-center rounded-full transition-colors',
+        'relative inline-flex h-5 w-10 items-center rounded-sm border transition-colors',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-        checked ? 'bg-accent' : 'bg-surface-2 border border-line',
+        checked ? 'border-line-cyan bg-surface-active' : 'border-line bg-bg',
         disabled && 'opacity-40'
       )}
     >
       <span
         className={cn(
-          'inline-block size-4 transform rounded-full bg-white shadow transition-transform',
-          checked ? 'translate-x-6' : 'translate-x-1'
+          'inline-block size-3.5 transform rounded-[2px] transition-transform',
+          checked ? 'translate-x-5 bg-cyan' : 'translate-x-0.5 bg-faint'
         )}
       />
     </button>
@@ -134,7 +128,7 @@ export function SegmentedControl<T extends string>({
   label?: string;
 }) {
   return (
-    <fieldset className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface p-1">
+    <fieldset className="inline-flex flex-wrap items-center gap-0.5 rounded-md border border-line bg-bg p-0.5">
       <legend className="sr-only">{label}</legend>
       {options.map((opt) => (
         <button
@@ -144,9 +138,11 @@ export function SegmentedControl<T extends string>({
           disabled={disabled}
           onClick={() => onChange(opt)}
           className={cn(
-            'rounded-md px-3 py-1 text-xs font-medium capitalize transition-colors',
+            'rounded-sm border px-2 py-0.5 text-[11px] font-medium capitalize transition-colors',
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-            value === opt ? 'bg-surface-2 text-fg' : 'text-muted hover:text-fg',
+            value === opt
+              ? 'border-line-cyan bg-surface-active font-semibold text-cyan'
+              : 'border-transparent text-muted hover:text-fg',
             disabled && 'opacity-40'
           )}
         >

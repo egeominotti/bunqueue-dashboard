@@ -9,7 +9,7 @@ export function Spinner({
   decorative?: boolean;
 }) {
   const spinnerClassName = cn(
-    'inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent',
+    'inline-block size-3.5 animate-spin rounded-full border-2 border-cyan border-t-transparent',
     className
   );
   if (decorative) {
@@ -24,7 +24,7 @@ export function LoadingState({ label = 'Loading…' }: { label?: string }) {
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className="flex items-center justify-center gap-3 py-16 text-sm text-muted"
+      className="flex items-center justify-center gap-2.5 rounded-xl border border-line bg-surface py-12 text-xs text-muted"
     >
       <Spinner decorative />
       {label}
@@ -36,26 +36,26 @@ export function SkeletonBlock({ className }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={cn('animate-pulse motion-reduce:animate-none rounded-lg bg-surface-2', className)}
+      className={cn('animate-pulse motion-reduce:animate-none rounded-sm bg-surface-2', className)}
     />
   );
 }
 
 export function PageSkeleton({ label = 'Loading…' }: { label?: string }) {
   return (
-    <div role="status" aria-live="polite" aria-atomic="true" className="space-y-6 py-1">
+    <div role="status" aria-live="polite" aria-atomic="true" className="space-y-4 py-1">
       <span className="sr-only">{label}</span>
-      <div className="space-y-2" aria-hidden="true">
-        <SkeletonBlock className="h-7 w-48" />
-        <SkeletonBlock className="h-4 w-72 max-w-full" />
+      <div className="space-y-1.5 border-b border-line pb-3" aria-hidden="true">
+        <SkeletonBlock className="h-5 w-40" />
+        <SkeletonBlock className="h-3 w-64 max-w-full" />
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden="true">
-        <SkeletonBlock className="h-24 rounded-xl border border-line" />
-        <SkeletonBlock className="h-24 rounded-xl border border-line" />
-        <SkeletonBlock className="h-24 rounded-xl border border-line" />
-        <SkeletonBlock className="h-24 rounded-xl border border-line" />
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4" aria-hidden="true">
+        <SkeletonBlock className="h-16 rounded-lg border border-line" />
+        <SkeletonBlock className="h-16 rounded-lg border border-line" />
+        <SkeletonBlock className="h-16 rounded-lg border border-line" />
+        <SkeletonBlock className="h-16 rounded-lg border border-line" />
       </div>
-      <SkeletonBlock className="h-56 w-full rounded-xl border border-line" />
+      <SkeletonBlock className="h-52 w-full rounded-xl border border-line" />
     </div>
   );
 }
@@ -72,27 +72,20 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line py-14 text-center">
-      {icon && <div className="text-faint [&>svg]:size-8">{icon}</div>}
-      <div className="text-sm font-medium text-fg">{title}</div>
-      {hint && <div className="max-w-sm text-xs text-faint">{hint}</div>}
+    <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-surface/50 py-12 text-center">
+      {icon && <div className="text-faint [&>svg]:size-7">{icon}</div>}
+      <div className="text-xs font-semibold text-fg">{title}</div>
+      {hint && <div className="max-w-sm text-[11px] text-faint">{hint}</div>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   );
 }
 
-/**
- * Subtle, non-blocking "not connected" notice. Shown at the top of a page when
- * the bunqueue server is unreachable (or running embedded with no HTTP surface)
- * so the page can retain a last-known snapshot without presenting it as live.
- * Not red, not full-page — just an amber hint that data is unavailable/stale.
- */
 export function OfflineBanner({
   onRetry,
   message = 'Could not refresh bunqueue data — the view may be unavailable or stale.',
 }: {
   onRetry?: () => void;
-  /** Override when the unreachable thing isn't the bunqueue server (e.g. the control agent). */
   message?: string;
 }) {
   return (
@@ -100,15 +93,15 @@ export function OfflineBanner({
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-4 py-2.5 text-sm"
+      className="mb-3 flex flex-wrap items-center gap-2.5 rounded-lg border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs"
     >
-      <span className="size-2 shrink-0 rounded-full bg-amber-400" aria-hidden="true" />
-      <span className="text-amber-300/90 light:text-amber-700">{message}</span>
+      <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
+      <span className="text-warning">{message}</span>
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="ml-auto shrink-0 rounded-md border border-amber-500/30 px-2.5 py-1 text-xs font-medium text-amber-200 light:text-amber-700 hover:border-amber-400/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="ml-auto shrink-0 rounded-sm border border-warning/45 bg-bg px-2 py-0.5 text-[11px] font-semibold text-warning hover:border-warning focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           Retry
         </button>
@@ -122,15 +115,17 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => v
     <div
       role="alert"
       aria-atomic="true"
-      className="flex flex-col items-center justify-center gap-3 rounded-xl border border-red-500/20 bg-red-500/5 py-14 text-center"
+      className="flex flex-col items-center justify-center gap-2.5 rounded-xl border border-danger/40 bg-danger/10 py-12 text-center"
     >
-      <div className="text-sm font-medium text-danger">Something went wrong</div>
-      <div className="max-w-md text-xs text-faint">{error.message}</div>
+      <div className="text-xs font-bold uppercase tracking-wider text-danger">
+        Something went wrong
+      </div>
+      <div className="max-w-md text-xs text-muted">{error.message}</div>
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="mt-1 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-xs font-medium text-fg hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="mt-1 rounded-md border border-line-strong bg-surface px-3 py-1 text-xs font-medium text-fg hover:border-line-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           Retry
         </button>

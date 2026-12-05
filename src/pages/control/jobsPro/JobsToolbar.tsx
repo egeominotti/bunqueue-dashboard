@@ -84,8 +84,10 @@ export function JobsToolbar({
         />
       </div>
       {selectedTotal > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface-2 px-4 py-2 text-sm">
-          <span className="mr-1 text-muted">{selectionLabel(selectedVisible, selectedTotal)}</span>
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-line-cyan bg-surface-active/80 px-4 py-2 font-mono text-xs">
+          <span className="mr-1 font-semibold text-cyan">
+            {selectionLabel(selectedVisible, selectedTotal)}
+          </span>
           {canPromote ? (
             <Button size="sm" disabled={bulkBusy} onClick={onPromote}>
               Promote selected

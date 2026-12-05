@@ -6,6 +6,9 @@ import type { WorkflowStoreKind } from './types';
 export interface WorkflowSchema {
   table: string;
   hasMeta: boolean;
+  hasNeedsRollback: boolean;
+  hasIdempotencyKey: boolean;
+  hasDefinitionHash: boolean;
 }
 
 const REQUIRED_COLUMNS = [
@@ -60,5 +63,11 @@ export function workflowSchema(
   const missing = REQUIRED_COLUMNS.filter((name) => !found.has(name));
   if (kind === 'archive' && !found.has('archived_at')) missing.push('archived_at');
   if (missing.length > 0) throw new Error(`Invalid ${table} schema: missing ${missing.join(', ')}`);
-  return { table, hasMeta: found.has('meta') };
+  return {
+    table,
+    hasMeta: found.has('meta'),
+    hasNeedsRollback: found.has('needs_rollback'),
+    hasIdempotencyKey: found.has('idempotency_key'),
+    hasDefinitionHash: found.has('definition_hash'),
+  };
 }

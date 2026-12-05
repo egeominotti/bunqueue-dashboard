@@ -103,7 +103,7 @@ export function JobInspectorHeader({
                 ? 'custom / idempotency id — Enter to look up'
                 : 'job id (UUID) — Enter to look up'
             }
-            className="h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-3 font-mono text-sm text-fg placeholder:text-faint transition-colors focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="h-9 w-full rounded-md border border-line bg-surface pl-9 pr-3 font-mono text-xs sm:text-sm text-fg placeholder:text-faint transition-colors hover:border-line-strong focus-visible:border-line-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
           />
         </div>
         <Button variant="accent" disabled={loading || busy} onClick={() => onSubmit(idInput)}>

@@ -32,6 +32,19 @@ export function assertWorkflowRow(row: WorkflowRow): WorkflowExecutionSummary {
     throw new Error('Workflow store contains an invalid execution row');
   }
   const meta = decodeWorkflowObject(row.meta, WORKFLOW_LIMITS.metaBlob, 'meta');
+  const definitionHash =
+    typeof row.definition_hash === 'string' && row.definition_hash
+      ? row.definition_hash
+      : typeof meta.definitionHash === 'string'
+        ? meta.definitionHash
+        : undefined;
+  const idempotencyKey =
+    typeof row.idempotency_key === 'string' && row.idempotency_key
+      ? row.idempotency_key
+      : typeof meta.idempotencyKey === 'string'
+        ? meta.idempotencyKey
+        : undefined;
+  const needsRollback = row.needs_rollback === 1 || row.needs_rollback === true;
   return {
     id: row.id,
     workflowName: row.workflow_name,
@@ -43,7 +56,17 @@ export function assertWorkflowRow(row: WorkflowRow): WorkflowExecutionSummary {
     ...(typeof meta.rollbackStatus === 'string' ? { rollbackStatus: meta.rollbackStatus } : {}),
     ...(typeof meta.failureReason === 'string' ? { failureReason: meta.failureReason } : {}),
     ...(typeof meta.parentExecutionId === 'string' ? { parentExecutionId: meta.parentExecutionId } : {}),
-    ...(typeof meta.definitionHash === 'string' ? { definitionHash: meta.definitionHash } : {}),
+    ...(definitionHash ? { definitionHash } : {}),
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+    ...(typeof meta.deadlineAt === 'number' && Number.isFinite(meta.deadlineAt)
+      ? { deadlineAt: meta.deadlineAt }
+      : {}),
+    ...(meta.cancelled === true ? { cancelled: true } : {}),
+    ...(needsRollback ? { needsRollback: true } : {}),
+    ...(typeof meta.waitEvent === 'string' && meta.waitEvent ? { waitEvent: meta.waitEvent } : {}),
+    ...(typeof meta.sleepWakeAt === 'number' && Number.isFinite(meta.sleepWakeAt)
+      ? { sleepWakeAt: meta.sleepWakeAt }
+      : {}),
   };
 }
 
@@ -70,6 +93,7 @@ function assertStep(step: Record<string, unknown>): void {
     invalidOptionalType(step, 'childExecutionId', 'string') ||
     !optionalFinite(step, 'startedAt') ||
     !optionalFinite(step, 'completedAt') ||
+    !optionalFinite(step, 'wakeAt') ||
     !optionalInteger(step, 'attempts') ||
     !optionalInteger(step, 'loopIndex') ||
     !optionalInteger(step, 'occurrence')

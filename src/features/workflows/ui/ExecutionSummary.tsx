@@ -22,6 +22,17 @@ export function ExecutionSummary({
         <Fact label="Started" value={formatDateTime(execution.createdAt)} />
         <Fact label="Last transition" value={formatDateTime(execution.updatedAt)} />
         <Fact label="Rollback" value={execution.rollbackStatus ?? 'Not started'} />
+        {execution.idempotencyKey && (
+          <Fact label="Idempotency key" value={execution.idempotencyKey} />
+        )}
+        {execution.deadlineAt !== undefined && (
+          <Fact label="Deadline" value={formatDateTime(execution.deadlineAt)} />
+        )}
+        {execution.waitEvent && <Fact label="Waiting for event" value={execution.waitEvent} />}
+        {execution.sleepWakeAt !== undefined && (
+          <Fact label="Sleep wake" value={formatDateTime(execution.sleepWakeAt)} />
+        )}
+        {execution.needsRollback && <Fact label="Needs rollback" value="Yes" />}
       </dl>
       {execution.failureReason && (
         <div

@@ -12,7 +12,9 @@ import { PageSkeleton } from '@/components/ui/feedback';
 import { Toaster } from '@/components/ui/Toaster';
 import { cn } from '@/lib/cn';
 import { useRouteScrollReset } from '@/lib/useRouteScrollReset';
+import { CyberKeybar } from './CyberKeybar';
 import { Sidebar } from './Sidebar';
+import { StatusFooter } from './StatusFooter';
 import { Topbar } from './Topbar';
 
 export function AppLayout() {
@@ -173,12 +175,13 @@ export function AppLayout() {
           aria-hidden={activeModal !== null || undefined}
         >
           <Topbar navOpen={navVisible} onMenu={handleMenu} />
+          <CyberKeybar />
           <main
             ref={mainRef}
             id="main"
             tabIndex={-1}
             className={cn(
-              'flex-1 px-4 pt-5 pb-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-6 lg:px-8 lg:pt-6',
+              'flex-1 px-4 pt-3.5 pb-6 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-5 lg:pt-4',
               // Lock content scroll while the drawer overlays it below lg.
               navVisible ? 'overflow-hidden' : 'overflow-y-auto'
             )}
@@ -193,6 +196,7 @@ export function AppLayout() {
               </ErrorBoundary>
             </Suspense>
           </main>
+          <StatusFooter />
         </div>
         <CommandPalette />
         <AuthGate />

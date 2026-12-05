@@ -15,6 +15,26 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-05
+
+### Added
+
+- **Cyber TUI dashboard redesign (`[cyber]` dark and `[light]` paper themes):** rebuilt the shell, typography, and operational views around a high-contrast monospace terminal aesthetic (`JetBrains Mono Variable`, sharp frame corners, braille stipple tracks) with a horizontal `1`-`8` quick-view `CyberKeybar`, bottom `StatusFooter`, `j`/`k`/`Enter`/`d` list navigation (`useCyberListNav`), `DotMatrixSparkline` 70x11 spectrum visualizer, borderless `SegmentedBar` load/heap gauges, `CyberTelemetryDeck` 3-column cockpit, `OverviewQueueTable`, and compact 1-line summary strips on Queues and Fleet.
+- **Kubernetes Active-Active HA and PostgreSQL cluster discovery (`/fleet` and Overview):** added `PostgresClusterStatus` and `ReadinessResponse` draining contracts, clickable `CLUSTER online/total` header badge on Overview, automatic peer discovery from `GET /dashboard` (`bunqueue_brokers`) even behind a single Kubernetes Service VIP without control agents, `FleetClusterPanel` with deduplicated aggregate fleet telemetry and `DIRECT`/`PEER` broker table, and fleet-wide `Compact all (GC)` (`POST /gc`).
+- **Kubernetes HA Ops Toolkit, KEDA autoscaling, and PG pool calculator (`/monitoring`):** added a dedicated **Kubernetes HA & KEDA** tab in `MonitoringSetup` with an interactive PostgreSQL 17-19 connection budget calculator (`replicas * (poolSize + 1)` plus workflow pools) and downloadable/copyable YAML manifests for Active-Active `Deployment` (`DATA_PATH=""`, `/healthz`/`/live`/`/ready` probes, `terminationGracePeriodSeconds: 45`), Prometheus Operator `ServiceMonitor`, and KEDA `ScaledObject`.
+- **Workflow Engine v2 and PostgreSQL workflow backend:** added full support for the `cancelled` terminal execution state, Schema v2 execution/step metadata (`idempotencyKey`, `deadlineAt`, `needsRollback`, `waitEvent`, `sleepWakeAt`, `wakeAt`), guarded live cancellation (`POST /workflows/:id/cancel` with reason and compensation toggle), start options (`idempotencyKey`, `executionId`, `timeoutMs`), `GET /workflows/runtime/health`, and zero-DDL read-only + runtime PostgreSQL workflow support (`BUNQUEUE_WORKFLOW_POSTGRES_URL` and `BUNQUEUE_WORKFLOW_POSTGRES_NAMESPACE`).
+- **Bunqueue 2.9.26 operator parity across Diagnostics, Server Control, MCP, Webhooks, and Failure Diagnostics:**
+  - Surface amber `Draining` state on `GET /ready` HTTP 503 (`draining: true`), elapsed `storage.since` degradation timestamp, and copyable `bunqueue doctor --deep --json` and `bunqueue top --nodes` commands in Diagnostics.
+  - Add Bunqueue 2.9.26 PostgreSQL tuning, proxy, and workflow env presets plus a Kubernetes static `BUNQUEUE_BROKER_ID` warning in `EnvVarsEditor`.
+  - Support `BUNQUEUE_MCP_WORKFLOW_POSTGRES_URL` and `BUNQUEUE_MCP_WORKFLOW_POSTGRES_NAMESPACE` (with SQLite mutual-exclusivity warning) in MCP Server setup.
+  - Document Webhook SSRF guardrails (private/reserved IP blocking, DNS delivery validation, disabled 3xx redirects) in `WebhookForm`.
+  - Upgrade Failure Diagnostics (`failureGroups.ts` / `FailureDiagnostics.tsx`) with automatic secret redaction (Bearer tokens, JWTs, API keys, URL credentials), timestamp/IP/ID/hex normalization (preserving numeric HTTP error codes), percentage `share`, `firstObservedAt`, `primaryReason`, and `attemptPattern`.
+
+### Changed
+
+- **Pinned Bunqueue runtime to `2.9.26`:** updated `package.json`, `bun.lock`, demo fixtures (including simulated 3-pod Active-Active PostgreSQL HA cluster), and test contracts to validate against Bunqueue 2.9.26.
+- **WCAG 2.2 AA accessibility compliance:** enforced explicit `>= 24px` CSS pixel target sizes across Sidebar navigation, CyberKeybar, telemetry links, StatusFooter, and Copy buttons, plus verified light-mode contrast across all updated components.
+
 ## [1.1.6] - 2026-12-02
 
 ### Fixed
@@ -1745,7 +1765,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.6...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.6...v1.2.0
 [1.1.6]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.3...v1.1.4

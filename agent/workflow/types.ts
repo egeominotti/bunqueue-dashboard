@@ -3,6 +3,7 @@ export const WORKFLOW_STATES = [
   'waiting',
   'completed',
   'failed',
+  'cancelled',
   'compensating',
   'compensation-stuck',
 ] as const;
@@ -31,6 +32,9 @@ export interface WorkflowRow {
   updated_at: number;
   archived_at?: number | null;
   meta?: Uint8Array | null;
+  needs_rollback?: number | boolean | null;
+  idempotency_key?: string | null;
+  definition_hash?: string | null;
 }
 
 export interface WorkflowExecutionSummary {
@@ -45,6 +49,12 @@ export interface WorkflowExecutionSummary {
   failureReason?: string;
   parentExecutionId?: string;
   definitionHash?: string;
+  idempotencyKey?: string;
+  deadlineAt?: number;
+  cancelled?: boolean;
+  needsRollback?: boolean;
+  waitEvent?: string;
+  sleepWakeAt?: number;
 }
 
 export interface WorkflowExecutionDetail extends WorkflowExecutionSummary {
