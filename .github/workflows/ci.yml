@@ -7,9 +7,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Pull requests cancel superseded runs. Every main commit gets its own group:
+# Docker, Pages and Release wait for that exact commit's Stability gate (and
+# Release reuses its tested binaries), so a main run must never be cancelled
+# or collapsed into a later queued one.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -18,6 +22,9 @@ jobs:
   validation:
     name: Validation
     uses: ./.github/workflows/validation.yml
+    with:
+      # release.yml publishes these exact tested executables for main pushes.
+      release_artifacts: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
   gate:
     name: Stability gate

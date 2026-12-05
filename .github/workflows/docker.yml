@@ -30,6 +30,7 @@ concurrency:
 permissions:
   contents: read
   checks: read # read the CI Stability gate of this commit
+  actions: read # locate the CI run that validated this commit
   packages: write
   id-token: write # mint the OIDC token for provenance attestation
   attestations: write # write the attestation to the repo
