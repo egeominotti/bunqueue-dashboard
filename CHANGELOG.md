@@ -15,6 +15,12 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.2.4] - 2026-12-05
+
+### Fixed
+
+- **Release artifact lookup race:** `ci-gate.yml` now takes the CI run id from the passed `Stability gate` check itself instead of querying for a fully successful CI run. The gate can pass while the rest of its CI run is still finishing, so the old query could come back empty and the release then looked for `dist-<sha>` in its own run ("Artifact not found"). If the run id still cannot be resolved, the gate now fails with a clear message instead of handing the release an empty id.
+
 ## [1.2.3] - 2026-12-05
 
 ### Added
@@ -1816,7 +1822,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.3...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.4...HEAD
+[1.2.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.0...v1.2.1
