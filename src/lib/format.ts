@@ -156,3 +156,12 @@ export function formatBytes(bytes: number | undefined | null): string {
   }
   return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 }
+
+/**
+ * Compact job/execution id. Bunqueue ids are UUIDv7, whose leading characters
+ * encode the creation time: a plain prefix makes jobs pushed in the same
+ * millisecond window look identical, so keep the random tail visible too.
+ */
+export function formatShortId(id: string): string {
+  return id.length > 14 ? `${id.slice(0, 4)}…${id.slice(-6)}` : id;
+}

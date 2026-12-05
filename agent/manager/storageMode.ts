@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import type { ServerConfig } from './types';
 
 export type ManagedStorageMode = 'memory' | 'sqlite' | 'postgres';
@@ -49,6 +51,15 @@ export function validateManagedStorage(config: ServerConfig): ManagedStorageMode
     throw new Error('PostgreSQL storage requires BUNQUEUE_POSTGRES_URL');
   }
   return mode;
+}
+
+/**
+ * SQLite cannot create missing parent folders, so a fresh install with the
+ * default `./data/bunq.db` path crashed with "unable to open database file".
+ */
+export function ensureSqliteParentDir(dataPath: string): void {
+  if (!dataPath || dataPath === ':memory:' || dataPath.startsWith('file:')) return;
+  mkdirSync(dirname(resolve(dataPath)), { recursive: true, mode: 0o700 });
 }
 
 /** Non-SQLite drivers cannot be combined with Bunqueue's legacy SQLite path aliases. */

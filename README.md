@@ -103,7 +103,7 @@ All screens talk to **Bunqueue** over its HTTP API (`:6790`) plus the optional l
 | --- | --- |
 | **Cyber TUI (`bunqueue top` UX)** | High-contrast `[cyber]` dark and `[light]` paper themes, 70x11 dot-matrix throughput spectrum, borderless load/heap bars, `1`-`8` quick-view keybar, `j`/`k`/`Enter`/`d` list navigation, and `Cmd+K` / `Ctrl+K` command palette. |
 | **Kubernetes Active-Active HA & Fleet** | Automatic peer discovery via `GET /dashboard` (`bunqueue_brokers`) even behind a single Kubernetes Service VIP, live `CLUSTER online/total` header badge, deduplicated aggregate fleet telemetry, `Compact all (GC)`, plus an interactive **Kubernetes HA & KEDA** toolkit (`Deployment`, `ServiceMonitor`, KEDA `ScaledObject`, and PostgreSQL connection pool calculator). |
-| **Queues & Jobs** | One-click pause/resume, active workers (`/queues/:q/workers`), priority histograms (`/queues/:q/priority-counts`), rate limits, concurrency, stall/DLQ config, groups and dedup controls, bulk enqueue up to 10,000 jobs (64 MiB JSON/NDJSON), full `RepeatOptions`, and a Job Inspector with payload, logs, children, bounded `wait`, and Clone. |
+| **Queues & Jobs** | One-click pause/resume, active workers (`/queues/:q/workers`), priority histograms (`/queues/:q/priority-counts`), rate limits, concurrency, stall/DLQ config, groups and dedup controls, bulk enqueue up to 10,000 jobs (64 MiB JSON/NDJSON), full `RepeatOptions`, and a Job Inspector with payload, readable leveled logs, children, bounded `wait`, and Clone. |
 | **Flows & Workflow Engine** | Interactive parent/child/dependency DAG viewer, all 5 `FlowProducer` modes, paginated `getDependencies`, Workflow executions (including `cancelled` state and guarded cancellation), signals, saga compensation, archive management, and zero-DDL PostgreSQL workflow storage. |
 | **Observability & Diagnostics** | Fetch-based SSE event stream (with bearer auth), live throughput/latency percentiles (`p50`/`p95`/`p99`), 1h/24h/7d metric history, draining `/ready` probe state, `bunqueue doctor --deep` & `bunqueue top` CLI snippets, cross-node global search, failure diagnostics with automatic secret redaction, and Prometheus scrape/alert exports. |
 | **Server, SQLite, S3 & MCP** | Start/stop/restart local brokers, edit env vars with PostgreSQL HA presets, stream process logs, reload TLS certs with zero downtime (`SIGHUP`), run timeout-enforced read-only SQLite queries (CSV/JSON export), run S3 backups and stopped-only restores, and copy `bunqueue-mcp` configs (stdio or Streamable HTTP, SQLite or PostgreSQL workflow store). |
@@ -133,6 +133,7 @@ All screens talk to **Bunqueue** over its HTTP API (`:6790`) plus the optional l
 | `AGENT_ALLOWED_HOSTS` | (loopback) | Comma-separated allowed `Host` headers (required with `0.0.0.0`) |
 | `TRUST_PROXY` | `0` | Set to `1` only when your reverse proxy overwrites `X-Forwarded-Host` |
 | `BASE_PATH` | `/` | Runtime sub-path mount (for example `/internal/queue`) |
+| `BUNQUEUE_DATA_PATH` | `./data/bunq.db` | Managed SQLite database path; the agent creates its parent folder on start |
 
 Full reference: **[PM2 & All-in-One](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/pm2)** · **[Control Agent](https://egeominotti.github.io/bunqueue-dashboard/docs/agent)**
 

@@ -208,7 +208,6 @@ export function QueueDetailPro() {
                 {msg.text}
               </span>
             )}
-            <span className="text-xs text-warning">{FLOW_DELETION_UNAVAILABLE}</span>
           </div>
 
           <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">

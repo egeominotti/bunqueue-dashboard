@@ -31,7 +31,7 @@ A colored status dot and top power bar show current process state: green when ru
 
 ### Configuration, Storage, and Process logs
 
-- **Configuration:** launch command (default `bunx bunqueue start` using the pinned Bunqueue version in `package.json`), HTTP port, TCP port, SQLite data path, and extra environment variables.
+- **Configuration:** launch command (default `bunx bunqueue start` using the pinned Bunqueue version in `package.json`), HTTP port, TCP port, SQLite data path, and extra environment variables. The agent creates the data path's parent folder (for example `./data`) before each SQLite start, so a fresh install starts on the first click.
 - **Storage:** proportional bar showing the SQLite database file plus its `-wal` and `-shm` sidecars, total size on disk, copyable path, and last write time.
 - **Process logs:** rolling tail of the last ~800 lines, color-coded by stream (`stdout`, `stderr`, `sys`), with stream filter, text search, **Follow** auto-scroll toggle, **Times** toggle, **Copy**, and **Download** (`.log`).
 

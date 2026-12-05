@@ -220,7 +220,7 @@ export function OverviewPro() {
         <CyberTelemetryDeck snapshot={d} rate={rate} sparkPoints={sparkPoints} embedded />
       </section>
 
-      <OverviewQueueTable details={details} />
+      <OverviewQueueTable details={details} total={queuesTotal} />
 
       <RecentActivity />
     </div>

@@ -27,6 +27,15 @@ export function useInspectorRoute({
   connectionToken,
 }: InspectorRouteOptions): void {
   const lastRouteLookupRef = useRef<string | null>(null);
+  // Unmount aborts the in-flight lookup (useInspectorState cleanup). Forget the
+  // route key too, so a remount that keeps refs (StrictMode, Activity) refetches
+  // instead of spinning on "Loading job…" forever.
+  useEffect(
+    () => () => {
+      lastRouteLookupRef.current = null;
+    },
+    []
+  );
   // URL and connection changes drive synchronization; lookup/state containers are render snapshots.
   /* oxlint-disable react/exhaustive-deps -- URL and connection changes intentionally drive synchronization */
   useEffect(() => {

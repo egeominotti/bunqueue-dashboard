@@ -5,7 +5,13 @@ import { SafeLink } from '@/components/ui/SafeLink';
 import { SegmentedBar } from '@/components/ui/SegmentedBar';
 import type { WorkerFull } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
-import { formatDateTime, formatNumber, formatRelativeTime, formatUptime } from '@/lib/format';
+import {
+  formatDateTime,
+  formatNumber,
+  formatRelativeTime,
+  formatShortId,
+  formatUptime,
+} from '@/lib/format';
 
 export const STALE_EXPLAINER = 'No heartbeat recently — derived from lastSeen';
 export type SortKey = 'failed' | 'lastSeen';
@@ -32,15 +38,15 @@ export function WorkersTable({
       <div className="overflow-x-auto">
         <table className="w-full font-mono text-xs">
           <thead>
-            <tr className="border-b border-line bg-bg/50 text-left text-[10px] uppercase tracking-wider text-faint">
-              <th className="px-4 py-2.5 font-medium">Worker</th>
-              <th className="px-3 py-2.5 font-medium">Host / PID</th>
-              <th className="px-3 py-2.5 font-medium">Queues</th>
-              <th className="px-3 py-2.5 font-medium">Status</th>
-              <th className="px-3 py-2.5 text-right font-medium">Slots</th>
-              <th className="px-3 py-2.5 font-medium">Current Job</th>
-              <th className="px-3 py-2.5 text-right font-medium">Active</th>
-              <th className="px-3 py-2.5 text-right font-medium">Processed</th>
+            <tr className="whitespace-nowrap border-b border-line bg-bg/50 text-left text-[10px] uppercase tracking-wider text-faint">
+              <th className="py-2.5 pl-3 pr-2 font-medium">Worker</th>
+              <th className="px-2 py-2.5 font-medium">Host / PID</th>
+              <th className="px-2 py-2.5 font-medium">Queues</th>
+              <th className="px-2 py-2.5 font-medium">Status</th>
+              <th className="px-2 py-2.5 text-right font-medium">Slots</th>
+              <th className="px-2 py-2.5 font-medium">Current Job</th>
+              <th className="px-2 py-2.5 text-right font-medium">Active</th>
+              <th className="px-2 py-2.5 text-right font-medium">Processed</th>
               <th
                 aria-sort={
                   sort?.key === 'failed'
@@ -49,7 +55,7 @@ export function WorkersTable({
                       : 'descending'
                     : 'none'
                 }
-                className="px-3 py-2.5 text-right font-medium"
+                className="px-2 py-2.5 text-right font-medium"
               >
                 <SortButton
                   label="Failed"
@@ -57,7 +63,7 @@ export function WorkersTable({
                   onClick={() => onSort('failed')}
                 />
               </th>
-              <th className="px-3 py-2.5 text-right font-medium">Uptime</th>
+              <th className="px-2 py-2.5 text-right font-medium">Uptime</th>
               <th
                 aria-sort={
                   sort?.key === 'lastSeen'
@@ -66,7 +72,7 @@ export function WorkersTable({
                       : 'descending'
                     : 'none'
                 }
-                className="px-3 py-2.5 text-right font-medium"
+                className="px-2 py-2.5 text-right font-medium"
               >
                 <SortButton
                   label="Last Seen"
@@ -74,7 +80,7 @@ export function WorkersTable({
                   onClick={() => onSort('lastSeen')}
                 />
               </th>
-              <th className="w-16 px-4 py-2.5 text-right font-medium">Actions</th>
+              <th className="w-10 px-2 py-2.5 text-right font-medium">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -83,29 +89,30 @@ export function WorkersTable({
                 key={worker.id}
                 className="border-b border-line/70 last:border-0 transition-colors hover:bg-surface-active/60"
               >
-                <td className="px-4 py-2.5">
+                <td className="py-2.5 pl-3 pr-2">
                   <div className="font-semibold text-fg">{worker.name || 'worker'}</div>
                   <div className="flex items-center gap-1 text-[11px] text-faint">
-                    <span className="max-w-44 truncate" title={worker.id}>
+                    <span className="max-w-24 truncate" title={worker.id}>
                       {worker.id}
                     </span>
                     <CopyButton value={worker.id} />
                   </div>
                 </td>
-                <td className="px-3 py-2.5 text-muted">
-                  <div className="max-w-40 truncate text-fg" title={worker.hostname || undefined}>
+                <td className="px-2 py-2.5 text-muted">
+                  <div className="max-w-32 truncate text-fg" title={worker.hostname || undefined}>
                     {worker.hostname || '—'}
                   </div>
                   <div className="text-[11px] text-faint">PID {worker.pid}</div>
                 </td>
-                <td className="px-3 py-2.5">
+                <td className="px-2 py-2.5">
                   {worker.queues.length > 0 ? (
                     <div className="flex flex-wrap gap-1">
                       {worker.queues.map((q) => (
                         <SafeLink
                           key={q}
                           to={`/queues/${encodeURIComponent(q)}`}
-                          className="rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[11px] text-cyan transition-colors hover:border-line-cyan hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+                          title={q}
+                          className="block max-w-28 truncate whitespace-nowrap rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[11px] text-cyan transition-colors hover:border-line-cyan hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
                         >
                           {q}
                         </SafeLink>
@@ -115,7 +122,7 @@ export function WorkersTable({
                     <span className="text-faint">—</span>
                   )}
                 </td>
-                <td className="px-3 py-2.5">
+                <td className="px-2 py-2.5">
                   <span
                     title={worker.status === 'active' ? undefined : STALE_EXPLAINER}
                     className={cn(
@@ -128,7 +135,7 @@ export function WorkersTable({
                     {worker.status}
                   </span>
                 </td>
-                <td className="px-3 py-2.5 text-right tnum text-muted">
+                <td className="whitespace-nowrap px-2 py-2.5 text-right tnum text-muted">
                   <div>{formatNumber(worker.concurrency)}</div>
                   {worker.concurrency > 0 && (
                     <SegmentedBar
@@ -146,23 +153,23 @@ export function WorkersTable({
                     />
                   )}
                 </td>
-                <td className="px-3 py-2.5">
+                <td className="px-2 py-2.5">
                   {worker.currentJob ? (
                     <SafeLink
                       to={`/job?id=${encodeURIComponent(worker.currentJob)}`}
                       title={worker.currentJob}
-                      className="block max-w-32 truncate rounded text-cyan hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+                      className="block whitespace-nowrap rounded text-cyan hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
                     >
-                      {worker.currentJob}
+                      {formatShortId(worker.currentJob)}
                     </SafeLink>
                   ) : (
                     <span className="text-faint">—</span>
                   )}
                 </td>
-                <td className="px-3 py-2.5 text-right tnum text-blue-400 light:text-blue-700">
+                <td className="px-2 py-2.5 text-right tnum text-blue-400 light:text-blue-700">
                   {formatNumber(worker.activeJobs)}
                 </td>
-                <td className="px-3 py-2.5 text-right tnum text-success">
+                <td className="px-2 py-2.5 text-right tnum text-success">
                   {formatNumber(worker.processedJobs)}
                 </td>
                 <td
@@ -173,16 +180,16 @@ export function WorkersTable({
                 >
                   {formatNumber(worker.failedJobs)}
                 </td>
-                <td className="px-3 py-2.5 text-right tnum text-muted">
+                <td className="whitespace-nowrap px-2 py-2.5 text-right tnum text-muted">
                   {formatUptime(worker.uptime / 1000)}
                 </td>
                 <td
-                  className="px-3 py-2.5 text-right text-faint tnum"
+                  className="whitespace-nowrap px-2 py-2.5 text-right text-faint tnum"
                   title={formatDateTime(worker.lastSeen)}
                 >
                   {formatRelativeTime(worker.lastSeen)}
                 </td>
-                <td className="px-4 py-2.5">
+                <td className="px-2 py-2.5">
                   <div className="flex justify-end">
                     {worker.status === 'stale' && worker.activeJobs === 0 ? (
                       <IconButton

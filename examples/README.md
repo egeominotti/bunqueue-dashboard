@@ -3,7 +3,7 @@
 Both examples simulate fills locally. They do not contact an exchange or submit real orders.
 
 - `bun examples/trading-system.ts` runs two orders through market, risk,
-  execution and portfolio workers against a running Bunqueue 2.9.4 server.
+  execution and portfolio workers against a running Bunqueue server.
   It verifies a transient retry and a rejected order that leaves cash unchanged.
   Defaults: TCP `127.0.0.1:6789`, HTTP `127.0.0.1:6790`.
   Override the ports with `PAPER_TCP_PORT` and `PAPER_HTTP_PORT`.
