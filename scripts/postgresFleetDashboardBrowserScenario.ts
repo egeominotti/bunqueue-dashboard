@@ -168,10 +168,10 @@ async function runScenario(page: Page, options: DashboardFleetScenarioOptions): 
   await activate(page, options.nodes[0].name);
   await nav(page, 'Queues', 'Queues');
   const queueRow = page.getByRole('row').filter({ hasText: queueName });
-  await visible(queueRow.getByText('Paused', { exact: true }), 'paused queue on another node');
+  await visible(queueRow.getByText('PAUSED', { exact: true }), 'paused queue on another node');
   await queueRow.getByRole('button', { name: 'Resume queue' }).click();
   await activate(page, options.nodes[1].name);
-  await visible(queueRow.getByText('Active', { exact: true }), 'resumed queue on a third node');
+  await visible(queueRow.getByText('RUNNING', { exact: true }), 'resumed queue on a third node');
   console.log('PASS lifecycle: pause C -> observe/resume A -> observe B');
 
   await nav(page, 'Queue Control', 'Queue Control');

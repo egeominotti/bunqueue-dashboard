@@ -32,8 +32,9 @@ the GitHub Release body.
 
 ### Changed
 
-- **Pinned Bunqueue runtime to `2.9.26`:** updated `package.json`, `bun.lock`, demo fixtures (including simulated 3-pod Active-Active PostgreSQL HA cluster), and test contracts to validate against Bunqueue 2.9.26.
+- **Pinned Bunqueue runtime to `2.9.26`:** updated `package.json`, `bun.lock`, PostgreSQL fleet validation (`schema 22` and Cyber TUI queue state selectors), demo fixtures (including simulated 3-pod Active-Active PostgreSQL HA cluster), and test contracts to validate against Bunqueue 2.9.26.
 - **WCAG 2.2 AA accessibility compliance:** enforced explicit `>= 24px` CSS pixel target sizes across Sidebar navigation, CyberKeybar, telemetry links, StatusFooter, and Copy buttons, plus verified light-mode contrast across all updated components.
+- **CI/CD pipeline & README refresh:** added a fast `preflight` skip gate and removed unused Bun dependency installation from the privileged `release` job in `release.yml`, added `~/.bun-npm` and Playwright browser `restore-keys` caching across `validation.yml` and `resilience.yml`, eliminated redundant typechecks in `pages.yml` and `lighthouse.yml`, added step summaries across `ci.yml`, `release.yml`, `docker.yml`, and `pages.yml`, refreshed `docs/screenshots/overview.png` with the Cyber TUI layout, and rewrote `README.md` with a 10-second quick-install guide.
 
 ## [1.1.6] - 2026-12-02
 

@@ -4,7 +4,7 @@
 
 # bunqueue dashboard
 
-**Web UI and local control plane for [Bunqueue](https://github.com/egeominotti/bunqueue). Manage queues, jobs, flows, workflows, metrics, SQLite, S3 backups, and the Bunqueue process from your browser.**
+**Cyber TUI web dashboard and local control plane for [Bunqueue](https://github.com/egeominotti/bunqueue). Manage queues, jobs, Kubernetes Active-Active HA clusters, flows, workflows, metrics, SQLite, S3 backups, and local brokers from your browser.**
 
 <p>
   <a href="https://egeominotti.github.io/bunqueue-dashboard/"><strong>Live Demo</strong></a>
@@ -26,42 +26,40 @@
 </p>
 
 <a href="https://egeominotti.github.io/bunqueue-dashboard/">
-  <img src="./docs/screenshots/overview.png" alt="bunqueue dashboard overview screen showing queue health and live job activity" width="100%" />
+  <img src="./docs/screenshots/overview.png" alt="bunqueue dashboard Cyber TUI overview showing live throughput spectrum, Active-Active cluster status, and queue health" width="100%" />
 </a>
 
-<sub>Click the screenshot to open the live demo in your browser. No local server needed.</sub>
+<sub>Click the screenshot to open the live demo in your browser. No local server required.</sub>
 
 </div>
 
 ---
 
-## Quickstart
+## Install in 10 seconds
 
-Pick the fastest install method for your environment. All standalone methods serve the UI, proxy `/api/*` to your Bunqueue server, and run the local control agent in one process.
+Pick one command below. Every standalone option bundles the UI, the `/api/*` proxy, and the local control agent in a single process.
 
-### Native binary (macOS / Linux, no Bun required)
+### macOS / Linux (single binary, no dependencies)
 
 ```bash
-curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh
-bunqueue-dashboard --open
+curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh && bunqueue-dashboard --open
 ```
 
-Windows PowerShell:
+### Windows PowerShell (single binary)
 
 ```powershell
-irm https://egeominotti.github.io/bunqueue-dashboard/install.ps1 | iex
-bunqueue-dashboard --open
+irm https://egeominotti.github.io/bunqueue-dashboard/install.ps1 | iex; bunqueue-dashboard --open
 ```
 
-The installer verifies `SHA256SUMS` before installing and replaces binaries atomically. Pin a release with `--version <tag>` or remove it with `--uninstall`.
+<sub>Verifies `SHA256SUMS` before installing and swaps the binary atomically. Supports `--version <tag>`, `--dir <path>`, and `--uninstall`.</sub>
 
-### With `bunx` (if Bun is already installed)
+### Zero-install with Bun (`bunx`)
 
 ```bash
 bunx bunqueue-dashboard --open
 ```
 
-### With Docker
+### Docker / Docker Compose
 
 ```bash
 docker run --rm -p 127.0.0.1:8080:80 \
@@ -69,61 +67,55 @@ docker run --rm -p 127.0.0.1:8080:80 \
   ghcr.io/egeominotti/bunqueue-dashboard:latest
 ```
 
-Or launch Bunqueue and the dashboard together using the root [`docker-compose.yml`](./docker-compose.yml):
+Or launch **Bunqueue + Dashboard** together from the root [`docker-compose.yml`](./docker-compose.yml):
 
 ```bash
 docker compose up -d
 ```
 
-Open **`http://127.0.0.1:8080`**. With the native binary or `bunx`, open **Control -> Server** and press **Start** to run Bunqueue locally with live logs, or pass `--url http://127.0.0.1:6790 --attach` to connect to an external broker.
-
-### Install options
-
-| Method | How to run | Control Agent & `/api` Proxy |
-| --- | --- | :---: |
-| **Native binary** (recommended, 5 platforms) | `curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh \| sh` | Yes |
-| **bunx / npm** | `bunx bunqueue-dashboard --open` | Yes |
-| **Docker** (multi-arch Caddy image) | `docker run --rm -p 8080:80 -e BUNQUEUE_URL=... ghcr.io/egeominotti/bunqueue-dashboard:latest` | `/api` proxy via `BUNQUEUE_URL` |
-| **Docker Compose** (Bunqueue + Dashboard) | `docker compose up -d` | `/api` proxy wired automatically |
-| **From source** | `bun install && bun start` | Yes |
-
-### Common CLI flags
+Open **`http://127.0.0.1:8080`**. With the native binary or `bunx`, go to **Control -> Server** and click **Start** to run Bunqueue locally with live logs, or connect directly to an existing broker or Kubernetes Service:
 
 ```bash
-bunqueue-dashboard --port 9000 --url http://127.0.0.1:6790 --attach --open
+bunqueue-dashboard --url http://127.0.0.1:6790 --attach --open
 ```
 
-Supported flags: `-p, --port`, `--host`, `-u, --url`, `--agent-port`, `--base-path`, `--attach`, `-o, --open`, `-v, --version`, `-h, --help`.
+### Install methods at a glance
 
-See the **[Deployment docs](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/)** for Docker Compose, Kubernetes, PM2, systemd, reverse proxies, Vercel, Netlify, Cloudflare Pages, Fly.io, Railway, and Cloud Run.
+| Method | Command | Local Control Agent & `/api` Proxy |
+| --- | --- | :---: |
+| **Native binary** (macOS, Linux, Windows) | `curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh \| sh` | Yes |
+| **Bun (`bunx`)** | `bunx bunqueue-dashboard --open` | Yes |
+| **Docker** (multi-arch `amd64` + `arm64`) | `docker run --rm -p 127.0.0.1:8080:80 -e BUNQUEUE_URL=... ghcr.io/egeominotti/bunqueue-dashboard:latest` | `/api` proxy via `BUNQUEUE_URL` |
+| **Docker Compose** (full stack) | `docker compose up -d` | `/api` proxy pre-wired |
+| **From source** | `bun install && bun start` | Yes |
+
+Supported CLI flags: `-p, --port`, `--host`, `-u, --url`, `--agent-port`, `--base-path`, `--attach`, `-o, --open`, `-v, --version`, `-h, --help`.
+
+See the **[Deployment docs](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/)** for Kubernetes, PM2, systemd, reverse proxies, Vercel, Netlify, Cloudflare Pages, Fly.io, Railway, and Cloud Run.
 
 ---
 
-## What it covers
+## Features
 
-All screens talk to **Bunqueue** over its public HTTP API (`:6790`) plus a local loopback control agent (`:6800`).
+All screens talk to **Bunqueue** over its HTTP API (`:6790`) plus the optional local loopback control agent (`:6800`).
 
-| Area | Included screens and controls |
+| Area | What you get |
 | --- | --- |
-| **Queues** | Fleet-wide counts, one-click pause/resume, active workers per queue (`/queues/:q/workers`), priority histograms (`/queues/:q/priority-counts`), rate limits, concurrency, stall/DLQ config, and Queue SDK group/dedup controls. |
-| **Jobs** | Single and bulk enqueue up to 10,000 jobs (64 MiB JSON/NDJSON) with full `RepeatOptions` (`pattern` or `every`, `tz`, `limit`, `startDate`, `endDate`, `immediately`, `offset`, `jobId`), `backoff.maxDelay`, `stallTimeout`, `stackTraceLimit`, and `dedup`. Inspector with payload, result, stack trace, logs, children, `progressMessage`, bounded Wait, and Clone. |
-| **Flows & Workflows** | Interactive parent/child/dependency DAG viewer, all 5 `FlowProducer` creation modes, paginated `getDependencies`, plus Workflow Engine executions, signals, saga compensation, and archive management. |
-| **Observability** | Fetch-based SSE event stream (supports bearer auth), 60-second throughput and backlog charts with hover crosshairs, `push`/`pull`/`ack` latency percentiles (`p50`/`p95`/`p99`), retained 1h/24h/7d metric history, cross-profile search, failure signature grouping, and Prometheus scrape/alert exports. |
-| **Server & Fleet** | Start, stop, restart, edit launch env vars, stream process logs, and reload TLS certs via `SIGHUP` with zero downtime. Save up to 32 named profiles and monitor shared PostgreSQL namespaces from `/fleet`. |
-| **Data, Backups & MCP** | Timeout-enforced read-only SQLite browser and `SELECT`-only query runner (CSV/JSON export), S3 backups and stopped-only guarded restores, and ready-to-copy `bunqueue-mcp` configs (stdio and Streamable HTTP, default tools plus opt-in Workflow and Agent tools). |
-| **Navigation** | Press `⌘K` / `Ctrl+K` to jump to any screen, job ID, custom ID, queue, global search, or broker profile. Press `/` to search and `r` to refresh. Dark and Light themes meet WCAG AA contrast. |
+| **Cyber TUI (`bunqueue top` UX)** | High-contrast `[cyber]` dark and `[light]` paper themes, 70x11 dot-matrix throughput spectrum, borderless load/heap bars, `1`-`8` quick-view keybar, `j`/`k`/`Enter`/`d` list navigation, and `Cmd+K` / `Ctrl+K` command palette. |
+| **Kubernetes Active-Active HA & Fleet** | Automatic peer discovery via `GET /dashboard` (`bunqueue_brokers`) even behind a single Kubernetes Service VIP, live `CLUSTER online/total` header badge, deduplicated aggregate fleet telemetry, `Compact all (GC)`, plus an interactive **Kubernetes HA & KEDA** toolkit (`Deployment`, `ServiceMonitor`, KEDA `ScaledObject`, and PostgreSQL connection pool calculator). |
+| **Queues & Jobs** | One-click pause/resume, active workers (`/queues/:q/workers`), priority histograms (`/queues/:q/priority-counts`), rate limits, concurrency, stall/DLQ config, groups and dedup controls, bulk enqueue up to 10,000 jobs (64 MiB JSON/NDJSON), full `RepeatOptions`, and a Job Inspector with payload, logs, children, bounded `wait`, and Clone. |
+| **Flows & Workflow Engine** | Interactive parent/child/dependency DAG viewer, all 5 `FlowProducer` modes, paginated `getDependencies`, Workflow executions (including `cancelled` state and guarded cancellation), signals, saga compensation, archive management, and zero-DDL PostgreSQL workflow storage. |
+| **Observability & Diagnostics** | Fetch-based SSE event stream (with bearer auth), live throughput/latency percentiles (`p50`/`p95`/`p99`), 1h/24h/7d metric history, draining `/ready` probe state, `bunqueue doctor --deep` & `bunqueue top` CLI snippets, cross-node global search, failure diagnostics with automatic secret redaction, and Prometheus scrape/alert exports. |
+| **Server, SQLite, S3 & MCP** | Start/stop/restart local brokers, edit env vars with PostgreSQL HA presets, stream process logs, reload TLS certs with zero downtime (`SIGHUP`), run timeout-enforced read-only SQLite queries (CSV/JSON export), run S3 backups and stopped-only restores, and copy `bunqueue-mcp` configs (stdio or Streamable HTTP, SQLite or PostgreSQL workflow store). |
 
 ---
 
-## Security and safety limits
+## Security and safety defaults
 
-Direct listeners bind to `127.0.0.1` only, with locked CORS, an Origin allowlist, and a Host allowlist to block DNS rebinding. When exposed over LAN or behind a reverse proxy, `/agent/*` requires `AGENT_TOKEN` and `/api/*` requires `BUNQUEUE_TOKEN` (both return `403` if unset).
-
-Server tokens, agent tokens, S3 keys, and alert channel URLs stay in browser memory only. They are never saved to `localStorage` and never placed in `VITE_*` build variables.
-
-When systemd, Docker, or Kubernetes owns Bunqueue, run the dashboard with `BUNQUEUE_MANAGED=0`. Process lifecycle controls are hidden and stopped-only backup restores return `409`.
-
-Operations where Bunqueue lacks atomic generation, state, or reverse-dependency checks (DLQ retry, DLQ remove/purge, completed-job requeue, Cancel, Discard, Drain, Clean, Obliterate) stay disabled in the UI instead of risking silent corruption. See **[Known Issues](https://egeominotti.github.io/bunqueue-dashboard/docs/known-issues)** for every verified limit.
+- **Loopback by default:** direct listeners bind to `127.0.0.1` with strict CORS, Origin allowlist, and Host allowlist against DNS rebinding. Remote or proxied deployments require both `AGENT_TOKEN` (`/agent/*`) and `BUNQUEUE_TOKEN` (`/api/*`) and fail closed with `403` if unset.
+- **Memory-only secrets:** server tokens, agent tokens, S3 credentials, and alert channel URLs live in browser memory only (never `localStorage`, never `VITE_*` build variables).
+- **External / Kubernetes mode:** set `BUNQUEUE_MANAGED=0` (or pass `--attach`) when Kubernetes, Docker, or systemd owns Bunqueue; local lifecycle buttons stay hidden and stopped-only backup restores return `409`.
+- **Fail-closed mutations:** operations without upstream atomic preconditions (DLQ retry/remove/purge, completed-job requeue, Cancel, Discard, Drain, Clean, Obliterate) remain disabled in the UI. See **[Known Issues](https://egeominotti.github.io/bunqueue-dashboard/docs/known-issues)**.
 
 ---
 
@@ -133,7 +125,7 @@ Operations where Bunqueue lacks atomic generation, state, or reverse-dependency 
 | --- | --- | --- |
 | `PORT` / `BIND_ADDR` | `8080` / `127.0.0.1` | All-in-one HTTP server port and bind address |
 | `BUNQUEUE_URL` | `http://localhost:6790` | Bunqueue HTTP API proxied at `/api/*` |
-| `BUNQUEUE_MANAGED` | `1` | Set to `0` for attach-only mode against an external broker |
+| `BUNQUEUE_MANAGED` | `1` | Set to `0` for attach-only mode against an external or K8s broker |
 | `AGENT_PORT` | `6800` | Loopback port for the local control agent |
 | `AGENT_TOKEN` | (none) | Required bearer token on `/agent/*` for remote or proxied access |
 | `BUNQUEUE_TOKEN` | (none) | Required bearer token on `/api/*` for remote or proxied access |
@@ -150,13 +142,13 @@ Full reference: **[PM2 & All-in-One](https://egeominotti.github.io/bunqueue-dash
 
 | Guide | What it covers |
 | --- | --- |
-| **[Quickstart](https://egeominotti.github.io/bunqueue-dashboard/docs/quickstart)** | Running via `bunx`, binary, Docker, or source |
-| **[User Guide](https://egeominotti.github.io/bunqueue-dashboard/docs/user-guide)** | Guide to all sidebar screens |
-| **[Deployment](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/)** | Docker, Kubernetes, PM2, systemd, reverse proxies, and cloud platforms |
-| **[Architecture & API Mapping](https://egeominotti.github.io/bunqueue-dashboard/docs/architecture)** | Data flow, feature slices, verified HTTP shapes, and `actionGates` |
-| **[Control Agent](https://egeominotti.github.io/bunqueue-dashboard/docs/agent)** | Process lifecycle, native TCP TLS, SQLite reader isolation, and security |
-| **[Testing & Verification](https://egeominotti.github.io/bunqueue-dashboard/docs/testing)** | Unit tests, runtime suites, PostgreSQL fleet, and Playwright E2E |
-| **[Known Issues](https://egeominotti.github.io/bunqueue-dashboard/docs/known-issues)** | Active upstream constraints and design limits |
+| **[Quickstart](https://egeominotti.github.io/bunqueue-dashboard/docs/quickstart)** | Install with native binary, `bunx`, Docker, or from source |
+| **[User Guide](https://egeominotti.github.io/bunqueue-dashboard/docs/user-guide)** | Tour of every dashboard screen and keyboard shortcut |
+| **[Deployment](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/)** | Docker, Kubernetes HA, PM2, systemd, reverse proxies, and cloud platforms |
+| **[Architecture & API Mapping](https://egeominotti.github.io/bunqueue-dashboard/docs/architecture)** | Data flow, feature slices, verified HTTP contracts, and `actionGates` |
+| **[Control Agent](https://egeominotti.github.io/bunqueue-dashboard/docs/agent)** | Process lifecycle, TLS reload, SQLite worker isolation, and threat model |
+| **[Testing & Verification](https://egeominotti.github.io/bunqueue-dashboard/docs/testing)** | Unit suites, PostgreSQL fleet runtime, native binaries, and Playwright E2E |
+| **[Known Issues](https://egeominotti.github.io/bunqueue-dashboard/docs/known-issues)** | Active upstream constraints and intentional safety gates |
 
 ---
 
@@ -169,10 +161,11 @@ bun install
 bun start                # Control agent (:6800) + Vite dev server (:5273)
 ```
 
-Run the full check suite locally:
+Run the verification suite locally:
 
 ```bash
-bun run quality          # Version pin, 300-line cap, typecheck, Oxlint, fmt, build, docs, audit, unit & runtime E2E
+bun run agent:check      # Format, 300-line cap, typecheck, Oxlint, harness (~1s)
+bun run quality          # Full static, unit/coverage, and real Bunqueue runtime suites
 bun run test:e2e:docs    # Playwright checks across all docs pages
 ```
 

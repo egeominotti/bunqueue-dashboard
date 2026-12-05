@@ -37,6 +37,12 @@ jobs:
           set -euo pipefail
           mkdir -p resilience-results
           bun run test:soak 2>&1 | tee resilience-results/resilience.log
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chromium-${{ hashFiles('bun.lock') }}
+          restore-keys: playwright-${{ runner.os }}-chromium-
       - run: bunx playwright install --with-deps chromium
       - name: Repeated real-browser reconnection and heap checks
         env:

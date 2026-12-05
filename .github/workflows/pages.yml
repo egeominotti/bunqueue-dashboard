@@ -75,11 +75,12 @@ jobs:
           # enable it once under Settings ▸ Pages ▸ Source → GitHub Actions.
           enablement: true
 
+      # Type checking already ran in the commit gate; build the demo bundle directly with Vite.
       - name: Build (demo mode)
         env:
           VITE_BASE: ${{ steps.pages.outputs.base_path }}/
           VITE_DEMO: '1'
-        run: bun run build
+        run: bunx vite build
 
       # Build the VitePress documentation site and place it under dist/docs so
       # Pages serves it at https://<owner>.github.io/<repo>/docs/ alongside the
@@ -88,6 +89,7 @@ jobs:
         env:
           DOCS_BASE: ${{ steps.pages.outputs.base_path }}/docs/
         run: |
+          set -euo pipefail
           bun run docs:build
           mkdir -p dist/docs
           cp -r docs/.vitepress/dist/. dist/docs/
@@ -97,7 +99,9 @@ jobs:
 
       - name: Publish standalone installer scripts
         run: |
+          set -euo pipefail
           cp install.sh install.ps1 dist/
+          sh -n dist/install.sh
           test -s dist/install.sh && test -s dist/install.ps1
 
       - name: Upload Pages artifact
@@ -129,3 +133,17 @@ jobs:
           # further. Transient "Deployment failed, try again later" errors are a
           # Pages-backend issue, not a timeout — re-run the failed job.
           timeout: 600000
+
+      - name: Write deployment summary
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          BASE="${PAGE_URL%/}"
+          {
+            echo "### GitHub Pages deployed"
+            echo "- Live Demo: ${BASE}/"
+            echo "- Docs: ${BASE}/docs/"
+            echo "- POSIX installer: ${BASE}/install.sh"
+            echo "- Windows installer: ${BASE}/install.ps1"
+          } >> "$GITHUB_STEP_SUMMARY"

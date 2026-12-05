@@ -29,4 +29,11 @@ jobs:
       - name: Require every quality, browser and native binary check
         env:
           VALIDATION_RESULT: ${{ needs.validation.result }}
-        run: test "$VALIDATION_RESULT" = success
+        run: |
+          set -euo pipefail
+          {
+            echo "### Stability gate"
+            echo "- Validation workflow result: \`${VALIDATION_RESULT}\`"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$VALIDATION_RESULT" = success
