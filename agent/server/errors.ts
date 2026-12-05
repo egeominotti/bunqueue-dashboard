@@ -40,7 +40,7 @@ export function errorStatus(error: unknown): number {
     if (error instanceof WorkflowRuntimeUnavailableError) {
       // Configuration shape is actionable by the caller; a missing/unreadable
       // configured module is an unavailable server-side dependency.
-      return /^(Set BUNQUEUE_WORKFLOW_MODULE|BUNQUEUE_WORKFLOW_MODULE must|BUNQUEUE_WORKFLOW_QUEUE_NAME must|BUNQUEUE_WORKFLOW_CONCURRENCY must|Workflow module must|workflowNames must)/.test(error.message)
+      return /^(Set BUNQUEUE_WORKFLOW_MODULE|BUNQUEUE_WORKFLOW_MODULE must|BUNQUEUE_WORKFLOW_QUEUE_NAME must|BUNQUEUE_WORKFLOW_CONCURRENCY must|BUNQUEUE_WORKFLOW_POSTGRES_URL must|BUNQUEUE_WORKFLOW_POSTGRES_NAMESPACE must|Workflow module must|workflowNames must)/.test(error.message)
         ? 409
         : 503;
     }

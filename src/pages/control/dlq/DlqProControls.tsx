@@ -142,13 +142,20 @@ export function DlqQueueGrid({
             type="button"
             onClick={() => onSelect(item.name)}
             className={cn(
-              'rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+              'rounded-md border p-3 text-left font-mono transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan',
               queue === item.name
-                ? 'border-accent/50 bg-surface-2'
-                : 'border-line hover:border-line-strong'
+                ? 'border-line-cyan bg-surface-active text-cyan'
+                : 'border-line bg-bg/40 hover:border-line-strong'
             )}
           >
-            <div className="truncate font-mono text-xs text-muted">{item.name}</div>
+            <div
+              className={cn(
+                'truncate text-xs',
+                queue === item.name ? 'font-semibold text-cyan' : 'text-muted'
+              )}
+            >
+              {item.name}
+            </div>
             <div className="mt-1 text-xl font-bold tnum text-danger">{item.dlq}</div>
           </button>
         ))}

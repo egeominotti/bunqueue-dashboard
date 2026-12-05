@@ -120,7 +120,15 @@ export function McpTransportSetup() {
                 ['Path (BUNQUEUE_MCP_HTTP_PATH)', 'path'],
                 ['Bearer token (BUNQUEUE_MCP_HTTP_TOKEN)', 'token'],
                 ['Allowed origins (BUNQUEUE_MCP_HTTP_ALLOWED_ORIGINS)', 'allowedOrigins'],
-                ['Workflow DB (BUNQUEUE_MCP_WORKFLOW_DB)', 'workflowDb'],
+                ['Workflow SQLite DB (BUNQUEUE_MCP_WORKFLOW_DB)', 'workflowDb'],
+                [
+                  'Workflow PostgreSQL URL (BUNQUEUE_MCP_WORKFLOW_POSTGRES_URL)',
+                  'workflowPostgresUrl',
+                ],
+                [
+                  'Workflow PG namespace (BUNQUEUE_MCP_WORKFLOW_POSTGRES_NAMESPACE)',
+                  'workflowPostgresNamespace',
+                ],
               ] as const
             ).map(([label, key]) => (
               <label key={key} className="text-xs text-faint">
@@ -134,6 +142,12 @@ export function McpTransportSetup() {
               </label>
             ))}
           </div>
+          {httpOpts.workflowDb.trim() && httpOpts.workflowPostgresUrl.trim() && (
+            <p role="alert" className="mb-3 text-xs text-warning">
+              BUNQUEUE_MCP_WORKFLOW_DB and BUNQUEUE_MCP_WORKFLOW_POSTGRES_URL are mutually
+              exclusive; clear SQLite DB to emit the PostgreSQL workflow store configuration.
+            </p>
+          )}
           <div className="mb-4 flex flex-wrap gap-4 text-xs text-muted">
             <label className="flex items-center gap-2">
               <input

@@ -228,26 +228,30 @@ export function AuthGate() {
 
   const { scope, target } = challenge;
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-[1px]">
       <form
         ref={dialogRef}
         onSubmit={submit}
         role="dialog"
         aria-modal="true"
         aria-label="Authentication required"
-        className="w-full max-w-sm rounded-xl border border-line-strong bg-surface p-6 shadow-2xl"
+        className="w-full max-w-sm rounded-lg border border-line-cyan bg-surface p-5 shadow-2xl"
       >
-        <h2 className="text-lg font-semibold text-fg">Authentication required</h2>
+        <div className="mb-2 flex items-center gap-2 font-mono text-xs text-accent">
+          <span aria-hidden="true">(\(\</span>
+          <span className="uppercase tracking-wider">bunqueue auth</span>
+        </div>
+        <h2 className="font-mono text-base font-semibold text-fg">Authentication required</h2>
         {scope === 'agent' ? (
-          <p className="mt-1 text-sm text-muted">
-            The control agent at <span className="break-all font-mono text-fg">{target}</span>{' '}
+          <p className="mt-1.5 text-xs leading-relaxed text-muted">
+            The control agent at <span className="break-all font-mono text-cyan">{target}</span>{' '}
             rejected the request (401). Enter its{' '}
             <span className="font-mono text-fg">AGENT_TOKEN</span> to continue.
           </p>
         ) : (
-          <p className="mt-1 text-sm text-muted">
-            The server at <span className="break-all font-mono text-fg">{target}</span> rejected the
-            request (401). Enter its bearer token to continue.
+          <p className="mt-1.5 text-xs leading-relaxed text-muted">
+            The server at <span className="break-all font-mono text-cyan">{target}</span> rejected
+            the request (401). Enter its bearer token to continue.
           </p>
         )}
         <input
@@ -264,20 +268,20 @@ export function AuthGate() {
           aria-label={scope === 'agent' ? 'Agent token' : 'Bearer token'}
           name={scope === 'agent' ? 'agent-token' : 'server-token'}
           autoComplete="current-password"
-          className="mt-4 w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-fg outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="mt-4 w-full rounded-md border border-line bg-surface-2 px-3 py-2 font-mono text-sm text-fg outline-none placeholder:text-faint focus-visible:border-line-cyan focus-visible:ring-2 focus-visible:ring-cyan/50"
         />
         <div className="mt-4 flex items-center justify-between gap-3">
           <Link
             to="/settings"
             onClick={openSettings}
-            className="text-xs text-muted underline-offset-2 hover:text-fg hover:underline"
+            className="font-mono text-xs text-muted underline-offset-2 hover:text-cyan hover:underline"
           >
             Open Settings instead
           </Link>
           <button
             type="submit"
             disabled={!value.trim()}
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+            className="rounded-md bg-accent px-4 py-1.5 font-mono text-xs font-semibold text-accent-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan/60 disabled:opacity-50"
           >
             Unlock
           </button>

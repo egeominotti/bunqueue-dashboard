@@ -175,92 +175,92 @@ export function LogsPro() {
         Search and filters cover the last {BUFFER_SIZE} streamed events held in this browser.
       </p>
 
-      <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-faint">
-              <th className="px-5 py-3 font-medium">Status</th>
-              <th className="px-5 py-3 font-medium">Event</th>
-              <th className="px-5 py-3 font-medium">Queue</th>
-              <th className="px-5 py-3 text-right font-medium">Timestamp</th>
-              <th className="px-5 py-3 text-right font-medium">ID</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-5 py-12 text-center text-sm text-faint">
-                  {streamError
-                    ? `Event stream unavailable — ${streamError.message}. Retrying…`
-                    : !connected
-                      ? 'Connecting to the event stream…'
-                      : source.length > 0
-                        ? 'No events match the current filters.'
-                        : paused
-                          ? 'Stream paused with no events.'
-                          : 'Waiting for activity…'}
-                </td>
+      <div className="overflow-hidden rounded-lg border border-line bg-surface">
+        <div className="overflow-x-auto">
+          <table className="w-full font-mono text-xs">
+            <thead>
+              <tr className="border-b border-line bg-bg/50 text-left text-[10px] uppercase tracking-wider text-faint">
+                <th className="px-4 py-2.5 font-medium">Status</th>
+                <th className="px-4 py-2.5 font-medium">Event</th>
+                <th className="px-4 py-2.5 font-medium">Queue</th>
+                <th className="px-4 py-2.5 text-right font-medium">Timestamp</th>
+                <th className="px-4 py-2.5 text-right font-medium">ID</th>
               </tr>
-            ) : (
-              rows.map((e) => (
-                <tr
-                  key={e.seq}
-                  className="border-b border-line last:border-0 hover:bg-surface-2/40"
-                >
-                  <td className="px-5 py-3">
-                    <StatusBadge status={e.status} />
-                  </td>
-                  <td className="px-5 py-3 font-mono text-xs text-fg">
-                    {e.event}
-                    {e.status === 'failed' && e.error && (
-                      <div
-                        className="mt-0.5 max-w-64 truncate text-[11px] text-danger"
-                        title={e.error}
-                      >
-                        {e.error}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-5 py-3">
-                    {e.queue ? (
-                      <Link
-                        to={`/queues/${encodeURIComponent(e.queue)}`}
-                        className="rounded-md bg-surface-2 px-2 py-0.5 font-mono text-xs text-muted transition-colors hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                      >
-                        {e.queue}
-                      </Link>
-                    ) : (
-                      <span className="rounded-md bg-surface-2 px-2 py-0.5 font-mono text-xs text-muted">
-                        —
-                      </span>
-                    )}
-                  </td>
-                  <td
-                    className="px-5 py-3 text-right text-faint"
-                    title={new Date(e.timestamp).toISOString()}
-                  >
-                    {formatRelativeTime(e.timestamp)}
-                  </td>
-                  <td className="px-5 py-3 text-right font-mono text-xs text-faint">
-                    {e.jobId ? (
-                      <span className="inline-flex items-center gap-1">
-                        <Link
-                          to={`/job?id=${encodeURIComponent(e.jobId)}`}
-                          className="text-accent hover:underline"
-                        >
-                          {e.jobId}
-                        </Link>
-                        <CopyButton value={e.jobId} />
-                      </span>
-                    ) : (
-                      '—'
-                    )}
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-12 text-center text-xs text-faint">
+                    {streamError
+                      ? `Event stream unavailable — ${streamError.message}. Retrying…`
+                      : !connected
+                        ? 'Connecting to the event stream…'
+                        : source.length > 0
+                          ? 'No events match the current filters.'
+                          : paused
+                            ? 'Stream paused with no events.'
+                            : 'Waiting for activity…'}
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                rows.map((e) => (
+                  <tr
+                    key={e.seq}
+                    className="border-b border-line/70 last:border-0 transition-colors hover:bg-surface-active/55"
+                  >
+                    <td className="px-4 py-2.5">
+                      <StatusBadge status={e.status} />
+                    </td>
+                    <td className="px-4 py-2.5 text-fg">
+                      {e.event}
+                      {e.status === 'failed' && e.error && (
+                        <div
+                          className="mt-0.5 max-w-64 truncate text-[11px] text-danger"
+                          title={e.error}
+                        >
+                          {e.error}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      {e.queue ? (
+                        <Link
+                          to={`/queues/${encodeURIComponent(e.queue)}`}
+                          className="rounded border border-line bg-surface-2 px-2 py-0.5 text-cyan transition-colors hover:border-line-cyan hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+                        >
+                          {e.queue}
+                        </Link>
+                      ) : (
+                        <span className="rounded bg-surface-2 px-2 py-0.5 text-muted">—</span>
+                      )}
+                    </td>
+                    <td
+                      className="px-4 py-2.5 text-right text-faint tnum"
+                      title={new Date(e.timestamp).toISOString()}
+                    >
+                      {formatRelativeTime(e.timestamp)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right text-faint">
+                      {e.jobId ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Link
+                            to={`/job?id=${encodeURIComponent(e.jobId)}`}
+                            className="text-cyan hover:underline"
+                          >
+                            {e.jobId}
+                          </Link>
+                          <CopyButton value={e.jobId} />
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <Pagination

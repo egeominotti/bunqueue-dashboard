@@ -51,11 +51,11 @@ export function JobsTable({
   return (
     <>
       {queue && (
-        <div className="mb-2 flex items-center gap-2 text-sm">
+        <div className="mb-2 flex items-center gap-2 font-mono text-xs">
           <span className="text-faint">Jobs in queue</span>
           <SafeLink
             to={`/queues/${encodeURIComponent(queue)}`}
-            className="rounded-md bg-surface-2 px-2 py-0.5 font-mono text-xs text-fg transition-colors hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="rounded border border-line-cyan bg-surface-active px-2 py-0.5 text-xs font-semibold text-cyan transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
           >
             {queue}
           </SafeLink>
@@ -67,11 +67,11 @@ export function JobsTable({
         // Scrollable content needs keyboard focus so arrow keys can reveal every column.
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
-        className="overflow-x-auto rounded-xl border border-line bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="overflow-x-auto rounded-lg border border-line bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
       >
-        <table className="w-full text-sm">
+        <table className="w-full font-mono text-xs">
           <thead>
-            <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-faint">
+            <tr className="border-b border-line bg-bg/50 text-left text-[10px] uppercase tracking-wider text-faint">
               <th className="w-10 px-5 py-3">
                 <input
                   type="checkbox"
@@ -117,18 +117,21 @@ export function JobsTable({
                 return (
                   <tr
                     key={job.id}
-                    className="border-b border-line last:border-0 hover:bg-surface-2/40"
+                    className={cn(
+                      'border-b border-line/70 last:border-0 transition-colors',
+                      selected.has(job.id) ? 'bg-surface-active/85' : 'hover:bg-surface-active/50'
+                    )}
                   >
-                    <td className="px-5 py-3">
+                    <td className="px-5 py-2.5">
                       <input
                         type="checkbox"
                         checked={selected.has(job.id)}
                         onChange={() => onToggle(job.id)}
                         aria-label={`Select job ${job.id}`}
-                        className="accent-accent"
+                        className="accent-cyan"
                       />
                     </td>
-                    <td className="px-5 py-3 font-mono text-xs text-accent/90">
+                    <td className="px-5 py-2.5 font-mono text-xs text-cyan">
                       <span className="inline-flex max-w-[18rem] items-center gap-1">
                         <SafeLink
                           to={`/job?id=${encodeURIComponent(job.id)}`}

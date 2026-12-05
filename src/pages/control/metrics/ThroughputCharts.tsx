@@ -32,18 +32,20 @@ export function ThroughputCharts({ series }: { series: ReturnType<typeof useThro
       <LoadingState label={`Connecting ${title.toLowerCase()}…`} />
     );
   return (
-    <>
-      <Card className="mb-6">
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-fg">Live Throughput</h2>
-            <p className="text-xs text-faint">Real-time jobs per second (rolling 60s window)</p>
+    <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <Card>
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-2">
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-cyan">
+              Live Throughput
+            </h2>
+            <span className="text-[11px] text-faint">60s window</span>
           </div>
           {throughput && (
-            <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] text-faint">
-              <Legend color="#ec4899" label="Pushed" value={throughput.pushPerSec} />
-              <Legend color="#34d399" label="Completed" value={throughput.completePerSec} />
-              <Legend color="#f87171" label="Failed" value={throughput.failPerSec} />
+            <div className="flex flex-wrap items-center gap-3 text-[11px] text-faint tnum">
+              <Legend color="#22d3ee" label="Push" value={throughput.pushPerSec} />
+              <Legend color="#2dd48f" label="Done" value={throughput.completePerSec} />
+              <Legend color="#fb5c7a" label="Fail" value={throughput.failPerSec} />
             </div>
           )}
         </div>
@@ -51,31 +53,29 @@ export function ThroughputCharts({ series }: { series: ReturnType<typeof useThro
           fallback('Live throughput')
         ) : (
           <AreaChart
+            height={165}
             xLabels={throughputLabels}
             series={[
-              { label: 'Pushed', color: '#ec4899', points: series.push, area: true },
-              { label: 'Completed', color: '#34d399', points: series.complete },
-              { label: 'Failed', color: '#f87171', points: series.fail },
+              { label: 'Pushed', color: '#22d3ee', points: series.push, area: true },
+              { label: 'Completed', color: '#2dd48f', points: series.complete },
+              { label: 'Failed', color: '#fb5c7a', points: series.fail },
             ]}
           />
         )}
       </Card>
-      <Card className="mb-6">
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-fg">Queue Depth</h2>
-            <p className="text-xs text-faint">
-              All non-terminal jobs over time (waiting + prioritized + active + delayed +
-              waiting-children). The trend says whether you're draining or falling behind.
-            </p>
+      <Card>
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-2">
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-accent">Queue Depth</h2>
+            <span className="text-[11px] text-faint">non-terminal backlog</span>
           </div>
-          <div className="text-right">
-            <div className="tnum text-2xl font-bold text-fg">
+          <div className="flex items-baseline gap-2.5 text-xs tnum">
+            <span className="font-bold text-fg">
               {depthNow == null ? '—' : formatNumber(depthNow)}
-            </div>
-            <div
+            </span>
+            <span
               className={cn(
-                'text-xs font-medium',
+                'text-[11px] font-semibold',
                 trend.label === 'draining'
                   ? 'text-success'
                   : trend.label === 'accumulating'
@@ -87,20 +87,21 @@ export function ThroughputCharts({ series }: { series: ReturnType<typeof useThro
                 ? 'unavailable'
                 : trend.label === 'steady'
                   ? 'steady'
-                  : `${trend.slope > 0 ? '+' : ''}${trend.slope.toFixed(1)}/s · ${trend.label}`}
-            </div>
+                  : `${trend.slope > 0 ? '▲+' : '▼'}${trend.slope.toFixed(1)}/s · ${trend.label}`}
+            </span>
           </div>
         </div>
         {!series.latest ? (
           fallback('Queue depth')
         ) : (
           <AreaChart
+            height={165}
             xLabels={depthLabels}
             ariaLabel="queue depth chart"
             series={[
               {
                 label: 'Depth',
-                color: trend.draining ? '#34d399' : '#f59e0b',
+                color: trend.draining ? '#2dd48f' : '#facc15',
                 points: series.depth,
                 area: true,
               },
@@ -108,16 +109,18 @@ export function ThroughputCharts({ series }: { series: ReturnType<typeof useThro
           />
         )}
       </Card>
-    </>
+    </div>
   );
 }
 
 function Legend({ color, label, value }: { color: string; label: string; value: number }) {
   return (
-    <span className="flex items-center gap-1.5">
-      <span className="size-2 rounded-full" style={{ background: color }} />
+    <span className="flex items-center gap-1">
+      <span className="size-1.5 rounded-[1px]" style={{ background: color }} />
       {label}{' '}
-      <span className="text-fg">{Number.isFinite(value) ? `${value.toFixed(1)}/s` : '—'}</span>
+      <span className="font-semibold text-fg">
+        {Number.isFinite(value) ? `${value.toFixed(1)}/s` : '—'}
+      </span>
     </span>
   );
 }

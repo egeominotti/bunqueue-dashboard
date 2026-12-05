@@ -5,6 +5,7 @@ import type { WorkflowControlRepository } from '../application/WorkflowControlRe
 import { bqWorkflowControlRepository } from '../infrastructure/bqWorkflowControlRepository';
 import { useWorkflowCommand } from './useWorkflowCommand';
 import { useWorkflowInitialization } from './useWorkflowInitialization';
+import { WorkflowRuntimeBadge, WorkflowStartOptionsFields } from './WorkflowCancelControl';
 import { JsonBlock } from './WorkflowValue';
 
 export const WorkflowRuntimePanel = memo(function WorkflowRuntimePanel({
@@ -16,10 +17,16 @@ export const WorkflowRuntimePanel = memo(function WorkflowRuntimePanel({
 }) {
   const [workflowName, setWorkflowName] = useState('');
   const [input, setInput] = useState('{}');
+  const [idempotencyKey, setIdempotencyKey] = useState('');
+  const [executionId, setExecutionId] = useState('');
+  const [timeoutMs, setTimeoutMs] = useState('');
   const [validationError, setValidationError] = useState('');
   const startScope = useMemo(
-    () => Symbol(`workflow-runtime:${workflowName.length}:${input.length}`),
-    [input, workflowName]
+    () =>
+      Symbol(
+        `workflow-runtime:${workflowName.length}:${input.length}:${idempotencyKey.length}:${executionId.length}:${timeoutMs.length}`
+      ),
+    [executionId, idempotencyKey, input, timeoutMs, workflowName]
   );
   const status = usePolledData((signal) => repository.status(signal), [repository], {
     intervalMs: 5000,
@@ -50,10 +57,29 @@ export const WorkflowRuntimePanel = memo(function WorkflowRuntimePanel({
       setValidationError('Workflow input must be valid JSON.');
       return;
     }
+    const rawTimeout = timeoutMs.trim();
+    const parsedTimeout = rawTimeout ? Number(rawTimeout) : undefined;
+    if (
+      parsedTimeout !== undefined &&
+      (!Number.isSafeInteger(parsedTimeout) || parsedTimeout < 1)
+    ) {
+      setValidationError('Timeout ms must be a positive integer.');
+      return;
+    }
+    const opts = {
+      ...(idempotencyKey.trim() ? { idempotencyKey: idempotencyKey.trim() } : {}),
+      ...(executionId.trim() ? { executionId: executionId.trim() } : {}),
+      ...(parsedTimeout !== undefined ? { timeoutMs: parsedTimeout } : {}),
+    };
+    const hasOpts = Object.keys(opts).length > 0;
     setValidationError('');
     runtimeCommand.clearResult();
     runtimeCommand.clearError();
-    void startCommand.run('start', () => repository.start(workflowName.trim(), parsed));
+    void startCommand.run('start', () =>
+      hasOpts
+        ? repository.start(workflowName.trim(), parsed, opts)
+        : repository.start(workflowName.trim(), parsed)
+    );
   };
 
   return (
@@ -66,7 +92,7 @@ export const WorkflowRuntimePanel = memo(function WorkflowRuntimePanel({
             SQLite directly.
           </p>
         </div>
-        <RuntimeBadge
+        <WorkflowRuntimeBadge
           ready={ready}
           configured={status.data?.configured === true}
           unavailable={Boolean(status.error && !status.data)}
@@ -90,6 +116,14 @@ export const WorkflowRuntimePanel = memo(function WorkflowRuntimePanel({
             Concurrency{' '}
             <strong className="font-mono font-medium text-muted">
               {status.data.concurrency ?? '—'}
+            </strong>
+          </span>
+          <span>
+            Backend{' '}
+            <strong className="font-mono font-medium text-muted">
+              {status.data.backend === 'postgres'
+                ? `postgres (${status.data.postgresNamespace ?? 'default'})`
+                : 'sqlite'}
             </strong>
           </span>
         </div>
@@ -134,6 +168,14 @@ export const WorkflowRuntimePanel = memo(function WorkflowRuntimePanel({
               className="mt-1 min-h-20 w-full resize-y rounded-lg border border-line bg-surface-2 p-2 font-mono text-xs text-fg"
             />
           </label>
+          <WorkflowStartOptionsFields
+            idempotencyKey={idempotencyKey}
+            executionId={executionId}
+            timeoutMs={timeoutMs}
+            onIdempotencyKey={setIdempotencyKey}
+            onExecutionId={setExecutionId}
+            onTimeoutMs={setTimeoutMs}
+          />
         </div>
         <div className="flex flex-wrap content-start gap-2 lg:w-48 lg:flex-col">
           <button
@@ -176,6 +218,22 @@ export const WorkflowRuntimePanel = memo(function WorkflowRuntimePanel({
           >
             Reload definitions
           </button>
+          {repository.health && (
+            <button
+              type="button"
+              disabled={!ready || Boolean(busy)}
+              onClick={() => {
+                setValidationError('');
+                startCommand.clearResult();
+                startCommand.clearError();
+                const healthFn = repository.health;
+                if (healthFn) void runtimeCommand.run('health', () => healthFn());
+              }}
+              className="rounded-md border border-line px-3 py-2 text-xs text-muted disabled:opacity-40"
+            >
+              Engine health
+            </button>
+          )}
         </div>
       </div>
       {!status.loading && !status.error && !status.data?.configured && (
@@ -217,32 +275,3 @@ export const WorkflowRuntimePanel = memo(function WorkflowRuntimePanel({
     </section>
   );
 });
-
-function RuntimeBadge({
-  ready,
-  configured,
-  unavailable,
-}: {
-  ready: boolean;
-  configured: boolean;
-  unavailable: boolean;
-}) {
-  const label = ready
-    ? 'Handlers loaded'
-    : unavailable
-      ? 'Status unavailable'
-      : configured
-        ? 'Unavailable'
-        : 'Not configured';
-  return (
-    <span
-      className={
-        ready
-          ? 'rounded-full bg-success/10 px-2 py-1 text-[11px] text-success'
-          : 'rounded-full bg-warning/10 px-2 py-1 text-[11px] text-warning'
-      }
-    >
-      {label}
-    </span>
-  );
-}

@@ -6,16 +6,15 @@ import { IconPause, IconPlay } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { SearchInput } from '@/components/ui/SearchInput';
-import { StatCard } from '@/components/ui/StatCard';
 import { bq } from '@/lib/bq';
 import type { QueueSummaryFull } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
-import { formatNumber } from '@/lib/format';
 import { settledPool } from '@/lib/promisePool';
 import { usePageShortcuts } from '@/lib/usePageShortcuts';
 import { usePolledData } from '@/lib/usePolledData';
 import { useScopedState } from '@/lib/useScopedState';
 import { assertSuccessfulMutationResponse, useServerActionGuard } from '@/lib/useServerActionGuard';
+import { QueuesSummaryStrip } from './queues/QueuesSummaryStrip';
 import { type QueueSortKey, QueuesTable } from './queues/QueuesTable';
 
 const FANOUT_LIMIT = 6;
@@ -218,43 +217,30 @@ export function QueuesOverview() {
         />
       )}
 
-      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-5">
-        <StatCard label="Waiting" value={formatNumber(totals.waiting)} tone="amber" compact />
-        <StatCard
-          label="Prioritized"
-          value={formatNumber(totals.prioritized)}
-          tone="amber"
-          compact
-        />
-        <StatCard label="Active" value={formatNumber(totals.active)} tone="blue" compact />
-        <StatCard
-          label="Failed"
-          value={formatNumber(totals.failed)}
-          tone={totals.failed ? 'red' : 'default'}
-          compact
-        />
-        <StatCard
-          label="Paused"
-          value={formatNumber(totals.paused)}
-          tone={totals.paused ? 'amber' : 'default'}
-          compact
-        />
-      </div>
+      <QueuesSummaryStrip totals={totals} />
 
-      <SearchInput
-        inputRef={searchRef}
-        value={search}
-        onChange={(value) => {
-          setSearch(value);
-          setPage(0);
-        }}
-        placeholder="Search queues…"
-        aria-label="Filter queues"
-        clearLabel="Clear queue filter"
-        name="queue-filter"
-        autoComplete="off"
-        wrapperClassName="mb-4 max-w-sm"
-      />
+      <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-faint">
+        <SearchInput
+          inputRef={searchRef}
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(0);
+          }}
+          placeholder="filter queues…"
+          aria-label="Filter queues"
+          clearLabel="Clear queue filter"
+          name="queue-filter"
+          autoComplete="off"
+          wrapperClassName="w-full max-w-xs"
+        />
+        <span className="hidden sm:inline">
+          Sort:{' '}
+          <span className="font-semibold text-cyan">
+            {sortCol ? `${sortCol}${sortDir === 'desc' ? '▼' : '▲'}` : 'name▲'}
+          </span>
+        </span>
+      </div>
 
       {msg && (
         <div role="status" className={cn('mb-3 text-sm', msg.ok ? 'text-success' : 'text-danger')}>

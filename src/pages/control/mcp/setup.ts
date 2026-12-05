@@ -41,6 +41,8 @@ export interface StreamableHttpOptions {
   confirmDestructive: boolean;
   agentProfile: boolean;
   workflowDb: string;
+  workflowPostgresUrl: string;
+  workflowPostgresNamespace: string;
 }
 
 export const DEFAULT_HTTP_OPTIONS: StreamableHttpOptions = {
@@ -52,9 +54,14 @@ export const DEFAULT_HTTP_OPTIONS: StreamableHttpOptions = {
   confirmDestructive: true,
   agentProfile: false,
   workflowDb: '',
+  workflowPostgresUrl: '',
+  workflowPostgresNamespace: '',
 };
 
 export function buildStreamableHttpCommand(opts: StreamableHttpOptions): string {
+  const wfDb = opts.workflowDb.trim();
+  const wfPgUrl = opts.workflowPostgresUrl.trim();
+  const wfPgNs = opts.workflowPostgresNamespace.trim();
   const envLines: string[] = [
     'BUNQUEUE_MCP_TRANSPORT=http',
     `BUNQUEUE_MCP_HTTP_HOST=${opts.host.trim() || '127.0.0.1'}`,
@@ -66,7 +73,9 @@ export function buildStreamableHttpCommand(opts: StreamableHttpOptions): string 
       : []),
     ...(opts.confirmDestructive ? ['BUNQUEUE_MCP_CONFIRM=destructive'] : []),
     ...(opts.agentProfile ? ['BUNQUEUE_MCP_PROFILE=agent'] : []),
-    ...(opts.workflowDb.trim() ? [`BUNQUEUE_MCP_WORKFLOW_DB=${opts.workflowDb.trim()}`] : []),
+    ...(wfDb ? [`BUNQUEUE_MCP_WORKFLOW_DB=${wfDb}`] : []),
+    ...(wfPgUrl && !wfDb ? [`BUNQUEUE_MCP_WORKFLOW_POSTGRES_URL=${wfPgUrl}`] : []),
+    ...(wfPgUrl && !wfDb && wfPgNs ? [`BUNQUEUE_MCP_WORKFLOW_POSTGRES_NAMESPACE=${wfPgNs}`] : []),
   ];
   return [
     ...envLines.map((line) => `${line} \\`),

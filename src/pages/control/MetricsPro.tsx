@@ -3,9 +3,9 @@ import { OfflineBanner } from '@/components/ui/feedback';
 import { IconArrowRight } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SafeLink } from '@/components/ui/SafeLink';
-import { StatCard } from '@/components/ui/StatCard';
 import { bq } from '@/lib/bq';
 import type { QueueSummaryFull } from '@/lib/bqTypes';
+import { cn } from '@/lib/cn';
 import { errorRate, formatCompact, formatNumber } from '@/lib/format';
 import { usePolledData } from '@/lib/usePolledData';
 import { useThroughputSeries } from '@/lib/useThroughputSeries';
@@ -50,12 +50,12 @@ export function MetricsPro() {
     <div>
       <PageHeader
         title="Metrics"
-        description="Real-time performance telemetry for your queues."
+        description="Real-time throughput, depth, and TCP operation latency."
         live={live}
         actions={
           <SafeLink
             to="/metrics/history"
-            className="flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="flex items-center gap-1 rounded-md border border-line px-2.5 py-1 text-xs text-muted hover:border-line-cyan hover:bg-surface-active hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Metric history <IconArrowRight className="size-3.5" />
           </SafeLink>
@@ -70,49 +70,58 @@ export function MetricsPro() {
         />
       )}
       {summaryLoading && (
-        <div role="status" className="mb-4 text-sm text-muted">
+        <div role="status" className="mb-3 text-xs text-muted">
           Loading per-queue metrics…
         </div>
       )}
       {!series.latest && !series.error && (
-        <div role="status" className="mb-4 text-sm text-muted">
+        <div role="status" className="mb-3 text-xs text-muted">
           Connecting live telemetry…
         </div>
       )}
-      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatCard
-          label="Total Completed"
-          value={stats ? formatCompact(stats.completed) : '—'}
-          tone="green"
-          hint="recorded jobs"
-        />
-        <StatCard
-          label="Total Failed"
-          value={failedTotal == null ? '—' : formatNumber(failedTotal)}
-          tone={failedTotal ? 'red' : 'default'}
-          hint="recorded jobs"
-        />
-        <StatCard
-          label="Push/sec"
-          value={
-            throughput && Number.isFinite(throughput.pushPerSec)
+
+      {/* Single unified 4-cell framed telemetry strip */}
+      <div className="mb-4 grid grid-cols-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface md:grid-cols-4 md:divide-x md:divide-y-0">
+        <div className="flex items-baseline justify-between px-3.5 py-2.5">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+            Total Completed
+          </div>
+          <div className="text-base font-bold text-success tnum">
+            {stats ? formatCompact(stats.completed) : '—'}
+          </div>
+        </div>
+        <div className="flex items-baseline justify-between px-3.5 py-2.5">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+            Total Failed
+          </div>
+          <div
+            className={cn('text-base font-bold tnum', failedTotal ? 'text-danger' : 'text-faint')}
+          >
+            {failedTotal == null ? '—' : formatNumber(failedTotal)}
+          </div>
+        </div>
+        <div className="flex items-baseline justify-between px-3.5 py-2.5">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+            Push/sec
+          </div>
+          <div className="text-base font-bold text-cyan tnum">
+            {throughput && Number.isFinite(throughput.pushPerSec)
               ? throughput.pushPerSec.toFixed(1)
-              : '—'
-          }
-          tone="accent"
-          hint="jobs/sec"
-        />
-        <StatCard
-          label="Pull/sec"
-          value={
-            throughput && Number.isFinite(throughput.pullPerSec)
+              : '—'}
+          </div>
+        </div>
+        <div className="flex items-baseline justify-between px-3.5 py-2.5">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+            Pull/sec
+          </div>
+          <div className="text-base font-bold text-accent tnum">
+            {throughput && Number.isFinite(throughput.pullPerSec)
               ? throughput.pullPerSec.toFixed(1)
-              : '—'
-          }
-          tone="accent"
-          hint="jobs/sec"
-        />
+              : '—'}
+          </div>
+        </div>
       </div>
+
       <ThroughputCharts series={series} />
       <MetricsStatusPanels rate={rate} stats={stats} />
       <OperationLatency latency={latency} />

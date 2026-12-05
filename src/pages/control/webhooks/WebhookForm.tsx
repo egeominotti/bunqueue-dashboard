@@ -162,10 +162,14 @@ export function WebhookForm({
           </button>
         ))}
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant="accent" size="sm" disabled={busy}>
           {busy ? 'Adding…' : 'Add webhook'}
         </Button>
+        <span className="text-[11px] text-muted">
+          SSRF guard blocks private/reserved IPs, validates DNS at delivery, and disables 3xx
+          redirects.
+        </span>
         {err && (
           <span role="alert" className="text-xs text-danger">
             {err}

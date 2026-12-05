@@ -96,6 +96,7 @@ describe('demo workflow contract', () => {
         waiting: 1,
         completed: 0,
         failed: 0,
+        cancelled: 0,
         compensating: 0,
         'compensation-stuck': 1,
       },

@@ -195,8 +195,8 @@ describe('MCP reference page', () => {
     expect(view.host.textContent).toContain('bunqueue-mcp');
     expect(view.host.textContent).toContain('BUNQUEUE_TOKEN');
     expect(view.host.querySelectorAll('button[aria-label="Copy to clipboard"]')).toHaveLength(4);
-    expect(view.host.textContent).toContain(
-      'bun add --exact bunqueue@2.9.23 @modelcontextprotocol/sdk@1.32.2'
+    expect(view.host.textContent).toMatch(
+      /bun add --exact bunqueue@\d+\.\d+\.\d+ @modelcontextprotocol\/sdk@1\.32\.2/
     );
     expect(view.host.textContent).toContain('node_modules/.bin/bunqueue-mcp');
     const docs = view.host.querySelector<HTMLAnchorElement>('a[target="_blank"]');

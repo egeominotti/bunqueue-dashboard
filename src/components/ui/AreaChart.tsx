@@ -149,7 +149,7 @@ export const AreaChart = memo(function AreaChart({
           <defs>
             {series.map((s, si) => (
               <linearGradient key={s.label} id={`${gid}-g${si}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={s.color} stopOpacity="0.28" />
+                <stop offset="0%" stopColor={s.color} stopOpacity="0.14" />
                 <stop offset="100%" stopColor={s.color} stopOpacity="0" />
               </linearGradient>
             ))}
@@ -220,7 +220,7 @@ export const AreaChart = memo(function AreaChart({
         {activeIdx !== null && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-1.5 z-10 flex max-w-[calc(100%-8px)] flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-md border border-line-strong bg-surface/95 px-2 py-1 font-mono text-[10px] text-fg shadow-md backdrop-blur tnum"
+            className="pointer-events-none absolute top-1.5 z-10 flex max-w-[calc(100%-8px)] flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded border border-line-cyan bg-surface/95 px-2 py-1 font-mono text-[10px] text-fg shadow-md backdrop-blur tnum"
             style={readoutStyle(hoverPct)}
           >
             <span className="text-faint">{hoverLabelFor(activeIdx, maxLen, xLabels)}</span>

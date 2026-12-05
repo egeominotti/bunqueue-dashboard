@@ -7,20 +7,18 @@ import { usePolledData } from '@/lib/usePolledData';
 type ConnectionState = 'connecting' | 'connected' | 'degraded' | 'offline';
 
 const STATE_META: Record<ConnectionState, { dot: string; label: string }> = {
-  connecting: { dot: 'bg-zinc-500', label: 'connecting' },
-  connected: { dot: 'bg-emerald-400', label: 'connected' },
-  degraded: { dot: 'bg-amber-400', label: 'reachable, degraded' },
-  offline: { dot: 'bg-red-400', label: 'offline' },
+  connecting: { dot: 'bg-faint', label: 'connecting' },
+  connected: { dot: 'bg-success', label: 'connected' },
+  degraded: { dot: 'bg-warning', label: 'reachable, degraded' },
+  offline: { dot: 'bg-danger', label: 'offline' },
 };
 
-/** Passive, honest health indicator shared by desktop and mobile navigation. */
+/** Passive, honest health indicator and node selector pinned at the bottom of the rail. */
 export const ConnectionBadge = memo(function ConnectionBadge() {
   const baseUrl = useConnectionStore((s) => s.baseUrl);
   const profiles = useConnectionStore((s) => s.profiles);
   const activeProfileId = useConnectionStore((s) => s.activeProfileId);
   const activateProfile = useConnectionStore((s) => s.activateProfile);
-  // /health returns HTTP 503 with `ok:false` when the server is reachable but
-  // degraded (for example, disk full). That differs from a transport failure.
   const { data, error, loading } = usePolledData(
     async (signal) => {
       const health = await serverInfoApi.health(signal);
@@ -41,8 +39,8 @@ export const ConnectionBadge = memo(function ConnectionBadge() {
   const host = baseUrl.replace(/^https?:\/\//, '') || 'local';
 
   return (
-    <div className="mx-3 mb-4 flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5">
-      <span className={cn('size-1.5 rounded-full', meta.dot)} title={meta.label} />
+    <div className="flex items-center gap-2 border-t border-line bg-surface/60 px-3 py-2">
+      <span className={cn('size-2 shrink-0 rounded-full', meta.dot)} title={meta.label} />
       <label className="sr-only" htmlFor="active-bunqueue-node">
         Active Bunqueue node
       </label>
@@ -52,7 +50,7 @@ export const ConnectionBadge = memo(function ConnectionBadge() {
         value={activeProfileId}
         onChange={(event) => activateProfile(event.target.value)}
         title={`${profiles.length} configured node${profiles.length === 1 ? '' : 's'} · ${baseUrl}`}
-        className="min-w-0 flex-1 truncate rounded bg-transparent text-[11px] font-medium text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="min-w-0 flex-1 truncate rounded-sm bg-transparent text-[11px] font-medium text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         {profiles.map((profile) => (
           <option key={profile.id} value={profile.id}>
@@ -64,7 +62,7 @@ export const ConnectionBadge = memo(function ConnectionBadge() {
         {host}
       </span>
       <span
-        className="shrink-0 font-mono text-[10px] text-faint"
+        className="shrink-0 text-[10px] font-semibold text-cyan tnum"
         aria-label={`${profiles.length} nodes`}
       >
         {profiles.length}×

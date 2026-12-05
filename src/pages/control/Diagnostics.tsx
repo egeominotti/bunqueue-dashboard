@@ -1,14 +1,14 @@
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
-import { CopyButton } from '@/components/ui/CopyButton';
 import { LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatCard } from '@/components/ui/StatCard';
 import { bq } from '@/lib/bq';
 import { cn } from '@/lib/cn';
-import { formatBytes, formatUptime } from '@/lib/format';
+import { formatBytes, formatRelativeTime, formatUptime } from '@/lib/format';
 import { usePolledData } from '@/lib/usePolledData';
 import {
+  CliDiagnosticsCard,
   EndpointDiagnostics,
   type EndpointSnapshot,
   HeapPanel,
@@ -200,7 +200,7 @@ export function Diagnostics() {
                 d.storageError
                   ? `unavailable — ${d.storageError}`
                   : disk?.error
-                    ? String(disk.error)
+                    ? `${String(disk.error)}${typeof disk.since === 'number' && disk.since > 0 ? ` (since ${formatRelativeTime(disk.since)})` : ''}`
                     : diskKnown
                       ? 'none'
                       : '—'
@@ -246,37 +246,6 @@ export function Diagnostics() {
       <PrometheusPanel />
       <TotalsPanel stats={st} />
     </div>
-  );
-}
-
-function CliDiagnosticsCard() {
-  return (
-    <Card className="mt-6">
-      <CardHeader title="CLI diagnostics" />
-      <p className="mb-3 text-xs text-muted">
-        Run Bunqueue built-in CLI diagnostics directly on the server host or inside containers.
-      </p>
-      <div className="grid gap-3 md:grid-cols-2">
-        <div className="rounded-lg border border-line bg-surface-2 px-3 py-2">
-          <div className="flex items-center justify-between gap-2">
-            <code className="font-mono text-xs text-fg">bunqueue doctor --json</code>
-            <CopyButton value="bunqueue doctor --json" />
-          </div>
-          <p className="mt-1 text-xs text-faint">
-            Inspect config, TLS, storage, and runtime health as machine-readable JSON.
-          </p>
-        </div>
-        <div className="rounded-lg border border-line bg-surface-2 px-3 py-2">
-          <div className="flex items-center justify-between gap-2">
-            <code className="font-mono text-xs text-fg">bunqueue healthcheck</code>
-            <CopyButton value="bunqueue healthcheck" />
-          </div>
-          <p className="mt-1 text-xs text-faint">
-            HTTP container health probe (defaults to HTTP_PORT; exits non-zero when unhealthy).
-          </p>
-        </div>
-      </div>
-    </Card>
   );
 }
 

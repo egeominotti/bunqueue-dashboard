@@ -2,18 +2,23 @@ import { realpath, stat } from 'node:fs/promises';
 import { basename, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
+  type CancelOptions,
   Engine,
   type EngineOptions,
   type ExecutionState,
+  type StartOptions,
   type Workflow,
 } from 'bunqueue/workflow';
 import { managedConnection } from '../managedConnection';
 import type { ServerConfig } from '../manager';
 import {
+  assertWorkflowName,
   configuredWorkflowModule,
   messageOf,
+  quarantinedRuntimeError,
   readyRuntimeStatus,
   stoppedRuntimeStatus,
+  type WorkflowPostgresConfig,
   WorkflowRuntimeUnavailableError,
   type WorkflowRuntimeStatus,
   workflowRuntimeOptions,
@@ -26,7 +31,14 @@ export interface WorkflowRuntimePort {
   status(config: ServerConfig, serverRunning?: boolean): Promise<WorkflowRuntimeStatus>;
   initialize(config: ServerConfig): Promise<WorkflowRuntimeStatus>;
   reload(config: ServerConfig): Promise<WorkflowRuntimeStatus>;
-  start(config: ServerConfig, workflowName: string, input?: unknown): Promise<unknown>;
+  start(
+    config: ServerConfig,
+    workflowName: string,
+    input?: unknown,
+    options?: StartOptions
+  ): Promise<unknown>;
+  cancel?(config: ServerConfig, id: string, options?: CancelOptions): Promise<unknown>;
+  health?(config: ServerConfig): Promise<unknown>;
   signal(config: ServerConfig, id: string, event: string, payload?: unknown): Promise<void>;
   recover(config: ServerConfig): Promise<unknown>;
   resumeCompensation(config: ServerConfig, id: string): Promise<void>;
@@ -43,6 +55,7 @@ interface ActiveRuntime {
   workflowNames: string[];
   queueName: string;
   concurrency: number;
+  postgres?: WorkflowPostgresConfig;
   initializationFailure?: string;
   closeFailure?: string;
 }
@@ -92,7 +105,11 @@ export class WorkflowRuntime implements WorkflowRuntimePort {
           needsInitialization: true,
           moduleName: basename(modulePath),
           workflowNames: [],
-          ...options,
+          queueName: options.queueName,
+          concurrency: options.concurrency,
+          ...(options.postgres
+            ? { backend: 'postgres' as const, postgresNamespace: options.postgres.namespace }
+            : {}),
         };
       } catch (error) {
         const active = this.active;
@@ -121,8 +138,25 @@ export class WorkflowRuntime implements WorkflowRuntimePort {
     });
   }
 
-  start(config: ServerConfig, workflowName: string, input?: unknown): Promise<unknown> {
-    return this.run(config, (engine) => engine.start(workflowName, input));
+  start(
+    config: ServerConfig,
+    workflowName: string,
+    input?: unknown,
+    options?: StartOptions
+  ): Promise<unknown> {
+    return this.run(config, (engine) =>
+      options ? engine.start(workflowName, input, options) : engine.start(workflowName, input)
+    );
+  }
+
+  cancel(config: ServerConfig, id: string, options?: CancelOptions): Promise<unknown> {
+    return this.run(config, (engine) =>
+      options ? engine.cancel(id, options) : engine.cancel(id)
+    );
+  }
+
+  health(config: ServerConfig): Promise<unknown> {
+    return this.run(config, (engine) => engine.getHealth());
   }
 
   signal(config: ServerConfig, id: string, event: string, payload?: unknown): Promise<void> {
@@ -199,7 +233,7 @@ export class WorkflowRuntime implements WorkflowRuntimePort {
       );
     }
     const engine = this.createEngine({
-      dataPath: config.dataPath,
+      ...(options.postgres ? { postgres: options.postgres } : { dataPath: config.dataPath }),
       queueName: options.queueName,
       concurrency: options.concurrency,
       connection: managedConnection(config),
@@ -217,7 +251,7 @@ export class WorkflowRuntime implements WorkflowRuntimePort {
       const originalRegister = engine.register.bind(engine);
       engine.register = ((workflow: Workflow) => {
         const registered = originalRegister(workflow);
-        names.add(workflowName(workflow.name));
+        names.add(assertWorkflowName(workflow.name));
         return registered;
       }) as Engine['register'];
       try {
@@ -229,7 +263,7 @@ export class WorkflowRuntime implements WorkflowRuntimePort {
       if (imported.workflowNames !== undefined && !Array.isArray(imported.workflowNames)) {
         throw new WorkflowRuntimeUnavailableError('workflowNames must be an array of strings.');
       }
-      for (const name of imported.workflowNames ?? []) names.add(workflowName(name));
+      for (const name of imported.workflowNames ?? []) names.add(assertWorkflowName(name));
       active.workflowNames = Array.from(names).sort();
       return active;
     } catch (error) {
@@ -262,23 +296,4 @@ export class WorkflowRuntime implements WorkflowRuntimePort {
     );
     return result;
   }
-}
-
-function quarantinedRuntimeError(active: ActiveRuntime): WorkflowRuntimeUnavailableError {
-  const initialization = active.initializationFailure !== undefined
-    ? ` Initialization failed: ${active.initializationFailure}.`
-    : '';
-  return new WorkflowRuntimeUnavailableError(
-    `Workflow Engine is quarantined.${initialization} Shutdown failed: ${active.closeFailure}. ` +
-      'Restart the control agent before running or reloading workflows.'
-  );
-}
-
-function workflowName(value: unknown): string {
-  if (typeof value !== 'string' || value.length < 1 || value.length > 256) {
-    throw new WorkflowRuntimeUnavailableError(
-      'workflowNames must contain strings between 1 and 256 characters.'
-    );
-  }
-  return value;
 }

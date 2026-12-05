@@ -34,6 +34,7 @@ export function WorkflowWorkspace(props: WorkspaceProps) {
 
 function ExecutionExplorer({
   repository,
+  controlRepository,
   kind,
   page,
   selected,
@@ -41,6 +42,7 @@ function ExecutionExplorer({
   pageSize,
   onSelect,
   onPage,
+  onRefresh,
 }: WorkspaceProps) {
   const selectLink = useCallback((id: string) => onSelect({ id, source: 'link' }), [onSelect]);
   return (
@@ -57,9 +59,11 @@ function ExecutionExplorer({
       {selected && (
         <ExecutionDetail
           repository={repository}
+          controlRepository={controlRepository}
           id={selected.id}
           kind={kind}
           onSelect={selectLink}
+          onApplied={onRefresh}
         />
       )}
     </div>

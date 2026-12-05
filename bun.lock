@@ -5,7 +5,7 @@
     "": {
       "name": "bunqueue-dashboard",
       "dependencies": {
-        "bunqueue": "2.9.23",
+        "bunqueue": "2.9.26",
         "msgpackr": "^2.1.4",
       },
       "devDependencies": {
@@ -408,7 +408,7 @@
 
     "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 
-    "bunqueue": ["bunqueue@2.9.23", "", { "dependencies": { "msgpackr": "^1.11.8" }, "peerDependencies": { "@modelcontextprotocol/sdk": "^1.26.0" }, "optionalPeers": ["@modelcontextprotocol/sdk"], "bin": { "bunqueue": "dist/cli/index.js", "bunqueue-mcp": "dist/mcp/index.js" } }, "sha512-8kIuvuh++/uD2eHd2DVNXi6CNq7ul0aHckDtayBxk7zWnKg00f8kG5GaEvuK2ANwSnjuJiBEn76rHLDJDy3vLg=="],
+    "bunqueue": ["bunqueue@2.9.26", "", { "dependencies": { "msgpackr": "^1.11.8" }, "peerDependencies": { "@modelcontextprotocol/sdk": "^1.26.0" }, "optionalPeers": ["@modelcontextprotocol/sdk"], "bin": { "bunqueue": "dist/cli/index.js", "bunqueue-mcp": "dist/mcp/index.js" } }, "sha512-d1ephOfZGc9zKqUgEiXzomjCKSYiTE2qu7rC/DzTCn3JsqG979Mra5T3DQ8RtvIriRTyqCpRKINkl5qryZvk1g=="],
 
     "bunqueue-v2-9-2": ["bunqueue@2.9.2", "", { "dependencies": { "msgpackr": "^1.11.8" }, "peerDependencies": { "@modelcontextprotocol/sdk": "^1.26.0" }, "optionalPeers": ["@modelcontextprotocol/sdk"], "bin": { "bunqueue": "dist/cli/index.js", "bunqueue-mcp": "dist/mcp/index.js" } }, "sha512-AwfmruUNUxIzANhv8I+/mNV9yclfoeB+QpqLs660THrfKQJxe9mpcMwajrAkLl35JcI5dvklwRuxMnm7OQZdlQ=="],
 

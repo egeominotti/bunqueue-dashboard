@@ -22,6 +22,7 @@ const EXECUTION_STATES = new Set<WorkflowStateFilter>([
   'waiting',
   'completed',
   'failed',
+  'cancelled',
   'compensating',
   'compensation-stuck',
   'compensation',
@@ -102,7 +103,9 @@ function validOffset(raw: string | null): number {
 function workflowState(raw: string | null, section: WorkflowSection): WorkflowStateFilter | '' {
   if (!supportsStateFilter(section)) return section.state;
   if (!raw) return '';
-  if (section.id === 'archive') return raw === 'completed' || raw === 'failed' ? raw : '';
+  if (section.id === 'archive') {
+    return raw === 'completed' || raw === 'failed' || raw === 'cancelled' ? raw : '';
+  }
   return EXECUTION_STATES.has(raw as WorkflowStateFilter) ? (raw as WorkflowStateFilter) : '';
 }
 

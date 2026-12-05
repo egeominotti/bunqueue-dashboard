@@ -38,7 +38,7 @@ export function AppearanceCard() {
             value={theme}
             onChange={(event) => setTheme(event.target.value as 'dark' | 'light')}
           >
-            <option value="dark">Dark</option>
+            <option value="dark">Dark (Cyber)</option>
             <option value="light">Light</option>
           </Select>
         </Field>

@@ -34,8 +34,11 @@ jobs:
           restore-keys: bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
       # Type checking runs once, in the static job; the bundle needs only Vite.
-      - name: Build the production bundle
-        run: bunx vite build
+      - name: Verify installer shell syntax and build production bundle
+        run: |
+          set -euo pipefail
+          sh -n install.sh
+          bunx vite build
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
@@ -103,11 +106,13 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-chromium-${{ hashFiles('bun.lock') }}
+          restore-keys: playwright-${{ runner.os }}-chromium-
 
       # The runner image already ships what headless Chromium needs (Google Chrome
       # is preinstalled), so its slow apt step runs only if the browser cannot start.
       - name: Install Chromium (OS packages only if it cannot start)
         run: |
+          set -euo pipefail
           bunx playwright install chromium
           if ! bun -e 'const { chromium } = await import("@playwright/test"); await (await chromium.launch()).close()'; then
             bunx playwright install-deps chromium
@@ -145,11 +150,25 @@ jobs:
         browser: [firefox, webkit]
     steps:
       - uses: actions/checkout@v7
-      # The image has no unzip, which setup-bun needs, so install the pinned Bun from npm.
+      - name: Cache pinned Bun binary
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun-npm
+          key: bun-npm-${{ runner.os }}-${{ hashFiles('.bun-version') }}
+      # The image has no unzip, which setup-bun needs, so install the pinned Bun from npm on cache miss.
       - name: Install Bun pinned by .bun-version
         run: |
-          npm install --global --prefix "$HOME/.bun-npm" "bun@$(cat .bun-version)"
+          set -eu
+          if [ ! -x "$HOME/.bun-npm/bin/bun" ]; then
+            npm install --global --prefix "$HOME/.bun-npm" "bun@$(cat .bun-version)"
+          fi
           echo "$HOME/.bun-npm/bin" >> "$GITHUB_PATH"
+      - name: Cache Bun dependencies
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-container-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-container-${{ runner.os }}-
       - run: bun install --frozen-lockfile
 
       - name: Build production browser fixture
@@ -201,6 +220,7 @@ jobs:
         env:
           EXPECTED_ARCH: ${{ matrix.arch }}
         run: |
+          set -euo pipefail
           bun run version:check
           bun -e 'if (process.arch !== process.env.EXPECTED_ARCH) throw new Error("Native architecture mismatch"); console.log(process.platform, process.arch, Bun.version)'
       - uses: actions/download-artifact@v8
@@ -209,6 +229,7 @@ jobs:
           path: dist
       - name: Compile native release artifact
         run: |
+          set -euo pipefail
           bun scripts/gen-embed.ts
           bun build scripts/serve.ts agent/dbReadWorker.ts agent/backup/standaloneWorker.ts --compile --minify --target=bun-${{ matrix.platform }} --outfile bunqueue-dashboard-${{ matrix.platform }}${{ matrix.suffix }}
       - name: Execute the exact artifact with no Bun on PATH

@@ -215,12 +215,13 @@ export type {
   ServerStatus,
 } from './controlTypes';
 
-// ---- Workflow Engine observability (Bunqueue 2.9.3 persisted contract) ----
+// ---- Workflow Engine observability (persisted SQLite / PostgreSQL contract) ----
 export type WorkflowExecutionState =
   | 'running'
   | 'waiting'
   | 'completed'
   | 'failed'
+  | 'cancelled'
   | 'compensating'
   | 'compensation-stuck';
 
@@ -239,6 +240,12 @@ export interface WorkflowExecutionSummary {
   failureReason?: string;
   parentExecutionId?: string;
   definitionHash?: string;
+  idempotencyKey?: string;
+  deadlineAt?: number;
+  cancelled?: boolean;
+  needsRollback?: boolean;
+  waitEvent?: string;
+  sleepWakeAt?: number;
 }
 
 export interface WorkflowCompensationOutcome {
@@ -261,6 +268,7 @@ export interface WorkflowStepRecord {
   idempotencyKey?: string;
   childExecutionId?: string;
   occurrence?: number;
+  wakeAt?: number;
 }
 
 export interface WorkflowExecutionDetail extends WorkflowExecutionSummary {
@@ -277,7 +285,7 @@ export interface WorkflowStats {
   available: boolean;
   activeTotal: number;
   archiveTotal: number;
-  states: Record<WorkflowExecutionState, number>;
+  states: Record<Exclude<WorkflowExecutionState, 'cancelled'>, number> & { cancelled?: number };
   workflowNames: string[];
 }
 

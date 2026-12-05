@@ -33,15 +33,61 @@ permissions:
   attestations: write # write the attestation to the repo
 
 jobs:
+  preflight:
+    name: Release preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      should_run: ${{ steps.check.outputs.should_run }}
+      tag: ${{ steps.check.outputs.tag }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - name: Checkout tags and package.json
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          fetch-tags: true
+
+      - name: Check if release or npm publish is needed
+        id: check
+        run: |
+          set -euo pipefail
+          VER=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' package.json | head -1)
+          TAG="v${VER}"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+              NPM_STATUS=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/bunqueue-dashboard/${VER}" || echo '000')
+              if [ "${NPM_STATUS}" = "200" ]; then
+                echo "should_run=false" >> "$GITHUB_OUTPUT"
+                {
+                  echo "### Release skipped (already published)"
+                  echo "- Git tag \`${TAG}\` already exists."
+                  echo "- \`bunqueue-dashboard@${VER}\` is already published on npm (HTTP 200)."
+                  echo "- Skipped redundant release validation matrix."
+                } >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+          fi
+          echo "should_run=true" >> "$GITHUB_OUTPUT"
+
   validation:
     name: Validation
+    needs: preflight
+    if: needs.preflight.outputs.should_run == 'true'
     uses: ./.github/workflows/validation.yml
     with:
       release_artifacts: true
 
   release:
     name: Build & publish release
-    needs: validation
+    needs: [preflight, validation]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -52,21 +98,6 @@ jobs:
           # Full history + tags so the changelog extract and the existing-tag
           # check (skip-if-already-released) work.
           fetch-depth: 0
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-
-      - name: Cache Bun dependencies
-        uses: actions/cache@v6
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
 
       - name: Download validated application bundle
         uses: actions/download-artifact@v8
@@ -84,6 +115,7 @@ jobs:
       - name: Resolve release tag
         id: ver
         run: |
+          set -euo pipefail
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             TAG="${GITHUB_REF_NAME}"
             echo "publish=true" >> "$GITHUB_OUTPUT"
@@ -114,6 +146,7 @@ jobs:
         id: notes
         if: steps.ver.outputs.publish == 'true'
         run: |
+          set -euo pipefail
           # Publish the CHANGELOG.md section for this version as the release body.
           # Prefer an exact "## [x.y.z]" section; fall back to "## [Unreleased]";
           # if neither has content, leave it empty and let generate_release_notes
@@ -139,6 +172,7 @@ jobs:
       - name: Package bundle
         if: steps.ver.outputs.publish == 'true'
         run: |
+          set -euo pipefail
           cp README.md dist/README.md
           (cd dist && zip -qr "../bunqueue-dashboard-${{ steps.ver.outputs.tag }}.zip" .)
 
@@ -147,6 +181,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.ver.outputs.tag }}
         run: |
+          set -euo pipefail
           test "$(find native-artifacts -type f | wc -l)" -eq 5
           for file in native-artifacts/*; do
             suffix="${file##*/}"
@@ -166,6 +201,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.ver.outputs.tag }}
         run: |
+          set -euo pipefail
           sha256sum "bunqueue-dashboard-${RELEASE_TAG}.zip" "bunqueue-dashboard-${RELEASE_TAG}"-* > SHA256SUMS
           test "$(wc -l < SHA256SUMS)" -eq 6
 
@@ -197,6 +233,27 @@ jobs:
             SHA256SUMS
           fail_on_unmatched_files: true
 
+      - name: Write release summary
+        if: steps.ver.outputs.publish == 'true'
+        env:
+          RELEASE_TAG: ${{ steps.ver.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          {
+            echo "### GitHub Release published: [\`${RELEASE_TAG}\`](https://github.com/${REPO}/releases/tag/${RELEASE_TAG})"
+            echo ""
+            echo "Quick install (macOS / Linux):"
+            echo '```bash'
+            echo "curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh"
+            echo '```'
+            echo ""
+            echo "#### SHA256SUMS"
+            echo '```text'
+            cat SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # Publishes the package to npm (`bunx bunqueue-dashboard`) after the release
   # job's gate has passed, through npm trusted publishing (OIDC, trusted
   # publisher: release.yml, environment `npm`) with a signed provenance
@@ -210,7 +267,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: release
     # Same rule as the GitHub Release: only main or a version tag may publish.
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    if: needs.release.result == 'success' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     timeout-minutes: 15
     permissions:
       contents: read
@@ -310,3 +367,12 @@ jobs:
 
       - name: Publish with provenance
         run: npm publish --ignore-scripts --access public --provenance "/tmp/npm-package/bunqueue-dashboard-$VERSION.tgz"
+
+      - name: Write npm publish summary
+        run: |
+          set -euo pipefail
+          {
+            echo "### Published to npm with OIDC provenance"
+            echo "- Package: [\`bunqueue-dashboard@${VERSION}\`](https://www.npmjs.com/package/bunqueue-dashboard/v/${VERSION})"
+            echo "- Run now: \`bunx bunqueue-dashboard@${VERSION} --open\`"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -22,14 +22,22 @@ export function workflowExecutions(
     const info = workflowSchema(db, kind);
     if (!info) return { available: false, executions: [], total: 0, limit, offset };
     const { predicate, bindings } = listPredicate(options);
-    const archiveColumn = kind === 'archive' ? ', archived_at' : '';
-    const metaColumn = info.hasMeta ? ', meta' : '';
+    const extraColumns = [
+      kind === 'archive' ? 'archived_at' : null,
+      info.hasMeta ? 'meta' : null,
+      info.hasNeedsRollback ? 'needs_rollback' : null,
+      info.hasIdempotencyKey ? 'idempotency_key' : null,
+      info.hasDefinitionHash ? 'definition_hash' : null,
+    ]
+      .filter(Boolean)
+      .map((col) => `, ${col}`)
+      .join('');
     db.run('BEGIN');
     let transactionOpen = true;
     try {
       const rows = db
         .query(
-          `SELECT id, workflow_name, state, current_node_index, created_at, updated_at${archiveColumn}${metaColumn}
+          `SELECT id, workflow_name, state, current_node_index, created_at, updated_at${extraColumns}
            FROM ${info.table}${predicate} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
         )
         .all(...bindings, limit, offset) as WorkflowRow[];

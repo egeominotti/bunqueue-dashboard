@@ -43,6 +43,13 @@ function readinessProbe(value: ReadinessResponse | null, error: string | null): 
     return { label: 'Ready', tone: 'green', detail: 'Persistence accepts traffic' };
   }
   if (value.ok === false && value.ready === false) {
+    if (value.draining === true) {
+      return {
+        label: 'Draining',
+        tone: 'amber',
+        detail: 'Graceful shutdown in progress (HTTP 503)',
+      };
+    }
     return {
       label: 'Not ready',
       tone: 'red',
@@ -181,6 +188,47 @@ export function TotalsPanel({ stats }: { stats: StatsResponse['stats'] | undefin
         <Mini k="Pulled" v={formatNumber(stats.totalPulled)} />
         <Mini k="Completed" v={formatNumber(stats.totalCompleted)} />
         <Mini k="Failed" v={formatNumber(stats.totalFailed)} />
+      </div>
+    </Card>
+  );
+}
+
+const CLI_TIPS = [
+  {
+    cmd: 'bunqueue doctor --json',
+    desc: 'Inspect config, TLS, storage, and runtime health as machine-readable JSON.',
+  },
+  {
+    cmd: 'bunqueue doctor --deep --json',
+    desc: 'Deep live checks across TCP, PostgreSQL (--pg), SQLite (--sqlite), and systemd.',
+  },
+  {
+    cmd: 'bunqueue healthcheck',
+    desc: 'HTTP container health probe (defaults to HTTP_PORT; exits non-zero when unhealthy).',
+  },
+  {
+    cmd: 'bunqueue top --nodes http://pod-1:6790,http://pod-2:6790',
+    desc: 'Live terminal monitor with multi-broker HA cluster inspection and DLQ triage.',
+  },
+] as const;
+
+export function CliDiagnosticsCard() {
+  return (
+    <Card className="mt-6">
+      <CardHeader title="CLI diagnostics" />
+      <p className="mb-3 text-xs text-muted">
+        Run Bunqueue built-in CLI diagnostics directly on the server host or inside containers.
+      </p>
+      <div className="grid gap-3 md:grid-cols-2">
+        {CLI_TIPS.map((tip) => (
+          <div key={tip.cmd} className="rounded-lg border border-line bg-surface-2 px-3 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <code className="truncate font-mono text-xs text-fg">{tip.cmd}</code>
+              <CopyButton value={tip.cmd} />
+            </div>
+            <p className="mt-1 text-xs text-faint">{tip.desc}</p>
+          </div>
+        ))}
       </div>
     </Card>
   );

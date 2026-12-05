@@ -5,18 +5,20 @@ type Variant = 'default' | 'ghost' | 'accent' | 'danger' | 'warning' | 'success'
 type Size = 'sm' | 'md';
 
 const variants: Record<Variant, string> = {
-  default: 'border border-line bg-surface-2 text-fg hover:bg-surface-2/70 hover:border-line-strong',
-  ghost: 'text-muted hover:text-fg hover:bg-surface-2',
-  accent: 'bg-accent text-accent-fg hover:opacity-90 border border-transparent',
-  danger: 'border border-red-500/30 text-danger hover:bg-red-500/10 hover:border-red-500/50',
+  default:
+    'border border-line-strong bg-surface text-fg hover:border-line-cyan hover:bg-surface-active hover:text-cyan',
+  ghost: 'border border-transparent text-muted hover:border-line hover:bg-surface-2 hover:text-fg',
+  accent: 'bg-accent text-accent-fg hover:opacity-90 border border-transparent font-bold',
+  danger: 'border border-danger/40 bg-danger/10 text-danger hover:bg-danger/20 hover:border-danger',
   warning:
-    'border border-amber-500/30 text-warning hover:bg-amber-500/10 hover:border-amber-500/50',
-  success: 'bg-emerald-500 text-white hover:bg-emerald-500/90 border border-transparent',
+    'border border-warning/40 bg-warning/10 text-warning hover:bg-warning/20 hover:border-warning',
+  success:
+    'border border-success/40 bg-success/10 text-success hover:bg-success/20 hover:border-success',
 };
 
 const sizes: Record<Size, string> = {
-  sm: 'h-8 px-3 text-xs gap-1.5',
-  md: 'h-9 px-4 text-sm gap-2',
+  sm: 'h-7 px-2.5 text-[11px] gap-1.5',
+  md: 'h-8 px-3 text-xs gap-1.5',
 };
 
 export function Button({
@@ -34,9 +36,9 @@ export function Button({
     <button
       type="button"
       className={cn(
-        'inline-flex items-center justify-center rounded-lg font-medium transition-colors',
+        'inline-flex items-center justify-center rounded-md font-medium transition-colors',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-        'disabled:cursor-not-allowed disabled:opacity-50',
+        'disabled:cursor-not-allowed disabled:opacity-45',
         variants[variant],
         sizes[size],
         className
@@ -59,9 +61,9 @@ export function IconButton({
     <button
       type="button"
       className={cn(
-        'inline-flex size-8 items-center justify-center rounded-lg transition-colors',
+        'inline-flex size-7 items-center justify-center rounded-md transition-colors',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-        'disabled:cursor-not-allowed disabled:opacity-50',
+        'disabled:cursor-not-allowed disabled:opacity-45',
         variants[variant],
         className
       )}

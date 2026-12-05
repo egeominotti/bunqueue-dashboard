@@ -12,6 +12,7 @@ import { dbRows } from './databaseView';
 import { demoFlowResponse } from './flows';
 import { DEMO_JOB_POOL, demoJobForId, retagDemoJob } from './jobs';
 import {
+  demoCluster,
   demoCronDetail,
   demoHeapStats,
   demoMetrics,
@@ -248,6 +249,7 @@ export function demoApiResponse(
         list: workerPayload.workers,
         truncated: false,
       },
+      cluster: demoCluster(),
     };
   }
 

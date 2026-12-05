@@ -1,43 +1,44 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
-import { Card } from '@/components/ui/Card';
 import { ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { StatCard } from '@/components/ui/StatCard';
+import { StatusDot } from '@/components/ui/StatusBadge';
 import { serverInfoApi } from '@/lib/bq/serverApi';
 import { cn } from '@/lib/cn';
 import {
   errorRate,
   formatBytes,
-  formatCompact,
   formatNumber,
-  formatPercent,
   formatRelativeTime,
   formatUptime,
 } from '@/lib/format';
 import { usePolledData } from '@/lib/usePolledData';
+import { CyberTelemetryDeck } from './overview/CyberTelemetryDeck';
 import {
   assertRenderableOverview,
   EMPTY_OVERVIEW,
   projectOverviewSnapshot,
-  WAITING_AMBER_THRESHOLD,
 } from './overview/model';
-import { QueueMetric, RecentActivity, SectionHeading } from './overview/OverviewSections';
+import { OverviewQueueTable, RecentActivity } from './overview/OverviewSections';
 
 export { assertRenderableOverview } from './overview/model';
 
+const MAX_SPARK_SAMPLES = 44;
+
 export function OverviewPro() {
   const baseUrl = useConnectionStore((s) => s.baseUrl);
+  const refreshMs = useConnectionStore((s) => s.refreshMs);
   const connKey = useConnectionStore(
     (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
   );
-  // Wall-clock time of the last poll that succeeded, mirrored into state inside
-  // the error path so React batches it with usePolledData's setError (zero
-  // 1-frame "last updated never" flash and zero re-renders on steady polls).
   const mountedRef = useRef(true);
   const lastOkRef = useRef<{ scope: string; at: number } | null>(null);
   const [staleSince, setStaleSince] = useState<{ scope: string; at: number } | null>(null);
+  const historyRef = useRef<{ scope: string; points: number[] }>({
+    scope: connKey,
+    points: [],
+  });
 
   useEffect(() => {
     mountedRef.current = true;
@@ -55,7 +56,18 @@ export function OverviewPro() {
         ]);
         assertRenderableOverview(overview);
         lastOkRef.current = { scope: connKey, at: Date.now() };
-        return projectOverviewSnapshot(overview, summary);
+        const projected = projectOverviewSnapshot(overview, summary);
+        const sample = Math.max(
+          0,
+          projected.overview.throughput.pushPerSec + projected.overview.throughput.pullPerSec
+        );
+        const prev = historyRef.current.scope === connKey ? historyRef.current.points : [];
+        const points =
+          prev.length === 0 || prev[prev.length - 1] !== sample
+            ? [...prev, sample].slice(-MAX_SPARK_SAMPLES)
+            : prev;
+        historyRef.current = { scope: connKey, points };
+        return { snapshot: projected, sparkPoints: points };
       } catch (failure) {
         if (!signal.aborted && mountedRef.current) {
           setStaleSince(lastOkRef.current?.scope === connKey ? lastOkRef.current : null);
@@ -76,27 +88,20 @@ export function OverviewPro() {
     );
   }
 
-  const d = data ?? EMPTY_OVERVIEW;
-  const { overview, queuesTotal, details, failedTotal, readyTotal } = d;
-  const { stats, throughput, memory, crons } = overview;
-  // Recorded counts (stats.completed + per-queue failed sums), not the
-  // totalCompleted/totalFailed session counters that zero on server restart.
+  const d = data?.snapshot ?? EMPTY_OVERVIEW;
+  const sparkPoints = data?.sparkPoints ?? [];
+  const { overview, queuesTotal, details, failedTotal } = d;
+  const { stats, memory, crons } = overview;
+
   const rate = errorRate(stats.completed, failedTotal);
   const host = baseUrl === '/api' ? 'localhost:6790' : baseUrl.replace(/^https?:\/\//, '');
-  // stats.uptime from /dashboard is milliseconds; formatUptime expects seconds.
   const uptime = stats.uptime == null ? '—' : formatUptime(stats.uptime / 1000);
   const ram = formatBytes(memory.rss * 1024 * 1024);
-  // A truthy `error` means the latest poll failed; we keep rendering the last
-  // known (or empty) data instead of a blocking error screen.
   const degraded = !!error;
+  const live = !!data && !error;
 
   return (
     <div>
-      <PageHeader
-        title="Overview"
-        description="Real-time system health at a glance."
-        live={!!data && !error}
-      />
       {error && (
         <OfflineBanner
           message="Connection lost — showing the last successful overview snapshot."
@@ -104,172 +109,119 @@ export function OverviewPro() {
         />
       )}
 
-      {/* Connection banner */}
-      <div
+      {/* Single unified bunqueue top cockpit frame: title + status strip fused
+          directly over the 3-column telemetry band (THROUGHPUT | LATENCY | TOTALS). */}
+      <section
+        aria-label="Live telemetry"
         className={cn(
-          'mb-6 flex flex-wrap items-center justify-between gap-y-2 rounded-xl border px-5 py-4',
-          degraded
-            ? 'border-amber-500/25 bg-amber-500/[0.06]'
-            : 'border-emerald-500/25 bg-emerald-500/[0.06]'
+          'overflow-hidden rounded-xl border bg-surface',
+          degraded ? 'border-warning/45' : 'border-line'
         )}
       >
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="relative flex size-2.5">
-            {!degraded && (
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-            )}
-            <span
-              className={cn(
-                'relative inline-flex size-2.5 rounded-full',
-                degraded ? 'bg-amber-400' : 'bg-emerald-400'
-              )}
-            />
-          </span>
-          <div className="min-w-0">
-            <div className={cn('font-semibold', degraded ? 'text-warning' : 'text-success')}>
-              {degraded ? 'Connection lost — showing last known data' : 'bunqueue server connected'}
-            </div>
-            <div className="truncate font-mono text-xs text-muted">
-              {host} · uptime {uptime} · {ram} RAM
-              {degraded && (
-                <>
-                  {' '}
-                  · last updated{' '}
-                  {staleSince?.scope === connKey ? formatRelativeTime(staleSince.at) : 'never'}
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-        <span
+        <div
           className={cn(
-            'rounded-full px-3 py-1 text-xs font-medium',
-            degraded ? 'bg-amber-500/15 text-warning' : 'bg-emerald-500/15 text-success'
+            'flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line px-3.5 py-2 text-xs',
+            degraded ? 'bg-warning/10' : 'bg-surface-2/60'
           )}
         >
-          {degraded ? 'Stale' : 'Online'}
-        </span>
-      </div>
-
-      {/* Primary health row — the "is something wrong" signals, full-size cards. */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <StatCard
-          label="Error Rate"
-          value={rate == null ? '—' : formatPercent(rate)}
-          tone={rate == null ? 'default' : rate > 0.05 ? 'red' : 'green'}
-          hint="failed / processed"
-        />
-        <StatCard
-          label="Failed"
-          value={formatNumber(failedTotal)}
-          tone={failedTotal ? 'red' : 'default'}
-          hint="recorded across queues"
-          to="/failures"
-        />
-        <StatCard
-          label="DLQ"
-          value={formatNumber(stats.dlq)}
-          tone={stats.dlq ? 'red' : 'default'}
-          hint="dead-lettered jobs"
-          to="/dlq"
-        />
-      </div>
-
-      {/* Secondary row — throughput & inventory, compact. Uptime/RAM live in the
-          banner above; the old API Keys card carried no operational signal. */}
-      <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
-        <StatCard label="Completed" value={formatNumber(stats.completed)} tone="green" compact />
-        <StatCard
-          label="Active"
-          value={formatNumber(stats.active)}
-          tone="blue"
-          compact
-          to="/jobs?status=active"
-        />
-        <StatCard
-          label="Ready backlog"
-          value={formatNumber(readyTotal)}
-          tone={readyTotal > WAITING_AMBER_THRESHOLD ? 'amber' : 'default'}
-          hint="waiting + prioritized"
-          compact
-          to="/jobs?status=waiting"
-        />
-        <StatCard
-          label="Push/sec"
-          value={throughput.pushPerSec.toFixed(1)}
-          tone="accent"
-          hint={`${formatCompact(stats.totalPushed)} since restart`}
-          compact
-        />
-        <StatCard
-          label="Pull/sec"
-          value={throughput.pullPerSec.toFixed(1)}
-          tone="accent"
-          hint={`${formatCompact(stats.totalPulled)} since restart`}
-          compact
-        />
-        <StatCard
-          label="Queues"
-          value={formatNumber(queuesTotal)}
-          hint={`${crons.total} cron active`}
-          compact
-          to="/queues"
-        />
-      </div>
-
-      {/* Queue Health — ranked worst-first (see the sort in the fetcher). */}
-      <div className="mt-8">
-        <SectionHeading title="Queue Health — most loaded" to="/queues" />
-        {details.length === 0 ? (
-          <Card>
-            <p className="py-4 text-center text-sm text-faint">No queues yet.</p>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {details.map((qd) => (
-              <Link
-                key={qd.name}
-                to={`/queues/${encodeURIComponent(qd.name)}`}
-                className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              >
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="truncate font-mono text-sm font-medium text-accent">
-                    {qd.name}
-                  </span>
-                  <span
-                    className={cn(
-                      'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium',
-                      qd.paused
-                        ? 'bg-orange-500/10 text-orange-400 light:text-orange-700'
-                        : 'bg-emerald-500/10 text-success'
-                    )}
-                  >
-                    {qd.paused ? 'paused' : 'active'}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-faint">
-                  <QueueMetric label="W" value={qd.counts?.waiting} tone="text-warning" />
-                  <QueueMetric
-                    label="P"
-                    value={qd.counts?.prioritized}
-                    tone="text-orange-400 light:text-orange-700"
-                  />
-                  <QueueMetric
-                    label="A"
-                    value={qd.counts?.active}
-                    tone="text-blue-400 light:text-blue-700"
-                  />
-                  <QueueMetric label="C" value={qd.counts?.completed} tone="text-success" />
-                  <QueueMetric label="F" value={qd.counts?.failed} tone="text-danger" />
-                </div>
-              </Link>
-            ))}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <h1 className="text-xs font-bold tracking-tight text-accent">Overview</h1>
+            <span aria-hidden="true" className="text-line-strong">
+              ·
+            </span>
+            <span className="truncate text-fg">{host}</span>
+            {overview.cluster && (
+              <>
+                <span aria-hidden="true" className="text-line-strong">
+                  ·
+                </span>
+                <Link
+                  to="/fleet"
+                  title={`PostgreSQL HA cluster (${overview.cluster.namespace}) — broker ${overview.cluster.brokerId}`}
+                  className={cn(
+                    'rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider tnum transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                    overview.cluster.stale > 0
+                      ? 'border-warning/50 bg-warning/15 text-warning light:border-amber-600/40 light:bg-amber-50 light:text-amber-900'
+                      : 'border-success/40 bg-success/10 text-success hover:border-line-cyan hover:text-cyan light:border-emerald-600/40 light:bg-emerald-50 light:text-emerald-900'
+                  )}
+                >
+                  CLUSTER {overview.cluster.online}/{overview.cluster.total}
+                  {overview.cluster.stale > 0 ? ` (${overview.cluster.stale} stale)` : ''}
+                </Link>
+              </>
+            )}
+            <span aria-hidden="true" className="text-line-strong">
+              ·
+            </span>
+            {live ? (
+              <StatusDot label="Live" tone="green" />
+            ) : (
+              <StatusDot label="Stale" tone="amber" />
+            )}
+            <span className="hidden text-[11px] text-muted sm:inline">
+              {degraded ? 'Connection lost — showing last known data' : 'bunqueue server connected'}
+            </span>
+            <span className="sr-only sm:hidden">
+              {degraded ? 'Connection lost — showing last known data' : 'bunqueue server connected'}
+            </span>
+            {degraded && (
+              <span className="text-[11px] text-warning">
+                · last updated{' '}
+                {staleSince?.scope === connKey ? formatRelativeTime(staleSince.at) : 'never'}
+              </span>
+            )}
           </div>
-        )}
-      </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2 text-[11px] text-muted tnum">
+            <span className="hidden text-faint xl:inline">
+              Done <span className="text-success">{formatNumber(stats.completed)}</span>
+            </span>
+            <Link
+              to="/failures"
+              className="hidden rounded-sm hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:inline"
+            >
+              Failed{' '}
+              <span className={failedTotal > 0 ? 'font-bold text-danger' : 'text-faint'}>
+                {formatNumber(failedTotal)}
+              </span>
+            </Link>
+            <Link
+              to="/queues"
+              className="hidden rounded-sm hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:inline"
+            >
+              Queues <span className="text-fg">{formatNumber(queuesTotal)}</span>
+              <span className="text-faint"> ({crons.total} cron)</span>
+            </Link>
+            <span aria-hidden="true" className="hidden text-line-strong md:inline">
+              │
+            </span>
+            <span className="text-faint">{refreshMs}ms</span>
+            <span aria-hidden="true" className="text-line-strong">
+              │
+            </span>
+            <span>up {uptime}</span>
+            <span aria-hidden="true" className="text-line-strong">
+              │
+            </span>
+            <span>RSS {ram}</span>
+            <span aria-hidden="true" className="hidden text-line-strong sm:inline">
+              │
+            </span>
+            <span
+              className={cn(
+                'hidden font-bold uppercase sm:inline',
+                degraded ? 'text-warning' : 'text-success'
+              )}
+            >
+              {degraded ? 'Stale' : 'Online'}
+            </span>
+          </div>
+        </div>
 
-      {/* Recent Activity — its own SSE-subscribing leaf so live events re-render
-          only this list, not the stat cards / queue-health grid above. */}
+        <CyberTelemetryDeck snapshot={d} rate={rate} sparkPoints={sparkPoints} embedded />
+      </section>
+
+      <OverviewQueueTable details={details} />
+
       <RecentActivity />
     </div>
   );

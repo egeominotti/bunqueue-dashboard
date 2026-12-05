@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { SegmentedBar } from '@/components/ui/SegmentedBar';
 import { cn } from '@/lib/cn';
 import { formatCompact, formatNumber, formatPercent, formatUptime } from '@/lib/format';
 import type { useThroughputSeries } from '@/lib/useThroughputSeries';
@@ -32,69 +33,86 @@ export const MetricsStatusPanels = memo(function MetricsStatusPanels({
   stats: StatsProp;
 }) {
   return (
-    <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
       <Card>
         <CardHeader title="Error Rate" />
-        <p className="-mt-3 mb-4 text-xs text-faint">Failed as percentage of total processed</p>
+        <p className="-mt-2 mb-4 font-mono text-[11px] text-faint">
+          Failed as percentage of total processed
+        </p>
         <div className="flex items-center justify-around">
-          <Rate
-            value={rate == null ? '—' : formatPercent(rate)}
-            label="error rate"
-            danger={rate != null && rate > 0.05}
-          />
           <Rate
             value={rate == null ? '—' : formatPercent(1 - rate)}
             label="success rate"
             success={rate != null}
           />
+          <Rate
+            value={rate == null ? '—' : formatPercent(rate)}
+            label="error rate"
+            danger={rate != null && rate > 0.05}
+          />
         </div>
-        {rate == null ? (
-          <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-2" />
-        ) : (
-          <div className="mt-4 h-2 overflow-hidden rounded-full bg-red-500/40">
-            <div
-              className="h-full rounded-full bg-emerald-500"
-              style={{ width: `${(1 - rate) * 100}%` }}
-            />
-          </div>
-        )}
+        <SegmentedBar
+          size="md"
+          className="mt-4"
+          total={1}
+          segments={
+            rate == null
+              ? []
+              : [
+                  {
+                    key: 'ok',
+                    value: Math.max(0, 1 - rate),
+                    colorClass: 'bg-success',
+                    label: 'OK',
+                  },
+                  {
+                    key: 'err',
+                    value: Math.max(0, rate),
+                    colorClass: 'bg-danger',
+                    label: 'Failed',
+                  },
+                ]
+          }
+        />
       </Card>
       <Card>
         <CardHeader title="Server Overview" />
-        <p className="-mt-3 mb-4 text-xs text-faint">Current server-wide statistics</p>
-        <dl className="divide-y divide-line text-sm">
+        <p className="-mt-2 mb-3 font-mono text-[11px] text-faint">
+          Current server-wide statistics
+        </p>
+        <dl className="divide-y divide-line/70 font-mono text-xs">
           <ServerRow
-            color="bg-blue-400"
+            color="bg-cyan"
             label="Standard waiting"
             value={stats ? formatNumber(stats.waiting) : '—'}
           />
           <ServerRow
-            color="bg-accent"
+            color="bg-success"
             label="Processing"
             value={stats ? formatNumber(stats.active) : '—'}
           />
           <ServerRow
-            color="bg-amber-400"
+            color="bg-warning"
             label="Delayed"
             value={stats ? formatNumber(stats.delayed) : '—'}
           />
           <ServerRow
-            color="bg-red-400"
+            color="bg-danger"
             label="Dead Letter"
             value={stats ? formatNumber(stats.dlq) : '—'}
           />
           <ServerRow
-            color="bg-zinc-500"
+            color="bg-faint"
             label="Pushed (since restart)"
             value={stats ? formatCompact(stats.totalPushed) : '—'}
           />
           <ServerRow
-            color="bg-zinc-500"
+            color="bg-faint"
             label="Pulled (since restart)"
             value={stats ? formatCompact(stats.totalPulled) : '—'}
           />
           <ServerRow
-            color="bg-emerald-400"
+            color="bg-success"
             label="Uptime"
             value={stats ? formatUptime(stats.uptime / 1000) : '—'}
           />
@@ -116,25 +134,25 @@ function Rate({
   success?: boolean;
 }) {
   return (
-    <div className="text-center">
+    <div className="text-center font-mono">
       <div
         className={cn(
-          'text-3xl font-bold tnum',
+          'text-2xl font-bold tnum sm:text-3xl',
           danger ? 'text-danger' : success ? 'text-success' : 'text-fg'
         )}
       >
         {value}
       </div>
-      <div className="text-xs text-faint">{label}</div>
+      <div className="mt-0.5 text-[11px] uppercase tracking-wider text-faint">{label}</div>
     </div>
   );
 }
 
 function ServerRow({ color, label, value }: { color: string; label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between py-2.5">
+    <div className="flex items-center justify-between py-2">
       <dt className="flex items-center gap-2 text-muted">
-        <span className={cn('size-2 rounded-full', color)} />
+        <span className={cn('size-2 rounded-[2px]', color)} />
         {label}
       </dt>
       <dd className="font-semibold tnum text-fg">{value}</dd>

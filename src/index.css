@@ -1,66 +1,94 @@
 @import "tailwindcss";
 
-/* Dark is the default look; `light:` overrides apply under [data-theme=light]. */
+/* Dark [cyber] is the default look; `light:` overrides apply under [data-theme=light]. */
 @custom-variant light (&:where([data-theme='light'], [data-theme='light'] *));
 
 :root,
 [data-theme="dark"] {
-  --bg: #08080a;
-  --surface: #0e0e12;
-  --surface-2: #17171c;
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(255, 255, 255, 0.12);
-  --text: #f4f4f5;
-  --text-muted: #a8a8b3;
-  --text-faint: #868c98;
-  --sidebar: #09090b;
-  /* Theme-specific accent pairs clear AA both as text and as a filled control. */
-  --accent: #f472b6;
-  --accent-fg: #18181b;
-  /* Semantic status colors — 400 shades read well on the dark surfaces. */
-  --success: #34d399;
-  --warning: #fbbf24;
-  --danger: #f87171;
+  --bg: #070a0f;
+  --surface: #0b1018;
+  --surface-2: #111827;
+  --surface-active: #0a2c38;
+  --line: #1d2738;
+  --line-strong: #2f3e57;
+  --line-cyan: #18647a;
+  --text: #e6edf7;
+  --text-muted: #93a3bc;
+  --text-faint: #7a8ba6;
+  --sidebar: #080c12;
+  /* Theme-specific accent pairs clear WCAG AA both as text and as filled controls. */
+  --accent: #ff3b93;
+  --accent-fg: #070a0f;
+  --cyan: #22d3ee;
+  --cyan-fg: #04131a;
+  /* Semantic status colors calibrated for high-contrast terminal readouts. */
+  --success: #2dd48f;
+  --warning: #facc15;
+  --danger: #fb5c7a;
+  --stipple: rgba(122, 139, 166, 0.38);
+  /* 4-band vertical spectrum for DotMatrixSparkline matching bunqueue top. */
+  --spark-0: #fb923c;
+  --spark-1: #38bdf8;
+  --spark-2: #a78bfa;
+  --spark-3: #ff3b93;
 }
 
 [data-theme="light"] {
-  --bg: #fafafa;
+  --bg: #edf1f6;
   --surface: #ffffff;
-  --surface-2: #f4f4f5;
-  --line: rgba(0, 0, 0, 0.08);
-  --line-strong: rgba(0, 0, 0, 0.14);
-  --text: #18181b;
-  --text-muted: #52525b;
-  --text-faint: #71717a;
-  --sidebar: #ffffff;
-  --accent: #be185d;
+  --surface-2: #e2e8f0;
+  --surface-active: #dbf3f9;
+  --line: #c5d0de;
+  --line-strong: #64748b;
+  --line-cyan: #0e7490;
+  --text: #0f172a;
+  --text-muted: #475569;
+  --text-faint: #52627a;
+  --sidebar: #f6f8fb;
+  --accent: #be125c;
   --accent-fg: #ffffff;
-  /* Darker shades: the 400s used on dark fail WCAG AA on white surfaces. */
+  --cyan: #0e7490;
+  --cyan-fg: #ffffff;
+  /* Darker shades: the bright cyber hues fail WCAG AA on white surfaces. */
   --success: #047857;
   --warning: #b45309;
-  --danger: #dc2626;
+  --danger: #be123c;
+  --stipple: rgba(82, 98, 122, 0.3);
+  --spark-0: #ea580c;
+  --spark-1: #0284c7;
+  --spark-2: #7c3aed;
+  --spark-3: #be125c;
 }
 
-/* Map runtime CSS variables into Tailwind tokens so utilities like `bg-surface`,
-   `text-muted`, `border-line`, `text-accent` flip with the theme automatically. */
+/* Map runtime CSS variables into Tailwind tokens so utilities flip with theme. */
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-active: var(--surface-active);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-line-cyan: var(--line-cyan);
   --color-fg: var(--text);
   --color-muted: var(--text-muted);
   --color-faint: var(--text-faint);
   --color-sidebar: var(--sidebar);
   --color-accent: var(--accent);
   --color-accent-fg: var(--accent-fg);
+  --color-cyan: var(--cyan);
+  --color-cyan-fg: var(--cyan-fg);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
 
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Crisp terminal frame corners across the entire app (no soft SaaS rounding). */
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 5px;
+  --radius-xl: 6px;
 }
 
 @layer base {
@@ -75,75 +103,66 @@
   }
 
   html {
-    /* Fluid root: the whole rem-based type scale (Tailwind text-*, spacing) grows
-       smoothly with the viewport instead of snapping at breakpoints. ~13.5px on a
-       narrow phone → 16px on a wide desktop, tracking width via a small vw term.
-       Because every text-* utility is rem-based, this alone makes typography fluid
-       everywhere without per-element clamps. */
-    font-size: clamp(13.5px, 12.7px + 0.28vw, 16px);
+    font-size: clamp(12.5px, 12px + 0.16vw, 14px);
   }
 
   body {
     background: var(--bg);
     color: var(--text);
-    font-family: var(--font-sans);
-    line-height: 1.55;
-    letter-spacing: -0.005em;
-    font-optical-sizing: auto;
-    font-feature-settings: "cv11", "ss01";
+    font-family: var(--font-mono);
+    line-height: 1.48;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
 
   h1,
-  h2 {
+  h2,
+  h3 {
     letter-spacing: -0.02em;
   }
 
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 7px;
+    height: 7px;
   }
   ::-webkit-scrollbar-track {
-    background: transparent;
+    background: var(--bg);
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--surface-2);
-    border-radius: 8px;
-    border: 2px solid var(--bg);
+    background: var(--line-strong);
+    border-radius: 2px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--line-strong);
+    background: var(--cyan);
   }
 }
 
 @layer utilities {
-  /* Tabular figures for stat numbers and IDs, matching the reference dashboard. */
   .tnum {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum";
   }
+
+  /* Authentic braille/dot-matrix track for Heap and Queue LOAD bars (░░░░░░). */
+  .cyber-stipple {
+    background-image:
+      radial-gradient(circle at 1px 1px, var(--stipple) 0.85px, transparent 0.9px),
+      radial-gradient(circle at 3px 3px, var(--stipple) 0.85px, transparent 0.9px);
+    background-size: 4px 4px;
+  }
 }
 
-/* iOS Safari zooms the page whenever a focused form control resolves below 16px.
-   The fluid rem root above puts text-sm/text-xs controls under that threshold on
-   phones, so pin form controls to 16px below the sm breakpoint. This also makes
-   the small JSON/data editors legible on mobile. */
 @media (max-width: 639px) {
   input,
   select,
   textarea {
-    /* !important is required: Tailwind's text-sm/text-xs are class selectors and
-       outspecify a bare element rule, so without it the controls stay < 16px and
-       Safari still zooms. */
     font-size: 16px !important;
   }
 }
 
-/* Respect the OS "reduce motion" preference: neutralize animations and
-   transitions (spinners, the live "ping" dot, hover motion) for users who ask
-   for it, while keeping content fully visible. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

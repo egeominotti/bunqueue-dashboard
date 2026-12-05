@@ -1,30 +1,29 @@
 import { cn } from '@/lib/cn';
 
-// `text-success/warning/danger` flip with the theme (index.css); the other hues
-// carry explicit `light:` overrides — the 400 shades fail contrast on white.
+// Crisp unboxed terminal state markers matching `bunqueue top` (`RUNNING` / `PAUSED`).
+// Explicit `light:` overrides preserve WCAG AA contrast on white surfaces.
 const STYLES: Record<string, string> = {
-  completed: 'text-success bg-emerald-500/10',
-  active: 'text-blue-400 light:text-blue-700 bg-blue-500/10',
-  failed: 'text-danger bg-red-500/10',
-  waiting: 'text-zinc-400 light:text-zinc-600 bg-zinc-500/10',
-  prioritized: 'text-violet-400 light:text-violet-700 bg-violet-500/10',
-  delayed: 'text-warning bg-amber-500/10',
-  paused: 'text-orange-400 light:text-orange-700 bg-orange-500/10',
-  'waiting-children': 'text-cyan-400 light:text-cyan-700 bg-cyan-500/10',
-  stalled: 'text-orange-400 light:text-orange-700 bg-orange-500/10',
-  running: 'text-blue-400 light:text-blue-700 bg-blue-500/10',
-  compensating: 'text-violet-400 light:text-violet-700 bg-violet-500/10',
-  'compensation-stuck': 'text-danger bg-red-500/10',
-  compensated: 'text-success bg-emerald-500/10',
-  'compensation-failed': 'text-danger bg-red-500/10',
-  'compensation-skipped': 'text-warning bg-amber-500/10',
-  // Timeline event names (JobTimeline) — distinct, not all-gray.
-  enqueued: 'text-zinc-400 light:text-zinc-600 bg-zinc-500/10',
-  started: 'text-blue-400 light:text-blue-700 bg-blue-500/10',
-  finished: 'text-success bg-emerald-500/10',
-  retry: 'text-warning bg-amber-500/10',
-  cancelled: 'text-zinc-400 light:text-zinc-600 bg-zinc-500/10',
-  default: 'text-zinc-400 light:text-zinc-600 bg-zinc-500/10',
+  completed: 'text-success',
+  active: 'text-blue-400 light:text-blue-700 bg-blue-500/10 px-1.5 py-0.5 rounded-sm',
+  failed: 'text-danger bg-red-500/10 px-1.5 py-0.5 rounded-sm',
+  waiting: 'text-cyan',
+  prioritized: 'text-violet-400 light:text-violet-700',
+  delayed: 'text-warning',
+  paused: 'text-orange-400 light:text-orange-700',
+  'waiting-children': 'text-cyan-400 light:text-cyan-700',
+  stalled: 'text-orange-400 light:text-orange-700',
+  running: 'text-blue-400 light:text-blue-700',
+  compensating: 'text-violet-400 light:text-violet-700',
+  'compensation-stuck': 'text-danger bg-red-500/10 px-1.5 py-0.5 rounded-sm',
+  compensated: 'text-success',
+  'compensation-failed': 'text-danger bg-red-500/10 px-1.5 py-0.5 rounded-sm',
+  'compensation-skipped': 'text-warning',
+  enqueued: 'text-cyan',
+  started: 'text-blue-400 light:text-blue-700',
+  finished: 'text-success',
+  retry: 'text-warning',
+  cancelled: 'text-zinc-400 light:text-zinc-600',
+  default: 'text-zinc-400 light:text-zinc-600',
 };
 
 export function StatusBadge({ status }: { status: string }) {
@@ -33,17 +32,17 @@ export function StatusBadge({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium capitalize',
+        'inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide',
         cls
       )}
     >
-      <span className="size-1.5 rounded-full bg-current" />
+      <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
       {status || 'unknown'}
     </span>
   );
 }
 
-/** A small colored dot + label used in headers (e.g. "Active", "Live"). */
+/** Crisp terminal status indicator (`● LIVE` / `● PAUSED`) with zero pill bloat. */
 export function StatusDot({
   label,
   tone = 'green',
@@ -51,17 +50,22 @@ export function StatusDot({
   label: string;
   tone?: 'green' | 'amber' | 'red' | 'zinc';
 }) {
-  const dot =
+  const cls =
     tone === 'green'
-      ? 'bg-emerald-400'
+      ? 'text-success'
       : tone === 'amber'
-        ? 'bg-amber-400'
+        ? 'text-warning'
         : tone === 'red'
-          ? 'bg-red-400'
-          : 'bg-zinc-400';
+          ? 'text-danger'
+          : 'text-muted';
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
-      <span className={cn('size-1.5 rounded-full', dot)} />
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider',
+        cls
+      )}
+    >
+      <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
       {label}
     </span>
   );

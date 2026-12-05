@@ -9,6 +9,7 @@ import { managedStorageMode, type ProcessManager } from '../manager';
 import { routeQueueOperationsRequest } from '../queue/routes';
 import type { QueueOperationsPort } from '../queue/types';
 import type { WorkflowRuntimePort } from '../workflow/runtime';
+import { configuredWorkflowPostgres } from '../workflow/runtimeConfig';
 import { routeWorkflowRuntimeRequest } from '../workflow/runtimeRoutes';
 import { assertManagedControl, closeWorkflowRuntime, routeControlRequest } from './controlRoutes';
 import type { ServerControlTarget } from './controlTarget';
@@ -84,7 +85,8 @@ export async function routeAgentRequest(
       pathname,
       method,
       managedConfig.dataPath,
-      databaseAdmission
+      databaseAdmission,
+      configuredWorkflowPostgres(managedConfig)
     );
     if (workflowRead) return workflowRead;
   }
@@ -201,7 +203,9 @@ function sqliteOnly(feature: string, storageMode: 'memory' | 'postgres'): RouteR
 }
 
 function isWorkflowRuntimeRoute(pathname: string, method: string): boolean {
-  if (method === 'GET') return pathname === '/workflows/runtime';
+  if (method === 'GET') {
+    return pathname === '/workflows/runtime' || pathname === '/workflows/runtime/health';
+  }
   if (method !== 'POST') return false;
   return (
     [
@@ -212,7 +216,7 @@ function isWorkflowRuntimeRoute(pathname: string, method: string): boolean {
       '/workflows/archive',
       '/workflows/cleanup',
     ].includes(pathname) ||
-    /^\/workflows\/[^/]+\/(signal|resume-compensation|abandon-compensation)$/.test(pathname)
+    /^\/workflows\/[^/]+\/(signal|cancel|resume-compensation|abandon-compensation)$/.test(pathname)
   );
 }
 

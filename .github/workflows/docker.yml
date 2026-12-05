@@ -116,6 +116,7 @@ jobs:
       - name: Resolve package version for main releases
         id: pkg
         run: |
+          set -euo pipefail
           VER=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' package.json | head -1)
           if printf '%s\n' "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "version=${VER}" >> "$GITHUB_OUTPUT"
@@ -179,3 +180,22 @@ jobs:
           subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+
+      - name: Write container publish summary
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          {
+            echo "### Container image published (linux/amd64, linux/arm64)"
+            echo "- Digest: \`${DIGEST}\`"
+            echo "- Verify provenance: \`gh attestation verify oci://${IMAGE}@${DIGEST} --repo ${REPO}\`"
+            echo ""
+            echo "#### Tags"
+            echo '```text'
+            printf '%s\n' "$TAGS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

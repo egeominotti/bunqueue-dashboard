@@ -11,7 +11,13 @@ export function Card({
   padded?: boolean;
 }) {
   return (
-    <div className={cn('rounded-xl border border-line bg-surface', padded && 'p-5', className)}>
+    <div
+      className={cn(
+        'rounded-xl border border-line bg-surface',
+        padded && 'p-3.5 sm:p-4',
+        className
+      )}
+    >
       {children}
     </div>
   );
@@ -31,8 +37,8 @@ export function CardHeader({
 }) {
   const Heading = `h${headingLevel}` as ElementType;
   return (
-    <div className="mb-4 flex items-center justify-between gap-3">
-      <Heading className="flex items-center gap-2 text-base font-semibold text-fg">
+    <div className="mb-3 flex items-center justify-between gap-3 border-b border-line pb-2">
+      <Heading className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-fg">
         {icon}
         {title}
       </Heading>
@@ -44,8 +50,8 @@ export function CardHeader({
 /** Section title used above tables/blocks on a page. */
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="text-lg font-semibold text-fg">{children}</h2>
+    <div className="mb-2.5 flex items-center justify-between gap-3">
+      <h2 className="text-xs font-bold uppercase tracking-wider text-fg">{children}</h2>
       {action}
     </div>
   );

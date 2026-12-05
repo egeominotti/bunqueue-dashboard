@@ -2,7 +2,7 @@ import { assert } from './flowRuntimeSupport';
 import { assertPostgresSchemaVersion } from './postgresFleetMigration';
 import type { NodeRuntime } from './postgresFleetNode';
 
-export const POSTGRES_SCHEMA_VERSION = 21;
+export const POSTGRES_SCHEMA_VERSION = 22;
 
 export async function assertCurrentPostgresSchema(container: string, database: string): Promise<void> {
   await assertPostgresSchemaVersion(container, database, POSTGRES_SCHEMA_VERSION);

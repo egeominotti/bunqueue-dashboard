@@ -200,8 +200,7 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
 
   return (
     <div ref={rootRef} className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[12vh]">
-      {/* Backdrop as a real button so "click outside to close" is keyboard- and
-          screen-reader-accessible. */}
+      {/* Backdrop as a real button so click-outside dismissal is accessible. */}
       <button
         type="button"
         tabIndex={-1}
@@ -215,38 +214,43 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="relative z-10 w-full max-w-lg overflow-hidden rounded-xl border border-line-strong bg-surface shadow-2xl"
+        className="relative z-10 w-full max-w-lg overflow-hidden rounded-xl border border-line-cyan bg-surface"
       >
-        <input
-          ref={inputRef}
-          role="combobox"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setActive(0); // reset the highlight to the top on each keystroke
-          }}
-          onKeyDown={onKeyDown}
-          placeholder="Search pages, nodes, jobs, queues, or actions…"
-          aria-label="Search pages and actions"
-          aria-autocomplete="list"
-          aria-expanded="true"
-          aria-controls="command-palette-results"
-          aria-activedescendant={
-            filtered[activeIdx] ? `command-palette-option-${activeIdx}` : undefined
-          }
-          autoComplete="off"
-          name="command-palette-search"
-          className="w-full border-b border-line bg-transparent px-4 py-3 text-sm text-fg placeholder:text-faint focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
-        />
+        <div className="flex items-center border-b border-line bg-bg px-3.5">
+          <span aria-hidden="true" className="text-xs font-bold text-accent">
+            :cmd
+          </span>
+          <input
+            ref={inputRef}
+            role="combobox"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
+            onKeyDown={onKeyDown}
+            placeholder="Search pages, nodes, jobs, queues, or actions…"
+            aria-label="Search pages and actions"
+            aria-autocomplete="list"
+            aria-expanded="true"
+            aria-controls="command-palette-results"
+            aria-activedescendant={
+              filtered[activeIdx] ? `command-palette-option-${activeIdx}` : undefined
+            }
+            autoComplete="off"
+            name="command-palette-search"
+            className="w-full bg-transparent px-2.5 py-2.5 text-xs text-fg placeholder:text-faint focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+          />
+        </div>
         <div
           ref={listRef}
           id="command-palette-results"
           role="listbox"
-          className="max-h-80 overflow-y-auto overscroll-contain py-2"
+          className="max-h-80 overflow-y-auto overscroll-contain py-1.5"
           aria-label="Results"
         >
           {filtered.length === 0 && (
-            <div role="presentation" className="px-4 py-6 text-center text-sm text-faint">
+            <div role="presentation" className="px-4 py-6 text-center font-mono text-xs text-faint">
               No matches
             </div>
           )}
@@ -261,19 +265,33 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
                 data-idx={i}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => exec(c)}
-                className={`flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm transition-colors ${
-                  i === activeIdx ? 'bg-accent/15 text-fg' : 'text-muted'
+                className={`flex w-full items-center justify-between gap-3 border-l-2 px-3.5 py-2 text-left font-mono text-xs transition-colors ${
+                  i === activeIdx
+                    ? 'border-cyan bg-surface-active text-cyan'
+                    : 'border-transparent text-muted hover:text-fg'
                 }`}
               >
-                <span className="truncate">{c.label}</span>
-                <span className="shrink-0 text-xs text-faint">{c.hint}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={i === activeIdx ? 'text-cyan' : 'text-transparent'}
+                  >
+                    ▸
+                  </span>
+                  <span className="truncate">{c.label}</span>
+                </span>
+                <span className="shrink-0 rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] text-faint">
+                  {c.hint}
+                </span>
               </button>
             </div>
           ))}
         </div>
-        <div className="flex items-center justify-between border-t border-line px-4 py-2 text-xs text-faint">
+        <div className="flex items-center justify-between border-t border-line bg-bg/60 px-3.5 py-2 font-mono text-[11px] text-faint">
           <span>↑↓ navigate · ↵ open · esc close</span>
-          <span className="font-mono">{shortcut}</span>
+          <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] text-cyan">
+            {shortcut}
+          </span>
         </div>
       </div>
     </div>

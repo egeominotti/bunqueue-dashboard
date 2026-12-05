@@ -4,7 +4,7 @@ import {
   useConnectionStore,
 } from '@/components/dashboard/stores/connectionStore';
 import { createPollGate } from '@/lib/usePolledData';
-import { type FleetNodeSnapshot, probeFleet } from './fleetClient';
+import { type FleetNodeSnapshot, probeFleetWithTelemetry } from './fleetClient';
 
 const FLEET_POLL_INTERVAL_MS = 10_000;
 const UNSET_KEY = Symbol('unset');
@@ -41,7 +41,7 @@ export function useFleetSnapshots(
   } = {}
 ) {
   const intervalMs = options.intervalMs ?? FLEET_POLL_INTERVAL_MS;
-  const probe = options.probe ?? probeFleet;
+  const probe = options.probe ?? probeFleetWithTelemetry;
   const credEpoch = useSyncExternalStore(subscribeEpoch, getCredentialEpoch, getCredentialEpoch);
   const fleetKey = `${credEpoch}:${profilesKey}`;
 

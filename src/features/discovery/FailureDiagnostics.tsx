@@ -49,15 +49,35 @@ export function FailureDiagnostics() {
       )}
       {groups.map((group) => (
         <Card key={group.signature}>
-          <CardHeader title={`${group.count} observed · ${group.message}`} />
+          <CardHeader
+            title={`${group.count} observed · ${group.message}`}
+            action={
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 text-cyan tnum">
+                  {group.share}%
+                </span>
+                {group.primaryReason && (
+                  <span className="rounded border border-danger/35 bg-danger/10 px-1.5 py-0.5 text-danger">
+                    {group.primaryReason}
+                  </span>
+                )}
+                {group.attemptPattern && (
+                  <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 text-muted">
+                    attempts {group.attemptPattern}
+                  </span>
+                )}
+              </div>
+            }
+          />
           {group.firstStackLine && (
             <pre className="whitespace-pre-wrap break-words text-xs text-muted">
               {group.firstStackLine}
             </pre>
           )}
           <p className="mt-2 text-sm text-muted">
-            Profiles: {group.profiles.join(', ')} · Queues: {group.queues.join(', ')} · Last
-            observed failure: {formatObservedTimestamp(group.lastObservedAt)}
+            Profiles: {group.profiles.join(', ')} · Queues: {group.queues.join(', ')} · First seen:{' '}
+            {formatObservedTimestamp(group.firstObservedAt)} · Last observed failure:{' '}
+            {formatObservedTimestamp(group.lastObservedAt)}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
             Example jobs:{' '}

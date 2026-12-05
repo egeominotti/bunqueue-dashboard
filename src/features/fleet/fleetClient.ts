@@ -5,6 +5,11 @@ import {
 } from '@/components/dashboard/stores/connectionStore';
 import type { ServerStatus } from '@/lib/bqTypes';
 import { settledPool } from '@/lib/promisePool';
+import {
+  type FleetGcSummary,
+  type FleetNodeTelemetry,
+  parseDashboardTelemetry,
+} from './fleetCluster';
 
 export interface FleetEndpointHealth {
   reachable: boolean;
@@ -18,6 +23,7 @@ export interface FleetNodeSnapshot {
   target: ConnectionProfile;
   server: FleetEndpointHealth;
   agent: FleetEndpointHealth & { status?: ServerStatus };
+  telemetry?: FleetNodeTelemetry;
 }
 
 type LifecycleAction = 'start' | 'stop' | 'restart';
@@ -126,16 +132,42 @@ async function probeAgent(
   }
 }
 
+async function probeOptionalRecord(
+  baseUrl: string,
+  path: string,
+  token: string,
+  signal?: AbortSignal,
+  acceptedStatuses: readonly number[] = []
+): Promise<Record<string, unknown> | null> {
+  try {
+    const { body } = await requestRecord(baseUrl, path, token, signal, undefined, acceptedStatuses);
+    return body;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return null;
+  }
+}
+
 export async function probeFleetNode(
   profileId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options: { includeTelemetry?: boolean } = {}
 ): Promise<FleetNodeSnapshot> {
   const target = captureConnectionProfileTarget(profileId);
   if (!target) throw new Error(`Unknown Bunqueue connection profile: ${profileId}`);
-  const [server, agent] = await Promise.all([
+  const [server, agent, dashboard, ready] = await Promise.all([
     probeServer(target, signal),
     probeAgent(target, signal),
+    options.includeTelemetry
+      ? probeOptionalRecord(target.baseUrl, '/dashboard', target.token, signal)
+      : Promise.resolve(null),
+    options.includeTelemetry
+      ? probeOptionalRecord(target.baseUrl, '/ready', target.token, signal, [503])
+      : Promise.resolve(null),
   ]);
+  const telemetry = options.includeTelemetry
+    ? parseDashboardTelemetry(dashboard, ready)
+    : undefined;
   // Strip bearer credentials before publishing into React state or caches.
   const profile: ConnectionProfile = {
     id: target.id,
@@ -143,21 +175,36 @@ export async function probeFleetNode(
     baseUrl: target.baseUrl,
     agentBaseUrl: target.agentBaseUrl,
   };
-  return { target: profile, server, agent };
+  return telemetry
+    ? { target: profile, server, agent, telemetry }
+    : { target: profile, server, agent };
 }
 
 export async function probeFleet(
   profileIds: readonly string[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options: { includeTelemetry?: boolean } = {}
 ): Promise<FleetNodeSnapshot[]> {
   signal?.throwIfAborted();
-  const settled = await settledPool(profileIds, 6, (id) => probeFleetNode(id, signal), signal);
+  const settled = await settledPool(
+    profileIds,
+    6,
+    (id) => probeFleetNode(id, signal, options),
+    signal
+  );
   signal?.throwIfAborted();
   return settled
     .filter(
       (item): item is PromiseFulfilledResult<FleetNodeSnapshot> => item.status === 'fulfilled'
     )
     .map((item) => item.value);
+}
+
+export function probeFleetWithTelemetry(
+  profileIds: readonly string[],
+  signal?: AbortSignal
+): Promise<FleetNodeSnapshot[]> {
+  return probeFleet(profileIds, signal, { includeTelemetry: true });
 }
 
 export async function runFleetLifecycle(
@@ -186,8 +233,41 @@ export async function runFleetLifecycle(
   return body;
 }
 
+export async function runFleetGc(
+  profileIds: readonly string[],
+  signal?: AbortSignal
+): Promise<FleetGcSummary> {
+  const settled = await settledPool(
+    profileIds,
+    4,
+    async (profileId) => {
+      const target = captureConnectionProfileTarget(profileId);
+      if (!target) throw new Error(`Unknown profile ${profileId}`);
+      await requestRecord(target.baseUrl, '/gc', target.token, signal, { method: 'POST' });
+    },
+    signal
+  );
+  const failed: Array<{ name: string; error: string }> = [];
+  let succeeded = 0;
+  settled.forEach((result, idx) => {
+    if (result.status === 'fulfilled') succeeded += 1;
+    else {
+      const target = captureConnectionProfileTarget(profileIds[idx] ?? '');
+      const error = result.reason instanceof Error ? result.reason.message : String(result.reason);
+      failed.push({ name: target?.name ?? profileIds[idx] ?? 'node', error });
+    }
+  });
+  return { succeeded, failed };
+}
+
 export function postgresTopologyKey(snapshot: FleetNodeSnapshot): string | null {
   const status = snapshot.agent.status;
-  if (status?.storageMode !== 'postgres' || !status.postgresTarget) return null;
-  return `${status.postgresTarget}\u0000${status.postgresNamespace ?? 'default'}`;
+  if (status?.storageMode === 'postgres' && status.postgresTarget) {
+    return `${status.postgresTarget}\u0000${status.postgresNamespace ?? 'default'}`;
+  }
+  const cluster = snapshot.telemetry?.cluster;
+  if (cluster?.mode === 'postgres') {
+    return `postgres-cluster\u0000${cluster.namespace}`;
+  }
+  return null;
 }
