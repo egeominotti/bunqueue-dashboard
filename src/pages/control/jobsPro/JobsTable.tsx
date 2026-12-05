@@ -72,7 +72,7 @@ export function JobsTable({
         <table className="w-full font-mono text-xs">
           <thead>
             <tr className="border-b border-line bg-bg/50 text-left text-[10px] uppercase tracking-wider text-faint">
-              <th className="w-10 px-5 py-3">
+              <th className="w-10 px-3 py-3">
                 <input
                   type="checkbox"
                   checked={allSelected}
@@ -85,13 +85,13 @@ export function JobsTable({
                   className="accent-accent"
                 />
               </th>
-              <th className="px-5 py-3 font-medium">Job ID</th>
-              <th className="px-5 py-3 font-medium">Name</th>
-              <th className="px-5 py-3 font-medium">Status</th>
-              <th className="px-5 py-3 font-medium">Priority</th>
-              <th className="px-5 py-3 text-right font-medium">Created</th>
-              <th className="px-5 py-3 text-right font-medium">Duration</th>
-              <th className="sticky right-0 z-10 w-28 bg-surface px-2 py-3 text-right font-medium md:static md:px-5">
+              <th className="px-3 py-3 font-medium">Job ID</th>
+              <th className="px-3 py-3 font-medium">Name</th>
+              <th className="px-3 py-3 font-medium">Status</th>
+              <th className="px-3 py-3 font-medium">Priority</th>
+              <th className="px-3 py-3 text-right font-medium">Created</th>
+              <th className="px-3 py-3 text-right font-medium">Duration</th>
+              <th className="sticky right-0 z-10 w-28 bg-surface px-2 py-3 text-right font-medium md:static md:px-3">
                 Actions
               </th>
             </tr>
@@ -99,7 +99,7 @@ export function JobsTable({
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-5 py-12 text-center text-sm text-faint">
+                <td colSpan={8} className="px-3 py-12 text-center text-sm text-faint">
                   {search.trim()
                     ? 'No jobs on this page match your ID or name filter.'
                     : queue
@@ -122,7 +122,7 @@ export function JobsTable({
                       selected.has(job.id) ? 'bg-surface-active/85' : 'hover:bg-surface-active/50'
                     )}
                   >
-                    <td className="px-5 py-2.5">
+                    <td className="px-3 py-2.5">
                       <input
                         type="checkbox"
                         checked={selected.has(job.id)}
@@ -131,7 +131,7 @@ export function JobsTable({
                         className="accent-cyan"
                       />
                     </td>
-                    <td className="px-5 py-2.5 font-mono text-xs text-cyan">
+                    <td className="px-3 py-2.5 font-mono text-xs text-cyan">
                       <span className="inline-flex max-w-[18rem] items-center gap-1">
                         <SafeLink
                           to={`/job?id=${encodeURIComponent(job.id)}`}
@@ -143,24 +143,27 @@ export function JobsTable({
                         <CopyButton value={job.id} />
                       </span>
                     </td>
-                    <td className="px-5 py-3 font-mono text-xs text-muted">
+                    <td
+                      className="max-w-[14rem] truncate whitespace-nowrap px-3 py-3 font-mono text-xs text-muted"
+                      title={typeof job.name === 'string' ? job.name : 'default'}
+                    >
                       {typeof job.name === 'string' ? job.name : 'default'}
                     </td>
-                    <td className="px-5 py-3">
+                    <td className="px-3 py-3">
                       <StatusBadge status={String(job.state ?? 'waiting')} />
                     </td>
-                    <td className={cn('px-5 py-3 text-xs font-semibold', priority.className)}>
+                    <td className={cn('px-3 py-3 text-xs font-semibold', priority.className)}>
                       {priority.text}
                     </td>
-                    <td className="px-5 py-3 text-right text-faint">
+                    <td className="whitespace-nowrap px-3 py-3 text-right text-faint tnum">
                       {formatDateTime(job.createdAt)}
                     </td>
-                    <td className="px-5 py-3 text-right tnum text-muted">
+                    <td className="px-3 py-3 text-right tnum text-muted">
                       {formatDuration(
                         jobDuration(job.startedAt ?? undefined, job.completedAt ?? undefined)
                       )}
                     </td>
-                    <td className="sticky right-0 z-10 bg-surface px-2 py-3 md:static md:px-5">
+                    <td className="sticky right-0 z-10 bg-surface px-2 py-3 md:static md:px-3">
                       <div className="flex justify-end gap-1">
                         <Link
                           to={`/job?id=${encodeURIComponent(job.id)}`}

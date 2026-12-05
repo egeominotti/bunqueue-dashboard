@@ -22,7 +22,14 @@ function healthSegments(c: QueueHealth['counts']): BarSegment[] {
   ];
 }
 
-export function OverviewQueueTable({ details }: { details: readonly QueueHealth[] }) {
+export function OverviewQueueTable({
+  details,
+  total = details.length,
+}: {
+  details: readonly QueueHealth[];
+  /** All queues on the server; the table shows only the busiest subset. */
+  total?: number;
+}) {
   const navigate = useNavigate();
   const inspect = useCallback(
     (q: QueueHealth) => void navigate(`/queues/${encodeURIComponent(q.name)}`),
@@ -56,6 +63,7 @@ export function OverviewQueueTable({ details }: { details: readonly QueueHealth[
             <h2 className="text-xs font-bold text-fg">Queues</h2>
             {details.length > 0 && (
               <span className="hidden text-[11px] text-faint sm:inline tnum">
+                {total > details.length ? `busiest ${details.length} of ${total} · ` : ''}
                 {selectedIdx + 1}/{details.length} · double-click or Enter to inspect
               </span>
             )}
@@ -64,7 +72,8 @@ export function OverviewQueueTable({ details }: { details: readonly QueueHealth[
             to="/queues"
             className="inline-flex items-center gap-1 rounded-sm text-[11px] text-muted transition-colors hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            View All <IconArrowRight className="size-3" />
+            {total > details.length ? `View all ${total}` : 'View All'}{' '}
+            <IconArrowRight className="size-3" />
           </Link>
         </div>
 

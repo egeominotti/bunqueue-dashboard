@@ -4,7 +4,7 @@ import { splitCommandLine } from './commandLine';
 import { ManagedProcessStuckError } from './errors';
 import type { ConfigStore } from './configStore';
 import { databaseStats } from './storage';
-import { removeSqlitePaths, validateManagedStorage } from './storageMode';
+import { ensureSqliteParentDir, removeSqlitePaths, validateManagedStorage } from './storageMode';
 import type { DbStats, LogLine, ServerConfig, Status, StatusSnapshot, TlsReloadResult } from './types';
 
 const STOP_TIMEOUT_MS = 8000;
@@ -128,6 +128,7 @@ export class ProcessManager {
     if (storageMode !== 'sqlite') removeSqlitePaths(env);
 
     try {
+      if (storageMode === 'sqlite') ensureSqliteParentDir(launchConfig.dataPath);
       this.proc = Bun.spawn([command, ...args], {
         env,
         stdout: 'pipe',

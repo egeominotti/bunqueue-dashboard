@@ -36,6 +36,7 @@ Live offset pages can move while workers process jobs, so every scan enforces st
 Scans failed jobs and DLQ entries, grouping rows by normalized error text and the first stack line.
 
 - Repeated UUIDs and variable whitespace collapse into shared signatures, while meaningful numbers such as HTTP `404` and `500` remain distinct.
+- Each group title shows the observed count and the error message with its original casing, so it matches the text in your logs and code.
 - Counts describe observations inside that scan window and serve as triage evidence rather than root-cause proof. Open examples in [Job Inspector](/guide/job-inspector) to read full payloads and logs.
 
 ## Retained metric history (`/metrics/history`)

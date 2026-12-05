@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { Card } from '@/components/ui/Card';
 import { IconArrowRight } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
-import { formatNumber, formatRelativeTime } from '@/lib/format';
+import { formatNumber, formatRelativeTime, formatShortId } from '@/lib/format';
 import { useActivityStream } from '@/lib/useActivityStream';
 
 export { OverviewQueueTable } from './OverviewQueueTable';
@@ -75,7 +75,7 @@ export function RecentActivity() {
                         title={event.jobId}
                         className="rounded-sm text-cyan hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       >
-                        {event.jobId.slice(0, 8)}
+                        {formatShortId(event.jobId)}
                       </Link>
                     ) : (
                       <span className="text-faint">—</span>

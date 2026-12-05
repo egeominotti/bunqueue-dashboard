@@ -132,6 +132,11 @@ function readClusterSummary(value: unknown): ClusterSummary | null {
   };
 }
 
+/** Live work a queue holds: ready plus in-flight jobs, so busy queues are not hidden. */
+function queueBusyness(q: QueueSummaryFull): number {
+  return (q.counts?.waiting ?? 0) + (q.counts?.prioritized ?? 0) + (q.counts?.active ?? 0);
+}
+
 /** Project only fields rendered by OverviewPro so volatile fields stay out of poll cache. */
 export function projectOverviewSnapshot(
   overview: OverviewResponse,
@@ -141,9 +146,8 @@ export function projectOverviewSnapshot(
     .sort(
       (a, b) =>
         (b.counts?.failed ?? 0) - (a.counts?.failed ?? 0) ||
-        (b.counts?.waiting ?? 0) +
-          (b.counts?.prioritized ?? 0) -
-          ((a.counts?.waiting ?? 0) + (a.counts?.prioritized ?? 0))
+        queueBusyness(b) - queueBusyness(a) ||
+        (b.counts?.completed ?? 0) - (a.counts?.completed ?? 0)
     )
     .slice(0, 6)
     .map((q) => ({

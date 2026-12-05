@@ -23,7 +23,7 @@ A lookup bar at the top switches between **By job ID** and **By custom ID** and 
 | **Data** | Formatted JSON payload. Editable only while a non-Flow job is in `waiting`, `prioritized`, or `delayed`. |
 | **Result** | Return value for `completed` jobs, with copy and JSON download buttons. |
 | **Error** | Last failure message, attempt number, timestamp, and copyable stack trace (shown above Data for `failed` jobs; preview truncates at 262,144 characters, while **Download JSON** exports the full stack). |
-| **Logs** | Log entries with **Refresh**, append (`info`, `warn`, `error`), and confirmed **Clear logs**. |
+| **Logs** | Structured entries shown as time, colored level, and message (other shapes fall back to JSON), with **Refresh**, append (`info`, `warn`, `error`), and confirmed **Clear logs**. |
 | **Child values** | Lazy-loaded resolved return values for flow parents. |
 | **Timeline & Backoff** | State transition history (up to the 20 latest entries) and projected retry intervals. |
 

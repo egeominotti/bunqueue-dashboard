@@ -3,6 +3,7 @@ import {
   errorRate,
   formatBytes,
   formatDuration,
+  formatShortId,
   formatMs,
   formatNumber,
   formatPercent,
@@ -130,5 +131,17 @@ describe('stripAnsi', () => {
   });
   test('strips single-character escapes', () => {
     expect(stripAnsi('a\u001bMb\u001b\\c')).toBe('abc');
+  });
+});
+
+describe('formatShortId', () => {
+  test('keeps short ids intact', () => {
+    expect(formatShortId('job-42')).toBe('job-42');
+  });
+  test('distinguishes UUIDv7 ids that share a time prefix', () => {
+    const a = formatShortId('01a247a3-3e55-7762-ab57-7a2767fbffa9');
+    const b = formatShortId('01a247a3-3e5b-71c8-a6ac-a0d176b98dd0');
+    expect(a).toBe('01a2…fbffa9');
+    expect(a).not.toBe(b);
   });
 });

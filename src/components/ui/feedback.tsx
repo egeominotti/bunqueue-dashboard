@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { SafeLink } from './SafeLink';
 
 export function Spinner({
   className,
@@ -110,6 +111,13 @@ export function OfflineBanner({
   );
 }
 
+/** Gateway errors and network failures mean the upstream server is down or unreachable. */
+export function isUnreachableError(error: Error): boolean {
+  return /^HTTP 50[234]$|Failed to fetch|NetworkError|Load failed|ECONNREFUSED/i.test(
+    error.message
+  );
+}
+
 export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => void }) {
   return (
     <div
@@ -121,6 +129,18 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => v
         Something went wrong
       </div>
       <div className="max-w-md text-xs text-muted">{error.message}</div>
+      {isUnreachableError(error) && (
+        <p className="max-w-md text-xs text-muted">
+          The Bunqueue server is not reachable. Start it from{' '}
+          <SafeLink
+            to="/server"
+            className="whitespace-nowrap rounded-sm font-semibold text-cyan hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            Control › Server
+          </SafeLink>{' '}
+          or check the active connection.
+        </p>
+      )}
       {onRetry && (
         <button
           type="button"

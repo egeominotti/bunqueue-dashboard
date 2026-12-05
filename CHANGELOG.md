@@ -15,6 +15,26 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-05
+
+### Fixed
+
+- **Managed server first start:** the control agent now creates the SQLite data path's parent folder before spawning Bunqueue, so a fresh install with the default `./data/bunq.db` no longer crashes with `unable to open database file`.
+- **Job Inspector stuck on "Loading job…":** a remount that keeps refs (React StrictMode, Activity) aborted the in-flight lookup but kept its route key, so deep links never refetched. The route key now resets on unmount.
+- **Indistinguishable job IDs:** Bunqueue IDs are UUIDv7, so the first 8 characters only encode the creation time. Overview Recent Activity, Workers current job, and DLQ Control now show `formatShortId` (`01a2…fbffa9`) with the full ID on hover and copy.
+- **Form control widths:** `Input` and `Select` no longer force `w-full` when the caller sets a width, fixing the full-width Job Inspector lookup selector and the collapsed log message field.
+- **Overview queue ranking:** queues with in-flight work rank ahead of idle ones, and the header shows `busiest 6 of N` with a **View all N** link when queues are hidden.
+- **Failure Diagnostics:** group titles keep the original error casing instead of uppercasing the message.
+- **Table layout:** Jobs, Workers, and DLQ Control tables fit common laptop widths without horizontal scrolling or mid-word wraps in names and dates.
+- **Cron Manager:** the Cron/Every toggle sits above the schedule field instead of floating beside its hint.
+- **Paper-trading example:** `examples/trading-system.ts` accepts any healthy Bunqueue version instead of a pinned one.
+
+### Changed
+
+- **Unreachable server guidance:** error panels caused by gateway or network failures explain that Bunqueue is not reachable and link to **Control › Server**.
+- **Readable job logs:** structured `{ timestamp, level, message }` entries render as time, colored level, and message.
+- **Queue Detail:** removed the always-on amber Obliterate warning; the explanation stays on the disabled button.
+
 ## [1.2.0] - 2026-12-05
 
 ### Added
@@ -1766,7 +1786,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.6...v1.2.0
 [1.1.6]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.4...v1.1.5

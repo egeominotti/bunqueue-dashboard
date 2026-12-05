@@ -50,7 +50,14 @@ export function FailureDiagnostics() {
       {groups.map((group) => (
         <Card key={group.signature}>
           <CardHeader
-            title={`${group.count} observed · ${group.message}`}
+            title={
+              <>
+                <span className="shrink-0">{group.count} observed ·</span>
+                <span className="break-all font-mono font-semibold normal-case tracking-normal">
+                  {group.message}
+                </span>
+              </>
+            }
             action={
               <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
                 <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 text-cyan tnum">
@@ -74,7 +81,7 @@ export function FailureDiagnostics() {
               {group.firstStackLine}
             </pre>
           )}
-          <p className="mt-2 text-sm text-muted">
+          <p className="mt-2 text-xs text-muted">
             Profiles: {group.profiles.join(', ')} · Queues: {group.queues.join(', ')} · First seen:{' '}
             {formatObservedTimestamp(group.firstObservedAt)} · Last observed failure:{' '}
             {formatObservedTimestamp(group.lastObservedAt)}

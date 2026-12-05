@@ -60,8 +60,16 @@ const controlClass =
   'transition-colors hover:border-line-strong focus-visible:border-line-cyan focus-visible:outline-2 ' +
   'focus-visible:outline-offset-2 focus-visible:outline-accent';
 
+// `cn` joins classes without resolving conflicts, so a caller's `w-24` would
+// lose to the default `w-full` depending on stylesheet order. Only fill the
+// row when the caller did not size the control.
+const CALLER_WIDTH = /(?:^|\s)(?:[a-z]+:)?w-(?:\d|\[|auto|fit|min|max|px|1\/|2\/|3\/)/;
+function defaultWidth(className: string | undefined): string | false {
+  return !CALLER_WIDTH.test(className ?? '') && 'w-full';
+}
+
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(controlClass, 'w-full', className)} {...props} />;
+  return <input className={cn(controlClass, defaultWidth(className), className)} {...props} />;
 }
 
 export function Select({
@@ -70,7 +78,10 @@ export function Select({
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & { children: ReactNode }) {
   return (
-    <select className={cn(controlClass, 'w-full cursor-pointer pr-7', className)} {...props}>
+    <select
+      className={cn(controlClass, defaultWidth(className), 'cursor-pointer pr-7', className)}
+      {...props}
+    >
       {children}
     </select>
   );

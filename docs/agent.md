@@ -67,7 +67,7 @@ The agent splits `command` without a shell (honoring balanced single or double q
 | `BUNQUEUE_TOKEN` | _(unset)_ | Bearer token for external health probes and remote/proxied `/api/*` access |
 | `HTTP_PORT` | `6790` | Default managed broker HTTP port |
 | `TCP_PORT` | `6789` | Default managed broker TCP port |
-| `BUNQUEUE_DATA_PATH` | `./data/bunq.db` | Default managed SQLite database path |
+| `BUNQUEUE_DATA_PATH` | `./data/bunq.db` | Default managed SQLite database path (parent folder created on start) |
 | `TLS_CERT_FILE` · `TLS_KEY_FILE` | _(unset)_ | Managed broker TLS cert/key; auto-enables SDK TCP TLS and `POST /control/reload-tls` |
 | `BUNQUEUE_AGENT_TCP_TLS` | _(auto)_ | Set `true` when the broker command passes `--tls-cert`/`--tls-key` flags instead of env vars |
 | `BUNQUEUE_AGENT_TCP_CA_FILE` | _(unset)_ | Absolute path to private CA PEM for SDK TCP bridges and HTTPS health probes (also enables TLS) |

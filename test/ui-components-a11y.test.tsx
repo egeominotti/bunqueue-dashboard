@@ -3,8 +3,14 @@ import { act, createElement, type ReactElement, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button, IconButton } from '../src/components/ui/Button';
 import { CopyButton } from '../src/components/ui/CopyButton';
-import { ErrorState, LoadingState, OfflineBanner, Spinner } from '../src/components/ui/feedback';
-import { Input, SegmentedControl, Toggle } from '../src/components/ui/form';
+import {
+  ErrorState,
+  isUnreachableError,
+  LoadingState,
+  OfflineBanner,
+  Spinner,
+} from '../src/components/ui/feedback';
+import { Input, SegmentedControl, Select, Toggle } from '../src/components/ui/form';
 import { ensureDom, settle } from './domSetup';
 
 function render(element: ReactElement) {
@@ -110,6 +116,21 @@ describe('async feedback semantics', () => {
     expect(failed.host.querySelector('[role="alert"]')?.getAttribute('aria-atomic')).toBe('true');
     failed.unmount();
   });
+
+  test('points to Server control when the upstream server is unreachable', () => {
+    expect(isUnreachableError(new Error('HTTP 502'))).toBe(true);
+    expect(isUnreachableError(new Error('Failed to fetch'))).toBe(true);
+    expect(isUnreachableError(new Error('Queue not found'))).toBe(false);
+
+    const down = render(createElement(ErrorState, { error: new Error('HTTP 502') }));
+    expect(down.host.textContent).toContain('Bunqueue server is not reachable');
+    expect(down.host.querySelector('a')?.getAttribute('href')).toBe('/server');
+    down.unmount();
+
+    const generic = render(createElement(ErrorState, { error: new Error('Bad input') }));
+    expect(generic.host.textContent).not.toContain('not reachable');
+    generic.unmount();
+  });
 });
 
 describe('focus and copy-button feedback', () => {
@@ -176,6 +197,36 @@ describe('focus and copy-button feedback', () => {
     expect(button?.getAttribute('aria-label')).toBe('Copy failed');
     expect(button?.title).toBe('Copy failed');
     expect(host.querySelector('[role="status"]')?.textContent).toBe('Copy failed');
+    unmount();
+  });
+});
+
+describe('form control sizing', () => {
+  test('caller widths replace the default full width instead of fighting it', () => {
+    const { host, unmount } = render(
+      createElement(
+        'div',
+        {},
+        createElement(Input, { 'aria-label': 'fill' }),
+        createElement(Input, { 'aria-label': 'narrow', className: 'w-24' }),
+        createElement(
+          Select,
+          { 'aria-label': 'mode', className: 'md:w-40' },
+          createElement('option', {}, 'a')
+        ),
+        createElement(
+          Select,
+          { 'aria-label': 'grow', className: 'flex-1' },
+          createElement('option', {}, 'b')
+        )
+      )
+    );
+    const cls = (label: string) =>
+      host.querySelector(`[aria-label="${label}"]`)?.className.split(' ') ?? [];
+    expect(cls('fill')).toContain('w-full');
+    expect(cls('narrow')).not.toContain('w-full');
+    expect(cls('mode')).not.toContain('w-full');
+    expect(cls('grow')).toContain('w-full');
     unmount();
   });
 });

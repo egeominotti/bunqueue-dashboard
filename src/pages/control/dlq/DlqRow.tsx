@@ -5,7 +5,7 @@ import { IconChevronRight, IconEye, IconRefresh } from '@/components/ui/icons';
 import type { DlqEntryFull } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
 import { FLOW_BULK_RETRY_UNAVAILABLE } from '@/lib/flowMutationSafety';
-import { formatDateTime, formatDuration, formatRelativeTime } from '@/lib/format';
+import { formatDateTime, formatDuration, formatRelativeTime, formatShortId } from '@/lib/format';
 
 export function DlqRow({
   entry,
@@ -37,10 +37,10 @@ export function DlqRow({
           <div className="flex items-center gap-1">
             <Link
               to={`/job?id=${encodeURIComponent(entry.job.id)}`}
-              className="max-w-[14rem] truncate font-mono text-xs text-accent hover:underline"
+              className="whitespace-nowrap font-mono text-xs text-accent hover:underline"
               title={entry.job.id}
             >
-              {entry.job.id}
+              {formatShortId(entry.job.id)}
             </Link>
             <CopyButton value={entry.job.id} />
           </div>
@@ -52,7 +52,7 @@ export function DlqRow({
         </td>
         <td className="px-3 py-3">
           <span
-            className="block max-w-md truncate text-xs text-danger/80"
+            className="block max-w-xs truncate text-xs text-danger/80"
             title={entry.error ?? ''}
           >
             {entry.error || '—'}
@@ -61,7 +61,10 @@ export function DlqRow({
         <td className="px-3 py-3 text-right tnum text-muted">
           {entry.job.attempts ?? attempts.length}
         </td>
-        <td className="px-3 py-3 text-right text-faint" title={formatDateTime(entry.enteredAt)}>
+        <td
+          className="whitespace-nowrap px-3 py-3 text-right text-faint"
+          title={formatDateTime(entry.enteredAt)}
+        >
           {formatRelativeTime(entry.enteredAt)}
         </td>
         <td className="px-4 py-3">

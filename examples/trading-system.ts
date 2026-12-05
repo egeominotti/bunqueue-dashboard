@@ -21,7 +21,7 @@ const health = (await fetch(`http://127.0.0.1:${httpPort}/health`).then((respons
   ok: boolean;
   version: string;
 };
-assert(health.ok && health.version === '2.9.4', 'Bunqueue 2.9.4 deve essere healthy');
+assert(health.ok, `Bunqueue must be healthy (reported version ${health.version})`);
 
 const flow = new FlowProducer({ connection });
 const portfolioQueue = new Queue<PipelineData>(queues.portfolio, { connection });

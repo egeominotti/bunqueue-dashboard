@@ -2,6 +2,8 @@ import { type MutableRefObject, useMemo } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Input, Select } from '@/components/ui/form';
+import { formatDateTime } from '@/lib/format';
+import { logLevelTone, toJobLogLine } from './jobLogLine';
 import type { LogLevel } from './jobLogsTransport';
 
 interface JobLogsViewProps {
@@ -22,10 +24,7 @@ interface JobLogsViewProps {
 
 export function JobLogsView(props: JobLogsViewProps) {
   const { logs, count, loading, busy, error, message, level, draftRevision } = props;
-  const formattedLogs = useMemo(
-    () => logs.map((line) => (typeof line === 'string' ? line : JSON.stringify(line))),
-    [logs]
-  );
+  const formattedLogs = useMemo(() => logs.map(toJobLogLine), [logs]);
   return (
     <Card>
       <CardHeader
@@ -56,9 +55,26 @@ export function JobLogsView(props: JobLogsViewProps) {
             <li
               // oxlint-disable-next-line react/no-array-index-key -- append-only server log, stable order
               key={index}
-              className="whitespace-pre-wrap break-words font-mono text-xs text-muted"
+              className="flex gap-2 font-mono text-xs text-muted"
             >
-              {line}
+              {line.time !== null && (
+                <time
+                  dateTime={new Date(line.time).toISOString()}
+                  className="shrink-0 whitespace-nowrap text-faint tnum"
+                >
+                  {formatDateTime(line.time)}
+                </time>
+              )}
+              {line.level && (
+                <span
+                  className={`w-12 shrink-0 font-semibold uppercase ${logLevelTone(line.level)}`}
+                >
+                  {line.level}
+                </span>
+              )}
+              <span className="min-w-0 whitespace-pre-wrap break-words text-fg">
+                {line.message}
+              </span>
             </li>
           ))}
         </ol>

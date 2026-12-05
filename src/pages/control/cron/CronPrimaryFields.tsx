@@ -81,7 +81,7 @@ export function CronPrimaryFields({
         </Field>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-col items-start gap-3">
         <SegmentedControl
           label="Schedule type"
           options={['cron', 'every'] as const}
@@ -92,7 +92,7 @@ export function CronPrimaryFields({
           }}
         />
         {values.mode === 'cron' ? (
-          <div className="min-w-56 flex-1">
+          <div className="w-full">
             <Field
               label="Cron expression"
               hint="Standard 5-field syntax, 6 fields with leading seconds, or an official @hourly/@daily-style shortcut. Croner extensions L/W/#/? are rejected by Bunqueue."
@@ -130,7 +130,7 @@ export function CronPrimaryFields({
             </div>
           </div>
         ) : (
-          <>
+          <div className="flex flex-wrap items-end gap-3">
             <div className="w-40">
               <Field label="Every (ms)">
                 <Input
@@ -151,7 +151,7 @@ export function CronPrimaryFields({
                 {intervalPreview ?? 'not a valid interval'}
               </span>
             )}
-          </>
+          </div>
         )}
       </div>
 
