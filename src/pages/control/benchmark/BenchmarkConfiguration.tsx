@@ -82,7 +82,7 @@ export const BenchmarkConfiguration = memo(function BenchmarkConfiguration({
             />
           </Field>
         )}
-        <div className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-faint">
+        <div className="mt-1 text-[0.786rem] font-semibold uppercase tracking-wider text-faint">
           Producers
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -123,7 +123,7 @@ export const BenchmarkConfiguration = memo(function BenchmarkConfiguration({
             />
           </Field>
         </div>
-        <div className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-faint">
+        <div className="mt-1 text-[0.786rem] font-semibold uppercase tracking-wider text-faint">
           Workers (simulated)
         </div>
         <div className="grid grid-cols-2 gap-3">

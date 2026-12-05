@@ -135,8 +135,9 @@ describe('stripAnsi', () => {
 });
 
 describe('formatShortId', () => {
-  test('keeps short ids intact', () => {
+  test('keeps custom ids intact, however long', () => {
     expect(formatShortId('job-42')).toBe('job-42');
+    expect(formatShortId('fresh-generation-1')).toBe('fresh-generation-1');
   });
   test('distinguishes UUIDv7 ids that share a time prefix', () => {
     const a = formatShortId('01a247a3-3e55-7762-ab57-7a2767fbffa9');

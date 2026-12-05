@@ -97,7 +97,7 @@ export function LifecycleCard({
       </div>
       <p className="mt-3 text-xs text-warning">{FLOW_COMPLETED_REQUEUE_UNAVAILABLE}</p>
       <div className="mt-4 border-t border-line pt-3">
-        <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-faint">
+        <p className="mb-2 text-[0.786rem] font-medium uppercase tracking-wider text-faint">
           Destructive — these permanently remove jobs
         </p>
         <div className="flex flex-wrap items-end gap-3">

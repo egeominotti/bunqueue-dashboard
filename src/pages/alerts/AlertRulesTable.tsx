@@ -74,7 +74,7 @@ export const AlertRulesTable = memo(function AlertRulesTable({
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-faint">
+            <tr className="border-b border-line text-left text-[0.786rem] uppercase tracking-wider text-faint">
               <th className="px-5 py-3 font-medium">Rule</th>
               <th className="px-5 py-3 font-medium">Condition</th>
               <th className="px-5 py-3 font-medium">Queue</th>

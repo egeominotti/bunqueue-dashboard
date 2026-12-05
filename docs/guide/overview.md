@@ -43,7 +43,7 @@ Linked stat cards open the matching operational screen when clicked.
 
 Queue Health lists up to **6 queues** ranked worst-first by failed count, then live work (`waiting + prioritized + active`), then completed count, so queues that are busy right now never drop out of view. When the server has more queues, the header reads `busiest 6 of N` and the link becomes **View all N**. Click any row to open `/queues/:name`.
 
-Recent Activity shows the 8 most recent live job events with a status dot, clickable queue name, clickable short Job ID (`/job?id=`), status, and relative timestamp. Short IDs keep the first 4 and last 6 characters (`01a2…fbffa9`): Bunqueue IDs are UUIDv7, so a plain prefix would make jobs created in the same moment look identical. Hover the ID for the full value. Click **View All** to open `/logs`.
+Recent Activity shows the 8 most recent live job events with a status dot, clickable queue name, clickable short Job ID (`/job?id=`), status, and relative timestamp. Short IDs keep the first 4 and last 6 characters (`01a2…fbffa9`): Bunqueue IDs are UUIDv7, so a plain prefix would make jobs created in the same moment look identical. Custom IDs you choose are never abbreviated. Hover any ID for the full value. Click **View All** to open `/logs`.
 
 ## Global navigation shortcuts
 

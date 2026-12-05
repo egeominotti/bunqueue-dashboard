@@ -59,7 +59,9 @@ function Vital({
 }) {
   return (
     <div className="min-w-0" title={title}>
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-faint">{label}</div>
+      <div className="text-[0.714rem] font-semibold uppercase tracking-wider text-faint">
+        {label}
+      </div>
       <div className="mt-0.5 truncate font-mono text-sm text-fg">{children}</div>
     </div>
   );
@@ -149,7 +151,7 @@ export function StatusConsole({
                 <span className="font-mono text-xs text-muted">bunqueue v{status.version}</span>
               )}
               {crashed && (
-                <span className="rounded-full bg-red-500/15 px-2 py-0.5 font-mono text-[11px] font-medium text-danger">
+                <span className="rounded-full bg-red-500/15 px-2 py-0.5 font-mono text-[0.786rem] font-medium text-danger">
                   crashed · exit {status?.exitCode}
                 </span>
               )}

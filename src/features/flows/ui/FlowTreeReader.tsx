@@ -86,7 +86,7 @@ export const FlowTreeReader = memo(function FlowTreeReader({
         <LimitField label="Depth" value={depth} onChange={setDepth} />
         <LimitField label="Children per level" value={maxChildren} onChange={setMaxChildren} />
       </div>
-      <p className="mt-2 text-[11px] text-faint">Both limits accept integers from 0 to 500.</p>
+      <p className="mt-2 text-[0.786rem] text-faint">Both limits accept integers from 0 to 500.</p>
       {request.error && (
         <p role="alert" className="mt-3 text-sm text-danger">
           {request.error}
@@ -152,13 +152,13 @@ function TreeResult({ loaded }: { loaded: LoadedTree }) {
               style={{ paddingLeft: `${12 + Math.min(row.level, 20) * 18}px` }}
             >
               <span
-                className={`rounded border px-1.5 py-0.5 text-[10px] ${flowStateStyle(row.state)}`}
+                className={`rounded border px-1.5 py-0.5 text-[0.714rem] ${flowStateStyle(row.state)}`}
               >
                 {row.state}
               </span>
               <span className="font-mono text-xs text-fg">{row.id}</span>
               <span className="text-xs text-muted">{row.name}</span>
-              <span className="text-[11px] text-faint">{row.queueName}</span>
+              <span className="text-[0.786rem] text-faint">{row.queueName}</span>
             </li>
           ))}
         </ul>

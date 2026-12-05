@@ -28,7 +28,7 @@ export function McpCodeBlock({ code }: { code: string }) {
 
 function InlineChip({ children }: { children: string }) {
   return (
-    <span className="max-w-full break-all rounded-md border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted">
+    <span className="max-w-full break-all rounded-md border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[0.786rem] text-muted">
       {children}
     </span>
   );

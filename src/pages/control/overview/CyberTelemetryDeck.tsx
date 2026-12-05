@@ -103,9 +103,9 @@ export const CyberTelemetryDeck = memo(function CyberTelemetryDeck({
         <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
           <div className="flex items-baseline gap-2">
             <span className="font-bold uppercase tracking-wider text-cyan">THROUGHPUT</span>
-            <span className="text-[11px] text-faint tnum">peak {fmtRate(peak)}</span>
+            <span className="text-[0.786rem] text-faint tnum">peak {fmtRate(peak)}</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[11px] tnum">
+          <div className="flex flex-wrap items-center gap-2 text-[0.786rem] tnum">
             <span className="text-cyan" title="Push rate">
               ▲{fmtRate(throughput.pushPerSec)}
             </span>
@@ -182,7 +182,7 @@ export const CyberTelemetryDeck = memo(function CyberTelemetryDeck({
                 },
               ]}
             />
-            <span className="text-right text-[11px] text-faint tnum">
+            <span className="text-right text-[0.786rem] text-faint tnum">
               {heapUsed != null && heapTotal != null
                 ? `${Math.round(heapUsed)}/${Math.round(heapTotal)}M`
                 : `${Math.round(memory.rss)}M`}
@@ -195,7 +195,7 @@ export const CyberTelemetryDeck = memo(function CyberTelemetryDeck({
       <div className="flex flex-col justify-start gap-1.5 px-3.5 py-2.5">
         <div className="flex items-baseline justify-between gap-2 text-xs">
           <span className="font-bold uppercase tracking-wider text-warning">TOTALS</span>
-          <span className="text-[11px] text-faint tnum">
+          <span className="text-[0.786rem] text-faint tnum">
             {workers.active != null && workers.total != null
               ? `W:${workers.active}/${workers.total}`
               : `${crons.total} cron`}

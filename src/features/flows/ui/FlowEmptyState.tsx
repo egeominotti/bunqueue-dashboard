@@ -18,7 +18,7 @@ export function FlowEmptyState({
         </p>
         {recent.length > 0 && (
           <div className="mt-6">
-            <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-faint">
+            <p className="mb-2 text-[0.786rem] font-medium uppercase tracking-wider text-faint">
               Recently viewed
             </p>
             <div className="flex flex-wrap justify-center gap-2">

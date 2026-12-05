@@ -176,11 +176,11 @@ export function Fleet() {
 
       <dl className="mb-4 grid grid-cols-1 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface font-mono sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <div className="flex items-baseline justify-between gap-2 px-3.5 py-2.5">
-          <dt className="text-[11px] uppercase tracking-wider text-faint">Configured nodes</dt>
+          <dt className="text-[0.786rem] uppercase tracking-wider text-faint">Configured nodes</dt>
           <dd className="text-base font-bold tnum text-fg">{profiles.length}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-2 px-3.5 py-2.5">
-          <dt className="text-[11px] uppercase tracking-wider text-faint">Healthy APIs</dt>
+          <dt className="text-[0.786rem] uppercase tracking-wider text-faint">Healthy APIs</dt>
           <dd
             className={cn(
               'text-base font-bold tnum',
@@ -197,7 +197,9 @@ export function Fleet() {
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-2 px-3.5 py-2.5">
-          <dt className="text-[11px] uppercase tracking-wider text-faint">PostgreSQL clusters</dt>
+          <dt className="text-[0.786rem] uppercase tracking-wider text-faint">
+            PostgreSQL clusters
+          </dt>
           <dd className="text-base font-bold tnum text-cyan">{topology.length}</dd>
         </div>
       </dl>

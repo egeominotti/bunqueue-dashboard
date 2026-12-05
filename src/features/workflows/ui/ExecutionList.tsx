@@ -29,7 +29,7 @@ export function ExecutionList({
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
         <table className="w-full text-sm">
           <thead className="bg-surface-2/80">
-            <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-faint">
+            <tr className="border-b border-line text-left text-[0.786rem] uppercase tracking-wider text-faint">
               <th className="px-3 py-2 font-medium">Workflow / execution</th>
               <th className="px-3 py-2 font-medium">Status</th>
               <th className="hidden px-3 py-2 font-medium md:table-cell">Node</th>
@@ -81,7 +81,7 @@ function ExecutionRow({
           <span
             translate="no"
             title={execution.id}
-            className="mt-0.5 block font-mono text-[11px] text-faint"
+            className="mt-0.5 block font-mono text-[0.786rem] text-faint"
           >
             {shortId(execution.id)}
           </span>

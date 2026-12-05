@@ -211,7 +211,7 @@ function MetricSummary({
         <p className="mt-3 text-xs text-faint">No buckets in this range.</p>
       )}
       {metrics.data.length > buckets.length && (
-        <p className="mt-2 text-[11px] text-faint">Showing the first 120 returned buckets.</p>
+        <p className="mt-2 text-[0.786rem] text-faint">Showing the first 120 returned buckets.</p>
       )}
     </div>
   );

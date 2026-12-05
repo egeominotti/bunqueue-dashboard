@@ -62,7 +62,7 @@ export function ProgressAction({
         className="h-8 text-xs"
       />
       {!parsed.ok && value.trim() && (
-        <span role="alert" className="text-[11px] text-danger">
+        <span role="alert" className="text-[0.786rem] text-danger">
           {parsed.msg}
         </span>
       )}
@@ -156,7 +156,7 @@ export function WaitForJobAction({
       {feedback && (
         <span
           role={feedback.ok ? 'status' : 'alert'}
-          className={feedback.ok ? 'text-[11px] text-muted' : 'text-[11px] text-danger'}
+          className={feedback.ok ? 'text-[0.786rem] text-muted' : 'text-[0.786rem] text-danger'}
         >
           {feedback.text}
         </span>

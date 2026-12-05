@@ -50,7 +50,7 @@ export const ConnectionBadge = memo(function ConnectionBadge() {
         value={activeProfileId}
         onChange={(event) => activateProfile(event.target.value)}
         title={`${profiles.length} configured node${profiles.length === 1 ? '' : 's'} · ${baseUrl}`}
-        className="min-w-0 flex-1 truncate rounded-sm bg-transparent text-[11px] font-medium text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        className="min-w-0 flex-1 truncate rounded-sm bg-transparent text-[0.786rem] font-medium text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         {profiles.map((profile) => (
           <option key={profile.id} value={profile.id}>
@@ -62,7 +62,7 @@ export const ConnectionBadge = memo(function ConnectionBadge() {
         {host}
       </span>
       <span
-        className="shrink-0 text-[10px] font-semibold text-cyan tnum"
+        className="shrink-0 text-[0.714rem] font-semibold text-cyan tnum"
         aria-label={`${profiles.length} nodes`}
       >
         {profiles.length}×

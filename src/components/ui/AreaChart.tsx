@@ -220,7 +220,7 @@ export const AreaChart = memo(function AreaChart({
         {activeIdx !== null && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-1.5 z-10 flex max-w-[calc(100%-8px)] flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded border border-line-cyan bg-surface/95 px-2 py-1 font-mono text-[10px] text-fg shadow-md backdrop-blur tnum"
+            className="pointer-events-none absolute top-1.5 z-10 flex max-w-[calc(100%-8px)] flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded border border-line-cyan bg-surface/95 px-2 py-1 font-mono text-[0.714rem] text-fg shadow-md backdrop-blur tnum"
             style={readoutStyle(hoverPct)}
           >
             <span className="text-faint">{hoverLabelFor(activeIdx, maxLen, xLabels)}</span>
@@ -243,19 +243,19 @@ export const AreaChart = memo(function AreaChart({
         {hasData && (
           <>
             <span
-              className="pointer-events-none absolute left-1 -translate-y-full font-mono text-[10px] leading-none text-faint"
+              className="pointer-events-none absolute left-1 -translate-y-full font-mono text-[0.714rem] leading-none text-faint"
               style={{ top: padY }}
             >
               {fmt(scaleMax)}
             </span>
-            <span className="pointer-events-none absolute left-1 top-1/2 -translate-y-1/2 font-mono text-[10px] leading-none text-faint">
+            <span className="pointer-events-none absolute left-1 top-1/2 -translate-y-1/2 font-mono text-[0.714rem] leading-none text-faint">
               {fmt(scaleMax / 2)}
             </span>
           </>
         )}
       </div>
       {xLabels && (
-        <div className="mt-1 flex justify-between px-1 font-mono text-[10px] text-faint">
+        <div className="mt-1 flex justify-between px-1 font-mono text-[0.714rem] text-faint">
           {(() => {
             const seen = new Map<string, number>();
             return xLabels.map((l) => {

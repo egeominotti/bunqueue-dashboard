@@ -186,7 +186,7 @@ export function RowDetailDrawer({
           <dl className="flex flex-col gap-4">
             {formattedEntries.map(({ c, i, loaded, value, text, multiline }) => (
               <div key={c}>
-                <dt className="mb-1 flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-faint">
+                <dt className="mb-1 flex items-center gap-1.5 text-[0.786rem] uppercase tracking-wider text-faint">
                   {c}
                   {value != null && <CopyButton value={String(value)} />}
                   {truncated[i] &&

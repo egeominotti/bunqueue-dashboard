@@ -54,7 +54,7 @@ function OverviewPulse({ stats }: { stats: WorkflowStats }) {
     <dl className="grid overflow-hidden rounded-lg border border-line bg-surface sm:grid-cols-2 xl:grid-cols-4">
       {items.map(([label, value]) => (
         <div key={label} className="border-b border-line px-4 py-3 sm:border-r xl:border-b-0">
-          <dt className="text-[10px] uppercase tracking-wider text-faint">{label}</dt>
+          <dt className="text-[0.714rem] uppercase tracking-wider text-faint">{label}</dt>
           <dd className="mt-1 font-mono text-xl font-semibold text-fg">{value}</dd>
         </div>
       ))}
@@ -86,7 +86,7 @@ function AttentionList({
               <span className="truncate text-sm font-medium text-fg">{row.workflowName}</span>
               <span className="text-xs text-faint">{formatRelativeTime(row.updatedAt)}</span>
             </span>
-            <span className="mt-1 flex items-center justify-between gap-3 font-mono text-[11px] text-faint">
+            <span className="mt-1 flex items-center justify-between gap-3 font-mono text-[0.786rem] text-faint">
               <span className="truncate">{row.id}</span>
               <span>{row.state}</span>
             </span>

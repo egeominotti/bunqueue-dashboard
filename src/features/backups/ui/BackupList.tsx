@@ -37,7 +37,7 @@ export const BackupList = memo(function BackupList({
     <div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[680px] text-left text-xs">
-          <thead className="border-b border-line text-[10px] uppercase tracking-wider text-faint">
+          <thead className="border-b border-line text-[0.714rem] uppercase tracking-wider text-faint">
             <tr>
               <th className="px-4 py-2 font-medium">Object key</th>
               <th className="px-4 py-2 font-medium">Size</th>

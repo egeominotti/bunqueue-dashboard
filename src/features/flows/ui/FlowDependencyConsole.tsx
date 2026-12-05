@@ -164,7 +164,7 @@ export const FlowDependencyConsole = memo(function FlowDependencyConsole({
           Payload replacement, retry and removal are unavailable because they can damage flow
           dependencies or restart active work.
         </p>
-        <h3 className="mt-5 mb-2 text-[10px] font-semibold uppercase tracking-wider text-faint">
+        <h3 className="mt-5 mb-2 text-[0.714rem] font-semibold uppercase tracking-wider text-faint">
           Inspect
         </h3>
         <div className="flex flex-wrap gap-2">
@@ -174,7 +174,7 @@ export const FlowDependencyConsole = memo(function FlowDependencyConsole({
               type="button"
               disabled={!valid || Boolean(busy)}
               onClick={() => inspect(operation)}
-              className={`rounded-md border border-line px-2.5 py-1.5 font-mono text-[11px] text-muted disabled:opacity-40 ${FOCUS_RING}`}
+              className={`rounded-md border border-line px-2.5 py-1.5 font-mono text-[0.786rem] text-muted disabled:opacity-40 ${FOCUS_RING}`}
             >
               {operation}
             </button>
@@ -182,7 +182,7 @@ export const FlowDependencyConsole = memo(function FlowDependencyConsole({
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
           {pageFields.map((field) => (
-            <label key={field.label} className="text-[11px] text-faint">
+            <label key={field.label} className="text-[0.786rem] text-faint">
               {field.label}
               <input
                 aria-label={field.label}
@@ -197,7 +197,7 @@ export const FlowDependencyConsole = memo(function FlowDependencyConsole({
             </label>
           ))}
         </div>
-        <h3 className="mt-5 mb-2 text-[10px] font-semibold uppercase tracking-wider text-faint">
+        <h3 className="mt-5 mb-2 text-[0.714rem] font-semibold uppercase tracking-wider text-faint">
           Mutate
         </h3>
         <div className="flex flex-wrap gap-2">

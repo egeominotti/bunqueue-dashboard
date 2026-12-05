@@ -72,7 +72,7 @@ const ActiveNodePill = memo(function ActiveNodePill() {
       to="/settings"
       title={`Active node: ${name} (${baseUrl})`}
       aria-label={`Active node: ${name}`}
-      className="inline-flex max-w-44 items-center gap-1.5 rounded-sm border border-line bg-bg px-2 py-0.5 text-[11px] text-muted transition-colors hover:border-line-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:hidden"
+      className="inline-flex max-w-44 items-center gap-1.5 rounded-sm border border-line bg-bg px-2 py-0.5 text-[0.786rem] text-muted transition-colors hover:border-line-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:hidden"
     >
       <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
       <span className="truncate">{name}</span>
@@ -88,7 +88,7 @@ const TopbarModeChip = memo(function TopbarModeChip() {
       type="button"
       onClick={toggle}
       title={theme === 'dark' ? 'Switch to light theme' : 'Switch to cyber dark theme'}
-      className="hidden items-center px-1.5 py-0.5 text-[11px] text-faint transition-colors hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:inline-flex"
+      className="hidden items-center px-1.5 py-0.5 text-[0.786rem] text-faint transition-colors hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:inline-flex"
     >
       [{theme === 'dark' ? 'cyber' : 'light'}]
     </button>
@@ -150,7 +150,7 @@ export const Topbar = memo(function Topbar({
         {DEMO && (
           <span
             title="Showing canned sample data. No real bunqueue server is connected."
-            className="hidden text-[11px] font-bold uppercase tracking-wider text-accent sm:inline"
+            className="hidden text-[0.786rem] font-bold uppercase tracking-wider text-accent sm:inline"
           >
             DEMO
           </span>
@@ -172,10 +172,10 @@ export const Topbar = memo(function Topbar({
           type="button"
           onClick={() => window.dispatchEvent(new window.Event('command-palette:open'))}
           title={`Command palette (${shortcut})`}
-          className="hidden items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-[11px] text-muted transition-colors hover:bg-surface-2 hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:flex"
+          className="hidden items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-[0.786rem] text-muted transition-colors hover:bg-surface-2 hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:flex"
         >
           <span className="text-cyan">:cmd</span>
-          <kbd className="text-[10px] text-faint">{shortcut}</kbd>
+          <kbd className="text-[0.714rem] text-faint">{shortcut}</kbd>
         </button>
         <span aria-hidden="true" className="hidden text-line-strong sm:inline">
           │
@@ -184,7 +184,7 @@ export const Topbar = memo(function Topbar({
           to="/settings"
           title="Settings"
           aria-label="bq settings"
-          className="rounded-sm px-1.5 py-0.5 text-[11px] font-bold text-accent transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="rounded-sm px-1.5 py-0.5 text-[0.786rem] font-bold text-accent transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           bq
         </Link>

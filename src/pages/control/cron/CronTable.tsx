@@ -42,7 +42,7 @@ export function CronTable({
         <div className="overflow-x-auto">
           <table className="w-full font-mono text-xs">
             <thead>
-              <tr className="border-b border-line bg-bg/50 text-left text-[10px] uppercase tracking-wider text-faint">
+              <tr className="border-b border-line bg-bg/50 text-left text-[0.714rem] uppercase tracking-wider text-faint">
                 <th scope="col" className="px-4 py-2.5 font-medium">
                   Name
                 </th>

@@ -25,7 +25,7 @@ export function RecentActivity() {
           </div>
           <Link
             to="/logs"
-            className="inline-flex items-center gap-1 rounded-sm text-[11px] text-muted transition-colors hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex items-center gap-1 rounded-sm text-[0.786rem] text-muted transition-colors hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             View All <IconArrowRight className="size-3" />
           </Link>
@@ -84,7 +84,7 @@ export function RecentActivity() {
                     <span className="uppercase text-muted">{event.status}</span>
                   </div>
                 </div>
-                <span className="shrink-0 text-[11px] text-faint tnum">
+                <span className="shrink-0 text-[0.786rem] text-faint tnum">
                   {formatRelativeTime(event.timestamp)}
                 </span>
               </li>

@@ -76,7 +76,7 @@ export function Workers() {
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-faint">
+              <tr className="border-b border-line text-left text-[0.786rem] uppercase tracking-wider text-faint">
                 <th className="px-5 py-3 font-medium">Worker</th>
                 <th className="px-5 py-3 font-medium">Queues</th>
                 <th className="px-5 py-3 text-right font-medium">Active</th>
@@ -90,7 +90,7 @@ export function Workers() {
                 <tr key={w.id} className="border-b border-line last:border-0 hover:bg-surface-2/40">
                   <td className="px-5 py-3">
                     <div className="font-medium text-fg">{w.name || 'worker'}</div>
-                    <div className="font-mono text-[11px] text-faint">{w.id}</div>
+                    <div className="font-mono text-[0.786rem] text-faint">{w.id}</div>
                   </td>
                   <td className="px-5 py-3 font-mono text-xs text-muted">
                     {w.queues.join(', ') || '—'}

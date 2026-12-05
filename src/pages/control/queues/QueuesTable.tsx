@@ -77,7 +77,7 @@ export function QueuesTable({
 
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2/60 px-3.5 py-2 text-[11px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2/60 px-3.5 py-2 text-[0.786rem]">
         <span className="font-bold text-fg">Registry</span>
         {rows.length > 0 && (
           <span className="text-faint tnum">
@@ -89,7 +89,7 @@ export function QueuesTable({
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
-            <tr className="border-b border-line text-left text-[10px] uppercase tracking-wider text-faint">
+            <tr className="border-b border-line text-left text-[0.714rem] uppercase tracking-wider text-faint">
               <th className="px-3.5 py-2 font-medium">Queue</th>
               <th className="px-3 py-2 font-medium">State</th>
               {SORT_COLS.map(([key, label]) => (
@@ -98,7 +98,7 @@ export function QueuesTable({
                   aria-sort={
                     sortCol === key ? (sortDir === 'desc' ? 'descending' : 'ascending') : undefined
                   }
-                  className="px-3 py-2 text-right font-medium"
+                  className="whitespace-nowrap px-2.5 py-2 text-right font-medium"
                 >
                   <button
                     type="button"
@@ -115,7 +115,7 @@ export function QueuesTable({
                   </button>
                 </th>
               ))}
-              <th className="w-28 px-3 py-2 font-medium">Load</th>
+              <th className="w-24 px-2.5 py-2 font-medium">Load</th>
               <th className="w-20 px-3.5 py-2 text-right font-medium">Actions</th>
             </tr>
           </thead>
@@ -152,7 +152,7 @@ export function QueuesTable({
                         <span
                           aria-hidden="true"
                           className={cn(
-                            'text-[10px]',
+                            'text-[0.714rem]',
                             isSelected ? 'text-cyan' : 'text-transparent'
                           )}
                         >
@@ -172,7 +172,7 @@ export function QueuesTable({
                     <td className="px-3 py-1.5">
                       <span
                         className={cn(
-                          'text-[11px] font-semibold uppercase tracking-wide',
+                          'text-[0.786rem] font-semibold uppercase tracking-wide',
                           queue.paused ? 'text-orange-400 light:text-orange-700' : 'text-success'
                         )}
                       >
@@ -181,7 +181,7 @@ export function QueuesTable({
                     </td>
                     <td
                       className={cn(
-                        'px-3 py-1.5 text-right tnum',
+                        'px-2.5 py-1.5 text-right tnum',
                         c.waiting > 0 ? 'text-fg' : 'text-faint/60'
                       )}
                     >
@@ -189,7 +189,7 @@ export function QueuesTable({
                     </td>
                     <td
                       className={cn(
-                        'px-3 py-1.5 text-right tnum',
+                        'px-2.5 py-1.5 text-right tnum',
                         c.prioritized > 0
                           ? 'text-orange-400 light:text-orange-700'
                           : 'text-faint/60'
@@ -199,7 +199,7 @@ export function QueuesTable({
                     </td>
                     <td
                       className={cn(
-                        'px-3 py-1.5 text-right tnum',
+                        'px-2.5 py-1.5 text-right tnum',
                         c.active > 0
                           ? 'font-semibold text-blue-400 light:text-blue-700'
                           : 'text-faint/60'
@@ -209,7 +209,7 @@ export function QueuesTable({
                     </td>
                     <td
                       className={cn(
-                        'px-3 py-1.5 text-right tnum',
+                        'px-2.5 py-1.5 text-right tnum',
                         c.completed > 0 ? 'text-muted' : 'text-faint/60'
                       )}
                     >
@@ -217,7 +217,7 @@ export function QueuesTable({
                     </td>
                     <td
                       className={cn(
-                        'px-3 py-1.5 text-right tnum',
+                        'px-2.5 py-1.5 text-right tnum',
                         c.failed > 0 ? 'font-bold text-danger' : 'text-faint/60'
                       )}
                     >
@@ -225,13 +225,13 @@ export function QueuesTable({
                     </td>
                     <td
                       className={cn(
-                        'px-3 py-1.5 text-right tnum',
+                        'px-2.5 py-1.5 text-right tnum',
                         c.delayed > 0 ? 'text-warning' : 'text-faint/60'
                       )}
                     >
                       {formatNumber(c.delayed)}
                     </td>
-                    <td className="px-3 py-1.5">
+                    <td className="px-2.5 py-1.5">
                       <SegmentedBar size="sm" total={maxLoad} segments={queueLoadSegments(c)} />
                     </td>
                     <td className="px-3.5 py-1.5">
@@ -262,7 +262,7 @@ export function QueuesTable({
       </div>
 
       {selected && (
-        <div className="flex items-center justify-between gap-3 border-t border-line bg-surface-2/60 px-3.5 py-1.5 text-[11px]">
+        <div className="flex items-center justify-between gap-3 border-t border-line bg-surface-2/60 px-3.5 py-1.5 text-[0.786rem]">
           <div className="flex min-w-0 items-center gap-3 overflow-hidden">
             <span className="truncate font-bold text-cyan">{selected.name}</span>
             <SegmentedBar

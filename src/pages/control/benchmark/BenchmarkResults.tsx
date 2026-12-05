@@ -83,7 +83,7 @@ export function BenchmarkResults({
             { label: 'Done/sec', color: '#34d399', points: live.doneSeries, area: true },
           ]}
         />
-        <div className="mt-2 flex items-center gap-4 font-mono text-[11px] text-faint">
+        <div className="mt-2 flex items-center gap-4 font-mono text-[0.786rem] text-faint">
           <Legend color="#38bdf8" label="Push/sec" value={live.pushPerSec} />
           <Legend color="#34d399" label="Done/sec" value={live.donePerSec} />
         </div>
@@ -190,7 +190,7 @@ function ProgressBar({
 }) {
   return (
     <div className="mb-2">
-      <div className="mb-1 flex items-center justify-between text-[11px] text-faint">
+      <div className="mb-1 flex items-center justify-between text-[0.786rem] text-faint">
         <span>{label}</span>
         <span className="tnum">{pct.toFixed(0)}%</span>
       </div>

@@ -37,7 +37,7 @@ export function DlqRow({
           <div className="flex items-center gap-1">
             <Link
               to={`/job?id=${encodeURIComponent(entry.job.id)}`}
-              className="whitespace-nowrap font-mono text-xs text-accent hover:underline"
+              className="max-w-[12rem] truncate whitespace-nowrap font-mono text-xs text-accent hover:underline"
               title={entry.job.id}
             >
               {formatShortId(entry.job.id)}
@@ -92,7 +92,7 @@ export function DlqRow({
           <td colSpan={7} className="px-3 pb-4 pt-1">
             {entry.error && (
               <div className="mb-3">
-                <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-faint">
+                <div className="mb-1 text-[0.786rem] font-medium uppercase tracking-wider text-faint">
                   Error
                 </div>
                 <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-surface p-3 font-mono text-xs text-danger/90">
@@ -100,10 +100,10 @@ export function DlqRow({
                 </pre>
               </div>
             )}
-            <div className="mb-1 flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-faint">
+            <div className="mb-1 flex items-center gap-2 text-[0.786rem] font-medium uppercase tracking-wider text-faint">
               Failure history
               {typeof entry.retryCount === 'number' && entry.retryCount > 0 && (
-                <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] normal-case text-muted">
+                <span className="rounded-full bg-surface px-2 py-0.5 text-[0.714rem] normal-case text-muted">
                   retried {entry.retryCount}×
                 </span>
               )}

@@ -79,7 +79,7 @@ export function DatabaseShell({ db }: { db: DatabaseController }) {
         title="Database"
         description="SQLite inspector — schema, data and queries over a read-only connection."
         actions={
-          <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-success">
+          <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[0.786rem] font-medium text-success">
             read-only
           </span>
         }
@@ -115,7 +115,7 @@ export function DatabaseShell({ db }: { db: DatabaseController }) {
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
           <Card padded={false} className="self-start overflow-hidden">
-            <div className="border-b border-line px-4 py-3 text-[11px] font-medium uppercase tracking-wider text-faint">
+            <div className="border-b border-line px-4 py-3 text-[0.786rem] font-medium uppercase tracking-wider text-faint">
               Tables ({tables.length})
             </div>
             <ul className="max-h-[28rem] overflow-y-auto">
@@ -133,7 +133,7 @@ export function DatabaseShell({ db }: { db: DatabaseController }) {
                     )}
                   >
                     <span className="min-w-0 truncate font-mono text-xs">{t.name}</span>
-                    <span className="shrink-0 text-[11px] text-faint tabular-nums">
+                    <span className="shrink-0 text-[0.786rem] text-faint tabular-nums">
                       {formatNumber(t.rows)}
                     </span>
                   </button>
@@ -266,7 +266,7 @@ export function DatabaseShell({ db }: { db: DatabaseController }) {
                       dimmed={rowsLoading}
                     />
                     {anyTruncated && (
-                      <p className="mt-2 text-[11px] text-faint">
+                      <p className="mt-2 text-[0.786rem] text-faint">
                         Cells over 2000 chars and BLOBs are abbreviated in the grid and CSV — use
                         the row's View action to read the full value.
                       </p>

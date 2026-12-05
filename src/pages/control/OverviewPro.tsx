@@ -139,7 +139,7 @@ export function OverviewPro() {
                   to="/fleet"
                   title={`PostgreSQL HA cluster (${overview.cluster.namespace}) — broker ${overview.cluster.brokerId}`}
                   className={cn(
-                    'rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider tnum transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                    'rounded border px-1.5 py-0.5 text-[0.714rem] font-bold uppercase tracking-wider tnum transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                     overview.cluster.stale > 0
                       ? 'border-warning/50 bg-warning/15 text-warning light:border-amber-600/40 light:bg-amber-50 light:text-amber-900'
                       : 'border-success/40 bg-success/10 text-success hover:border-line-cyan hover:text-cyan light:border-emerald-600/40 light:bg-emerald-50 light:text-emerald-900'
@@ -158,20 +158,20 @@ export function OverviewPro() {
             ) : (
               <StatusDot label="Stale" tone="amber" />
             )}
-            <span className="hidden text-[11px] text-muted sm:inline">
+            <span className="hidden text-[0.786rem] text-muted sm:inline">
               {degraded ? 'Connection lost — showing last known data' : 'bunqueue server connected'}
             </span>
             <span className="sr-only sm:hidden">
               {degraded ? 'Connection lost — showing last known data' : 'bunqueue server connected'}
             </span>
             {degraded && (
-              <span className="text-[11px] text-warning">
+              <span className="text-[0.786rem] text-warning">
                 · last updated{' '}
                 {staleSince?.scope === connKey ? formatRelativeTime(staleSince.at) : 'never'}
               </span>
             )}
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2 text-[11px] text-muted tnum">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 text-[0.786rem] text-muted tnum">
             <span className="hidden text-faint xl:inline">
               Done <span className="text-success">{formatNumber(stats.completed)}</span>
             </span>

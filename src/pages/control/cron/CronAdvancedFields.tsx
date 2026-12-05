@@ -77,7 +77,7 @@ export function CronAdvancedFields({
       </div>
 
       <div className="col-span-2">
-        <div className="mb-2 text-[11px] uppercase tracking-wider text-faint">
+        <div className="mb-2 text-[0.786rem] uppercase tracking-wider text-faint">
           Cron deduplication
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -110,7 +110,7 @@ export function CronAdvancedFields({
       </div>
 
       <div className="col-span-2">
-        <div className="mb-2 text-[11px] uppercase tracking-wider text-faint">
+        <div className="mb-2 text-[0.786rem] uppercase tracking-wider text-faint">
           Spawned-job options
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

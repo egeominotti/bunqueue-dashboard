@@ -14,7 +14,7 @@ function DemoCta() {
     <div className="border-t border-line bg-bg/70 px-2.5 py-2">
       <div className="mb-1.5 flex items-center gap-0.5 rounded-sm border border-line bg-surface px-1.5 py-0.5">
         <code
-          className="min-w-0 flex-1 truncate text-[9px] tracking-tighter text-cyan"
+          className="min-w-0 flex-1 truncate text-[0.643rem] tracking-tighter text-cyan"
           title={INSTALL_CMD}
         >
           {INSTALL_CMD}
@@ -26,7 +26,7 @@ function DemoCta() {
           href={REPO_URL}
           target="_blank"
           rel="noreferrer"
-          className="flex flex-1 items-center justify-center gap-1 rounded-sm border border-line-cyan bg-surface-active px-2 py-0.5 text-[10px] font-semibold text-cyan transition-colors hover:bg-surface-2"
+          className="flex flex-1 items-center justify-center gap-1 rounded-sm border border-line-cyan bg-surface-active px-2 py-0.5 text-[0.714rem] font-semibold text-cyan transition-colors hover:bg-surface-2"
         >
           <span aria-hidden>★</span> Star
         </a>
@@ -34,7 +34,7 @@ function DemoCta() {
           href={DOCS_URL}
           target="_blank"
           rel="noreferrer"
-          className="flex flex-1 items-center justify-center rounded-sm border border-line bg-surface px-2 py-0.5 text-[10px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+          className="flex flex-1 items-center justify-center rounded-sm border border-line bg-surface px-2 py-0.5 text-[0.714rem] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
         >
           Docs
         </a>
@@ -52,7 +52,7 @@ export const SidebarFooter = memo(function SidebarFooter() {
     <>
       {isDemo() && <DemoCta />}
       <div className="flex items-center justify-between gap-2 border-t border-line bg-bg px-3 py-1.5">
-        <span className="min-w-0 flex-1 truncate text-[10px] text-faint" title={baseUrl}>
+        <span className="min-w-0 flex-1 truncate text-[0.714rem] text-faint" title={baseUrl}>
           {host}
         </span>
         <span className="sr-only">

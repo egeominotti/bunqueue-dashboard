@@ -137,7 +137,7 @@ export function HeapPanel({
             <Mini k="Global" v={formatNumber(heap.heap?.globalCount ?? 0)} />
           </div>
           <div>
-            <div className="mb-2 text-[11px] uppercase tracking-wider text-faint">
+            <div className="mb-2 text-[0.786rem] uppercase tracking-wider text-faint">
               Top object types
             </div>
             <div className="max-h-52 overflow-y-auto rounded-lg border border-line">
@@ -237,7 +237,7 @@ export function CliDiagnosticsCard() {
 export function Mini({ k, v }: { k: string; v: string }) {
   return (
     <div>
-      <div className="text-[11px] uppercase tracking-wider text-faint">{k}</div>
+      <div className="text-[0.786rem] uppercase tracking-wider text-faint">{k}</div>
       <div className="mt-1 text-lg font-semibold tnum text-fg">{v}</div>
     </div>
   );

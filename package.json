@@ -1,6 +1,6 @@
 {
   "name": "bunqueue-dashboard",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "type": "module",
   "description": "Web dashboard and local control plane for Bunqueue (queues, jobs, DLQ, flows, workflows, cron, metrics, SQLite, S3 backups). Run with bunx bunqueue-dashboard.",
   "packageManager": "bun@1.4.5",

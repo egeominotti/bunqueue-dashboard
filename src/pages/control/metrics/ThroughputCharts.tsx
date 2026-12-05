@@ -39,10 +39,10 @@ export function ThroughputCharts({ series }: { series: ReturnType<typeof useThro
             <h2 className="text-xs font-bold uppercase tracking-wider text-cyan">
               Live Throughput
             </h2>
-            <span className="text-[11px] text-faint">60s window</span>
+            <span className="text-[0.786rem] text-faint">60s window</span>
           </div>
           {throughput && (
-            <div className="flex flex-wrap items-center gap-3 text-[11px] text-faint tnum">
+            <div className="flex flex-wrap items-center gap-3 text-[0.786rem] text-faint tnum">
               <Legend color="#22d3ee" label="Push" value={throughput.pushPerSec} />
               <Legend color="#2dd48f" label="Done" value={throughput.completePerSec} />
               <Legend color="#fb5c7a" label="Fail" value={throughput.failPerSec} />
@@ -67,7 +67,7 @@ export function ThroughputCharts({ series }: { series: ReturnType<typeof useThro
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-2">
           <div className="flex items-baseline gap-2">
             <h2 className="text-xs font-bold uppercase tracking-wider text-accent">Queue Depth</h2>
-            <span className="text-[11px] text-faint">non-terminal backlog</span>
+            <span className="text-[0.786rem] text-faint">non-terminal backlog</span>
           </div>
           <div className="flex items-baseline gap-2.5 text-xs tnum">
             <span className="font-bold text-fg">
@@ -75,7 +75,7 @@ export function ThroughputCharts({ series }: { series: ReturnType<typeof useThro
             </span>
             <span
               className={cn(
-                'text-[11px] font-semibold',
+                'text-[0.786rem] font-semibold',
                 trend.label === 'draining'
                   ? 'text-success'
                   : trend.label === 'accumulating'

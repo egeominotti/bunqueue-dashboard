@@ -40,7 +40,7 @@ export function OperationalExecutionList({
     <div>
       <section className="overflow-x-auto rounded-lg border border-line bg-surface">
         <table className="w-full min-w-[560px] text-sm">
-          <thead className="border-b border-line bg-surface-2/80 text-left text-[10px] uppercase tracking-wider text-faint">
+          <thead className="border-b border-line bg-surface-2/80 text-left text-[0.714rem] uppercase tracking-wider text-faint">
             <tr>
               <th className="px-3 py-2 font-medium">
                 {mode === 'archive' ? 'Execution record' : 'Execution'}

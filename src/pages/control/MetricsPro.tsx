@@ -83,7 +83,7 @@ export function MetricsPro() {
       {/* Single unified 4-cell framed telemetry strip */}
       <div className="mb-4 grid grid-cols-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface md:grid-cols-4 md:divide-x md:divide-y-0">
         <div className="flex items-baseline justify-between px-3.5 py-2.5">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+          <div className="text-[0.714rem] font-semibold uppercase tracking-wider text-faint">
             Total Completed
           </div>
           <div className="text-base font-bold text-success tnum">
@@ -91,7 +91,7 @@ export function MetricsPro() {
           </div>
         </div>
         <div className="flex items-baseline justify-between px-3.5 py-2.5">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+          <div className="text-[0.714rem] font-semibold uppercase tracking-wider text-faint">
             Total Failed
           </div>
           <div
@@ -101,7 +101,7 @@ export function MetricsPro() {
           </div>
         </div>
         <div className="flex items-baseline justify-between px-3.5 py-2.5">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+          <div className="text-[0.714rem] font-semibold uppercase tracking-wider text-faint">
             Push/sec
           </div>
           <div className="text-base font-bold text-cyan tnum">
@@ -111,7 +111,7 @@ export function MetricsPro() {
           </div>
         </div>
         <div className="flex items-baseline justify-between px-3.5 py-2.5">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+          <div className="text-[0.714rem] font-semibold uppercase tracking-wider text-faint">
             Pull/sec
           </div>
           <div className="text-base font-bold text-accent tnum">

@@ -81,7 +81,9 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
 
-  --font-sans: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* Inter for prose, labels and navigation; JetBrains Mono for data (tables,
+     ids, code, logs) and the terminal chrome, where alignment matters. */
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
 
   /* Crisp terminal frame corners across the entire app (no soft SaaS rounding). */
@@ -102,16 +104,17 @@
     height: 100%;
   }
 
+  /* Fluid root size: every rem-based size and spacing scales from here. About
+     15.3px at 1125px wide, 16px from roughly 1540px, never below 14px. */
   html {
-    font-size: clamp(12.5px, 12px + 0.16vw, 14px);
+    font-size: clamp(14px, 13.25px + 0.18vw, 16px);
   }
 
   body {
     background: var(--bg);
     color: var(--text);
-    font-family: var(--font-mono);
-    line-height: 1.48;
-    letter-spacing: -0.01em;
+    font-family: var(--font-sans);
+    line-height: 1.5;
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -121,7 +124,22 @@
   h1,
   h2,
   h3 {
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Data surfaces stay monospaced so ids, numbers and payloads line up. */
+  table,
+  pre,
+  code,
+  kbd,
+  samp,
+  textarea {
+    font-family: var(--font-mono);
   }
 
   ::-webkit-scrollbar {

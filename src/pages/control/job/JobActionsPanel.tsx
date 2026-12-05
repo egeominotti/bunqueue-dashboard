@@ -174,7 +174,7 @@ function InlineNumber({
         {cta}
       </Button>
       {!parsed.ok && v.trim() && (
-        <span role="alert" className="self-center text-[11px] text-danger">
+        <span role="alert" className="self-center text-[0.786rem] text-danger">
           {parsed.msg}
         </span>
       )}
@@ -222,12 +222,12 @@ function PriorityAction({
         Set
       </Button>
       {grouped && (
-        <span className="w-full text-[11px] text-faint">
+        <span className="w-full text-[0.786rem] text-faint">
           Grouped job priority: 0 to {MAX_GROUP_PRIORITY.toLocaleString()}.
         </span>
       )}
       {!parsed.ok && v.trim() && (
-        <span role="alert" className="w-full text-[11px] text-danger">
+        <span role="alert" className="w-full text-[0.786rem] text-danger">
           {parsed.msg}
         </span>
       )}

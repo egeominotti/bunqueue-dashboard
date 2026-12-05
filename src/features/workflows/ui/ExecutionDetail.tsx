@@ -96,7 +96,7 @@ function ExecutionDetailContent({
       <header className="border-b border-line px-4 py-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-[11px] uppercase tracking-wider text-faint">Execution</div>
+            <div className="text-[0.786rem] uppercase tracking-wider text-faint">Execution</div>
             <h2 translate="no" className="mt-1 break-all font-mono text-sm font-semibold text-fg">
               {execution.id}
             </h2>

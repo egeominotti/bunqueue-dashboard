@@ -34,7 +34,7 @@ const ToastCard = memo(function ToastCard({
         <div className="min-w-0 flex-1">
           <div className={cn('text-xs font-semibold', style.title)}>{toast.title}</div>
           {toast.detail && (
-            <div className="mt-0.5 break-words text-[11px] text-muted">{toast.detail}</div>
+            <div className="mt-0.5 break-words text-[0.786rem] text-muted">{toast.detail}</div>
           )}
         </div>
         <button

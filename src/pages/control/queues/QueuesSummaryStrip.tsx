@@ -38,7 +38,7 @@ export function QueuesSummaryStrip({ totals }: { totals: QueueTotals }) {
     <div className="mb-3 grid grid-cols-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface md:grid-cols-5 md:divide-x md:divide-y-0">
       {cells.map(([label, val, tone, span]) => (
         <div key={label} className={cn('flex items-baseline justify-between px-3 py-2', span)}>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+          <span className="text-[0.714rem] font-semibold uppercase tracking-wider text-faint">
             {label}
           </span>
           <span className={cn('text-sm font-bold tnum', tone)}>{formatNumber(val)}</span>

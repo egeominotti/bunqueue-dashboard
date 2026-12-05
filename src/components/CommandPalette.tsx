@@ -280,16 +280,16 @@ function CommandPaletteDialog({ close }: { close: () => void }) {
                   </span>
                   <span className="truncate">{c.label}</span>
                 </span>
-                <span className="shrink-0 rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] text-faint">
+                <span className="shrink-0 rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[0.714rem] text-faint">
                   {c.hint}
                 </span>
               </button>
             </div>
           ))}
         </div>
-        <div className="flex items-center justify-between border-t border-line bg-bg/60 px-3.5 py-2 font-mono text-[11px] text-faint">
+        <div className="flex items-center justify-between border-t border-line bg-bg/60 px-3.5 py-2 font-mono text-[0.786rem] text-faint">
           <span>↑↓ navigate · ↵ open · esc close</span>
-          <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] text-cyan">
+          <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[0.714rem] text-cyan">
             {shortcut}
           </span>
         </div>

@@ -59,7 +59,7 @@ export function FailureDiagnostics() {
               </>
             }
             action={
-              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[0.786rem]">
                 <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 text-cyan tnum">
                   {group.share}%
                 </span>

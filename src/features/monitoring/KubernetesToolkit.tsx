@@ -81,23 +81,23 @@ export function KubernetesToolkit() {
 
         <dl className="grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface-2/50 font-mono text-xs md:grid-cols-4 md:divide-y-0">
           <div className="px-3 py-2.5">
-            <dt className="text-[10px] uppercase tracking-wider text-faint">Broker pool</dt>
+            <dt className="text-[0.714rem] uppercase tracking-wider text-faint">Broker pool</dt>
             <dd className="mt-1 text-base font-bold tnum text-cyan">
               {budget.brokerPoolConnections}
             </dd>
           </div>
           <div className="px-3 py-2.5">
-            <dt className="text-[10px] uppercase tracking-wider text-faint">LISTEN sockets</dt>
+            <dt className="text-[0.714rem] uppercase tracking-wider text-faint">LISTEN sockets</dt>
             <dd className="mt-1 text-base font-bold tnum text-fg">
               {budget.brokerListenConnections}
             </dd>
           </div>
           <div className="px-3 py-2.5">
-            <dt className="text-[10px] uppercase tracking-wider text-faint">Total PG conns</dt>
+            <dt className="text-[0.714rem] uppercase tracking-wider text-faint">Total PG conns</dt>
             <dd className="mt-1 text-base font-bold tnum text-accent">{budget.totalConnections}</dd>
           </div>
           <div className="px-3 py-2.5">
-            <dt className="text-[10px] uppercase tracking-wider text-faint">
+            <dt className="text-[0.714rem] uppercase tracking-wider text-faint">
               Recommended max_connections
             </dt>
             <dd className="mt-1 text-base font-bold tnum text-success">

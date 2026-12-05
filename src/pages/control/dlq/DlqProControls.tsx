@@ -37,12 +37,12 @@ export function DlqSummary({
     <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
       <Card>
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-faint">
+          <span className="text-[0.786rem] font-medium uppercase tracking-wider text-faint">
             Total in DLQ
           </span>
           <span
             className={cn(
-              'rounded-full px-2 py-0.5 text-[11px] font-medium',
+              'rounded-full px-2 py-0.5 text-[0.786rem] font-medium',
               discoveryError
                 ? 'bg-amber-500/10 text-warning'
                 : total == null
@@ -75,7 +75,7 @@ export function DlqSummary({
         </div>
       </Card>
       <Card>
-        <div className="text-[11px] font-medium uppercase tracking-wider text-faint">
+        <div className="text-[0.786rem] font-medium uppercase tracking-wider text-faint">
           Top Reason
         </div>
         <div className="mt-2 text-lg font-semibold text-fg">
@@ -89,7 +89,7 @@ export function DlqSummary({
         </div>
       </Card>
       <Card>
-        <div className="text-[11px] font-medium uppercase tracking-wider text-faint">
+        <div className="text-[0.786rem] font-medium uppercase tracking-wider text-faint">
           Pending Retry
         </div>
         <div className="mt-2 text-3xl font-bold tnum text-fg">
@@ -98,7 +98,7 @@ export function DlqSummary({
         <div className="mt-1 text-xs text-faint">{queue ? 'in this queue' : 'awaiting retry'}</div>
       </Card>
       <Card>
-        <div className="text-[11px] font-medium uppercase tracking-wider text-faint">
+        <div className="text-[0.786rem] font-medium uppercase tracking-wider text-faint">
           Failure Types
         </div>
         <div className="mt-2 text-3xl font-bold tnum text-fg">
@@ -123,7 +123,7 @@ export function DlqQueueGrid({
   return (
     <Card className="mb-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-wider text-faint">
+        <span className="text-[0.786rem] font-medium uppercase tracking-wider text-faint">
           DLQ by queue
         </span>
         <div className="flex items-center gap-2">

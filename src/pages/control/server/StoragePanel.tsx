@@ -50,7 +50,7 @@ export function StoragePanel({ db }: { db: DbStats }) {
               );
             })}
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono text-[11px] text-faint">
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono text-[0.786rem] text-faint">
             {SEGMENTS.map((s) => (
               <span key={s.key} className="flex items-center gap-1.5">
                 <span className={cn('size-2 rounded-full', s.color)} />

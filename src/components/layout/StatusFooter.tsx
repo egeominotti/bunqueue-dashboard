@@ -16,7 +16,7 @@ export const StatusFooter = memo(function StatusFooter() {
   const host = baseUrl === '/api' ? 'localhost:6790' : baseUrl.replace(/^https?:\/\//, '');
 
   return (
-    <footer className="hidden shrink-0 items-center justify-between gap-4 border-t border-line bg-surface px-4 py-1 text-[11px] text-faint sm:flex sm:px-5">
+    <footer className="hidden shrink-0 items-center justify-between gap-4 border-t border-line bg-surface px-4 py-1 font-mono text-[0.786rem] text-faint sm:flex sm:px-5">
       <div className="flex min-w-0 items-center gap-2">
         <span className="truncate font-bold text-cyan">{profile?.name ?? 'bunqueue'}</span>
         <span aria-hidden="true" className="text-line-strong">

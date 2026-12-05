@@ -74,7 +74,7 @@ export const ResultsTable = memo(function ResultsTable({
     >
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-left text-[11px] uppercase tracking-wider text-faint">
+          <tr className="text-left text-[0.786rem] uppercase tracking-wider text-faint">
             {onRowClick && (
               <th className="sticky top-0 z-10 whitespace-nowrap border-b border-line bg-surface px-4 py-3 font-medium">
                 <span className="sr-only">Row actions</span>
@@ -108,7 +108,7 @@ export const ResultsTable = memo(function ResultsTable({
                     >
                       {c}
                       {meta?.primaryKey && (
-                        <span className="rounded bg-accent/15 px-1 py-0.5 text-[9px] font-semibold text-accent">
+                        <span className="rounded bg-accent/15 px-1 py-0.5 text-[0.643rem] font-semibold text-accent">
                           PK
                         </span>
                       )}
@@ -144,7 +144,7 @@ export const ResultsTable = memo(function ResultsTable({
                     type="button"
                     aria-label={`View row ${ri + 1} details`}
                     onClick={() => onRowClick(ri)}
-                    className="rounded-md border border-line px-2 py-1 font-sans text-[11px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    className="rounded-md border border-line px-2 py-1 font-sans text-[0.786rem] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   >
                     View
                   </button>
@@ -161,7 +161,7 @@ export const ResultsTable = memo(function ResultsTable({
                     {truncatedCells?.[ri]?.[ci] && (
                       <span
                         title="Value truncated — use the row's View action to read it in full"
-                        className="shrink-0 rounded bg-warning/15 px-1 text-[9px] font-semibold text-warning"
+                        className="shrink-0 rounded bg-warning/15 px-1 text-[0.643rem] font-semibold text-warning"
                       >
                         …
                       </span>

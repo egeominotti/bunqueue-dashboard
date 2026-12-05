@@ -70,7 +70,7 @@ export function QueueWorkersCard({ queue }: { queue: string }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-faint">
+              <tr className="border-b border-line text-left text-[0.786rem] uppercase tracking-wider text-faint">
                 <th className="py-2 pr-4 font-medium">Worker</th>
                 <th className="px-3 py-2 text-right font-medium">Concurrency</th>
                 <th className="px-3 py-2 text-right font-medium">Active</th>
@@ -83,7 +83,7 @@ export function QueueWorkersCard({ queue }: { queue: string }) {
                 <tr key={worker.id} className="border-b border-line last:border-0">
                   <td className="py-2 pr-4">
                     <div className="font-medium text-fg">{worker.name || 'worker'}</div>
-                    <div className="flex items-center gap-1 font-mono text-[11px] text-faint">
+                    <div className="flex items-center gap-1 font-mono text-[0.786rem] text-faint">
                       <span className="max-w-48 truncate" title={worker.id}>
                         {worker.id}
                       </span>
@@ -115,7 +115,7 @@ export function QueueWorkersCard({ queue }: { queue: string }) {
       )}
       {info.priorityRows.length > 0 && (
         <div className={cn(info.workers.length > 0 && 'mt-4 border-t border-line pt-3')}>
-          <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-faint">
+          <div className="mb-2 text-[0.786rem] font-medium uppercase tracking-wider text-faint">
             Active priority buckets
           </div>
           <div className="flex flex-wrap gap-2">

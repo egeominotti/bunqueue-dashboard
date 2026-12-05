@@ -38,7 +38,7 @@ export function CompensationDetail({
       <section className="overflow-hidden rounded-lg border border-line bg-surface">
         <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div>
-            <div className="text-[11px] uppercase tracking-wider text-violet-400 light:text-violet-700">
+            <div className="text-[0.786rem] uppercase tracking-wider text-violet-400 light:text-violet-700">
               Recovery plan
             </div>
             <h2 className="mt-1 break-all font-mono text-sm font-semibold text-fg">
@@ -89,7 +89,7 @@ export function CompensationDetail({
                   <div className="text-right text-muted">
                     {step.compensation ? step.compensation.status : 'pending'}
                     {step.compensation?.at ? (
-                      <div className="mt-1 text-[10px] text-faint">
+                      <div className="mt-1 text-[0.714rem] text-faint">
                         {formatDateTime(step.compensation.at)}
                       </div>
                     ) : null}
