@@ -21,7 +21,7 @@ export function DlqProTable({
       <div className="overflow-x-auto">
         <table className="w-full font-mono text-xs">
           <thead>
-            <tr className="border-b border-line bg-bg/50 text-left text-[10px] uppercase tracking-wider text-faint">
+            <tr className="border-b border-line bg-bg/50 text-left text-[0.714rem] uppercase tracking-wider text-faint">
               <th className="px-4 py-2.5 font-medium">Job ID</th>
               <th className="px-4 py-2.5 font-medium">Name</th>
               <th className="px-4 py-2.5 font-medium">Reason</th>
@@ -53,7 +53,7 @@ export function DlqProTable({
                     {entry.job.name ?? 'default'}
                   </td>
                   <td className="px-4 py-2.5">
-                    <span className="rounded border border-danger/35 bg-danger/10 px-2 py-0.5 text-[11px] text-danger">
+                    <span className="rounded border border-danger/35 bg-danger/10 px-2 py-0.5 text-[0.786rem] text-danger">
                       {entry.reason}
                     </span>
                   </td>

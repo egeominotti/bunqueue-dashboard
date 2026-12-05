@@ -23,10 +23,12 @@ export function PageHeader({
             <h1 className="text-base font-bold tracking-tight text-fg sm:text-lg">{title}</h1>
             {live && <StatusDot label="Live" tone="green" />}
             {description && (
-              <p className="hidden truncate text-[11px] text-faint xl:block">{description}</p>
+              <p className="hidden truncate text-[0.786rem] text-faint xl:block">{description}</p>
             )}
           </div>
-          {description && <p className="mt-0.5 text-[11px] text-faint xl:hidden">{description}</p>}
+          {description && (
+            <p className="mt-0.5 text-[0.786rem] text-faint xl:hidden">{description}</p>
+          )}
         </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-1.5">{actions}</div>}

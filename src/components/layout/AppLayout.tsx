@@ -181,7 +181,9 @@ export function AppLayout() {
             id="main"
             tabIndex={-1}
             className={cn(
-              'flex-1 px-4 pt-3.5 pb-6 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-5 lg:pt-4',
+              // A stable gutter keeps content from shifting sideways between pages
+              // with and without a scrollbar.
+              'flex-1 px-4 pt-3.5 pb-6 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-5 lg:pt-4',
               // Lock content scroll while the drawer overlays it below lg.
               navVisible ? 'overflow-hidden' : 'overflow-y-auto'
             )}

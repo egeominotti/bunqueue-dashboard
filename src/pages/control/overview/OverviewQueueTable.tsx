@@ -62,7 +62,7 @@ export function OverviewQueueTable({
           <div className="flex items-center gap-2.5">
             <h2 className="text-xs font-bold text-fg">Queues</h2>
             {details.length > 0 && (
-              <span className="hidden text-[11px] text-faint sm:inline tnum">
+              <span className="hidden text-[0.786rem] text-faint sm:inline tnum">
                 {total > details.length ? `busiest ${details.length} of ${total} · ` : ''}
                 {selectedIdx + 1}/{details.length} · double-click or Enter to inspect
               </span>
@@ -70,7 +70,7 @@ export function OverviewQueueTable({
           </div>
           <Link
             to="/queues"
-            className="inline-flex items-center gap-1 rounded-sm text-[11px] text-muted transition-colors hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex items-center gap-1 rounded-sm text-[0.786rem] text-muted transition-colors hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {total > details.length ? `View all ${total}` : 'View All'}{' '}
             <IconArrowRight className="size-3" />
@@ -83,7 +83,7 @@ export function OverviewQueueTable({
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-line text-left text-[10px] uppercase tracking-wider text-faint">
+                <tr className="border-b border-line text-left text-[0.714rem] uppercase tracking-wider text-faint">
                   <th className="px-2.5 py-2 font-medium sm:px-3.5">Queue</th>
                   <th className="px-2 py-2 font-medium sm:px-3">State</th>
                   <th className="px-2 py-2 text-right font-medium sm:px-3">Wait</th>
@@ -113,7 +113,7 @@ export function OverviewQueueTable({
                           <span
                             aria-hidden="true"
                             className={cn(
-                              'text-[10px]',
+                              'text-[0.714rem]',
                               isSelected ? 'text-cyan' : 'text-transparent'
                             )}
                           >
@@ -133,7 +133,7 @@ export function OverviewQueueTable({
                       <td className="px-2 py-1.5 sm:px-3">
                         <span
                           className={cn(
-                            'text-[11px] font-semibold uppercase tracking-wide',
+                            'text-[0.786rem] font-semibold uppercase tracking-wide',
                             qd.paused ? 'text-orange-400 light:text-orange-700' : 'text-success'
                           )}
                         >
@@ -196,7 +196,7 @@ export function OverviewQueueTable({
         )}
 
         {selected && (
-          <div className="flex items-center justify-between gap-3 border-t border-line bg-surface-2/60 px-3.5 py-1.5 text-[11px]">
+          <div className="flex items-center justify-between gap-3 border-t border-line bg-surface-2/60 px-3.5 py-1.5 text-[0.786rem]">
             <div className="flex min-w-0 items-center gap-3 overflow-hidden">
               <span className="truncate font-bold text-cyan">{selected.name}</span>
               <SegmentedBar

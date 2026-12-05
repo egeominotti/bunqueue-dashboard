@@ -167,7 +167,7 @@ export function Overview() {
 function Rate({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
     <div>
-      <div className="text-[11px] font-medium uppercase tracking-wider text-faint">{label}</div>
+      <div className="text-[0.786rem] font-medium uppercase tracking-wider text-faint">{label}</div>
       <div className={`mt-1 text-2xl font-semibold tnum ${tone}`}>
         {value.toFixed(1)}
         <span className="ml-0.5 text-sm font-normal text-faint">/s</span>
@@ -179,7 +179,7 @@ function Rate({ label, value, tone }: { label: string; value: number; tone: stri
 function Meta({ label, value, tone = 'text-fg' }: { label: string; value: string; tone?: string }) {
   return (
     <div>
-      <div className="text-[11px] font-medium uppercase tracking-wider text-faint">{label}</div>
+      <div className="text-[0.786rem] font-medium uppercase tracking-wider text-faint">{label}</div>
       <div className={`mt-1 text-base font-semibold ${tone}`}>{value}</div>
     </div>
   );

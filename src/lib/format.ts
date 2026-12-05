@@ -162,6 +162,10 @@ export function formatBytes(bytes: number | undefined | null): string {
  * encode the creation time: a plain prefix makes jobs pushed in the same
  * millisecond window look identical, so keep the random tail visible too.
  */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function formatShortId(id: string): string {
-  return id.length > 14 ? `${id.slice(0, 4)}…${id.slice(-6)}` : id;
+  // Custom ids are human-chosen and meaningful: leave them whole (callers
+  // truncate with CSS) and compact only generated UUIDs.
+  return UUID_RE.test(id) ? `${id.slice(0, 4)}…${id.slice(-6)}` : id;
 }

@@ -53,7 +53,7 @@ export function FleetNodeCard({
         title={target.name}
         action={
           active ? (
-            <span className="rounded border border-line-cyan bg-surface-active px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-cyan">
+            <span className="rounded border border-line-cyan bg-surface-active px-2 py-0.5 font-mono text-[0.714rem] font-semibold uppercase tracking-wider text-cyan">
               active
             </span>
           ) : (

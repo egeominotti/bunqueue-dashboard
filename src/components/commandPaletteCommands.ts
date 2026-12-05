@@ -1,4 +1,5 @@
 import type { ConnectionProfile } from '@/components/dashboard/stores/connectionStore';
+import { type Theme, THEMES, useThemeStore } from '@/components/dashboard/stores/themeStore';
 import { NAV } from '@/components/layout/Sidebar';
 
 export interface PaletteCommand {
@@ -57,13 +58,15 @@ export function commandShortcutHint(): string {
 
 export function buildPaletteCommands({
   navigate,
-  toggleTheme,
+  theme,
+  setTheme = (next) => useThemeStore.getState().setTheme(next),
   profiles,
   activeProfileId,
   activateProfile,
 }: {
   navigate: (to: string) => void;
-  toggleTheme: () => void;
+  theme: Theme;
+  setTheme?: (theme: Theme) => void;
   profiles: ConnectionProfile[];
   activeProfileId: string;
   activateProfile: (id: string) => boolean;
@@ -91,14 +94,16 @@ export function buildPaletteCommands({
         }))
       : [];
 
+  const themes: PaletteCommand[] = THEMES.map((option) => ({
+    id: `theme:${option.id}`,
+    label: `Theme: ${option.label}`,
+    hint: option.id === theme ? 'Active' : 'Theme',
+    keywords: `appearance mode color scheme cyber dark light ${option.description}`,
+    run: () => setTheme(option.id),
+  }));
+
   const actions: PaletteCommand[] = [
-    {
-      id: 'act:theme',
-      label: 'Toggle theme (dark / light)',
-      hint: 'Action',
-      keywords: 'appearance mode color dark light',
-      run: toggleTheme,
-    },
+    ...themes,
     {
       id: 'act:docs',
       label: 'Open documentation',

@@ -76,7 +76,7 @@ export function FilterBar({
           Clear
         </Button>
       )}
-      <span className="text-[11px] text-faint">filters the whole table, server-side</span>
+      <span className="text-[0.786rem] text-faint">filters the whole table, server-side</span>
     </div>
   );
 }

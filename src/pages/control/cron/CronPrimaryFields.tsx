@@ -118,7 +118,7 @@ export function CronPrimaryFields({
                     setValue('schedule', preset.value);
                   }}
                   className={cn(
-                    'rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors',
+                    'rounded-md border px-2 py-0.5 text-[0.786rem] font-medium transition-colors',
                     trimmedSchedule === preset.value
                       ? 'border-accent/50 bg-accent/10 text-accent'
                       : 'border-line bg-surface-2 text-muted hover:text-fg'

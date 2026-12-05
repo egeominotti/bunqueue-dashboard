@@ -31,7 +31,7 @@ export function ArchiveDetail({
       <section className="overflow-hidden rounded-lg border border-line bg-surface">
         <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div>
-            <div className="text-[11px] uppercase tracking-wider text-faint">
+            <div className="text-[0.786rem] uppercase tracking-wider text-faint">
               Immutable audit record
             </div>
             <h2 className="mt-1 break-all font-mono text-sm font-semibold text-fg">

@@ -61,17 +61,17 @@ export function FleetClusterPanel({
               Cluster Telemetry
             </span>
             {metrics.namespaces.length > 0 && (
-              <span className="rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] text-cyan">
+              <span className="rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[0.714rem] text-cyan">
                 ns:{metrics.namespaces.join(', ')}
               </span>
             )}
             {metrics.drainingBrokers > 0 && (
-              <span className="rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-warning">
+              <span className="rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[0.714rem] font-bold uppercase text-warning">
                 {metrics.drainingBrokers} draining
               </span>
             )}
             {metrics.staleBrokers > 0 && (
-              <span className="rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-warning">
+              <span className="rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[0.714rem] font-bold uppercase text-warning">
                 {metrics.staleBrokers} stale
               </span>
             )}
@@ -150,14 +150,14 @@ export function FleetClusterPanel({
             <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-fg">
               Active-Active HA Brokers
             </h2>
-            <span className="font-mono text-[11px] text-faint">
+            <span className="font-mono text-[0.786rem] text-faint">
               /dashboard cluster sessions (bunqueue_brokers)
             </span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left font-mono text-xs">
               <thead>
-                <tr className="border-b border-line bg-surface-2/50 text-[10px] uppercase tracking-wider text-faint">
+                <tr className="border-b border-line bg-surface-2/50 text-[0.714rem] uppercase tracking-wider text-faint">
                   <th className="px-3.5 py-2">Broker</th>
                   <th className="px-3 py-2">Source</th>
                   <th className="px-3 py-2">Status</th>
@@ -179,14 +179,14 @@ export function FleetClusterPanel({
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-fg">{row.brokerId}</span>
                           {row.label !== row.brokerId && (
-                            <span className="text-[11px] text-faint">({row.label})</span>
+                            <span className="text-[0.786rem] text-faint">({row.label})</span>
                           )}
                         </div>
                       </td>
                       <td className="px-3 py-2">
                         <span
                           className={cn(
-                            'rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase',
+                            'rounded border px-1.5 py-0.5 text-[0.714rem] font-semibold uppercase',
                             row.source === 'direct'
                               ? 'border-line-cyan bg-surface-active text-cyan'
                               : 'border-line bg-surface-2 text-muted'
@@ -277,9 +277,9 @@ function MetricCell({
 }) {
   return (
     <div className="px-3.5 py-3">
-      <div className="text-[10px] uppercase tracking-wider text-faint">{label}</div>
+      <div className="text-[0.714rem] uppercase tracking-wider text-faint">{label}</div>
       <div className={cn('mt-1 font-mono text-base font-bold tnum', tone)}>{value}</div>
-      <div className="mt-0.5 font-mono text-[11px] text-faint">{sub}</div>
+      <div className="mt-0.5 font-mono text-[0.786rem] text-faint">{sub}</div>
     </div>
   );
 }

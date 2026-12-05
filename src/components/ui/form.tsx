@@ -13,7 +13,7 @@ export function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: st
   return (
     <label
       htmlFor={htmlFor}
-      className="text-[10px] font-semibold uppercase tracking-wider text-faint"
+      className="text-[0.714rem] font-semibold uppercase tracking-wider text-faint"
     >
       {children}
     </label>
@@ -50,7 +50,7 @@ export function Field({
     <div className="flex flex-col gap-1">
       <Label htmlFor={htmlFor}>{label}</Label>
       {control}
-      {hint && <p className="text-[11px] leading-relaxed text-faint">{hint}</p>}
+      {hint && <p className="text-[0.786rem] leading-relaxed text-faint">{hint}</p>}
     </div>
   );
 }
@@ -68,8 +68,15 @@ function defaultWidth(className: string | undefined): string | false {
   return !CALLER_WIDTH.test(className ?? '') && 'w-full';
 }
 
+// Inputs hold technical values (ids, commands, ports, paths, cron, JSON), so
+// they use the data font; prose stays in the UI font.
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(controlClass, defaultWidth(className), className)} {...props} />;
+  return (
+    <input
+      className={cn(controlClass, defaultWidth(className), 'font-mono', className)}
+      {...props}
+    />
+  );
 }
 
 export function Select({
@@ -149,7 +156,7 @@ export function SegmentedControl<T extends string>({
           disabled={disabled}
           onClick={() => onChange(opt)}
           className={cn(
-            'rounded-sm border px-2 py-0.5 text-[11px] font-medium capitalize transition-colors',
+            'rounded-sm border px-2 py-0.5 text-[0.786rem] font-medium capitalize transition-colors',
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
             value === opt
               ? 'border-line-cyan bg-surface-active font-semibold text-cyan'

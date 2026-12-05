@@ -241,7 +241,7 @@ function BackupStatusStrip({
           key={label}
           className="border-b border-line px-4 py-3 last:border-b-0 xl:border-r xl:border-b-0"
         >
-          <dt className="text-[10px] uppercase tracking-wider text-faint">{label}</dt>
+          <dt className="text-[0.714rem] uppercase tracking-wider text-faint">{label}</dt>
           <dd className="mt-1 truncate text-xs text-fg" title={value}>
             {value}
           </dd>

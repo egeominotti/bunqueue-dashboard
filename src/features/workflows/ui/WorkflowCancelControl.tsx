@@ -20,7 +20,7 @@ export function WorkflowStartOptionsFields({
 }) {
   return (
     <details className="sm:col-span-2">
-      <summary className="cursor-pointer font-mono text-[11px] text-faint hover:text-muted">
+      <summary className="cursor-pointer font-mono text-[0.786rem] text-faint hover:text-muted">
         Start options (idempotency key, custom execution ID, timeout)
       </summary>
       <div className="mt-2 grid gap-2 sm:grid-cols-3">
@@ -74,8 +74,8 @@ export function WorkflowRuntimeBadge({
     <span
       className={
         ready
-          ? 'rounded-full bg-success/10 px-2 py-1 text-[11px] text-success'
-          : 'rounded-full bg-warning/10 px-2 py-1 text-[11px] text-warning'
+          ? 'rounded-full bg-success/10 px-2 py-1 text-[0.786rem] text-success'
+          : 'rounded-full bg-warning/10 px-2 py-1 text-[0.786rem] text-warning'
       }
     >
       {label}

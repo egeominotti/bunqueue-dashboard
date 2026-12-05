@@ -166,7 +166,7 @@ export function WebhookForm({
         <Button type="submit" variant="accent" size="sm" disabled={busy}>
           {busy ? 'Adding…' : 'Add webhook'}
         </Button>
-        <span className="text-[11px] text-muted">
+        <span className="text-[0.786rem] text-muted">
           SSRF guard blocks private/reserved IPs, validates DNS at delivery, and disables 3xx
           redirects.
         </span>

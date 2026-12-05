@@ -1,10 +1,12 @@
 @import "tailwindcss";
 
-/* Dark [cyber] is the default look; `light:` overrides apply under [data-theme=light]. */
+/* Three themes share one token set: [cyber] (default neon terminal), [dark]
+   (calm graphite) and [light] (paper). `light:` overrides apply only under
+   [data-theme=light]; both dark themes use the base classes. */
 @custom-variant light (&:where([data-theme='light'], [data-theme='light'] *));
 
 :root,
-[data-theme="dark"] {
+[data-theme="cyber"] {
   --bg: #070a0f;
   --surface: #0b1018;
   --surface-2: #111827;
@@ -33,6 +35,35 @@
   --spark-3: #ff3b93;
 }
 
+/* Calm graphite dark: neutral surfaces, softer periwinkle/sky accents and
+   desaturated status colors. Every text token clears WCAG AA (>= 5.2:1) on
+   every surface, including the selected-row tint. */
+[data-theme="dark"] {
+  --bg: #111317;
+  --surface: #181b20;
+  --surface-2: #20242b;
+  --surface-active: #1d2a3d;
+  --line: #2a2e36;
+  --line-strong: #3d434e;
+  --line-cyan: #35608f;
+  --text: #e7e9ec;
+  --text-muted: #aeb5bf;
+  --text-faint: #949ca8;
+  --sidebar: #14161a;
+  --accent: #9aa8ff;
+  --accent-fg: #0f1220;
+  --cyan: #6fb6f2;
+  --cyan-fg: #08131d;
+  --success: #4fc88f;
+  --warning: #e2b552;
+  --danger: #f27b87;
+  --stipple: rgba(148, 156, 168, 0.3);
+  --spark-0: #e39a5b;
+  --spark-1: #6fb6f2;
+  --spark-2: #a99cf3;
+  --spark-3: #e58bb4;
+}
+
 [data-theme="light"] {
   --bg: #edf1f6;
   --surface: #ffffff;
@@ -40,18 +71,19 @@
   --surface-active: #dbf3f9;
   --line: #c5d0de;
   --line-strong: #64748b;
-  --line-cyan: #0e7490;
+  --line-cyan: #0c6a85;
   --text: #0f172a;
   --text-muted: #475569;
   --text-faint: #52627a;
   --sidebar: #f6f8fb;
   --accent: #be125c;
   --accent-fg: #ffffff;
-  --cyan: #0e7490;
+  --cyan: #0c6a85;
   --cyan-fg: #ffffff;
-  /* Darker shades: the bright cyber hues fail WCAG AA on white surfaces. */
-  --success: #047857;
-  --warning: #b45309;
+  /* Darker shades: the bright cyber hues fail WCAG AA on white surfaces; these
+     clear 4.5:1 on every light surface, including the gray --surface-2. */
+  --success: #036b4e;
+  --warning: #9f4708;
   --danger: #be123c;
   --stipple: rgba(82, 98, 122, 0.3);
   --spark-0: #ea580c;
@@ -81,7 +113,9 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
 
-  --font-sans: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* Inter for prose, labels and navigation; JetBrains Mono for data (tables,
+     ids, code, logs) and the terminal chrome, where alignment matters. */
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
 
   /* Crisp terminal frame corners across the entire app (no soft SaaS rounding). */
@@ -102,16 +136,17 @@
     height: 100%;
   }
 
+  /* Fluid root size: every rem-based size and spacing scales from here. About
+     15.3px at 1125px wide, 16px from roughly 1540px, never below 14px. */
   html {
-    font-size: clamp(12.5px, 12px + 0.16vw, 14px);
+    font-size: clamp(14px, 13.25px + 0.18vw, 16px);
   }
 
   body {
     background: var(--bg);
     color: var(--text);
-    font-family: var(--font-mono);
-    line-height: 1.48;
-    letter-spacing: -0.01em;
+    font-family: var(--font-sans);
+    line-height: 1.5;
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -121,7 +156,22 @@
   h1,
   h2,
   h3 {
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Data surfaces stay monospaced so ids, numbers and payloads line up. */
+  table,
+  pre,
+  code,
+  kbd,
+  samp,
+  textarea {
+    font-family: var(--font-mono);
   }
 
   ::-webkit-scrollbar {

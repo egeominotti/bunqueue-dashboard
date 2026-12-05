@@ -92,11 +92,11 @@ export function JobBackoff({ job }: { job: JobFull }) {
         ))}
       </ul>
       {remaining > MAX_ROWS && (
-        <p className="mt-2 text-[11px] text-faint">
+        <p className="mt-2 text-[0.786rem] text-faint">
           Showing next {MAX_ROWS} of {remaining} remaining attempts.
         </p>
       )}
-      <p className="mt-2 text-[11px] text-faint">
+      <p className="mt-2 text-[0.786rem] text-faint">
         Approximate — the server applies ±{cfg?.type === 'fixed' ? '20' : '50'}% jitter at retry
         time, capped at {formatDuration(cfg?.maxDelay ?? DEFAULT_MAX_BACKOFF)}.
       </p>

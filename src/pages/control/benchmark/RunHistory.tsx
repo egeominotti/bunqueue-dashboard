@@ -37,7 +37,7 @@ export const RunHistory = memo(function RunHistory({
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-faint">
+            <tr className="border-b border-line text-left text-[0.786rem] uppercase tracking-wider text-faint">
               <th className="px-5 py-2 font-medium">Mode</th>
               <th className="px-5 py-2 text-right font-medium">Prod</th>
               <th className="px-5 py-2 text-right font-medium">Wkr</th>

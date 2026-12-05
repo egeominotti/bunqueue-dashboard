@@ -40,7 +40,7 @@ export function Pagination({
 
   return (
     <div
-      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-[11px] text-faint ${className ?? ''}`}
+      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-[0.786rem] text-faint ${className ?? ''}`}
     >
       <span className="tnum">{summary}</span>
       <div className="flex items-center gap-1.5">
@@ -48,18 +48,18 @@ export function Pagination({
           type="button"
           disabled={!canPrev}
           onClick={() => onPageChange(shownPage - 1)}
-          className="rounded-sm border border-line bg-bg px-2 py-0.5 text-[11px] text-muted transition-colors hover:border-line-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 disabled:hover:border-line disabled:hover:text-muted"
+          className="rounded-sm border border-line bg-bg px-2 py-0.5 text-[0.786rem] text-muted transition-colors hover:border-line-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 disabled:hover:border-line disabled:hover:text-muted"
         >
           Previous
         </button>
-        <span className="rounded-sm border border-line-cyan bg-surface-active px-2 py-0.5 text-[11px] font-semibold text-cyan tnum">
+        <span className="rounded-sm border border-line-cyan bg-surface-active px-2 py-0.5 text-[0.786rem] font-semibold text-cyan tnum">
           {knownTotal ? `${shownPage + 1} / ${pageCount}` : shownPage + 1}
         </span>
         <button
           type="button"
           disabled={!canNext}
           onClick={() => onPageChange(shownPage + 1)}
-          className="rounded-sm border border-line bg-bg px-2 py-0.5 text-[11px] text-muted transition-colors hover:border-line-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 disabled:hover:border-line disabled:hover:text-muted"
+          className="rounded-sm border border-line bg-bg px-2 py-0.5 text-[0.786rem] text-muted transition-colors hover:border-line-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 disabled:hover:border-line disabled:hover:text-muted"
         >
           Next
         </button>

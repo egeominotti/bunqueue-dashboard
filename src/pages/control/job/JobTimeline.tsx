@@ -27,14 +27,18 @@ export function JobTimeline({ timeline }: { timeline: JobFull['timeline'] }) {
                 <div className="flex items-center gap-2">
                   <StatusBadge status={e.state} />
                   {e.attempt != null && (
-                    <span className="font-mono text-[11px] text-faint">attempt {e.attempt}</span>
+                    <span className="font-mono text-[0.786rem] text-faint">
+                      attempt {e.attempt}
+                    </span>
                   )}
                 </div>
                 <span className="font-mono text-xs text-muted">{formatDateTime(e.timestamp)}</span>
               </div>
               {(e.worker || e.error) && (
                 <div className="mt-1 pl-0.5">
-                  {e.worker && <div className="font-mono text-[11px] text-faint">{e.worker}</div>}
+                  {e.worker && (
+                    <div className="font-mono text-[0.786rem] text-faint">{e.worker}</div>
+                  )}
                   {e.error && <div className="mt-0.5 text-xs text-danger/90">{e.error}</div>}
                 </div>
               )}

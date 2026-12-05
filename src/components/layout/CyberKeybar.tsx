@@ -69,7 +69,7 @@ export const CyberKeybar = memo(function CyberKeybar() {
   return (
     <nav
       aria-label="Quick views"
-      className="flex items-center gap-1 overflow-x-auto border-b border-line bg-bg px-3 py-1 sm:px-5"
+      className="flex items-center gap-1 overflow-x-auto border-b border-line bg-bg px-3 py-1 font-mono sm:px-5"
     >
       {QUICK_VIEWS.map((tab) => (
         <NavLink
@@ -80,7 +80,7 @@ export const CyberKeybar = memo(function CyberKeybar() {
           onFocus={() => prefetchRoute(tab.to)}
           className={({ isActive }) =>
             cn(
-              'inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-sm border px-2 py-0.5 text-[11px] transition-colors sm:text-xs',
+              'inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-sm border px-2 py-0.5 text-[0.786rem] transition-colors sm:text-xs',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
               isActive
                 ? 'border-line-cyan bg-surface-active font-bold text-cyan'

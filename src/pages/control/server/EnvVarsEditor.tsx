@@ -193,7 +193,7 @@ export function EnvVarsEditor({
             type="button"
             disabled={disabled}
             onClick={() => addRow(p)}
-            className="rounded-md border border-line bg-surface-2 px-2 py-1 font-mono text-[11px] text-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-40"
+            className="rounded-md border border-line bg-surface-2 px-2 py-1 font-mono text-[0.786rem] text-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-40"
           >
             + {p}
           </button>

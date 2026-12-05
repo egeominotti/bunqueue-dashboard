@@ -1,19 +1,54 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 
-export type Theme = 'dark' | 'light';
+export type Theme = 'cyber' | 'dark' | 'light';
+
+export interface ThemeOption {
+  id: Theme;
+  label: string;
+  description: string;
+}
+
+/** Display order is also the cycle order of the topbar chip and palette. */
+export const THEMES: readonly ThemeOption[] = [
+  { id: 'cyber', label: 'Cyber', description: 'Neon terminal, high contrast' },
+  { id: 'dark', label: 'Dark', description: 'Calm graphite, softer colors' },
+  { id: 'light', label: 'Light', description: 'Paper, for bright rooms' },
+];
+
+export const DEFAULT_THEME: Theme = 'cyber';
 
 interface ThemeState {
   theme: Theme;
-  toggle: () => void;
+  cycle: () => void;
   setTheme: (theme: Theme) => void;
 }
 
 const THEME_STORAGE_KEY = 'bq-dash-theme';
-const THEME_STORAGE_VERSION = 1;
+// v1 stored the cyber look as 'dark'; v2 adds the graphite 'dark' theme.
+const THEME_STORAGE_VERSION = 2;
+
+export function isTheme(value: unknown): value is Theme {
+  return value === 'cyber' || value === 'dark' || value === 'light';
+}
 
 function safeTheme(value: unknown): Theme {
-  return value === 'light' ? 'light' : 'dark';
+  return isTheme(value) ? value : DEFAULT_THEME;
+}
+
+/** Earlier versions meant the cyber look by 'dark': keep those users on it. */
+export function migrateStoredTheme(value: unknown, version: unknown): Theme {
+  if (value === 'dark' && (typeof version !== 'number' || version < 2)) return 'cyber';
+  return safeTheme(value);
+}
+
+export function nextTheme(theme: Theme): Theme {
+  const index = THEMES.findIndex((option) => option.id === theme);
+  return THEMES[(index + 1) % THEMES.length]?.id ?? DEFAULT_THEME;
+}
+
+export function themeLabel(theme: Theme): string {
+  return THEMES.find((option) => option.id === theme)?.label ?? 'Cyber';
 }
 
 function localThemeStorage(): Storage | null {
@@ -35,14 +70,14 @@ const resilientThemeStorage: StateStorage = {
       const parsed = JSON.parse(raw) as unknown;
       const envelope =
         parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-          ? (parsed as { state?: unknown })
+          ? (parsed as { state?: unknown; version?: unknown })
           : {};
       const persisted =
         envelope.state && typeof envelope.state === 'object' && !Array.isArray(envelope.state)
           ? (envelope.state as { theme?: unknown })
           : {};
       const canonical = JSON.stringify({
-        state: { theme: safeTheme(persisted.theme) },
+        state: { theme: migrateStoredTheme(persisted.theme, envelope.version) },
         version: THEME_STORAGE_VERSION,
       });
       if (raw !== canonical) {
@@ -81,16 +116,16 @@ const resilientThemeStorage: StateStorage = {
 function applyTheme(theme: Theme): void {
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.theme = theme;
-    document.documentElement.style.colorScheme = theme;
+    document.documentElement.style.colorScheme = theme === 'light' ? 'light' : 'dark';
   }
 }
 
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set, get) => ({
-      theme: 'dark',
-      toggle: () => {
-        const next: Theme = get().theme === 'dark' ? 'light' : 'dark';
+      theme: DEFAULT_THEME,
+      cycle: () => {
+        const next = nextTheme(get().theme);
         applyTheme(next);
         set({ theme: next });
       },

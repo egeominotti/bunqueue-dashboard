@@ -151,7 +151,7 @@ export const DotMatrixSparkline = memo(function DotMatrixSparkline({
       {activeValue != null && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-0 top-0 rounded-sm border border-line-cyan bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-cyan tnum"
+          className="pointer-events-none absolute right-0 top-0 rounded-sm border border-line-cyan bg-surface px-1.5 py-0.5 text-[0.714rem] font-semibold text-cyan tnum"
         >
           {formatValue(activeValue)}
         </span>

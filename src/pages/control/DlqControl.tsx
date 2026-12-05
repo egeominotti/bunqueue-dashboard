@@ -196,7 +196,7 @@ export function DlqControl() {
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-faint">
+              <tr className="border-b border-line text-left text-[0.786rem] uppercase tracking-wider text-faint">
                 <th className="w-8 py-3 pl-4" />
                 <th className="px-3 py-3 font-medium">Name</th>
                 <th className="px-3 py-3 font-medium">Job ID</th>

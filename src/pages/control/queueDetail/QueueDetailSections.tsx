@@ -33,7 +33,7 @@ export function RecentQueueJobs({
       <div className="overflow-x-auto border-t border-line">
         <table className="w-full font-mono text-xs">
           <thead>
-            <tr className="border-b border-line text-left text-[10px] uppercase tracking-wider text-faint">
+            <tr className="border-b border-line text-left text-[0.714rem] uppercase tracking-wider text-faint">
               <th className="px-4 py-2.5 font-medium">ID</th>
               <th className="px-4 py-2.5 font-medium">Name</th>
               <th className="px-4 py-2.5 font-medium">State</th>
@@ -141,7 +141,7 @@ export function BacklogDepthCard({
         action={
           <span
             className={cn(
-              'rounded-full px-2 py-0.5 text-[11px] font-medium',
+              'rounded-full px-2 py-0.5 text-[0.786rem] font-medium',
               trend.draining
                 ? 'bg-emerald-500/10 text-success'
                 : trend.label === 'accumulating'

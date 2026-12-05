@@ -42,14 +42,14 @@ export const OperationLatency = memo(function OperationLatency({
         <h2 className="font-mono text-sm font-semibold uppercase tracking-wider text-accent">
           Operation Latency
         </h2>
-        <p className="mt-0.5 font-mono text-[11px] text-faint">
+        <p className="mt-0.5 font-mono text-[0.786rem] text-faint">
           TCP round-trip per operation (p50 / p95 / p99, milliseconds)
         </p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full font-mono text-xs">
           <thead>
-            <tr className="border-b border-line text-left text-[10px] uppercase tracking-wider text-faint">
+            <tr className="border-b border-line text-left text-[0.714rem] uppercase tracking-wider text-faint">
               <th className="px-4 py-2.5 font-medium">Operation</th>
               <th className="px-4 py-2.5 text-right font-medium">Avg</th>
               <th className="px-4 py-2.5 text-right font-medium text-cyan">p50</th>
@@ -118,12 +118,12 @@ export const PerQueueMetrics = memo(function PerQueueMetrics({
         <h2 className="font-mono text-sm font-semibold uppercase tracking-wider text-cyan">
           Per-Queue Metrics
         </h2>
-        <p className="mt-0.5 font-mono text-[11px] text-faint">Job counts breakdown by queue</p>
+        <p className="mt-0.5 font-mono text-[0.786rem] text-faint">Job counts breakdown by queue</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full font-mono text-xs">
           <thead>
-            <tr className="border-b border-line text-left text-[10px] uppercase tracking-wider text-faint">
+            <tr className="border-b border-line text-left text-[0.714rem] uppercase tracking-wider text-faint">
               <th className="px-4 py-2.5 font-medium">Queue</th>
               <th className="px-3 py-2.5 font-medium">Status</th>
               <th className="px-3 py-2.5 text-right font-medium">Waiting</th>
@@ -158,7 +158,7 @@ export const PerQueueMetrics = memo(function PerQueueMetrics({
                   <td className="px-3 py-2.5">
                     <span
                       className={cn(
-                        'text-[11px] font-semibold uppercase tracking-wide',
+                        'text-[0.786rem] font-semibold uppercase tracking-wide',
                         queue.paused ? 'text-orange-400 light:text-orange-700' : 'text-success'
                       )}
                     >

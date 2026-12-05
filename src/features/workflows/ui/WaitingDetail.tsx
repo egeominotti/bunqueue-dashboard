@@ -43,7 +43,7 @@ export function WaitingDetail({
       <WorkflowDetailStaleBanner error={error} onRetry={refetch} />
       <section className="overflow-hidden rounded-lg border border-line bg-surface">
         <header className="border-b border-line px-4 py-3">
-          <div className="text-[11px] uppercase tracking-wider text-warning">Signal inbox</div>
+          <div className="text-[0.786rem] uppercase tracking-wider text-warning">Signal inbox</div>
           <h2 className="mt-1 break-all font-mono text-sm font-semibold text-fg">{execution.id}</h2>
         </header>
         <dl className="grid grid-cols-2 gap-3 border-b border-line p-4 text-xs sm:grid-cols-3">

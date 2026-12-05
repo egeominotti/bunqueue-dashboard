@@ -69,7 +69,7 @@ function StepItem({
           {step.compensatable && <span>Compensatable</span>}
         </div>
         {step.idempotencyKey && (
-          <div className="mt-2 break-all font-mono text-[11px] text-faint">
+          <div className="mt-2 break-all font-mono text-[0.786rem] text-faint">
             Idempotency: {step.idempotencyKey}
           </div>
         )}

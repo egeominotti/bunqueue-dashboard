@@ -161,7 +161,7 @@ const FlowNodeButton = memo(function FlowNodeButton({
       <span translate="no" className="truncate font-mono text-xs text-fg">
         {shortFlowId(node.id)}
       </span>
-      <span className="flex items-center justify-between gap-2 text-[11px]">
+      <span className="flex items-center justify-between gap-2 text-[0.786rem]">
         <span className="truncate">{job?.queue ?? '—'}</span>
         <span className="font-medium">{state}</span>
       </span>

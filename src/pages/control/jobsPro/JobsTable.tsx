@@ -8,7 +8,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { bq } from '@/lib/bq';
 import type { JobFull } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
-import { formatDateTime, formatDuration, jobDuration } from '@/lib/format';
+import { formatDateTime, formatDuration, formatShortId, jobDuration } from '@/lib/format';
 import { actionGates } from '@/lib/jobActions';
 import { JOBS_PAGE_SIZE, priorityLabel } from './model';
 
@@ -71,7 +71,7 @@ export function JobsTable({
       >
         <table className="w-full font-mono text-xs">
           <thead>
-            <tr className="border-b border-line bg-bg/50 text-left text-[10px] uppercase tracking-wider text-faint">
+            <tr className="border-b border-line bg-bg/50 text-left text-[0.714rem] uppercase tracking-wider text-faint">
               <th className="w-10 px-3 py-3">
                 <input
                   type="checkbox"
@@ -136,9 +136,9 @@ export function JobsTable({
                         <SafeLink
                           to={`/job?id=${encodeURIComponent(job.id)}`}
                           title={job.id}
-                          className="truncate rounded hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                          className="max-w-[14rem] truncate whitespace-nowrap rounded hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                         >
-                          {job.id}
+                          {formatShortId(job.id)}
                         </SafeLink>
                         <CopyButton value={job.id} />
                       </span>

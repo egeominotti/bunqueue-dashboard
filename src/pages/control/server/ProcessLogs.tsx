@@ -125,7 +125,7 @@ export function ProcessLogs() {
                   onClick={() =>
                     setWindowState({ key: filterKey, limit: visibleLimit + LOG_WINDOW_STEP })
                   }
-                  className="rounded-md border border-line bg-surface-2 px-2 py-1 text-[11px] text-muted transition-colors hover:text-fg"
+                  className="rounded-md border border-line bg-surface-2 px-2 py-1 text-[0.786rem] text-muted transition-colors hover:text-fg"
                 >
                   Show older lines ({hiddenCount} hidden)
                 </button>
@@ -141,7 +141,7 @@ export function ProcessLogs() {
         )}
       </div>
 
-      <div className="flex items-center justify-between border-t border-line px-4 py-2 text-[11px] text-faint">
+      <div className="flex items-center justify-between border-t border-line px-4 py-2 text-[0.786rem] text-faint">
         <span>
           {error && !data
             ? 'logs unavailable'

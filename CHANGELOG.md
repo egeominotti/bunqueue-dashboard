@@ -15,6 +15,24 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-05
+
+### Added
+
+- **Dark theme** next to Cyber and Light: calm graphite surfaces, periwinkle and sky accents, and softer status colors. Pick it from the new sidebar Cyber / Dark / Light switcher (accessible name "Theme switcher"), Settings, the topbar chip (now cycles through the three themes), or `Cmd+K` / `Ctrl+K` (**Theme: Dark**). Saved preferences migrate automatically: the previous `dark` value meant the cyber look and stays on Cyber.
+
+### Changed
+
+- **Larger, fluid type scale:** the root font size moves from `clamp(12.5px, 12px + 0.16vw, 14px)` to `clamp(14px, 13.25px + 0.18vw, 16px)` (about 10 to 13 percent larger on laptop widths), and every fixed `text-[9px]`/`text-[10px]`/`text-[11px]` utility is now `rem`-based so the whole hierarchy scales together.
+- **Readable UI font:** prose, labels, and navigation use Inter; tables, inputs, code, JSON, logs, and the terminal chrome (quick-view keybar, status footer, brand) keep JetBrains Mono so ids and numbers stay aligned.
+- **Calmer layout:** the main scroll area reserves a stable scrollbar gutter (no sideways shift between pages), headings use balanced wrapping and paragraphs avoid orphaned words.
+- **Compact ids:** the Jobs table shows UUIDv7 job ids as `01a2…fbffa9` like the rest of the dashboard; human-chosen custom ids are never abbreviated, only truncated with the full value on hover.
+
+### Fixed
+
+- Light theme cyan, success, and warning are slightly darker so they clear WCAG AA on the gray secondary surface too; a palette test now guards every theme's contrast.
+- Queues and Jobs tables fit common laptop widths at the larger type size without horizontal scrolling.
+
 ## [1.2.2] - 2026-12-05
 
 ### Changed
@@ -1798,7 +1816,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.2...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.3...HEAD
+[1.2.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.1.6...v1.2.0

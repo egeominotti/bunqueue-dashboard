@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="cyber">
   <head>
     <!-- The standalone server rewrites this validated root to BASE_PATH. It
          also keeps relative build assets rooted correctly on static SPA deep links. -->
@@ -10,12 +10,15 @@
     <script>
       // Pre-paint theme: apply the persisted choice before the bundle loads so
       // light-theme users don't get a dark first-paint flash on every visit.
-      // Key + shape must match themeStore (zustand persist: {state:{theme}}).
+      // Key, shape and v1 migration must match themeStore
+      // (zustand persist: {state:{theme},version}; v1 'dark' meant cyber).
       try {
-        const t = JSON.parse(localStorage.getItem('bq-dash-theme')).state.theme;
-        if (t === 'light' || t === 'dark') {
+        const saved = JSON.parse(localStorage.getItem('bq-dash-theme'));
+        let t = saved.state.theme;
+        if (t === 'dark' && !(saved.version >= 2)) t = 'cyber';
+        if (t === 'cyber' || t === 'dark' || t === 'light') {
           document.documentElement.dataset.theme = t;
-          document.documentElement.style.colorScheme = t;
+          document.documentElement.style.colorScheme = t === 'light' ? 'light' : 'dark';
         }
       } catch {}
     </script>

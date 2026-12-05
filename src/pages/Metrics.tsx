@@ -117,7 +117,7 @@ function KvGrid({ rows }: { rows: Array<[string, string]> }) {
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
       {rows.map(([k, v]) => (
         <div key={k}>
-          <div className="text-[11px] font-medium uppercase tracking-wider text-faint">{k}</div>
+          <div className="text-[0.786rem] font-medium uppercase tracking-wider text-faint">{k}</div>
           <div className="mt-1 text-xl font-semibold tnum text-fg">{v}</div>
         </div>
       ))}
