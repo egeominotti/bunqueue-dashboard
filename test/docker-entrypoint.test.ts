@@ -166,7 +166,8 @@ describe('Docker entrypoint and proxy configuration', () => {
     }
 
     expect(proxyCaddy).toContain('handle_path /api/*');
-    expect(proxyCaddy).toContain('reverse_proxy {$BUNQUEUE_URL}');
+    expect(proxyCaddy).toContain('import upstream {$BUNQUEUE_URL}');
+    expect(proxyCaddy).toContain('reverse_proxy {args[0]}');
     expect(proxyCaddy).toContain('flush_interval -1');
     expect(proxyCaddy).toContain('header_up Host {upstream_hostport}');
     expect(proxyCaddy).toContain('header_up -Cookie');

@@ -1,0 +1,145 @@
+# Default values for bunqueue-dashboard.
+# The chart runs the Caddy image (static SPA plus a same-origin proxy), never
+# the all-in-one server: the control agent is not available in Kubernetes.
+
+replicaCount: 2
+
+image:
+  repository: ghcr.io/egeominotti/bunqueue-dashboard
+  # Defaults to the chart appVersion.
+  tag: ""
+  # Pin an image digest (sha256:...) instead of a tag for immutable rollouts.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+bunqueue:
+  # Bunqueue HTTP API (BUNQUEUE_URL) served at /api, such as
+  # http://bunqueue.queues.svc.cluster.local:6790. Empty runs the static
+  # dashboard: the browser then connects to brokers by itself.
+  url: ""
+
+# Server-managed brokers (DASHBOARD_BROKERS), each proxied at /brokers/<id>
+# behind the same read-only gate and audit log as /api. Needs bunqueue.url.
+#   - id: eu
+#     url: http://bunqueue-eu.queues.svc.cluster.local:6790
+brokers: []
+
+# Viewer mode (DASHBOARD_READ_ONLY): every change is refused with 403.
+readOnly: false
+
+# Whether the browser may connect to brokers other than this dashboard
+# (DASHBOARD_ALLOW_DIRECT_BROKERS). null keeps the default: blocked by the
+# CSP (connect-src 'self') as soon as brokers or readOnly are set.
+allowDirectBrokers: null
+
+metrics:
+  # Serve Caddy's Prometheus metrics at /-/metrics behind a bearer token.
+  enabled: false
+  # Token stored in a Secret created by the chart (16 to 256 characters from
+  # A-Z a-z 0-9 . _ ~ + / = -). Prefer existingSecret in production.
+  token: ""
+  # Existing Secret holding the token, and its key.
+  existingSecret: ""
+  existingSecretKey: metrics-token
+  serviceMonitor:
+    # Requires the Prometheus Operator CRDs.
+    enabled: false
+    interval: 30s
+    scrapeTimeout: 10s
+    labels: {}
+
+# Port the container listens on. Above 1023 so it runs as a non-root user
+# with every Linux capability dropped.
+containerPort: 8080
+
+# Extra environment variables for the container.
+extraEnv: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  # The dashboard never talks to the Kubernetes API.
+  automount: false
+
+podAnnotations: {}
+podLabels: {}
+
+# Pod Security Standards "restricted" profile.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: dashboard.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: dashboard-tls
+  #    hosts:
+  #      - dashboard.example.com
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+livenessProbe:
+  httpGet:
+    path: /-/healthz
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 2
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /-/readyz
+    port: http
+  periodSeconds: 5
+  timeoutSeconds: 2
+  failureThreshold: 2
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 80
+
+podDisruptionBudget:
+  # Created only when more than one replica can run.
+  enabled: true
+  maxUnavailable: 1
+
+# Spread replicas across nodes when possible.
+topologySpreadConstraints: []
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -1,26 +1,20 @@
-import { corsHeaders, isHostAllowed, isOriginAllowed } from '../agent/server';
-import { safeErrorMessage } from '../agent/errorMessage';
-import {
-  attributeAuditClient,
-  clientAddress,
-  governRequest,
-  readOnlyBody,
-} from '../agent/governance/governance';
-import { ownedProxyBody } from './serveProxyBody';
+import { isHostAllowed, isOriginAllowed } from '../agent/server';
+import { attributeAuditClient, clientAddress } from '../agent/governance/governance';
+import { brokerRoute } from './serveBrokers';
+import type { MetricsRoute } from './serveMetrics';
+import { handleOps } from './serveOps';
 import {
   agentSubUrl,
   documentCsp,
-  apiTokenOk,
-  downstreamHeaders,
   isRemoteBridgeRequest,
   isSameOriginRequest,
-  isStreamingProxyRequest,
   prefixCssAssetUrls,
   stripBasePath,
   type ServeHandlerOptions,
   type ServeRequestServer,
   withSecurityHeaders,
 } from './servePolicy';
+import { proxyUpstream, type UpstreamTarget } from './serveUpstream';
 
 const ASSET_CONTENT_TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
@@ -38,34 +32,7 @@ function assetContentType(pathname: string): string | undefined {
   return dot === -1 ? undefined : ASSET_CONTENT_TYPES[pathname.slice(dot).toLowerCase()];
 }
 
-// Hop-by-hop and browser-scoped headers that must not reach BUNQUEUE_URL. The
-// upstream Host must come from the target URL (fetch derives it) so host-routed
-// proxies/ingresses in front of bunqueue still match; dashboard cookies stay
-// on the dashboard origin. Authorization is forwarded on purpose.
-const NON_FORWARDED_API_HEADERS = [
-  'host',
-  'cookie',
-  'connection',
-  'keep-alive',
-  'proxy-connection',
-  'te',
-  'trailer',
-  'transfer-encoding',
-  'upgrade',
-];
-
-export function upstreamHeaders(incoming: Headers): Headers {
-  const headers = new Headers(incoming);
-  // RFC 9110 §7.6.1: headers named in Connection are hop-by-hop as well.
-  for (const name of (headers.get('connection') ?? '').split(',')) {
-    const option = name.trim();
-    if (option) headers.delete(option);
-  }
-  for (const name of NON_FORWARDED_API_HEADERS) headers.delete(name);
-  return headers;
-}
-
-/** Static assets, the admin proxy, and the same-origin agent bridge. */
+/** Static assets, the admin proxy, server-managed brokers and the same-origin agent bridge. */
 export function createServeHandler(opts: ServeHandlerOptions) {
   const {
     api,
@@ -77,41 +44,67 @@ export function createServeHandler(opts: ServeHandlerOptions) {
     allowedHosts,
     agentBridge,
     agentTokenConfigured,
-    apiToken,
-    apiShutdownSignal,
     remoteBridgePolicy = false,
     trustProxy = false,
     basePath = '',
     governance,
+    operations,
   } = opts;
-  const csp = documentCsp(indexHtml);
+  // Restricted connections: the browser may only talk to this server.
+  const csp = documentCsp(indexHtml, operations && !operations.directBrokers ? "'self'" : undefined);
   const secure = (response: Response) => withSecurityHeaders(response, csp);
+  const brokers = new Map(operations?.brokers.map((broker) => [broker.id, broker.url]));
+  const upstreamOptions = { ...opts, metrics: operations?.metrics, secure };
   const rewrittenCss = new Map<string, Promise<string>>();
   const indexResponse = () =>
     new Response(indexHtml, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 
   return async function handle(req: Request, server?: ServeRequestServer): Promise<Response> {
     const url = new URL(req.url);
-    if (!isHostAllowed(req.headers.get('host'), allowedHosts)) {
-      return secure(new Response('Host not allowed', { status: 403 }));
-    }
     const pathname = stripBasePath(url.pathname, basePath);
-    if (pathname === null) return secure(new Response('Not found', { status: 404 }));
+    const hostAllowed = isHostAllowed(req.headers.get('host'), allowedHosts);
+    const client = () => clientAddress(req, server?.requestIP?.(req)?.address, trustProxy);
+    let family: MetricsRoute = 'document';
+    const done = (response: Response) => {
+      operations?.metrics.observeRequest(family, response.status);
+      return response;
+    };
+    // Probes and token-scraped metrics come from kubelets and Prometheus by pod
+    // IP, so they answer before the Host check; `handleOps` applies it to the rest.
+    if (operations && pathname !== null) {
+      const ops = handleOps(req, pathname, {
+        operations,
+        governance,
+        basePath,
+        hostAllowed,
+        remote: isRemoteBridgeRequest(req, remoteBridgePolicy),
+        client: client(),
+      });
+      if (ops) {
+        family = 'ops';
+        return done(secure(ops));
+      }
+    }
+    if (!hostAllowed) return done(secure(new Response('Host not allowed', { status: 403 })));
+    if (pathname === null) return done(secure(new Response('Not found', { status: 404 })));
 
     const origin = req.headers.get('origin');
     const sameOrigin = isSameOriginRequest(req, url, trustProxy);
 
     if (pathname === '/agent' || pathname.startsWith('/agent/')) {
+      family = 'agent';
       const remoteRequest = isRemoteBridgeRequest(req, remoteBridgePolicy);
       if (!agentBridge || (remoteRequest && !agentTokenConfigured)) {
-        return secure(
-          Response.json(
-            {
-              ok: false,
-              error:
-                'Control agent disabled for remote or proxied access. Set AGENT_TOKEN to expose it.',
-            },
-            { status: 403 }
+        return done(
+          secure(
+            Response.json(
+              {
+                ok: false,
+                error:
+                  'Control agent disabled for remote or proxied access. Set AGENT_TOKEN to expose it.',
+              },
+              { status: 403 }
+            )
           )
         );
       }
@@ -125,93 +118,35 @@ export function createServeHandler(opts: ServeHandlerOptions) {
         body: req.body,
         signal: req.signal,
       });
-      attributeAuditClient(bridged, clientAddress(req, server?.requestIP?.(req)?.address, trustProxy));
-      return secure(await handleAgent(bridged));
+      attributeAuditClient(bridged, client());
+      return done(secure(await handleAgent(bridged)));
     }
 
+    let target: UpstreamTarget | null = null;
     if (pathname === '/api' || pathname.startsWith('/api/')) {
-      if (!sameOrigin && !isOriginAllowed(origin, allowedOrigins)) {
-        return secure(
-          Response.json({ ok: false, error: 'Origin not allowed' }, { status: 403 })
+      family = 'api';
+      target = { origin: api, label: 'api', routePath: pathname, path: pathname.slice(4) || '/' };
+    } else if (pathname === '/brokers' || pathname.startsWith('/brokers/')) {
+      family = 'brokers';
+      const route = brokerRoute(pathname);
+      const brokerUrl = route ? brokers.get(route.id) : undefined;
+      if (!route || !brokerUrl) {
+        return done(
+          secure(Response.json({ ok: false, error: 'Unknown broker' }, { status: 404 }))
         );
       }
-      if (req.method === 'OPTIONS') {
-        return secure(
-          new Response(null, {
-            status: 204,
-            headers: {
-              ...corsHeaders(origin, allowedOrigins),
-              'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-              'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-            },
-          })
-        );
-      }
-      if (isRemoteBridgeRequest(req, remoteBridgePolicy)) {
-        if (!apiToken) {
-          return secure(
-            Response.json(
-              {
-                ok: false,
-                error:
-                  'Admin API proxy disabled for remote or proxied access. Set BUNQUEUE_TOKEN to expose it.',
-              },
-              { status: 403 }
-            )
-          );
-        }
-        if (!apiTokenOk(req, apiToken)) {
-          return secure(
-            Response.json(
-              { ok: false, error: 'A valid BUNQUEUE_TOKEN bearer token is required.' },
-              { status: 401, headers: { 'WWW-Authenticate': 'Bearer' } }
-            )
-          );
-        }
-      }
-      const apiPath = pathname.slice(4) || '/';
-      if (governance) {
-        const client = clientAddress(req, server?.requestIP?.(req)?.address, trustProxy);
-        const blocked = () => secure(Response.json(readOnlyBody(), { status: 403 }));
-        return governRequest(governance, 'api', req, apiPath, client, () => proxyApi(pathname, apiPath), blocked);
-      }
-      return proxyApi(pathname, apiPath);
+      target = {
+        origin: brokerUrl,
+        label: `broker:${route.id}`,
+        broker: route.id,
+        // Streaming detection reads `/api/events`-style paths.
+        routePath: `/api${route.path}`,
+        path: route.path,
+      };
     }
-    return serveAsset(pathname);
-
-    async function proxyApi(routePath: string, apiPath: string): Promise<Response> {
-      if (isStreamingProxyRequest(routePath, req)) server?.timeout?.(req, 0);
-      const target = api + apiPath + url.search;
-      let res: Response;
-      const signal = apiShutdownSignal
-        ? AbortSignal.any([req.signal, apiShutdownSignal])
-        : req.signal;
-      try {
-        res = await fetch(target, {
-          method: req.method,
-          headers: upstreamHeaders(req.headers),
-          body: req.body,
-          redirect: 'manual',
-          signal,
-        });
-      } catch (err) {
-        return secure(
-          Response.json(
-            { ok: false, error: `bunqueue unreachable at ${api}: ${safeErrorMessage(err)}` },
-            { status: 502 }
-          )
-        );
-      }
-      if (isStreamingProxyRequest(routePath, req, res)) server?.timeout?.(req, 0);
-      return secure(
-        new Response(ownedProxyBody(res.body, signal), {
-          status: res.status,
-          statusText: res.statusText,
-          headers: downstreamHeaders(res.headers, origin, allowedOrigins),
-        })
-      );
-    }
-
+    if (target) return done(await proxyUpstream(req, url, server, sameOrigin, target, upstreamOptions));
+    family = pathname.startsWith('/assets/') ? 'asset' : 'document';
+    return done(await serveAsset(pathname));
 
     async function serveAsset(pathname: string): Promise<Response> {
     const key = pathname === '/' ? '/index.html' : pathname;
@@ -246,3 +181,4 @@ export function createServeHandler(opts: ServeHandlerOptions) {
 }
 
 export { ownedProxyBody } from './serveProxyBody';
+export { upstreamHeaders } from './serveUpstream';

@@ -30,12 +30,22 @@ COPY docker/Caddyfile.proxy /etc/caddy/Caddyfile.proxy
 COPY docker/entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 COPY --from=build /app/dist /usr/share/caddy
 
-RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh && \
+# The stock binary carries cap_net_bind_service as a file capability, which a
+# container that drops ALL capabilities (Kubernetes "restricted" Pod Security)
+# cannot exec. Root still binds :80 with Docker's default capabilities; a
+# non-root user sets PORT above 1023 instead.
+RUN setcap -r /usr/bin/caddy && \
+    chmod 0755 /usr/local/bin/docker-entrypoint.sh && \
     caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && \
-    BUNQUEUE_URL=http://127.0.0.1:6790 caddy validate --config /etc/caddy/Caddyfile.proxy --adapter caddyfile
+    BUNQUEUE_URL=http://127.0.0.1:6790 caddy validate --config /etc/caddy/Caddyfile.proxy --adapter caddyfile && \
+    BUNQUEUE_URL=http://127.0.0.1:6790 DASHBOARD_METRICS_MODE=on DASHBOARD_METRICS_TOKEN=validate-token-0123 \
+      DASHBOARD_CONNECT_MODE=self DASHBOARD_READ_ONLY_MODE=on \
+      DASHBOARD_BROKER_ROUTES="$(printf 'handle_path /brokers/eu/* {\nimport read-only-on\nimport upstream http://127.0.0.1:6791\n}')" \
+      caddy validate --config /etc/caddy/Caddyfile.proxy --adapter caddyfile
 
+# PORT moves the listener (above 1023 for a non-root user, as the Helm chart does).
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1
+  CMD wget -qO- "http://127.0.0.1:${PORT:-80}/-/healthz" >/dev/null 2>&1 || exit 1
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

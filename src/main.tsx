@@ -6,6 +6,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { App } from './App';
+import { loadServerConnectionConfig } from './components/dashboard/stores/serverConnectionPolicy';
 import { initTheme } from './components/dashboard/stores/themeStore';
 import { bootDashboard } from './lib/demo/boot';
 import { isDemo } from './lib/demo/isDemo';
@@ -34,9 +35,12 @@ function render() {
 // In demo mode, install the fetch/SSE shim BEFORE the first render so no request
 // escapes to a (non-existent) server. The install module and its fixture load
 // lazily, so they never weigh on the normal bundle.
+const demo = isDemo();
+// Server-managed brokers and the connection policy (absent on static hosting).
+if (!demo) void loadServerConnectionConfig();
 void bootDashboard({
   root: rootEl,
-  demo: isDemo(),
+  demo,
   loadDemo: () => import('./lib/demo/install'),
   render,
 });

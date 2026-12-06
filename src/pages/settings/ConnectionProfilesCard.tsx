@@ -67,24 +67,34 @@ export function ConnectionProfilesCard() {
             >
               {editor.profiles.map((profile) => (
                 <option key={profile.id} value={profile.id}>
-                  {profile.name}
+                  {profile.managed ? `${profile.name} (server)` : profile.name}
                 </option>
               ))}
             </Select>
           </Field>
-          <Button className="self-end" disabled={editor.atProfileLimit} onClick={editor.add}>
+          <Button
+            className="self-end"
+            disabled={editor.atProfileLimit || !editor.directBrokers}
+            onClick={editor.add}
+          >
             Add node
           </Button>
           <Button
             className="self-end"
             variant="danger"
-            disabled={editor.profiles.length === 1}
+            disabled={editor.profiles.length === 1 || editor.managed}
             onClick={editor.remove}
           >
             Remove
           </Button>
         </div>
 
+        {!editor.directBrokers && (
+          <p role="note" className="text-sm text-muted">
+            This dashboard connects only through its own server, so every request passes its token,
+            read-only and audit checks. An administrator adds brokers with DASHBOARD_BROKERS.
+          </p>
+        )}
         <form
           noValidate
           className="flex flex-col gap-4"
@@ -114,6 +124,7 @@ export function ConnectionProfilesCard() {
             <Input
               name="server-url"
               value={editor.url}
+              readOnly={editor.managed}
               onChange={(event) => {
                 change(editor.setUrl)(event.target.value);
               }}
@@ -130,13 +141,16 @@ export function ConnectionProfilesCard() {
             </p>
           ) : (
             <p id="server-url-help" className="-mt-2 text-xs text-faint">
-              Bunqueue HTTP API for this broker. All queue pages use the selected node.
+              {editor.managed
+                ? 'Managed by the dashboard server, which proxies this broker for you.'
+                : 'Bunqueue HTTP API for this broker. All queue pages use the selected node.'}
             </p>
           )}
           <Field label="Control agent URL">
             <Input
               name="agent-url"
               value={editor.agentUrl}
+              readOnly={editor.managed}
               onChange={(event) => change(editor.setAgentUrl)(event.target.value)}
               placeholder="/agent or https://broker.example.com/agent"
               autoComplete="off"

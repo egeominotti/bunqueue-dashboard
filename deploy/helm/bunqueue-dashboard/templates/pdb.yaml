@@ -1,0 +1,14 @@
+{{- $replicas := ternary (int .Values.autoscaling.minReplicas) (int .Values.replicaCount) .Values.autoscaling.enabled }}
+{{- if and .Values.podDisruptionBudget.enabled (gt $replicas 1) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "bunqueue-dashboard.fullname" . }}
+  labels:
+    {{- include "bunqueue-dashboard.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "bunqueue-dashboard.selectorLabels" . | nindent 6 }}
+{{- end }}

@@ -5,6 +5,10 @@ import {
   normalizeBaseUrl,
   useConnectionStore,
 } from '@/components/dashboard/stores/connectionStore';
+import {
+  directTargetError,
+  useServerConnectionPolicy,
+} from '@/components/dashboard/stores/serverConnectionPolicy';
 import { useScopedState } from '@/lib/useScopedState';
 import { fetchHealthWithTimeout, fetchJsonWithTimeout } from './health';
 
@@ -22,6 +26,7 @@ export function useConnectionProfileEditor() {
   const addProfile = useConnectionStore((s) => s.addProfile);
   const activateStoredProfile = useConnectionStore((s) => s.activateProfile);
   const removeProfile = useConnectionStore((s) => s.removeProfile);
+  const directBrokers = useServerConnectionPolicy((s) => s.directBrokers);
 
   const activeProfile = profiles.find((candidate) => candidate.id === activeProfileId);
   const storedName = activeProfile?.name ?? 'Bunqueue';
@@ -123,10 +128,11 @@ export function useConnectionProfileEditor() {
   const runTest = async (kind: 'server' | 'agent') => {
     invalidateTest();
     const base = normalizeBaseUrl(kind === 'server' ? url : agentUrl);
-    if (!base) {
-      if (kind === 'server') setUrlError(BASE_URL_ERROR);
-      else setAgentUrlError(BASE_URL_ERROR);
-      setResult({ ok: false, msg: BASE_URL_ERROR });
+    const error = base ? directTargetError(base) : BASE_URL_ERROR;
+    if (!base || error) {
+      if (kind === 'server') setUrlError(error);
+      else setAgentUrlError(error);
+      setResult({ ok: false, msg: error ?? BASE_URL_ERROR });
       return;
     }
     if (kind === 'server') setUrlError(null);
@@ -189,10 +195,12 @@ export function useConnectionProfileEditor() {
     const trimmedName = name.trim();
     const server = normalizeBaseUrl(url);
     const agent = normalizeBaseUrl(agentUrl);
+    const serverError = server ? directTargetError(server) : BASE_URL_ERROR;
+    const agentError = agent ? directTargetError(agent) : BASE_URL_ERROR;
     setNameError(trimmedName ? null : NAME_REQUIRED_ERROR);
-    setUrlError(server ? null : BASE_URL_ERROR);
-    setAgentUrlError(agent ? null : BASE_URL_ERROR);
-    if (!trimmedName || !server || !agent) return;
+    setUrlError(serverError);
+    setAgentUrlError(agentError);
+    if (!trimmedName || !server || !agent || serverError || agentError) return;
     const outcome = saveConnection({
       name: trimmedName,
       baseUrl: server,
@@ -218,7 +226,7 @@ export function useConnectionProfileEditor() {
   };
 
   const add = () => {
-    if (profiles.length >= MAX_CONNECTION_PROFILES) return;
+    if (profiles.length >= MAX_CONNECTION_PROFILES || !directBrokers) return;
     if (!confirmDiscardIfDirty()) return;
     edit();
     const outcome = addProfile({
@@ -245,7 +253,8 @@ export function useConnectionProfileEditor() {
 
   const remove = () => {
     const profile = profiles.find((candidate) => candidate.id === activeProfileId);
-    if (!profile || !window.confirm(`Remove connection profile "${profile.name}"?`)) return;
+    if (!profile || profile.managed) return;
+    if (!window.confirm(`Remove connection profile "${profile.name}"?`)) return;
     clearSaveNotice();
     removeProfile(profile.id);
   };
@@ -253,6 +262,10 @@ export function useConnectionProfileEditor() {
   return {
     profiles,
     activeProfileId,
+    /** The server manages this node's URL (`DASHBOARD_BROKERS`). */
+    managed: Boolean(activeProfile?.managed),
+    /** False when the server only lets the browser connect to itself. */
+    directBrokers,
     atProfileLimit: profiles.length >= MAX_CONNECTION_PROFILES,
     isDirty,
     activateProfile,

@@ -22,6 +22,7 @@ import { WorkflowRuntime } from '../agent/workflow/runtime';
 import { assertSupportedBunVersion } from './bunVersion';
 import { parseServeCli, type ServeCliConfig } from './serveCli';
 import { createServeHandler } from './serveHandler';
+import { type ServeOperations, serveOperationsFromEnv } from './serveOps';
 import {
   isLoopbackBind,
   prepareRuntimeIndexHtml,
@@ -120,8 +121,10 @@ async function main(config: ServeCliConfig): Promise<void> {
   // Complete every awaited startup step before installing handlers/listeners.
   const { ASSETS } = await import('./embedded.gen');
   let governance: ReturnType<typeof governanceFromEnv>;
+  let operations: ServeOperations;
   try {
     governance = governanceFromEnv(env);
+    operations = serveOperationsFromEnv(env, governance, pkg.version);
   } catch (error) {
     console.error(`Error: ${(error as Error).message}`);
     process.exit(2);
@@ -176,6 +179,7 @@ async function main(config: ServeCliConfig): Promise<void> {
     lifecycle
   );
   const stopAccepting: Array<() => unknown | Promise<unknown>> = [
+    () => (operations.state.draining = true),
     () => proxyShutdown.abort(new Error('Dashboard is shutting down')),
     () => remoteAgentHandle.beginShutdown(),
   ];
@@ -217,6 +221,7 @@ async function main(config: ServeCliConfig): Promise<void> {
         trustProxy: env.TRUST_PROXY === '1',
         basePath,
         governance,
+        operations,
       }),
       error: onError,
     });
@@ -262,6 +267,8 @@ async function main(config: ServeCliConfig): Promise<void> {
         serverManagement: controlTarget.mode,
         readOnly: governance.readOnly,
         auditLog: governance.audit.filePath ?? 'memory',
+        brokers: operations.brokers.map(({ id }) => id),
+        directBrokers: operations.directBrokers,
       },
       'bunqueue dashboard (standalone) ready'
     );

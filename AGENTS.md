@@ -24,6 +24,7 @@ Web UI and local control plane for **Bunqueue**. Standard views talk to Bunqueue
 | `test/` | Bun unit and DOM tests (`bun test`) |
 | `e2e/` | Playwright suites (chromium/firefox/webkit, managed, docs) |
 | `docs/` | VitePress documentation site and `llms.txt` |
+| `deploy/helm/bunqueue-dashboard/` | Helm chart for the Docker image (version kept equal to `package.json`) |
 
 ## Fast inner loop (run after every change)
 

@@ -9,16 +9,31 @@
 # - On-the-fly compression (gzip + zstd); immutable caching for the hashed
 #   assets, no-cache for the HTML shell.
 #
-# The container listens on :80. Put TLS in front of it (a load balancer, an
-# ingress controller, or Caddy's own automatic HTTPS on a public domain).
+# The container listens on :80 (PORT overrides it, for non-root runs). Put TLS
+# in front of it (a load balancer, an ingress controller, or Caddy's own
+# automatic HTTPS on a public domain). /-/healthz and /-/readyz are probes;
+# /-/metrics exposes Caddy's Prometheus metrics only with DASHBOARD_METRICS_TOKEN
+# as a bearer token (validated by docker/entrypoint.sh).
 
 {
 	admin off
 	auto_https off
 	persist_config off
+	metrics
 }
 
-:80 {
+(metrics-on) {
+	@denied not header Authorization "Bearer {$DASHBOARD_METRICS_TOKEN}"
+	header @denied WWW-Authenticate "Bearer"
+	respond @denied "A valid DASHBOARD_METRICS_TOKEN bearer token is required." 401
+	metrics
+}
+
+(metrics-off) {
+	respond "Not found" 404
+}
+
+:{$PORT:80} {
 	root * /usr/share/caddy
 	encode gzip zstd
 	header {
@@ -28,6 +43,20 @@
 		Referrer-Policy "no-referrer"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 		Cross-Origin-Opener-Policy "same-origin"
+	}
+
+	handle /-/healthz {
+		header Cache-Control "no-store"
+		respond "ok" 200
+	}
+
+	handle /-/readyz {
+		header Cache-Control "no-store"
+		respond "ready" 200
+	}
+
+	handle /-/metrics {
+		import metrics-{$DASHBOARD_METRICS_MODE:off}
 	}
 
 	# Fingerprinted build assets: cache immutably, and 404 on a miss (no SPA

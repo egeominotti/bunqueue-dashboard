@@ -104,9 +104,9 @@ describe('governance configuration', () => {
     );
   });
 
-  test('client address honors X-Forwarded-For only behind a trusted proxy', () => {
+  test('client address takes the hop the trusted proxy appended, never a forged one', () => {
     const request = new Request('http://x/', {
-      headers: { 'x-forwarded-for': '203.0.113.9, 10.0.0.1' },
+      headers: { 'x-forwarded-for': '198.51.100.66, 203.0.113.9' },
     });
     expect(clientAddress(request, '10.0.0.1', true)).toBe('203.0.113.9');
     expect(clientAddress(request, '10.0.0.1', false)).toBe('10.0.0.1');

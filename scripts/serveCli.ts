@@ -46,7 +46,16 @@ Security environment variables (required for LAN or reverse-proxy access):
 Governance environment variables:
   DASHBOARD_READ_ONLY=1    Viewer mode: block every change (403), reads stay available
   DASHBOARD_AUDIT_LOG      Append every change to this JSON Lines file (0600)
-  DASHBOARD_AUDIT_CAPACITY Changes kept in memory for the Audit log page (default: 1000)`;
+  DASHBOARD_AUDIT_CAPACITY Changes kept in memory for the Audit log page (default: 1000)
+  DASHBOARD_AUTH_MAX_FAILURES   Wrong tokens per client per minute before a lockout (default: 10, 0 = off)
+  DASHBOARD_AUTH_LOCKOUT_SECONDS  Lockout length, answered with 429 (default: 300)
+
+Fleet and operations environment variables:
+  DASHBOARD_BROKERS        Server-managed brokers: id=url,... served at /brokers/<id>
+  DASHBOARD_ALLOW_DIRECT_BROKERS  1/0: let the browser reach other brokers directly
+                           (default: off with DASHBOARD_BROKERS or DASHBOARD_READ_ONLY)
+  DASHBOARD_METRICS_TOKEN  Bearer token for /-/metrics (without it: loopback only)
+  Probes: /-/healthz (liveness), /-/readyz (readiness)`;
 
 const PORT_RE = /^\d+$/;
 const IPV6_HOST_RE = /^\[?[0-9a-fA-F:]+\]?$/;

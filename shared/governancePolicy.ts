@@ -52,6 +52,8 @@ export interface AuditEntry {
   durationMs: number;
   /** Client address as seen by the dashboard server, or `loopback` for direct agent calls. */
   client: string;
+  /** Server-managed broker (`DASHBOARD_BROKERS` id) the change went to; absent for `/api`. */
+  broker?: string;
 }
 
 export function auditOutcome(status: number, blocked = false): AuditOutcome {

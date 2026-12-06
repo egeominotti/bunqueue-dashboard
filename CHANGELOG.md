@@ -15,6 +15,22 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-06
+
+### Added
+
+- **Server-managed brokers:** `DASHBOARD_BROKERS=eu=http://bq-eu:6790,us=https://bq-us.example.com` proxies each broker at `/brokers/<id>/*` through the same gates as `/api`: origin check, the `BUNQUEUE_TOKEN` bearer for remote clients, the failed-token lockout, read-only mode, and the audit log (entries carry a `broker` field, a `broker` CSV column, and a `/brokers/<id>/...` request line). The browser learns them from `GET /-/config` and lists them in Settings › Bunqueue fleet connections as `(server)` nodes whose URLs cannot be edited or removed. Broker URLs never reach the browser. Ids are lowercase letters, digits and dashes (up to 32 characters, up to 32 brokers); invalid entries stop startup.
+- **Restricted connections:** when the server manages brokers or runs read-only, its CSP adds `connect-src 'self'`, so the browser can reach Bunqueue only through the dashboard server and every request passes its token, read-only and audit checks. The fleet editor explains the mode, blocks cross-origin node URLs, and disables Add node. `DASHBOARD_ALLOW_DIRECT_BROKERS=1` (or `0`) overrides the default.
+- **Health and metrics endpoints:** `/-/healthz` (liveness), `/-/readyz` (readiness, `503` while the server drains), and `/-/metrics` in Prometheus text format: requests by route family and status class, upstream latency histogram and errors per broker, changes by surface and outcome, token failures, lockouts, locked clients, read-only and draining gauges, build info, and process memory. Probes answer any `Host`, so kubelets can call them by pod IP. Metrics need `DASHBOARD_METRICS_TOKEN` as a bearer token (at least 16 characters); without one they are served only to loopback clients. All live under the base path.
+- **Failed-token lockout:** a client that sends a wrong or missing `BUNQUEUE_TOKEN`, `AGENT_TOKEN`, or metrics token `10` times in a minute gets `429 Too Many Requests` with `Retry-After` for `300` seconds, even with the right token, on `/api`, `/brokers/*`, `/agent`, and `/-/metrics`. A correct token clears the count. Tune it with `DASHBOARD_AUTH_MAX_FAILURES` (`0` turns it off) and `DASHBOARD_AUTH_LOCKOUT_SECONDS`. Memory stays bounded at 10000 tracked addresses.
+- **Helm chart** (`deploy/helm/bunqueue-dashboard`, published to `oci://ghcr.io/egeominotti/charts/bunqueue-dashboard`): runs the Docker image under the Kubernetes `restricted` Pod Security profile (non-root, every capability dropped, read-only root filesystem, `RuntimeDefault` seccomp) with liveness and readiness probes, rolling updates without downtime, optional Ingress, HorizontalPodAutoscaler, PodDisruptionBudget, metrics Secret and Prometheus Operator `ServiceMonitor`, plus a `helm test` hook. A JSON schema rejects invalid broker ids, URLs, tokens and ports at install time. CI lints the chart, renders every feature combination and validates the manifests against the Kubernetes schemas.
+- **Docker image:** `/-/healthz` and `/-/readyz` probes (the image `HEALTHCHECK` uses them), `PORT` to listen above 1023 as a non-root user, `DASHBOARD_BROKERS` and restricted connections as above, and Caddy's Prometheus metrics at `/-/metrics` behind `DASHBOARD_METRICS_TOKEN`.
+
+### Changed
+
+- **Audit client address:** with `TRUST_PROXY=1` the audit log and the lockout now use the last `X-Forwarded-For` entry, the one the trusted proxy appended. Earlier entries come from the client and could be forged to dodge the lockout or fake the audit trail.
+- **Docker image:** the Caddy binary no longer carries the `cap_net_bind_service` file capability, so the image starts in containers that drop every capability. Root keeps binding `:80` with Docker's default capabilities; a non-root user sets `PORT` above 1023.
+
 ## [1.3.0] - 2026-12-06
 
 ### Added
@@ -1837,7 +1853,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.4...v1.3.0
 [1.2.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.2...v1.2.3

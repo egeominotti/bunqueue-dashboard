@@ -122,7 +122,14 @@ See [API mapping](api-mapping.md#job-action-gating) for the exact state matrix.
 
 - **Server:** `agent/governance/*` wraps the agent handler and the all-in-one `/api/*` proxy. With `DASHBOARD_READ_ONLY` it answers changes with `403 { readOnly: true }` before they reach Bunqueue or the agent; it always records them in `AuditTrail` (bounded memory window, optional JSON Lines file).
 - **Browser:** `src/lib/governance.ts` reads the `bunqueue-dashboard-read-only` meta tag the server injects (or learns the mode from the first `403 { readOnly: true }`, per base URL). `confirmAction()` replaces `window.confirm` for state-changing actions and refuses up front in read-only mode; the `bq` transport fails changes locally before any request leaves.
-- **Docker:** `docker/Caddyfile.proxy` applies the same method rule on its `/api/*` proxy and logs each change as JSON.
+- **Docker:** `docker/Caddyfile.proxy` applies the same method rule on its `/api/*` and `/brokers/*` proxies and logs each change as JSON.
+
+### Server-managed brokers and operations endpoints
+
+- `scripts/serveBrokers.ts` parses `DASHBOARD_BROKERS`; `scripts/serveUpstream.ts` gates and proxies both `/api/*` and `/brokers/<id>/*` (origin check, `BUNQUEUE_TOKEN`, failed-token lockout, governance), so a managed broker behaves exactly like `/api`.
+- `scripts/serveOps.ts` answers `/-/healthz`, `/-/readyz`, `/-/metrics` (`scripts/serveMetrics.ts`, Prometheus text) and `/-/config`. The `/-/` prefix never collides with a dashboard route.
+- `agent/governance/authLimiter.ts` counts wrong tokens per client address and answers `429` during a lockout, before any token comparison. The agent and the dashboard server share one instance through `Governance`.
+- The browser reads `/-/config` at startup (`src/components/dashboard/stores/serverConnectionPolicy.ts`): it adds the managed brokers as `managed` connection profiles and, when the server restricts connections (CSP `connect-src 'self'`), refuses cross-origin profile URLs in the editor.
 
 ## Dual API clients (`bq` vs `api`)
 

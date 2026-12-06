@@ -36,6 +36,7 @@ export class AuditTrail {
   readonly capacity: number;
   readonly filePath: string | undefined;
   private readonly entries: AuditEntry[] = [];
+  private readonly totals = new Map<string, number>();
   private seq = 0;
   private writes: Promise<void> = Promise.resolve();
   private sinkReady: Promise<void> | null = null;
@@ -53,6 +54,8 @@ export class AuditTrail {
 
   record(record: AuditRecord): AuditEntry {
     const entry: AuditEntry = { seq: ++this.seq, ...record };
+    const key = `${entry.surface}|${entry.outcome}`;
+    this.totals.set(key, (this.totals.get(key) ?? 0) + 1);
     this.entries.push(entry);
     if (this.entries.length > this.capacity) this.entries.splice(0, this.entries.length - this.capacity);
     if (this.filePath) this.persist(entry, this.filePath);
@@ -75,6 +78,14 @@ export class AuditTrail {
       persistent: Boolean(this.filePath),
       latestSeq: this.seq,
     };
+  }
+
+  /** Changes recorded since start, by surface and outcome (never trimmed, for metrics). */
+  counts(): Array<{ surface: string; outcome: string; count: number }> {
+    return [...this.totals].map(([key, count]) => {
+      const [surface = '', outcome = ''] = key.split('|');
+      return { surface, outcome, count };
+    });
   }
 
   /** Resolves once every queued file write has settled (for shutdown and tests). */
