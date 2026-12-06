@@ -19,6 +19,8 @@ import { ensureDom } from './domSetup';
 ensureDom();
 const realFetch = globalThis.fetch;
 const realConfirm = window.confirm;
+// Every test file shares one process: restore the exact connection this file found.
+const initialConnection = useConnectionStore.getState();
 const cleanups: Array<() => void> = [];
 
 function mount(element: ReturnType<typeof createElement>) {
@@ -43,7 +45,7 @@ function setMeta(content: string | null) {
 }
 
 beforeEach(() => {
-  useConnectionStore.setState({ baseUrl: 'http://gov.test', agentBaseUrl: '/agent', token: '' });
+  useConnectionStore.setState({ baseUrl: 'http://gov.test', token: '' });
   useToastStore.setState({ toasts: [] });
   setReadOnlyDashboardForTests(null);
   setMeta(null);
@@ -55,7 +57,11 @@ afterEach(() => {
   window.confirm = realConfirm;
   setReadOnlyDashboardForTests(null);
   setMeta(null);
-  useConnectionStore.setState({ baseUrl: '/api', agentBaseUrl: '/agent', token: '' });
+  useConnectionStore.setState({
+    baseUrl: initialConnection.baseUrl,
+    agentBaseUrl: initialConnection.agentBaseUrl,
+    token: initialConnection.token,
+  });
 });
 
 describe('read-only detection in the browser', () => {

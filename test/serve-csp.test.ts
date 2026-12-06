@@ -19,9 +19,12 @@ describe('document Content-Security-Policy', () => {
 
   it('covers the pre-paint script shipped in index.html', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    const inline = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-    expect(inline).toBeDefined();
-    expect(documentCsp(html)).toContain(sha(inline ?? ''));
+    const open = html.indexOf('<script>');
+    expect(open).toBeGreaterThan(-1);
+    const start = open + '<script>'.length;
+    const inline = html.slice(start, html.indexOf('</script>', start));
+    expect(inline.length).toBeGreaterThan(0);
+    expect(documentCsp(html)).toContain(sha(inline));
   });
 
   it('is served on the document and on assets alike', async () => {

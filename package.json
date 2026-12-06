@@ -13,6 +13,7 @@
     "scripts/serveCli.ts",
     "scripts/serveHandler.ts",
     "scripts/servePolicy.ts",
+    "scripts/serveProxyBody.ts",
     "scripts/serveRuntime.ts",
     "scripts/bunVersion.ts",
     "scripts/embedded.gen.ts",
