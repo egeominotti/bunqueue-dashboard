@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { READ_ONLY_ERROR } from '../../../../shared/governancePolicy';
 
 /**
  * App-wide transient action feedback. Complements — does not replace — the inline
@@ -49,7 +50,10 @@ export const toast = {
   success: (title: string, detail?: string) =>
     useToastStore.getState().push({ level: 'success', title, detail }),
   error: (title: string, detail?: string) =>
-    useToastStore.getState().push({ level: 'error', title, detail }),
+    // A read-only refusal is the mode working as configured, not a failure.
+    detail === READ_ONLY_ERROR
+      ? useToastStore.getState().push({ level: 'info', title: 'Read-only mode', detail })
+      : useToastStore.getState().push({ level: 'error', title, detail }),
   info: (title: string, detail?: string) =>
     useToastStore.getState().push({ level: 'info', title, detail }),
 };

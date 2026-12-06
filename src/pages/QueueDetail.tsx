@@ -16,6 +16,7 @@ import {
   formatRelativeTime,
   jobDuration,
 } from '@/lib/format';
+import { confirmAction } from '@/lib/governance';
 import type { Job } from '@/lib/types';
 import { usePolledData } from '@/lib/usePolledData';
 import { useScopedState } from '@/lib/useScopedState';
@@ -48,7 +49,7 @@ export function QueueDetail() {
   );
 
   const run = async (label: string, fn: () => Promise<unknown>, confirmMsg?: string) => {
-    if (confirmMsg && !window.confirm(confirmMsg)) return;
+    if (confirmMsg && !confirmAction(confirmMsg)) return;
     const lease = actionGuard.begin(label);
     if (!lease) return;
     setBusy(label);

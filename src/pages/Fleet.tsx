@@ -20,6 +20,7 @@ import { FleetClusterPanel } from '@/features/fleet/FleetClusterPanel';
 import { FleetNodeCard } from '@/features/fleet/FleetNodeCard';
 import { useFleetSnapshots } from '@/features/fleet/useFleetSnapshots';
 import { cn } from '@/lib/cn';
+import { confirmAction } from '@/lib/governance';
 
 function topologyGroups(nodes: readonly FleetNodeSnapshot[]) {
   const groups = new Map<string, FleetNodeSnapshot[]>();
@@ -91,7 +92,7 @@ export function Fleet() {
   const compactAll = async () => {
     if (gcBusy || onlineProfileIds.length === 0) return;
     if (
-      !window.confirm(
+      !confirmAction(
         `Run memory compaction (POST /gc) on ${onlineProfileIds.length} reachable broker${onlineProfileIds.length === 1 ? '' : 's'}?`
       )
     ) {
@@ -116,7 +117,7 @@ export function Fleet() {
     if (busyRef.current.has(id)) return;
     if (
       action !== 'start' &&
-      !window.confirm(
+      !confirmAction(
         `${action === 'stop' ? 'Stop' : 'Restart'} ${snapshot.target.name}? In-flight jobs on this broker may be interrupted.`
       )
     ) {

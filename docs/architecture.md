@@ -116,6 +116,14 @@ Job lifecycle actions across `JobInspector` and `JobsPro` read one shared policy
 
 See [API mapping](api-mapping.md#job-action-gating) for the exact state matrix.
 
+### Governance: read-only mode and audit trail
+
+`shared/governancePolicy.ts` defines which requests change state (`isMutatingRequest`) and how each one reads in the audit log (`describeAuditAction`). The same policy runs in three places:
+
+- **Server:** `agent/governance/*` wraps the agent handler and the all-in-one `/api/*` proxy. With `DASHBOARD_READ_ONLY` it answers changes with `403 { readOnly: true }` before they reach Bunqueue or the agent; it always records them in `AuditTrail` (bounded memory window, optional JSON Lines file).
+- **Browser:** `src/lib/governance.ts` reads the `bunqueue-dashboard-read-only` meta tag the server injects (or learns the mode from the first `403 { readOnly: true }`, per base URL). `confirmAction()` replaces `window.confirm` for state-changing actions and refuses up front in read-only mode; the `bq` transport fails changes locally before any request leaves.
+- **Docker:** `docker/Caddyfile.proxy` applies the same method rule on its `/api/*` proxy and logs each change as JSON.
+
 ## Dual API clients (`bq` vs `api`)
 
 | Client | File & types | Consumers | Strict `{ ok: false }` behavior |

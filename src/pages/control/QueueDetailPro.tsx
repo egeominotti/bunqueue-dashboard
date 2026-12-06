@@ -10,6 +10,7 @@ import { StatusDot } from '@/components/ui/StatusBadge';
 import { bq } from '@/lib/bq';
 import { FLOW_DELETION_UNAVAILABLE } from '@/lib/flowMutationSafety';
 import { errorRate, formatNumber } from '@/lib/format';
+import { confirmAction } from '@/lib/governance';
 import { queueHttpPathError } from '@/lib/upstreamPaths';
 import { usePolledData } from '@/lib/usePolledData';
 import { useScopedState } from '@/lib/useScopedState';
@@ -71,7 +72,7 @@ export function QueueDetailPro() {
     confirmMsg?: string,
     onSuccess?: () => void
   ) => {
-    if (confirmMsg && !window.confirm(confirmMsg)) return;
+    if (confirmMsg && !confirmAction(confirmMsg)) return;
     const lease = actionGuard.begin();
     if (!lease) return;
     setBusy(true);

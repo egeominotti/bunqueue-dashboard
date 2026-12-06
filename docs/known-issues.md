@@ -49,6 +49,12 @@ Non-loopback binds (`BIND_ADDR=0.0.0.0`), `TRUST_PROXY=1`, forwarding headers, p
 
 With `BIND_ADDR=0.0.0.0`, every reachable hostname or IP must be listed in `AGENT_ALLOWED_HOSTS` or `AGENT_ALLOWED_ORIGINS`; the server never infers DHCP, container, or pod addresses. Reverse proxies that terminate TLS work because `/api` and `/agent` Origin checks compare hostnames; proxies that rewrite `Host` must allowlist their rewritten raw `Host`, overwrite `X-Forwarded-Host`, and set `TRUST_PROXY=1`. Direct `bun run agent` (`:6800`) stays loopback-only and must never be exposed behind a public proxy.
 
+### Read-only mode and audit coverage
+
+`DASHBOARD_READ_ONLY=1` is enforced by the dashboard server on its own `/api/*` proxy and `/agent/*` bridge, and by the Docker image on its `/api/*` proxy. Fleet profiles that send the browser straight to another broker do not pass through either, so the browser refuses those changes but nothing on the server does; put read-only brokers behind their own dashboard or a proxy with the same rule. `bun start` (development) governs `/agent/*` only.
+
+The audit trail records changes made through the dashboard server. Changes made with the CLI, SDK workers, or another dashboard are not in it. The in-memory window resets on restart unless `DASHBOARD_AUDIT_LOG` points at a file. See [Audit log and read-only mode](guide/audit.md).
+
 ### Coverage scope & additive page overlap
 
 `scripts/check-coverage.ts` enforces the 88% line / 89% function floor on non-`.tsx` logic modules (plus per-module critical floors). React components are verified primarily through Playwright E2E suites rather than unit coverage; all-scope percentages stay logged on every run.

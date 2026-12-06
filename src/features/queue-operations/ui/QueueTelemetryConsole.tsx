@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/form';
+import { confirmAction } from '@/lib/governance';
 import type {
   QueueMetricsSnapshot,
   QueueOperationsRepository,
@@ -47,7 +48,7 @@ export function QueueTelemetryConsole({
   const trim = () => {
     if (maxLength === null) return;
     if (
-      !window.confirm(
+      !confirmAction(
         `Retain at most ${maxLength} lifecycle events for queue "${queue}"? Older journal events are permanently removed; metric buckets are unchanged.`
       )
     )

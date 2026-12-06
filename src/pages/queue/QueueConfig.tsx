@@ -4,6 +4,7 @@ import { Card } from '@/components/ui/Card';
 import { Field, Input, Select } from '@/components/ui/form';
 import { IconLightning, IconWorkers } from '@/components/ui/icons';
 import { bq } from '@/lib/bq';
+import { confirmAction } from '@/lib/governance';
 import { useScopedState } from '@/lib/useScopedState';
 import { assertSuccessfulMutationResponse, useServerActionGuard } from '@/lib/useServerActionGuard';
 
@@ -37,7 +38,7 @@ function useAction(queue: string, kind: string) {
   const [receipt, setReceipt] = useScopedState<string | null>(guard.scopeKey, null);
 
   const run = async (label: string, confirmation: string, fn: () => Promise<unknown>) => {
-    if (!window.confirm(confirmation)) return;
+    if (!confirmAction(confirmation)) return;
     const lease = guard.begin(kind);
     if (!lease) return;
     setBusy(true);

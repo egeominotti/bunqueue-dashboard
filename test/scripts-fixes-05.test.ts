@@ -110,7 +110,12 @@ describe('serve.ts static routes', () => {
   it('sets the same anti-embedding and content-sniffing headers as the Docker image', async () => {
     const res = await handler()(new Request('http://localhost:8080/'));
     for (const [name, value] of Object.entries(RESPONSE_SECURITY_HEADERS)) {
-      expect(res.headers.get(name)).toBe(value);
+      if (name === 'Content-Security-Policy') {
+        // The binary adds a script-src pinned to the shipped document on top.
+        expect(res.headers.get(name)).toStartWith(`${value}; script-src 'self'`);
+      } else {
+        expect(res.headers.get(name)).toBe(value);
+      }
     }
 
     const caddyfile = readFileSync(new URL('../docker/Caddyfile', import.meta.url), 'utf8');

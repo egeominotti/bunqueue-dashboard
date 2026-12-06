@@ -5,7 +5,7 @@ description: Manage up to 32 named Bunqueue server and control-agent profiles, m
 
 # Settings
 
-Configure named connection profiles pairing each Bunqueue HTTP API with its control agent, test connections before saving, and set the dashboard theme and poll interval.
+Configure named connection profiles pairing each Bunqueue HTTP API with its control agent, test connections before saving, and set the dashboard theme, clock, and poll interval.
 
 **Route:** `/settings`
 
@@ -25,6 +25,7 @@ The screen has two cards side by side: **Bunqueue fleet connections** on the lef
 | **Bearer token** | Optional server `AUTH_TOKENS` credential for this profile (memory-only). |
 | **Agent token** | Optional `AGENT_TOKEN` for this profile's control agent (memory-only; never sent to Bunqueue). |
 | **Theme** | Switches immediately between **Cyber** (default neon terminal), **Dark** (calm graphite with softer colors), and **Light** (paper). Also available from the sidebar theme switcher, the topbar `[cyber]` chip (cycles themes), and `⌘K` / `Ctrl+K` (**Theme: …**). Every theme keeps text at WCAG AA contrast or better. |
+| **Time zone** | Shows every timestamp in your browser's zone (**Local**, the default, labelled with its IANA name) or in **UTC**, which matches server logs and on-call tooling. The status bar names the active clock. CSV exports always use ISO-8601 UTC. |
 | **Refresh interval** | Global polling cadence: **1**, **2**, **3** (default), **5**, or **10** seconds. |
 
 ## What you can do
@@ -51,7 +52,7 @@ Create one profile per broker and pair each Bunqueue API URL with its own contro
 ## Safety & limits
 
 - **Strict URL validation:** **Save** rejects non-HTTP(S) schemes, URLs containing embedded credentials (`user:pass@`), protocol-relative URLs (`//...`), query strings, and fragments. Relative mount paths such as `/api` and `/agent` are allowed.
-- **Memory-only secrets:** Bearer tokens and Agent tokens live strictly in module memory, isolated per profile, and are erased on reload or tab close. Profile names, canonical URLs, active profile ID, theme, and refresh interval persist in browser storage.
+- **Memory-only secrets:** Bearer tokens and Agent tokens live strictly in module memory, isolated per profile, and are erased on reload or tab close. Profile names, canonical URLs, active profile ID, theme, time zone, and refresh interval persist in browser storage.
 - **Blocked-storage fallback:** if browser storage is unavailable or full, live edits still apply in memory and Settings reports that changes were saved for the current session only.
 
 ## Related pages

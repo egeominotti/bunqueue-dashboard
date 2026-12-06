@@ -99,6 +99,7 @@ export function createThemeConfig(base: string): DefaultTheme.Config {
           { text: 'Usage', link: '/guide/usage' },
           { text: 'S3 Backup', link: '/guide/s3' },
           { text: 'Settings', link: '/guide/settings' },
+          { text: 'Audit & Read-only', link: '/guide/audit' },
         ],
       },
       {

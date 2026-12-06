@@ -1,4 +1,5 @@
 import type { ServerLogLine } from '@/lib/bqTypes';
+import { type DisplayTimeZone, getDisplayTimeZone, zonedFormatter } from '@/lib/displayTimeZone';
 import { stripAnsi } from '@/lib/format';
 
 export const STREAMS = ['all', 'stdout', 'stderr', 'sys'] as const;
@@ -15,9 +16,10 @@ export interface CachedLogLine {
   line: string;
   lower: string;
   time: string;
+  zone: DisplayTimeZone;
 }
 
-const timeFormatter = new Intl.DateTimeFormat(undefined, {
+const timeFormatter = zonedFormatter(undefined, {
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',
@@ -29,7 +31,7 @@ export const formatLogClock = (ts: number): string => {
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return '—';
   const ms = Math.abs(Math.trunc(ts)) % 1000;
-  return `${timeFormatter.format(d)}.${String(ms).padStart(3, '0')}`;
+  return `${timeFormatter().format(d)}.${String(ms).padStart(3, '0')}`;
 };
 
 const lineCache = new Map<number, CachedLogLine>();
@@ -40,7 +42,8 @@ export function prepareLogLine(entry: ServerLogLine): CachedLogLine {
     cached &&
     cached.ts === entry.ts &&
     cached.stream === entry.stream &&
-    cached.rawLine === entry.line
+    cached.rawLine === entry.line &&
+    cached.zone === getDisplayTimeZone()
   ) {
     return cached;
   }
@@ -53,6 +56,7 @@ export function prepareLogLine(entry: ServerLogLine): CachedLogLine {
     line,
     lower: line.toLowerCase(),
     time: formatLogClock(entry.ts),
+    zone: getDisplayTimeZone(),
   };
   if (lineCache.size >= MAX_LINE_CACHE) {
     const oldest = lineCache.keys().next().value;

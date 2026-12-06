@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { toast } from '@/components/dashboard/stores/toastStore';
 import { Button } from '@/components/ui/Button';
 import type { CreateCronBody } from '@/lib/bq';
+import { confirmAction } from '@/lib/governance';
 import { useScopedState } from '@/lib/useScopedState';
 import type { ServerActionLease } from '@/lib/useServerActionGuard';
 import { CronAdvancedFields } from './CronAdvancedFields';
@@ -82,7 +83,7 @@ export function CronForm({
       return;
     }
     if (
-      !window.confirm(
+      !confirmAction(
         `Submit an upsert for cron "${built.body.name}"? Bunqueue has no atomic create-only condition. The dashboard will recheck immediately before writing, but another client using the same name at the same time could still be replaced. Continue only if you authorize last-writer-wins behavior for this globally unique name.`
       )
     ) {

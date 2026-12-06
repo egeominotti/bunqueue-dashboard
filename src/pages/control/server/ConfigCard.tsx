@@ -4,6 +4,7 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { IconRefresh } from '@/components/ui/icons';
 import { bq } from '@/lib/bq';
 import type { ServerConfig, ServerStatus } from '@/lib/bqTypes';
+import { confirmAction } from '@/lib/governance';
 import { useControlActionGuard } from '@/lib/useControlActionGuard';
 import {
   adoptConfig,
@@ -228,7 +229,7 @@ export function ConfigCard({
     const invalid = configDraftError(value);
     if (invalid) return patchState({ err: invalid });
     const what = changed.length > 0 ? ` Changed: ${changed.join(', ')}.` : '';
-    if (!window.confirm(`Save configuration and restart the server to apply it?${what}`)) return;
+    if (!confirmAction(`Save configuration and restart the server to apply it?${what}`)) return;
     return persist(true);
   };
 

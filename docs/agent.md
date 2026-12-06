@@ -41,6 +41,8 @@ Because `PUT /control/config` sets the launch command and `POST /control/start` 
 | 4. Constant-time bearer authentication | `AGENT_TOKEN` is checked with `crypto.timingSafeEqual` via `Authorization: Bearer <token>` or `X-Agent-Token`. On loopback, it guards mutations (`POST`/`PUT`) plus `GET /control/config` and `GET /control/status` (which include `extraEnv` secrets), leaving other local reads zero-config. On non-loopback or reverse-proxied all-in-one deployments, it applies to every `/agent/*` route (including logs, status, and SQLite reads) and fails closed with `403` when unset. Tokens live in browser memory only and must never be placed in `VITE_*` build variables. |
 | 5. Managed-target pinning & body caps | SDK and backup routes accept only the server target owned by this `ProcessManager`. Streaming JSON readers reject oversized bodies before parsing: 8 KiB for Queue operations, 64 KiB for config, backup, and DB queries, and 1 MiB for Flow/Workflow payloads. |
 
+With `DASHBOARD_READ_ONLY=1`, a sixth rule sits after authentication: every state-changing request gets `403 { ok: false, readOnly: true }` before routing, and every change (allowed, failed or blocked) is recorded in the audit trail.
+
 ::: warning Reverse proxies, `BIND_ADDR`, and separate `/api/*` auth
 - A proxy preserving the public `Host` must allowlist it in `AGENT_ALLOWED_HOSTS` or `AGENT_ALLOWED_ORIGINS`. A Host-rewriting proxy must allowlist its rewritten raw `Host`, overwrite `X-Forwarded-Host` with the external authority, and set `TRUST_PROXY=1`. Any non-loopback or proxied signal activates all-route `AGENT_TOKEN` enforcement.
 - Only the all-in-one server reads `BIND_ADDR`. With `BIND_ADDR=0.0.0.0`, list every LAN or public hostname/IP explicitly in `AGENT_ALLOWED_HOSTS` (or full origins in `AGENT_ALLOWED_ORIGINS`).
@@ -72,9 +74,12 @@ The agent splits `command` without a shell (honoring balanced single or double q
 | `BUNQUEUE_AGENT_TCP_TLS` | _(auto)_ | Set `true` when the broker command passes `--tls-cert`/`--tls-key` flags instead of env vars |
 | `BUNQUEUE_AGENT_TCP_CA_FILE` | _(unset)_ | Absolute path to private CA PEM for SDK TCP bridges and HTTPS health probes (also enables TLS) |
 | `BUNQUEUE_WORKFLOW_MODULE` | _(unset)_ | Absolute path to user module registering Workflow Engine handlers |
-| `TRUST_PROXY` | `0` | All-in-one server: trust `X-Forwarded-Host` from a Host-rewriting reverse proxy |
+| `TRUST_PROXY` | `0` | All-in-one server: trust `X-Forwarded-Host` from a Host-rewriting reverse proxy, and the first `X-Forwarded-For` hop as the audited client |
 | `BIND_ADDR` | `127.0.0.1` | All-in-one server listen address |
 | `LOG_LEVEL` | `info` | Structured logger level (`trace`..`fatal`) |
+| `DASHBOARD_READ_ONLY` | `0` | `1` refuses every state-changing `/agent/*` and `/api/*` request with `403` (strict boolean; invalid values stop startup) |
+| `DASHBOARD_AUDIT_LOG` | _(unset)_ | Append every audited change as one JSON line to this file (mode `0600`) |
+| `DASHBOARD_AUDIT_CAPACITY` | `1000` | Audit entries kept in memory for `GET /audit` (`10` to `100000`) |
 
 ## Native TLS & zero-downtime reload
 
@@ -115,6 +120,7 @@ On POSIX hosts running Bunqueue, `POST /control/reload-tls` sends `SIGHUP` to th
 | `/workflows/*` | Read-only SQLite/MessagePack reads (`GET /workflows/stats`, `GET /workflows`, `GET /workflows/:id`) plus live Engine controls (`GET /workflows/runtime`, idempotent `POST /workflows/runtime/initialize`, `reload`, `start`, `signal`, `recover`, `resume-compensation`, `abandon-compensation`, and terminal-only `archive` / `cleanup`). Status GETs never import user modules or alter Engine state. |
 | `/queue-operations/*` | Live limits and saturation (`limits`), group inspection and pause/resume/rate/concurrency mutations (`groups*`), deduplication lookup/removal (`deduplication*`), paged bucketed metrics (`metrics`), and bounded event-journal trimming (`events/trim`). |
 | `/backup/*` | SQLite-only S3 CLI runner: `GET /backup/status`, `GET /backup/list`, `POST /backup/configure` (whitelisted `S3_*` keys only), `POST /backup/now`, and `POST /backup/restore` (stopped-server lease plus unchanged database snapshot evidence required). |
+| `/audit` | `GET /audit?limit=&after=` returns `{ ok, readOnly, persistent, capacity, latestSeq, entries }`, newest first. Each entry is `{ seq, at, surface, method, path, status, outcome, durationMs, client }`; bodies, query strings, and tokens are never stored. Guarded like `GET /control/config`: `AGENT_TOKEN` is required on loopback when set. See [Audit log and read-only mode](guide/audit.md). |
 | `/db/*` | SQLite-only read-only inspector: `GET /db/info`, `GET /db/tables`, `GET /db/tables/:t` (sorted/filtered rows), `GET /db/tables/:t/schema`, `GET /db/tables/:t/cell`, `GET /db/tables/:t/export` (64 KiB slab-streamed CSV), and `POST /db/query` (read-only `SELECT`/`WITH`/`EXPLAIN`/`VALUES`/`PRAGMA` allowlist, 500-row cap, 5 s worker timeout). |
 
 See [API mapping](api-mapping.md) for exact query parameters, request bodies, and fail-closed rules.

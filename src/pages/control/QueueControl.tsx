@@ -8,6 +8,7 @@ import { StatusDot } from '@/components/ui/StatusBadge';
 import { QueueOperationsPanel } from '@/features/queue-operations/ui/QueueOperationsPanel';
 import { bq } from '@/lib/bq';
 import { formatNumber } from '@/lib/format';
+import { confirmAction } from '@/lib/governance';
 import { usePolledData } from '@/lib/usePolledData';
 import { useScopedState } from '@/lib/useScopedState';
 import { useServerActionGuard } from '@/lib/useServerActionGuard';
@@ -99,7 +100,7 @@ export function QueueControl() {
   ) => {
     const targetQueue = activeQueue;
     if (!targetQueue) return;
-    if (confirmMsg && !window.confirm(confirmMsg)) return;
+    if (confirmMsg && !confirmAction(confirmMsg)) return;
     const lease = actionGuard.begin('queue-write');
     if (!lease) return;
     setBusy(true);

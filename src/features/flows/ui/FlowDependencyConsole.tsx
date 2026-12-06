@@ -1,5 +1,6 @@
 import { memo, useState } from 'react';
 import { flowOperationError } from '@/lib/flowOperationPolicy';
+import { confirmAction } from '@/lib/governance';
 import type {
   FlowInspectOperation,
   FlowMutationOperation,
@@ -128,7 +129,7 @@ export const FlowDependencyConsole = memo(function FlowDependencyConsole({
     if (error) return request.reject(error);
     const pinnedTarget = cleanTarget(target);
     if (
-      !window.confirm(
+      !confirmAction(
         `${operation} on ${pinnedTarget.id} in ${pinnedTarget.queueName}? This changes durable queue state and has no compare-and-swap precondition.`
       )
     )

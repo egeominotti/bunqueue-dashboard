@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getBaseUrl, useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { BqError } from '@/lib/bq';
+import { confirmAction } from '@/lib/governance';
 import { opaqueHttpPathSegment } from '@/lib/upstreamPaths';
 import { useScopedState } from '@/lib/useScopedState';
 import {
@@ -246,7 +247,7 @@ export function JobLogs({ jobId }: { jobId: string }) {
 
   const clear = async () => {
     if (mutationBusy.current) return;
-    if (!window.confirm('Clear all logs for this job?')) return;
+    if (!confirmAction('Clear all logs for this job?')) return;
     await mutate({ method: 'DELETE' }, 'Log clearing', () => {
       setLogs([]);
       setCount(0);

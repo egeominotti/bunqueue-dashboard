@@ -1,6 +1,8 @@
 import { memo } from 'react';
 import { useLocation } from 'react-router';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
+import { useDisplayStore } from '@/components/dashboard/stores/displayStore';
+import { displayTimeZoneLabel } from '@/lib/displayTimeZone';
 
 /**
  * Slim bottom terminal status bar mirroring `bunqueue top`'s footer strip.
@@ -12,6 +14,7 @@ export const StatusFooter = memo(function StatusFooter() {
   const profiles = useConnectionStore((s) => s.profiles);
   const activeProfileId = useConnectionStore((s) => s.activeProfileId);
 
+  const timeZone = useDisplayStore((s) => s.timeZone);
   const profile = profiles.find((p) => p.id === activeProfileId) ?? profiles[0];
   const host = baseUrl === '/api' ? 'localhost:6790' : baseUrl.replace(/^https?:\/\//, '');
 
@@ -33,6 +36,15 @@ export const StatusFooter = memo(function StatusFooter() {
           │
         </span>
         <span className="hidden truncate lg:inline">{pathname}</span>
+        <span aria-hidden="true" className="hidden text-line-strong lg:inline">
+          │
+        </span>
+        <span
+          className="hidden lg:inline"
+          title="Timestamps use this clock (Settings › Appearance)"
+        >
+          {displayTimeZoneLabel(timeZone)}
+        </span>
       </div>
       <div className="flex shrink-0 items-center gap-3">
         <span className="hidden xl:inline">1-8 views</span>

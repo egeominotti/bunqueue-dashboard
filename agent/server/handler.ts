@@ -4,6 +4,12 @@ import type { ProcessManager } from '../manager';
 import { QueueOperationsRuntime } from '../queue/runtime';
 import type { QueueOperationsPort } from '../queue/types';
 import { WorkflowRuntime, type WorkflowRuntimePort } from '../workflow/runtime';
+import {
+  auditClientOf,
+  auditResponseBody,
+  governRequest,
+  readOnlyBody,
+} from '../governance/governance';
 import { resolveManagedTargetPolicy } from '../managedTarget';
 import { errorMessage, errorStatus } from './errors';
 import { MANAGED_CONTROL_TARGET } from './controlTarget';
@@ -43,6 +49,7 @@ export function createFetchHandler(
     token,
     requireTokenForAll = false,
     controlTarget = MANAGED_CONTROL_TARGET,
+    governance,
   } = options;
   const managedTargetPolicy = resolveManagedTargetPolicy(
     options.managedProxyPath,
@@ -69,12 +76,33 @@ export function createFetchHandler(
       return new Response(null, { status: 204, headers: corsHeaders(origin, allowedOrigins) });
     }
     const mutating = method === 'POST' || method === 'PUT';
-    const configurationRead = pathname === '/control/config' || pathname === '/control/status';
+    const configurationRead =
+      pathname === '/control/config' || pathname === '/control/status' || pathname === '/audit';
     const authRequired = requireTokenForAll || ((mutating || configurationRead) && Boolean(token));
     if (authRequired && !tokenOk(request, token)) {
       return json({ ok: false, error: 'Unauthorized' }, 401, origin);
     }
+    if (governance && pathname === '/audit' && method === 'GET') {
+      return json(auditResponseBody(governance, request.url), 200, origin);
+    }
+    if (!governance) return dispatch(request, pathname, method, origin);
+    return governRequest(
+      governance,
+      'agent',
+      request,
+      pathname,
+      auditClientOf(request),
+      () => dispatch(request, pathname, method, origin),
+      () => json(readOnlyBody(), 403, origin)
+    );
+  };
 
+  const dispatch = async (
+    request: Request,
+    pathname: string,
+    method: string,
+    origin: string | null
+  ): Promise<Response> => {
     try {
       lifecycle.assertOpen();
       const result = await routeAgentRequest(

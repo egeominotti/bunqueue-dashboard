@@ -78,6 +78,10 @@ The container entrypoint (`docker/entrypoint.sh`) validates `BUNQUEUE_URL` stric
 - Rejected (fail-closed exit `1`): paths, whitespace, line breaks, braces, out-of-range ports, or non-HTTP schemes.
 - Zero runtime file writes: the entrypoint switches between two build-validated immutable Caddyfiles (`/etc/caddy/Caddyfile` and `/etc/caddy/Caddyfile.proxy`), so `--read-only` works out of the box.
 
+## Read-only viewer and audit
+
+Set `DASHBOARD_READ_ONLY=1` next to `BUNQUEUE_URL` and the built-in proxy answers every `POST`, `PUT`, `PATCH`, and `DELETE` under `/api/*` with `403` (the read-only `POST /jobs/:id/wait` still passes). Invalid values stop the container at startup. Each non-read request is logged as one JSON line on stdout, with `Authorization` and `Cookie` redacted, so `docker logs` is the audit trail. See [Audit log and read-only mode](/guide/audit).
+
 ## Custom default server URL (build-time)
 
 If you prefer direct cross-origin requests without `/api/*` proxying, bake a default origin with `VITE_BUNQUEUE_URL` (operators can still override it at runtime in **[Settings](/guide/settings)**):

@@ -51,6 +51,7 @@ const EXPECTED_PATHS = [
   '/usage-classic',
   '/s3',
   '/s3-classic',
+  '/audit',
   '/settings',
   '*',
 ] as const;

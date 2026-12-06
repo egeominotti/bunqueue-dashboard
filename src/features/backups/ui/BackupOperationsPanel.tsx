@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
+import { confirmAction } from '@/lib/governance';
 import { usePolledData } from '@/lib/usePolledData';
 import type {
   BackupOperationResult,
@@ -132,16 +133,14 @@ export function BackupOperationsPanel({
   );
   const apply = () => {
     if (!environmentText) return;
-    if (
-      !window.confirm('Apply this S3 configuration to the managed server? A restart is required.')
-    )
+    if (!confirmAction('Apply this S3 configuration to the managed server? A restart is required.'))
       return;
     void run('Configuration', (owner) =>
       owner.configure(parseGeneratedEnvironment(environmentText))
     );
   };
   const backup = () => {
-    if (!window.confirm('Create a transactionally consistent S3 backup now?')) return;
+    if (!confirmAction('Create a transactionally consistent S3 backup now?')) return;
     void run('Backup', (owner) => owner.backupNow());
   };
   const contextRef = useRef<BackupRestoreContext | undefined>(snapshot.data?.context);

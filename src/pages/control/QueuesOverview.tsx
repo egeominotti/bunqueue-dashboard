@@ -9,6 +9,7 @@ import { SearchInput } from '@/components/ui/SearchInput';
 import { bq } from '@/lib/bq';
 import type { QueueSummaryFull } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
+import { confirmAction } from '@/lib/governance';
 import { settledPool } from '@/lib/promisePool';
 import { usePageShortcuts } from '@/lib/usePageShortcuts';
 import { usePolledData } from '@/lib/usePolledData';
@@ -138,7 +139,7 @@ export function QueuesOverview() {
       toast.info(`No queues to ${target}`);
       return;
     }
-    if (!window.confirm(`${target === 'pause' ? 'Pause' : 'Resume'} ${targets.length} queue(s)?`))
+    if (!confirmAction(`${target === 'pause' ? 'Pause' : 'Resume'} ${targets.length} queue(s)?`))
       return;
     const lease = actionGuard.begin(['bulk', ...all.map((queue) => `queue:${queue.name}`)]);
     if (!lease) return;

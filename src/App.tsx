@@ -17,6 +17,7 @@ const Flows = retryableLazy(ROUTE_LOADERS.flows);
 const JobInspector = retryableLazy(ROUTE_LOADERS.jobInspector);
 const JobsPro = retryableLazy(ROUTE_LOADERS.jobsPro);
 const LogsPro = retryableLazy(ROUTE_LOADERS.logsPro);
+const AuditLog = retryableLazy(ROUTE_LOADERS.auditLog);
 const McpServer = retryableLazy(ROUTE_LOADERS.mcpServer);
 const MetricsPro = retryableLazy(ROUTE_LOADERS.metricsPro);
 const QueueControl = retryableLazy(ROUTE_LOADERS.queueControl);
@@ -97,6 +98,7 @@ export function App() {
         <Route path="/usage-classic" element={<Usage />} />
         <Route path="/s3" element={<S3BackupPro />} />
         <Route path="/s3-classic" element={<S3Backup />} />
+        <Route path="/audit" element={<AuditLog />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<NotFound />} />
       </Route>

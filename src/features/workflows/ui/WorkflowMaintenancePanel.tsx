@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { confirmAction } from '@/lib/governance';
 import type {
   WorkflowControlRepository,
   WorkflowTerminalState,
@@ -43,7 +44,7 @@ export function WorkflowMaintenancePanel({
       operation === 'archive'
         ? `Archive ${states.join(' and ')} workflows at least ${parsedHours} hours old?`
         : `Permanently delete ${states.join(' and ')} workflows at least ${parsedHours} hours old from the active execution store? Archive records are not deleted.`;
-    if (!window.confirm(prompt)) return;
+    if (!confirmAction(prompt)) return;
     const age = Math.round(parsedHours * HOUR);
     void command.run(operation, async () => ({
       operation,

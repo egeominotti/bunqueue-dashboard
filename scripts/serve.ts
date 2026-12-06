@@ -16,6 +16,7 @@ import {
   resolveAllowedOrigins,
   resolveServerControlTarget,
 } from '../agent/server';
+import { governanceFromEnv, withGovernanceMeta } from '../agent/governance/governance';
 import { installAgentShutdown } from '../agent/shutdown';
 import { WorkflowRuntime } from '../agent/workflow/runtime';
 import { assertSupportedBunVersion } from './bunVersion';
@@ -118,9 +119,17 @@ async function main(config: ServeCliConfig): Promise<void> {
 
   // Complete every awaited startup step before installing handlers/listeners.
   const { ASSETS } = await import('./embedded.gen');
-  const indexHtml = prepareRuntimeIndexHtml(
-    await Bun.file(ASSETS['/index.html']).text(),
-    basePath
+  let governance: ReturnType<typeof governanceFromEnv>;
+  try {
+    governance = governanceFromEnv(env);
+  } catch (error) {
+    console.error(`Error: ${(error as Error).message}`);
+    process.exit(2);
+  }
+  if (governance.readOnly) warnings.push('Read-only mode: every change is blocked with 403');
+  const indexHtml = withGovernanceMeta(
+    prepareRuntimeIndexHtml(await Bun.file(ASSETS['/index.html']).text(), basePath),
+    governance
   );
 
   // Keep ProcessManager out of policy-only test imports.
@@ -141,6 +150,7 @@ async function main(config: ServeCliConfig): Promise<void> {
       managedProxyPath,
       managedProxyUrl: api,
       shutdownSignal: proxyShutdown.signal,
+      governance,
     },
     workflowRuntime,
     backupRunner,
@@ -158,6 +168,7 @@ async function main(config: ServeCliConfig): Promise<void> {
       managedProxyPath,
       managedProxyUrl: api,
       shutdownSignal: proxyShutdown.signal,
+      governance,
     },
     workflowRuntime,
     backupRunner,
@@ -205,10 +216,12 @@ async function main(config: ServeCliConfig): Promise<void> {
         remoteBridgePolicy,
         trustProxy: env.TRUST_PROXY === '1',
         basePath,
+        governance,
       }),
       error: onError,
     });
     stopAccepting.push(() => dashboardServer.stop());
+    stopAccepting.push(() => governance.audit.flush());
   } catch (err) {
     startedAgent?.stop(true);
     const bindHost = boundLabel === 'Agent' ? '127.0.0.1' : host;
@@ -247,6 +260,8 @@ async function main(config: ServeCliConfig): Promise<void> {
         remoteBridgePolicy,
         allowedHosts,
         serverManagement: controlTarget.mode,
+        readOnly: governance.readOnly,
+        auditLog: governance.audit.filePath ?? 'memory',
       },
       'bunqueue dashboard (standalone) ready'
     );

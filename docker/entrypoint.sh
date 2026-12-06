@@ -5,6 +5,18 @@ if [ "$#" -gt 0 ]; then
   exec "$@"
 fi
 
+# Viewer mode: strict boolean, so a typo never leaves a read-only deployment writable.
+READ_ONLY="$(printf '%s' "${DASHBOARD_READ_ONLY:-}" | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+case "$READ_ONLY" in
+  1|true|yes|on) DASHBOARD_READ_ONLY_MODE=on ;;
+  ''|0|false|no|off) DASHBOARD_READ_ONLY_MODE=off ;;
+  *)
+    printf 'Error: Invalid DASHBOARD_READ_ONLY "%s": use 1/true or 0/false.\n' "${DASHBOARD_READ_ONLY:-}" >&2
+    exit 1
+    ;;
+esac
+export DASHBOARD_READ_ONLY_MODE
+
 RAW_URL="${BUNQUEUE_URL:-}"
 NL='
 '

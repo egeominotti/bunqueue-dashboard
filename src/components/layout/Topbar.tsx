@@ -6,6 +6,7 @@ import { nextTheme, themeLabel, useThemeStore } from '@/components/dashboard/sto
 import { IconMenu, IconSearch } from '@/components/ui/icons';
 import { isDemo } from '@/lib/demo/isDemo';
 import { titleFor, useDocumentTitle } from './pageTitle';
+import { ReadOnlyChip } from './ReadOnlyNotice';
 
 const DEMO = isDemo();
 
@@ -155,6 +156,7 @@ export const Topbar = memo(function Topbar({
             DEMO
           </span>
         )}
+        <ReadOnlyChip />
         <TopbarModeChip />
         <span aria-hidden="true" className="hidden text-line-strong md:inline">
           │

@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { getBaseUrl, useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { BqError } from '@/lib/bq';
+import { confirmAction } from '@/lib/governance';
 import { createJobLookup, type JobLookup } from './jobInspector/createJobLookup';
 import { JobInspectorContent } from './jobInspector/JobInspectorContent';
 import { JobInspectorHeader } from './jobInspector/JobInspectorHeader';
@@ -63,7 +64,7 @@ export function JobInspector() {
     if (!state.job || state.actionBusy.current || state.lookupAbort.current) return;
     const target = currentJobLookupTarget();
     if (!sameJobLookupTarget(state.jobTarget.current, target)) return;
-    if (confirmMessage && !window.confirm(confirmMessage)) return;
+    if (confirmMessage && !confirmAction(confirmMessage)) return;
 
     // Mutable ref returned by the hook, updated inside an event handler.
     // oxlint-disable-next-line react/immutability

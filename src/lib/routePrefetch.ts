@@ -27,6 +27,7 @@ export const ROUTE_LOADERS = {
       default: m.FailureDiagnostics,
     })),
   fleet: () => import('@/pages/Fleet').then((m) => ({ default: m.Fleet })),
+  auditLog: () => import('@/pages/control/AuditLog').then((m) => ({ default: m.AuditLog })),
   flows: () => import('@/pages/control/Flows').then((m) => ({ default: m.Flows })),
   globalSearch: () =>
     import('@/features/discovery/GlobalSearch').then((m) => ({ default: m.GlobalSearch })),
@@ -86,6 +87,7 @@ const PATH_TO_LOADER: Record<string, ModuleLoader> = {
   '/workers': ROUTE_LOADERS.workersPro,
   '/logs': ROUTE_LOADERS.logsPro,
   '/alerts': ROUTE_LOADERS.alerts,
+  '/audit': ROUTE_LOADERS.auditLog,
   '/server': ROUTE_LOADERS.serverControl,
   '/add-job': ROUTE_LOADERS.addJob,
   '/jobs/bulk-add': ROUTE_LOADERS.bulkAddJobs,

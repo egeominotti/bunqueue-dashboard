@@ -12,6 +12,12 @@ import {
 } from '@/components/dashboard/stores/connectionTarget';
 export { resolveAgentBase, SAFE_AGENT_BASE } from '@/components/dashboard/stores/connectionTarget';
 import type { JobFull } from '../bqTypes';
+import {
+  isMutatingRequest,
+  isReadOnlyDashboard,
+  markReadOnlyFromServer,
+  READ_ONLY_ERROR,
+} from '../governance';
 import { opaqueHttpPathSegment } from '../upstreamPaths';
 
 export class BqError extends Error {
@@ -41,6 +47,11 @@ export async function call<T>(
   timeoutMs = requestTimeoutMs,
   responseFormat: 'json' | 'text' = 'json'
 ): Promise<T> {
+  const surface = authScope === 'agent' ? 'agent' : 'api';
+  const route = path.split('?')[0] ?? path;
+  if (isReadOnlyDashboard(base) && isMutatingRequest(surface, init?.method ?? 'GET', route)) {
+    throw new BqError(READ_ONLY_ERROR, 403);
+  }
   const deadline = AbortSignal.timeout(timeoutMs);
   const signal = init?.signal ? AbortSignal.any([init.signal, deadline]) : deadline;
   const requestHeaders = new Headers(headers);
@@ -69,8 +80,9 @@ export async function call<T>(
   if (!response.ok && !acceptedStatuses.includes(response.status)) {
     let message = `HTTP ${response.status}`;
     try {
-      const errorBody = (await response.json()) as { error?: unknown };
+      const errorBody = (await response.json()) as { error?: unknown; readOnly?: unknown };
       if (typeof errorBody?.error === 'string' && errorBody.error) message = errorBody.error;
+      if (response.status === 403 && errorBody?.readOnly === true) markReadOnlyFromServer(base);
     } catch {
       // Preserve the HTTP status for non-JSON errors.
     }
