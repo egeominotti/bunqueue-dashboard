@@ -2,6 +2,7 @@ import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from 
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { bq } from '@/lib/bq';
 import { formatNumber } from '@/lib/format';
+import { confirmAction } from '@/lib/governance';
 import { benchmarkQueueError, isDashboardBenchmarkQueue, LIMITS } from './engine';
 import {
   type BenchmarkDraft,
@@ -73,7 +74,7 @@ export function useBenchmarkOperations({
         ? ` Currently ${formatNumber(counts.waiting ?? 0)} waiting / ${formatNumber(counts.completed ?? 0)} completed.`
         : '';
     if (
-      !window.confirm(
+      !confirmAction(
         `Clean every cleanable job from the dedicated dashboard benchmark queue "${queue}" on ${pinned.target.baseUrl}? This is queue-wide; the cryptographic queue name is owned by this browser session.${countNote}`
       )
     ) {
@@ -161,7 +162,7 @@ export function useBenchmarkOperations({
         ? ` Warning: it already holds ${formatNumber(existingJobs)} job(s) across all states; the safety preflight will refuse the run until the dedicated queue is empty.`
         : '';
     if (
-      !window.confirm(`Enqueue real jobs into "${queue}" on ${pinned.target.baseUrl}?${warning}`)
+      !confirmAction(`Enqueue real jobs into "${queue}" on ${pinned.target.baseUrl}?${warning}`)
     ) {
       operationRef.current = null;
       return;

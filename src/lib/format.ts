@@ -1,8 +1,11 @@
 /** Formatting helpers shared across the dashboard. */
 
+import { zonedFormatter } from './displayTimeZone';
+
 // Thousands separated by "." to match the reference dashboard (e.g. 14.608).
 const numberFmt = new Intl.NumberFormat('de-DE');
-const dateFmt = new Intl.DateTimeFormat('it-IT', {
+// Follows the Local / UTC preference (Settings › Appearance).
+const dateFmt = zonedFormatter('it-IT', {
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',
@@ -41,7 +44,7 @@ export function formatDateTime(ts: number | undefined | null): string {
   // (e.g. a cron with a huge repeat interval) can't crash a whole page.
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return '—';
-  return dateFmt.format(d);
+  return dateFmt().format(d);
 }
 
 /** Compact "time ago": 0s, 45s, 26m, 3h, 2d ago. */

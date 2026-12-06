@@ -15,6 +15,21 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-06
+
+### Added
+
+- **Read-only viewer mode:** start the dashboard with `DASHBOARD_READ_ONLY=1` and the server answers every state-changing `/api/*` and `/agent/*` request with `403 { ok: false, readOnly: true }` before it reaches Bunqueue or the control agent. Reads keep working. The value is strict (`1`/`true`/`yes`/`on` or `0`/`false`/`no`/`off`); anything else stops startup so a typo cannot leave a viewer deployment writable. The Docker image applies the same rule on its `/api/*` proxy.
+- **Read-only in the browser:** a Read-only banner and topbar chip explain the mode on every page, and state-changing buttons refuse up front with a notice instead of opening a confirmation the server would reject. The browser learns the mode from the page the server sends, or from the first `403 { readOnly: true }` (kept per server, so switching fleet profiles does not inherit it). A refused change shows a calm "Read-only mode" notice instead of an error toast.
+- **Audit log (`/audit`):** every change made through the dashboard server is recorded with time, a readable action (`Pause queue`, `Cancel job`, `Update server configuration`), target, result (`OK`, `FAILED`, `BLOCKED`), HTTP status, duration, and client address. Filter by result or text and export CSV with ISO-8601 UTC timestamps. The newest `1000` entries stay in memory (`DASHBOARD_AUDIT_CAPACITY`, `10` to `100000`); `DASHBOARD_AUDIT_LOG` also appends every entry as JSON Lines to a `0600` file. Request bodies, query strings, and tokens are never stored. New agent endpoint `GET /audit`, guarded like `GET /control/config`.
+- **Docker audit:** the `/api/*` proxy logs each non-read request as one JSON line on stdout with `Authorization` and `Cookie` redacted.
+- **Local or UTC timestamps:** Settings › Appearance › Time zone switches every timestamp (tables, Job Inspector, process logs) between the browser's zone and UTC, and the status bar names the active clock.
+
+### Changed
+
+- **Security headers:** the all-in-one server now sends a document `Content-Security-Policy` with `script-src 'self'` plus SHA-256 hashes of the exact inline scripts in the shipped `index.html` (an injected inline script cannot run), adds `form-action 'self'`, `Permissions-Policy` (camera, microphone, geolocation, payment, and USB off), and `Cross-Origin-Opener-Policy: same-origin`. The Docker image sends the same headers except the script hashes.
+- With `TRUST_PROXY=1`, the first `X-Forwarded-For` hop is the audited client address.
+
 ## [1.2.4] - 2026-12-05
 
 ### Fixed
@@ -1822,7 +1837,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.4...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.4...v1.3.0
 [1.2.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.1...v1.2.2

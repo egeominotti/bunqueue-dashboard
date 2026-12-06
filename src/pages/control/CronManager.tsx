@@ -6,6 +6,7 @@ import { IconCron } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { bq } from '@/lib/bq';
 import type { CronFull } from '@/lib/bqTypes';
+import { confirmAction } from '@/lib/governance';
 import { usePolledData } from '@/lib/usePolledData';
 import { useScopedState } from '@/lib/useScopedState';
 import { useServerActionGuard } from '@/lib/useServerActionGuard';
@@ -43,7 +44,7 @@ export function CronManager() {
 
   const remove = async (name: string) => {
     if (
-      !window.confirm(
+      !confirmAction(
         `Delete cron "${name}"? It will not be recreated automatically; creating a replacement is a separate action.`
       )
     ) {

@@ -10,6 +10,7 @@ import { bq } from '@/lib/bq';
 import type { WorkerFull } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/format';
+import { confirmAction } from '@/lib/governance';
 import { usePageShortcuts } from '@/lib/usePageShortcuts';
 import { usePolledData } from '@/lib/usePolledData';
 import { useScopedState } from '@/lib/useScopedState';
@@ -114,7 +115,7 @@ export function WorkersPro() {
 
   const removeStaleRegistration = async (id: string) => {
     if (
-      !window.confirm(
+      !confirmAction(
         `Remove the stale registry record for worker "${id}"? This does not stop the worker process. Continue only after confirming that process is stopped; Bunqueue workers do not automatically re-register after their heartbeat record is removed.`
       )
     )

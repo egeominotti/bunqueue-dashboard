@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from '@/components/dashboard/stores/toastStore';
+import { confirmAction } from '@/lib/governance';
 import type { WorkflowControlRepository } from '../application/WorkflowControlRepository';
 import { useWorkflowCommand } from './useWorkflowCommand';
 import { JsonBlock } from './WorkflowValue';
@@ -32,7 +33,7 @@ export function WorkflowSignalControl({
       return;
     }
     setValidationError('');
-    if (!window.confirm(`Send durable signal "${event.trim()}" to ${executionId}?`)) return;
+    if (!confirmAction(`Send durable signal "${event.trim()}" to ${executionId}?`)) return;
     void command.run('signal', () => repository.signal(executionId, event.trim(), value));
   };
   return (

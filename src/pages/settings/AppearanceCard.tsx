@@ -1,7 +1,9 @@
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
+import { useDisplayStore } from '@/components/dashboard/stores/displayStore';
 import { isTheme, THEMES, useThemeStore } from '@/components/dashboard/stores/themeStore';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Field, Select } from '@/components/ui/form';
+import { isDisplayTimeZone, localTimeZoneName } from '@/lib/displayTimeZone';
 
 const REFRESH_OPTIONS = [
   ['1000', '1 second'],
@@ -24,6 +26,8 @@ export function AppearanceCard() {
   const setRefreshMs = useConnectionStore((s) => s.setRefreshMs);
   const theme = useThemeStore((s) => s.theme);
   const setTheme = useThemeStore((s) => s.setTheme);
+  const timeZone = useDisplayStore((s) => s.timeZone);
+  const setTimeZone = useDisplayStore((s) => s.setTimeZone);
   const hasPreset = REFRESH_OPTIONS.some(([value]) => Number(value) === refreshMs);
   const customRefresh =
     !hasPreset && Number.isFinite(refreshMs) && refreshMs > 0 ? String(refreshMs) : null;
@@ -45,6 +49,19 @@ export function AppearanceCard() {
                 {option.label}: {option.description}
               </option>
             ))}
+          </Select>
+        </Field>
+        <Field label="Time zone">
+          <Select
+            name="time-zone"
+            autoComplete="off"
+            value={timeZone}
+            onChange={(event) => {
+              if (isDisplayTimeZone(event.target.value)) setTimeZone(event.target.value);
+            }}
+          >
+            <option value="local">Local ({localTimeZoneName()})</option>
+            <option value="utc">UTC</option>
           </Select>
         </Field>
         <Field label="Refresh interval">

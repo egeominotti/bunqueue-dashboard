@@ -32,6 +32,7 @@ const ROUTE_KEYWORDS: Record<string, string> = {
   '/monitoring': 'prometheus alertmanager scrape grafana',
   '/workers': 'consumers concurrency heartbeats active',
   '/logs': 'events stream sse activity live',
+  '/audit': 'audit trail history who changed compliance governance read-only',
   '/alerts': 'rules notifications threshold webhook slack',
   '/server': 'start stop restart process logs agent',
   '/add-job': 'enqueue push create dispatch new',

@@ -3,6 +3,7 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { OfflineBanner } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { bq } from '@/lib/bq';
+import { confirmAction } from '@/lib/governance';
 import { useControlActionGuard } from '@/lib/useControlActionGuard';
 import { usePolledData } from '@/lib/usePolledData';
 import { useScopedState } from '@/lib/useScopedState';
@@ -60,7 +61,7 @@ export function ServerControl() {
   ) => {
     const lease = actionGuard.begin('lifecycle');
     if (!lease) return;
-    if (confirmMsg && !window.confirm(confirmMsg)) {
+    if (confirmMsg && !confirmAction(confirmMsg)) {
       lease.finish();
       return;
     }

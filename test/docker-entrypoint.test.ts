@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isMutatingRequest, READ_ONLY_ERROR } from '../shared/governancePolicy';
 
 const ROOT = join(import.meta.dir, '..');
 const ENTRYPOINT = join(ROOT, 'docker', 'entrypoint.sh');
@@ -25,7 +26,7 @@ function createStubBinDir(): { binDir: string; logFile: string } {
   writeFileSync(
     stub,
     `#!/bin/sh
-printf 'ARGS=%s\\nBUNQUEUE_URL=%s\\n' "$*" "\${BUNQUEUE_URL:-}" > "${logFile}"
+printf 'ARGS=%s\\nBUNQUEUE_URL=%s\\nREAD_ONLY_MODE=%s\\n' "$*" "\${BUNQUEUE_URL:-}" "\${DASHBOARD_READ_ONLY_MODE:-}" > "${logFile}"
 `
   );
   chmodSync(stub, 0o755);
@@ -98,6 +99,49 @@ describe('Docker entrypoint and proxy configuration', () => {
     expect(res.exitCode).toBe(1);
     expect(res.stderr).toContain('BUNQUEUE_URL');
     expect(res.caddyLog).toBeNull();
+  });
+
+  test.each([
+    [undefined, 'off'],
+    ['', 'off'],
+    ['0', 'off'],
+    ['false', 'off'],
+    ['1', 'on'],
+    ['TRUE', 'on'],
+    [' yes ', 'on'],
+    ['on', 'on'],
+  ])('resolves DASHBOARD_READ_ONLY=%p to the %s Caddy policy', async (value, mode) => {
+    const res = await runEntrypoint([], {
+      BUNQUEUE_URL: 'http://bunqueue:6790',
+      DASHBOARD_READ_ONLY: value,
+    });
+    expect(res.exitCode).toBe(0);
+    expect(res.caddyLog).toContain(`READ_ONLY_MODE=${mode}`);
+  });
+
+  test.each(['maybe', 'enabled', '2'])(
+    'refuses to start with an ambiguous DASHBOARD_READ_ONLY=%p',
+    async (value) => {
+      const res = await runEntrypoint([], { DASHBOARD_READ_ONLY: value });
+      expect(res.exitCode).toBe(1);
+      expect(res.stderr).toContain('DASHBOARD_READ_ONLY');
+      expect(res.caddyLog).toBeNull();
+    }
+  );
+
+  test('the proxy Caddyfile blocks the same changes as the shared governance policy', () => {
+    const proxyCaddy = readFileSync(CADDYFILE_PROXY, 'utf8');
+    expect(proxyCaddy).toContain('import read-only-{$DASHBOARD_READ_ONLY_MODE:off}');
+    expect(proxyCaddy).toContain('(read-only-off) {');
+    const block = proxyCaddy.slice(proxyCaddy.indexOf('(read-only-on) {'));
+    expect(block).toContain('method POST PUT PATCH DELETE');
+    expect(block).toContain('not path /jobs/*/wait');
+    expect(block).toContain(`"error":"${READ_ONLY_ERROR}","readOnly":true`);
+    expect(proxyCaddy).toContain('log_skip @reads');
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      expect(isMutatingRequest('api', method, '/queues/orders/pause')).toBe(true);
+    }
+    expect(isMutatingRequest('api', 'POST', '/jobs/j1/wait')).toBe(false);
   });
 
   test('executes custom command arguments directly without invoking caddy', async () => {

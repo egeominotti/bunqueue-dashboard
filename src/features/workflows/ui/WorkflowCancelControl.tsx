@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from '@/components/dashboard/stores/toastStore';
+import { confirmAction } from '@/lib/governance';
 import type { WorkflowControlRepository } from '../application/WorkflowControlRepository';
 import { useWorkflowCommand } from './useWorkflowCommand';
 
@@ -130,7 +131,7 @@ export function WorkflowCancelControl({
           disabled={Boolean(command.busy)}
           onClick={() => {
             if (
-              window.confirm(
+              confirmAction(
                 `Cancel live execution ${executionId}?${compensate ? ' Pre-pivot completed steps will be compensated.' : ' Compensation will be skipped.'}`
               )
             ) {

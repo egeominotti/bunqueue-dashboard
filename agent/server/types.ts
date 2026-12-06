@@ -1,4 +1,5 @@
 import type { WorkflowRuntimePort } from '../workflow/runtime';
+import type { Governance } from '../governance/governance';
 import type { ServerControlTarget } from './controlTarget';
 
 export interface AgentOptions {
@@ -17,6 +18,8 @@ export interface AgentOptions {
   managedProxyUrl?: string;
   /** Optional shared signal that aborts long-running leases during coordinated shutdown. */
   shutdownSignal?: AbortSignal;
+  /** Read-only enforcement and the operator audit trail (`GET /audit`). */
+  governance?: Governance;
 }
 
 export interface AgentFetchHandler {

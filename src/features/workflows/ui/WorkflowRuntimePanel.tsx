@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { ErrorState, OfflineBanner } from '@/components/ui/feedback';
+import { confirmAction } from '@/lib/governance';
 import { usePolledData } from '@/lib/usePolledData';
 import type { WorkflowControlRepository } from '../application/WorkflowControlRepository';
 import { bqWorkflowControlRepository } from '../infrastructure/bqWorkflowControlRepository';
@@ -191,7 +192,7 @@ export const WorkflowRuntimePanel = memo(function WorkflowRuntimePanel({
             disabled={!ready || Boolean(busy)}
             onClick={() => {
               if (
-                window.confirm(
+                confirmAction(
                   'Recover every orphaned workflow using the registered idempotent handlers?'
                 )
               ) {

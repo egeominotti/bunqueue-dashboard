@@ -1,4 +1,5 @@
 import { toast } from '@/components/dashboard/stores/toastStore';
+import { confirmAction } from '@/lib/governance';
 import type { WorkflowControlRepository } from '../application/WorkflowControlRepository';
 import { useWorkflowCommand } from './useWorkflowCommand';
 import { JsonBlock } from './WorkflowValue';
@@ -39,7 +40,7 @@ export function WorkflowCompensationControls({
           disabled={Boolean(command.busy)}
           onClick={() => {
             if (
-              window.confirm(
+              confirmAction(
                 `Retry the stuck compensation for ${executionId}? Handlers must be idempotent.`
               )
             ) {
@@ -55,7 +56,7 @@ export function WorkflowCompensationControls({
           disabled={Boolean(command.busy)}
           onClick={() => {
             if (
-              window.confirm(
+              confirmAction(
                 `Abandon remaining compensation for ${executionId}? This is irreversible.`
               )
             ) {

@@ -1,6 +1,7 @@
 import { type Dispatch, type SetStateAction, useState } from 'react';
 import { toast } from '@/components/dashboard/stores/toastStore';
 import type { JobFull } from '@/lib/bqTypes';
+import { confirmAction } from '@/lib/governance';
 import { useScopedState } from '@/lib/useScopedState';
 import { assertSuccessfulMutationResponse, useServerActionGuard } from '@/lib/useServerActionGuard';
 import { withoutActed } from './model';
@@ -41,7 +42,7 @@ export function useJobMutations({
     operation: () => Promise<unknown>,
     confirmText?: string
   ) => {
-    if (confirmText && !window.confirm(confirmText)) return;
+    if (confirmText && !confirmAction(confirmText)) return;
     const lease = actionGuard.begin(`job:${job.id}`);
     if (!lease) return;
     setBusyIds((current) => new Set(current).add(job.id));
@@ -76,7 +77,7 @@ export function useJobMutations({
   ) => {
     const targets = rows.filter((job) => selected.has(job.id) && eligible(job));
     if (targets.length === 0) return;
-    if (confirmText && !window.confirm(confirmText(targets.length))) return;
+    if (confirmText && !confirmAction(confirmText(targets.length))) return;
     const lease = actionGuard.begin(['bulk', ...targets.map((job) => `job:${job.id}`)]);
     if (!lease) return;
     setBulkBusy(true);

@@ -92,6 +92,7 @@ export const NAV: NavGroup[] = [
       { to: '/mcp', label: 'MCP', icon: IconLightning },
       { to: '/usage', label: 'Usage', icon: IconUsage },
       { to: '/s3', label: 'S3 Backup', icon: IconS3 },
+      { to: '/audit', label: 'Audit log', icon: IconLogs, end: true },
       { to: '/settings', label: 'Settings', icon: IconSettings },
     ],
   },

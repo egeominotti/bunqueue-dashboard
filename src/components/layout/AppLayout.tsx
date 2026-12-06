@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router';
 import { AlertEngine } from '@/components/AlertEngine';
 import { AuthGate } from '@/components/AuthGate';
 import { CommandPalette } from '@/components/CommandPalette';
+import { useDisplayStore } from '@/components/dashboard/stores/displayStore';
 import {
   mayRestoreModalFocus,
   useGlobalModalStore,
@@ -13,6 +14,7 @@ import { Toaster } from '@/components/ui/Toaster';
 import { cn } from '@/lib/cn';
 import { useRouteScrollReset } from '@/lib/useRouteScrollReset';
 import { CyberKeybar } from './CyberKeybar';
+import { ReadOnlyBanner } from './ReadOnlyNotice';
 import { Sidebar } from './Sidebar';
 import { StatusFooter } from './StatusFooter';
 import { Topbar } from './Topbar';
@@ -21,6 +23,8 @@ export function AppLayout() {
   // Mobile nav drawer state is owned directly by globalModalStore so a higher-
   // priority modal immediately hides it with no duplicate local state.
   const { key: locationKey } = useLocation();
+  // Remount the page when the clock preference changes so every timestamp redraws.
+  const timeZone = useDisplayStore((s) => s.timeZone);
   const mainRef = useRef<HTMLElement>(null);
   const navOpenerRef = useRef<HTMLButtonElement | null>(null);
   const activeModal = useGlobalModalStore((state) => state.active);
@@ -176,6 +180,7 @@ export function AppLayout() {
         >
           <Topbar navOpen={navVisible} onMenu={handleMenu} />
           <CyberKeybar />
+          <ReadOnlyBanner />
           <main
             ref={mainRef}
             id="main"
@@ -188,7 +193,7 @@ export function AppLayout() {
               navVisible ? 'overflow-hidden' : 'overflow-y-auto'
             )}
           >
-            <Suspense fallback={<PageSkeleton />}>
+            <Suspense key={timeZone} fallback={<PageSkeleton />}>
               {/* Page-scoped boundary: a crashing page keeps the shell alive and
                   the error clears on ANY navigation (resetKey = location.key —
                   pathname alone would miss re-clicking the same nav item and

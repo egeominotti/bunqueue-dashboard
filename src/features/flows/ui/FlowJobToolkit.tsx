@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { flowOperationError } from '@/lib/flowOperationPolicy';
+import { confirmAction } from '@/lib/governance';
 import type {
   FlowInspectOperation,
   FlowMutationOperation,
@@ -80,7 +81,7 @@ export function FlowJobToolkit({
     const pinnedTarget = clean(target);
     const pinnedOperation = operation;
     if (
-      !window.confirm(
+      !confirmAction(
         `${pinnedOperation} on ${pinnedTarget.id}? This writes durable job state without a compare-and-swap precondition.`
       )
     )

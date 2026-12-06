@@ -10,9 +10,11 @@
  * Run:  bun run agent/index.ts        (default port 6800)
  * Env:  AGENT_PORT, AGENT_ALLOWED_ORIGINS, AGENT_TOKEN,
  *       BUNQUEUE_START_CMD, BUNQUEUE_MANAGED, BUNQUEUE_URL, BUNQUEUE_TOKEN,
- *       HTTP_PORT, TCP_PORT, BUNQUEUE_DATA_PATH
+ *       HTTP_PORT, TCP_PORT, BUNQUEUE_DATA_PATH,
+ *       DASHBOARD_READ_ONLY, DASHBOARD_AUDIT_LOG, DASHBOARD_AUDIT_CAPACITY
  */
 import { assertSupportedBunVersion } from '../scripts/bunVersion';
+import { governanceFromEnv } from './governance/governance';
 import { logger } from './logger';
 import { ProcessManager } from './manager';
 import { agentConfigStore } from './manager/configStore';
@@ -37,7 +39,15 @@ const allowedHosts = resolveAllowedHosts();
 const token = process.env.AGENT_TOKEN || undefined;
 const controlTarget = resolveServerControlTarget(process.env);
 
-const handle = createFetchHandler(mgr, { allowedOrigins, allowedHosts, token, controlTarget });
+const governance = governanceFromEnv(process.env);
+
+const handle = createFetchHandler(mgr, {
+  allowedOrigins,
+  allowedHosts,
+  token,
+  controlTarget,
+  governance,
+});
 const stopAccepting: Array<() => unknown | Promise<unknown>> = [];
 installAgentShutdown(handle, { stopAccepting });
 
@@ -48,6 +58,7 @@ const server = Bun.serve({
   fetch: handle,
 });
 stopAccepting.push(() => server.stop());
+stopAccepting.push(() => governance.audit.flush());
 
 logger.info(
   {
@@ -56,6 +67,8 @@ logger.info(
     allowedHosts,
     tokenAuth: Boolean(token),
     serverManagement: controlTarget.mode,
+    readOnly: governance.readOnly,
+    auditLog: governance.audit.filePath ?? 'memory',
   },
   'bunqueue dashboard control agent ready'
 );

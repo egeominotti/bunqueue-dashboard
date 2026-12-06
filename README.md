@@ -106,6 +106,7 @@ All screens talk to **Bunqueue** over its HTTP API (`:6790`) plus the optional l
 | **Queues & Jobs** | One-click pause/resume, active workers (`/queues/:q/workers`), priority histograms (`/queues/:q/priority-counts`), rate limits, concurrency, stall/DLQ config, groups and dedup controls, bulk enqueue up to 10,000 jobs (64 MiB JSON/NDJSON), full `RepeatOptions`, and a Job Inspector with payload, readable leveled logs, children, bounded `wait`, and Clone. |
 | **Flows & Workflow Engine** | Interactive parent/child/dependency DAG viewer, all 5 `FlowProducer` modes, paginated `getDependencies`, Workflow executions (including `cancelled` state and guarded cancellation), signals, saga compensation, archive management, and zero-DDL PostgreSQL workflow storage. |
 | **Observability & Diagnostics** | Fetch-based SSE event stream (with bearer auth), live throughput/latency percentiles (`p50`/`p95`/`p99`), 1h/24h/7d metric history, draining `/ready` probe state, `bunqueue doctor --deep` & `bunqueue top` CLI snippets, cross-node global search, failure diagnostics with automatic secret redaction, and Prometheus scrape/alert exports. |
+| **Governance** | Server-enforced read-only viewer mode (`DASHBOARD_READ_ONLY=1`), an audit log of every change with who, what, target, and result (CSV export, optional JSON Lines file), Local or UTC timestamps, and a hashed `script-src` Content-Security-Policy. |
 | **Server, SQLite, S3 & MCP** | Start/stop/restart local brokers, edit env vars with PostgreSQL HA presets, stream process logs, reload TLS certs with zero downtime (`SIGHUP`), run timeout-enforced read-only SQLite queries (CSV/JSON export), run S3 backups and stopped-only restores, and copy `bunqueue-mcp` configs (stdio or Streamable HTTP, SQLite or PostgreSQL workflow store). |
 
 ---
@@ -115,6 +116,7 @@ All screens talk to **Bunqueue** over its HTTP API (`:6790`) plus the optional l
 - **Loopback by default:** direct listeners bind to `127.0.0.1` with strict CORS, Origin allowlist, and Host allowlist against DNS rebinding. Remote or proxied deployments require both `AGENT_TOKEN` (`/agent/*`) and `BUNQUEUE_TOKEN` (`/api/*`) and fail closed with `403` if unset.
 - **Memory-only secrets:** server tokens, agent tokens, S3 credentials, and alert channel URLs live in browser memory only (never `localStorage`, never `VITE_*` build variables).
 - **External / Kubernetes mode:** set `BUNQUEUE_MANAGED=0` (or pass `--attach`) when Kubernetes, Docker, or systemd owns Bunqueue; local lifecycle buttons stay hidden and stopped-only backup restores return `409`.
+- **Read-only and audit:** `DASHBOARD_READ_ONLY=1` refuses every change on the server with `403` (Docker image included), and every change made through the dashboard lands in the audit log at `/audit`. See **[Audit log and read-only mode](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/audit)**.
 - **Fail-closed mutations:** operations without upstream atomic preconditions (DLQ retry/remove/purge, completed-job requeue, Cancel, Discard, Drain, Clean, Obliterate) remain disabled in the UI. See **[Known Issues](https://egeominotti.github.io/bunqueue-dashboard/docs/known-issues)**.
 
 ---
@@ -134,6 +136,9 @@ All screens talk to **Bunqueue** over its HTTP API (`:6790`) plus the optional l
 | `TRUST_PROXY` | `0` | Set to `1` only when your reverse proxy overwrites `X-Forwarded-Host` |
 | `BASE_PATH` | `/` | Runtime sub-path mount (for example `/internal/queue`) |
 | `BUNQUEUE_DATA_PATH` | `./data/bunq.db` | Managed SQLite database path; the agent creates its parent folder on start |
+| `DASHBOARD_READ_ONLY` | `0` | Set to `1` for a viewer deployment: every change gets `403` |
+| `DASHBOARD_AUDIT_LOG` | (none) | Append every audited change as JSON Lines to this file |
+| `DASHBOARD_AUDIT_CAPACITY` | `1000` | Audit entries kept in memory for the `/audit` page |
 
 Full reference: **[PM2 & All-in-One](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/pm2)** · **[Control Agent](https://egeominotti.github.io/bunqueue-dashboard/docs/agent)**
 

@@ -40,8 +40,13 @@ Security environment variables (required for LAN or reverse-proxy access):
   BUNQUEUE_TOKEN           Bearer token required on /api/*
   AGENT_ALLOWED_ORIGINS    Comma-separated allowed browser origins
   AGENT_ALLOWED_HOSTS      Comma-separated allowed Host headers
-  TRUST_PROXY=1            Trust X-Forwarded-Host when overwritten by a proxy
-  LOG_FORMAT=json          Emit structured NDJSON logs even on a TTY`;
+  TRUST_PROXY=1            Trust X-Forwarded-Host/-For when overwritten by a proxy
+  LOG_FORMAT=json          Emit structured NDJSON logs even on a TTY
+
+Governance environment variables:
+  DASHBOARD_READ_ONLY=1    Viewer mode: block every change (403), reads stay available
+  DASHBOARD_AUDIT_LOG      Append every change to this JSON Lines file (0600)
+  DASHBOARD_AUDIT_CAPACITY Changes kept in memory for the Audit log page (default: 1000)`;
 
 const PORT_RE = /^\d+$/;
 const IPV6_HOST_RE = /^\[?[0-9a-fA-F:]+\]?$/;

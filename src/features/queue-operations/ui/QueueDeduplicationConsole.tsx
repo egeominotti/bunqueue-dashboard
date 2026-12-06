@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/form';
+import { confirmAction } from '@/lib/governance';
 import type { QueueOperationsRepository } from '../application/QueueOperationsRepository';
 import type { QueueOperationRunner } from './QueueOperationsPanel';
 
@@ -33,7 +34,7 @@ export function QueueDeduplicationConsole({
     if (!valid) return;
     const targetId = id;
     if (
-      !window.confirm(
+      !confirmAction(
         `Remove deduplication key "${targetId}" from queue "${queue}"? The job is not deleted, but a later enqueue may reuse this key.`
       )
     )

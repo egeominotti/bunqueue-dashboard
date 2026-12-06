@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { api } from '@/lib/api';
 import { formatDateTime, formatNumber } from '@/lib/format';
+import { confirmAction } from '@/lib/governance';
 import { usePolledData } from '@/lib/usePolledData';
 import { useScopedState } from '@/lib/useScopedState';
 import { assertSuccessfulMutationResponse, useServerActionGuard } from '@/lib/useServerActionGuard';
@@ -38,7 +39,7 @@ export function Cron() {
   const [removing, setRemoving] = useScopedState<Set<string>>(actionGuard.scopeKey, EMPTY_REMOVING);
 
   const remove = async (name: string) => {
-    if (!window.confirm(`Delete cron "${name}"?`)) return;
+    if (!confirmAction(`Delete cron "${name}"?`)) return;
     const lease = actionGuard.begin(`delete:${name}`);
     if (!lease) return;
     setActionError(null);

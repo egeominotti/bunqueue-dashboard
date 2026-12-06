@@ -50,7 +50,8 @@ Verified directly against `src/App.tsx`:
 | `/mcp` | `pages/control/McpServer` | Pro | Static setup & tool reference |
 | `/usage` | `pages/control/UsagePro` | Pro | `bq` |
 | `/s3` | `pages/control/S3BackupPro` | Pro | `bq` + agent `/backup/*` + `s3Store` |
-| `/settings` | `pages/Settings` | Shared | `api`, `connectionStore`, `themeStore` |
+| `/settings` | `pages/Settings` | Shared | `api`, `connectionStore`, `themeStore`, `displayStore` |
+| `/audit` | `pages/control/AuditLog` | Governance | Agent `GET /audit` |
 | `/overview-classic` | `pages/Overview` | Classic | `api` |
 | `/queues-classic` | `pages/Queues` | Classic | `api` |
 | `/queues-classic/:name` | `pages/QueueDetail` | Classic | `api` |
@@ -66,16 +67,16 @@ Verified directly against `src/App.tsx`:
 
 ## Sidebar navigation {#sidebar-page-mapping}
 
-`src/components/layout/Sidebar.tsx` (`NAV`, shared with `CommandPalette`) exposes **34 destinations** across six groups:
+`src/components/layout/Sidebar.tsx` (`NAV`, shared with `CommandPalette`) exposes **35 destinations** across six groups:
 
-| Group | Items (34 total) |
+| Group | Items (35 total) |
 | --- | --- |
 | Root (2) | Overview (`/`) · Fleet (`/fleet`) |
 | Queues (6) | Queues (`/queues`) · Jobs (`/jobs`) · Global search (`/search`) · Failures (`/failures`) · Dead Letter Queue (`/dlq`) · Cron Jobs (`/cron`) |
 | Workflow (6) | Overview (`/workflows`) · Job Flows (`/flows`) · Executions (`/workflows/executions`) · Waiting & Signals (`/workflows/waiting`) · Compensation (`/workflows/compensation`) · Archive (`/workflows/archive`) |
 | Monitoring (6) | Metrics (`/metrics`) · Metric history (`/metrics/history`) · Monitoring setup (`/monitoring`) · Workers (`/workers`) · Logs (`/logs`) · Alerts (`/alerts`) |
 | Control (9) | Server (`/server`) · Add Job (`/add-job`) · Bulk Add (`/jobs/bulk-add`) · Job Inspector (`/job`) · Queue Control (`/queue-control`) · DLQ Control (`/dlq-control`) · Webhooks (`/webhooks`) · Diagnostics (`/diagnostics`) · Benchmark (`/benchmark`) |
-| Management (5) | Database (`/database`) · MCP (`/mcp`) · Usage (`/usage`) · S3 Backup (`/s3`) · Settings (`/settings`) |
+| Management (6) | Database (`/database`) · MCP (`/mcp`) · Usage (`/usage`) · S3 Backup (`/s3`) · Audit log (`/audit`) · Settings (`/settings`) |
 
 ::: info Three DLQ routes by design
 `/dlq` (`DlqPro`) is the cross-queue dashboard, `/dlq-control` (`DlqControl`) is the focused single-queue triage view, and `/dlq-classic` (`Dlq`) is the retained classic page.
@@ -129,6 +130,8 @@ Verified directly against `src/App.tsx`:
 
 `/alerts` (`Alerts`) manages browser-local threshold rules (`alertsStore`) evaluated every 15 s by `useAlertEngine` (mounted app-wide via `AlertEngine`) with edge-triggered breach detection, cooldowns, toasts, and optional desktop notifications. See [Known issues](known-issues.md) for browser-only and global-p99 limits.
 
-`/settings` (`Settings`) is shared across all page families. It manages up to 32 named connection profiles (`baseUrl` + `agentBaseUrl`), per-profile memory-only server/agent tokens, connection tests, theme toggle, and global poll interval.
+`/settings` (`Settings`) is shared across all page families. It manages up to 32 named connection profiles (`baseUrl` + `agentBaseUrl`), per-profile memory-only server/agent tokens, connection tests, theme toggle, Local or UTC timestamps, and global poll interval.
+
+`/audit` (`AuditLog`) lists the newest changes recorded by the dashboard server (`GET /agent/audit`) with result, target, client and duration filters plus CSV export. See [Audit log and read-only mode](guide/audit.md).
 
 The eleven off-nav Classic routes (`Overview`, `Queues`, `QueueDetail`, `Jobs`, `Dlq`, `Cron`, `Metrics`, `Workers`, `Logs`, `Usage`, `S3Backup`) use `lib/api.ts`. They stay aligned with live response shapes for regression safety while new work lands on Pro pages.

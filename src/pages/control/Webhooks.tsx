@@ -6,6 +6,7 @@ import { IconLightning } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { bq } from '@/lib/bq';
+import { confirmAction } from '@/lib/governance';
 import { usePolledData } from '@/lib/usePolledData';
 import { useScopedState } from '@/lib/useScopedState';
 import {
@@ -194,7 +195,7 @@ export function Webhooks() {
             removing={removing}
             onToggle={toggleEnabled}
             onRemove={(id, safeUrl) =>
-              window.confirm(`Remove webhook for ${safeUrl}?`) && void remove(id)
+              confirmAction(`Remove webhook for ${safeUrl}?`) && void remove(id)
             }
           />
           <Pagination

@@ -1,18 +1,37 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import type { Governance } from '../agent/governance/governance';
 import { corsHeaders, hostnameOf, resolveAllowedHosts } from '../agent/server';
 
 const BASE_PATH_PATTERN = /^\/(?:[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*)?\/?$/;
 
+const BASE_CSP = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'";
+
 export const RESPONSE_SECURITY_HEADERS = {
-  'Content-Security-Policy': "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+  'Content-Security-Policy': BASE_CSP,
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
 } as const;
 
-export function withSecurityHeaders(response: Response): Response {
+/**
+ * Document CSP: scripts only from this origin plus the exact inline scripts the
+ * shipped index.html carries (the pre-paint theme script), pinned by SHA-256, so
+ * an injected inline script cannot run. Styles and fetch targets stay open:
+ * Tailwind sets inline styles, and fleet profiles may point at other brokers.
+ */
+export function documentCsp(indexHtml: string): string {
+  const hashes = [...indexHtml.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(
+    (match) => `'sha256-${createHash('sha256').update(match[1] ?? '').digest('base64')}'`
+  );
+  return `${BASE_CSP}; script-src 'self'${hashes.map((hash) => ` ${hash}`).join('')}`;
+}
+
+export function withSecurityHeaders(response: Response, csp?: string): Response {
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(RESPONSE_SECURITY_HEADERS)) headers.set(name, value);
+  if (csp) headers.set('Content-Security-Policy', csp);
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -245,6 +264,8 @@ export function isStreamingProxyRequest(pathname: string, req: Request, res?: Re
 
 export interface ServeRequestServer {
   timeout?(request: Request, seconds: number): void;
+  /** Bun's socket address lookup, used to attribute audited requests. */
+  requestIP?(request: Request): { address: string } | null;
 }
 
 export interface ServeHandlerOptions {
@@ -264,4 +285,6 @@ export interface ServeHandlerOptions {
   trustProxy?: boolean;
   /** Normalized mount prefix (`''` for root, otherwise no trailing slash). */
   basePath?: string;
+  /** Read-only enforcement and audit trail for `/api` (the agent governs `/agent`). */
+  governance?: Governance;
 }

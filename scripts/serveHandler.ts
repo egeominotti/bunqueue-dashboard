@@ -1,7 +1,15 @@
 import { corsHeaders, isHostAllowed, isOriginAllowed } from '../agent/server';
 import { safeErrorMessage } from '../agent/errorMessage';
 import {
+  attributeAuditClient,
+  clientAddress,
+  governRequest,
+  readOnlyBody,
+} from '../agent/governance/governance';
+import { ownedProxyBody } from './serveProxyBody';
+import {
   agentSubUrl,
+  documentCsp,
   apiTokenOk,
   downstreamHeaders,
   isRemoteBridgeRequest,
@@ -74,8 +82,10 @@ export function createServeHandler(opts: ServeHandlerOptions) {
     remoteBridgePolicy = false,
     trustProxy = false,
     basePath = '',
+    governance,
   } = opts;
-  const secure = withSecurityHeaders;
+  const csp = documentCsp(indexHtml);
+  const secure = (response: Response) => withSecurityHeaders(response, csp);
   const rewrittenCss = new Map<string, Promise<string>>();
   const indexResponse = () =>
     new Response(indexHtml, { headers: { 'content-type': 'text/html; charset=utf-8' } });
@@ -109,16 +119,14 @@ export function createServeHandler(opts: ServeHandlerOptions) {
       const headers = new Headers(req.headers);
       if (sameOrigin && origin && !isOriginAllowed(origin, allowedOrigins)) headers.delete('origin');
       const handleAgent = remoteRequest ? remoteAgentHandle : agentHandle;
-      return secure(
-        await handleAgent(
-          new Request(sub.href, {
-            method: req.method,
-            headers,
-            body: req.body,
-            signal: req.signal,
-          })
-        )
-      );
+      const bridged = new Request(sub.href, {
+        method: req.method,
+        headers,
+        body: req.body,
+        signal: req.signal,
+      });
+      attributeAuditClient(bridged, clientAddress(req, server?.requestIP?.(req)?.address, trustProxy));
+      return secure(await handleAgent(bridged));
     }
 
     if (pathname === '/api' || pathname.startsWith('/api/')) {
@@ -161,8 +169,19 @@ export function createServeHandler(opts: ServeHandlerOptions) {
           );
         }
       }
-      if (isStreamingProxyRequest(pathname, req)) server?.timeout?.(req, 0);
-      const target = api + (pathname.slice(4) || '/') + url.search;
+      const apiPath = pathname.slice(4) || '/';
+      if (governance) {
+        const client = clientAddress(req, server?.requestIP?.(req)?.address, trustProxy);
+        const blocked = () => secure(Response.json(readOnlyBody(), { status: 403 }));
+        return governRequest(governance, 'api', req, apiPath, client, () => proxyApi(pathname, apiPath), blocked);
+      }
+      return proxyApi(pathname, apiPath);
+    }
+    return serveAsset(pathname);
+
+    async function proxyApi(routePath: string, apiPath: string): Promise<Response> {
+      if (isStreamingProxyRequest(routePath, req)) server?.timeout?.(req, 0);
+      const target = api + apiPath + url.search;
       let res: Response;
       const signal = apiShutdownSignal
         ? AbortSignal.any([req.signal, apiShutdownSignal])
@@ -183,7 +202,7 @@ export function createServeHandler(opts: ServeHandlerOptions) {
           )
         );
       }
-      if (isStreamingProxyRequest(pathname, req, res)) server?.timeout?.(req, 0);
+      if (isStreamingProxyRequest(routePath, req, res)) server?.timeout?.(req, 0);
       return secure(
         new Response(ownedProxyBody(res.body, signal), {
           status: res.status,
@@ -193,6 +212,8 @@ export function createServeHandler(opts: ServeHandlerOptions) {
       );
     }
 
+
+    async function serveAsset(pathname: string): Promise<Response> {
     const key = pathname === '/' ? '/index.html' : pathname;
     if (key === '/index.html') return secure(indexResponse());
     const asset = assets[key];
@@ -220,68 +241,8 @@ export function createServeHandler(opts: ServeHandlerOptions) {
     }
     if (pathname.startsWith('/assets/')) return secure(new Response('Not found', { status: 404 }));
     return secure(indexResponse());
+    }
   };
 }
 
-/** Own a proxied response after fetch headers settle so shutdown also ends its body. */
-export function ownedProxyBody(
-  body: ReadableStream<Uint8Array> | null,
-  signal: AbortSignal
-): ReadableStream<Uint8Array> | null {
-  if (!body) return null;
-  const reader = body.getReader();
-  let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
-  let terminal = false;
-
-  const detach = () => signal.removeEventListener('abort', abort);
-  const cancelReader = async (reason: unknown) => {
-    try {
-      await reader.cancel(reason);
-    } catch {
-      // Cancellation is best-effort; the owned outbound stream still terminates.
-    }
-  };
-  const abort = () => {
-    if (terminal) return;
-    terminal = true;
-    detach();
-    try {
-      controller?.close();
-    } catch {
-      // A concurrent consumer cancellation may already have closed the stream.
-    }
-    void cancelReader(signal.reason);
-  };
-
-  return new ReadableStream<Uint8Array>({
-    start(nextController) {
-      controller = nextController;
-      if (signal.aborted) abort();
-      else signal.addEventListener('abort', abort, { once: true });
-    },
-    async pull(nextController) {
-      try {
-        const chunk = await reader.read();
-        if (terminal) return;
-        if (chunk.done) {
-          terminal = true;
-          detach();
-          nextController.close();
-        } else {
-          nextController.enqueue(chunk.value);
-        }
-      } catch (error) {
-        if (terminal) return;
-        terminal = true;
-        detach();
-        nextController.error(error);
-      }
-    },
-    async cancel(reason) {
-      if (terminal) return;
-      terminal = true;
-      detach();
-      await cancelReader(reason);
-    },
-  });
-}
+export { ownedProxyBody } from './serveProxyBody';

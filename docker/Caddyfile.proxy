@@ -4,6 +4,10 @@
 # - flush_interval -1 streams SSE (/api/events) immediately without buffering.
 # - header_up Host {upstream_hostport} preserves upstream TLS SNI / host routing.
 # - header_up -Cookie keeps dashboard cookies scoped to the dashboard origin.
+# - DASHBOARD_READ_ONLY (resolved to on/off by docker/entrypoint.sh) answers
+#   every state-changing /api request with 403 before it reaches Bunqueue.
+# - Audit: every non-read request is logged as JSON on stdout (Caddy redacts
+#   Authorization and Cookie), so container logs keep a record of each change.
 
 {
 	admin off
@@ -11,17 +15,39 @@
 	persist_config off
 }
 
+(read-only-on) {
+	@change {
+		method POST PUT PATCH DELETE
+		not path /jobs/*/wait
+	}
+	header @change Content-Type "application/json"
+	respond @change `{"ok":false,"error":"Read-only mode: this dashboard does not allow changes. Ask an administrator to make this change.","readOnly":true}` 403
+}
+
+(read-only-off) {
+}
+
 :80 {
 	root * /usr/share/caddy
 	encode gzip zstd
 	header {
-		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
 		X-Frame-Options "DENY"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+	}
+
+	@reads method GET HEAD OPTIONS
+	log_skip @reads
+	log {
+		output stdout
+		format json
 	}
 
 	handle_path /api/* {
+		import read-only-{$DASHBOARD_READ_ONLY_MODE:off}
 		reverse_proxy {$BUNQUEUE_URL} {
 			flush_interval -1
 			header_up Host {upstream_hostport}

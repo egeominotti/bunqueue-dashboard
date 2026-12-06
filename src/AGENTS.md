@@ -20,6 +20,7 @@ Rules for editing the React + Vite frontend under `src/`.
 ## Safety and UI conventions
 
 - Gate job mutations exclusively through `src/lib/jobActions.ts::actionGates`.
-- Acquire a lease (`useServerActionGuard` / `useControlActionGuard`) before mutations, validate with `assertSuccessfulMutationResponse`, confirm destructive actions via `window.confirm`, and call `refetch()`.
+- Acquire a lease (`useServerActionGuard` / `useControlActionGuard`) before mutations, validate with `assertSuccessfulMutationResponse`, confirm state-changing actions via `confirmAction` (`@/lib/governance`, which refuses up front in read-only mode) instead of `window.confirm`, and call `refetch()`. Local-only actions (browser profiles, alert rules, file pickers) may keep `window.confirm`.
+- Timestamps go through `formatDateTime` / `zonedFormatter` (`@/lib/displayTimeZone`) so they follow the Local or UTC setting; exports use ISO-8601 UTC.
 - Keep UI labels evergreen: never hardcode Bunqueue or Bun patch numbers in visible strings (read dynamic runtime versions from `/health` or `package.json` only where genuinely needed, such as `mcp/setup.ts`).
 - Style with Tailwind semantic tokens (`bg-surface`, `text-muted`, `border-line`, `text-accent`, `text-success`, `text-warning`, `text-danger`) and `.tnum` on numeric values. Both Dark and Light themes must meet WCAG AA contrast.
