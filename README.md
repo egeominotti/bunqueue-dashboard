@@ -106,7 +106,8 @@ All screens talk to **Bunqueue** over its HTTP API (`:6790`) plus the optional l
 | **Queues & Jobs** | One-click pause/resume, active workers (`/queues/:q/workers`), priority histograms (`/queues/:q/priority-counts`), rate limits, concurrency, stall/DLQ config, groups and dedup controls, bulk enqueue up to 10,000 jobs (64 MiB JSON/NDJSON), full `RepeatOptions`, and a Job Inspector with payload, readable leveled logs, children, bounded `wait`, and Clone. |
 | **Flows & Workflow Engine** | Interactive parent/child/dependency DAG viewer, all 5 `FlowProducer` modes, paginated `getDependencies`, Workflow executions (including `cancelled` state and guarded cancellation), signals, saga compensation, archive management, and zero-DDL PostgreSQL workflow storage. |
 | **Observability & Diagnostics** | Fetch-based SSE event stream (with bearer auth), live throughput/latency percentiles (`p50`/`p95`/`p99`), 1h/24h/7d metric history, draining `/ready` probe state, `bunqueue doctor --deep` & `bunqueue top` CLI snippets, cross-node global search, failure diagnostics with automatic secret redaction, and Prometheus scrape/alert exports. |
-| **Governance** | Server-enforced read-only viewer mode (`DASHBOARD_READ_ONLY=1`), an audit log of every change with who, what, target, and result (CSV export, optional JSON Lines file), Local or UTC timestamps, and a hashed `script-src` Content-Security-Policy. |
+| **Governance** | Server-enforced read-only viewer mode (`DASHBOARD_READ_ONLY=1`), an audit log of every change with who, what, target, and result (CSV export, optional JSON Lines file), server-managed brokers (`DASHBOARD_BROKERS`) with `connect-src 'self'` so every request passes the server, a failed-token lockout (`429`), Local or UTC timestamps, and a hashed `script-src` Content-Security-Policy. |
+| **Operations** | `/-/healthz` and `/-/readyz` probes, Prometheus metrics at `/-/metrics` behind a bearer token, a non-root Docker image that runs with every capability dropped, and a Helm chart with Ingress, autoscaling, a PodDisruptionBudget and a `ServiceMonitor`. |
 | **Server, SQLite, S3 & MCP** | Start/stop/restart local brokers, edit env vars with PostgreSQL HA presets, stream process logs, reload TLS certs with zero downtime (`SIGHUP`), run timeout-enforced read-only SQLite queries (CSV/JSON export), run S3 backups and stopped-only restores, and copy `bunqueue-mcp` configs (stdio or Streamable HTTP, SQLite or PostgreSQL workflow store). |
 
 ---
@@ -116,7 +117,8 @@ All screens talk to **Bunqueue** over its HTTP API (`:6790`) plus the optional l
 - **Loopback by default:** direct listeners bind to `127.0.0.1` with strict CORS, Origin allowlist, and Host allowlist against DNS rebinding. Remote or proxied deployments require both `AGENT_TOKEN` (`/agent/*`) and `BUNQUEUE_TOKEN` (`/api/*`) and fail closed with `403` if unset.
 - **Memory-only secrets:** server tokens, agent tokens, S3 credentials, and alert channel URLs live in browser memory only (never `localStorage`, never `VITE_*` build variables).
 - **External / Kubernetes mode:** set `BUNQUEUE_MANAGED=0` (or pass `--attach`) when Kubernetes, Docker, or systemd owns Bunqueue; local lifecycle buttons stay hidden and stopped-only backup restores return `409`.
-- **Read-only and audit:** `DASHBOARD_READ_ONLY=1` refuses every change on the server with `403` (Docker image included), and every change made through the dashboard lands in the audit log at `/audit`. See **[Audit log and read-only mode](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/audit)**.
+- **Read-only and audit:** `DASHBOARD_READ_ONLY=1` refuses every change on the server with `403` (Docker image included), and every change made through the dashboard lands in the audit log at `/audit`. List extra brokers in `DASHBOARD_BROKERS` and the server proxies them under the same rules, while the CSP stops the browser from reaching any broker directly. See **[Audit log and read-only mode](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/audit)**.
+- **Token lockout:** `10` wrong tokens in a minute from one address lock it out with `429` for `300` seconds on `/api`, `/brokers`, `/agent`, and `/-/metrics`.
 - **Fail-closed mutations:** operations without upstream atomic preconditions (DLQ retry/remove/purge, completed-job requeue, Cancel, Discard, Drain, Clean, Obliterate) remain disabled in the UI. See **[Known Issues](https://egeominotti.github.io/bunqueue-dashboard/docs/known-issues)**.
 
 ---
@@ -139,6 +141,11 @@ All screens talk to **Bunqueue** over its HTTP API (`:6790`) plus the optional l
 | `DASHBOARD_READ_ONLY` | `0` | Set to `1` for a viewer deployment: every change gets `403` |
 | `DASHBOARD_AUDIT_LOG` | (none) | Append every audited change as JSON Lines to this file |
 | `DASHBOARD_AUDIT_CAPACITY` | `1000` | Audit entries kept in memory for the `/audit` page |
+| `DASHBOARD_BROKERS` | (none) | Server-managed brokers, `id=url,...`, proxied at `/brokers/<id>/*` |
+| `DASHBOARD_ALLOW_DIRECT_BROKERS` | (auto) | `1` lets the browser reach other brokers directly; off by default with brokers or read-only |
+| `DASHBOARD_METRICS_TOKEN` | (none) | Bearer token for `/-/metrics` (without it, loopback clients only) |
+| `DASHBOARD_AUTH_MAX_FAILURES` | `10` | Wrong tokens per address per minute before a `429` lockout (`0` turns it off) |
+| `DASHBOARD_AUTH_LOCKOUT_SECONDS` | `300` | Length of the lockout |
 
 Full reference: **[PM2 & All-in-One](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/pm2)** · **[Control Agent](https://egeominotti.github.io/bunqueue-dashboard/docs/agent)**
 

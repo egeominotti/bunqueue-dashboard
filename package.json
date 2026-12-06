@@ -1,6 +1,6 @@
 {
   "name": "bunqueue-dashboard",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "type": "module",
   "description": "Web dashboard and local control plane for Bunqueue (queues, jobs, DLQ, flows, workflows, cron, metrics, SQLite, S3 backups). Run with bunx bunqueue-dashboard.",
   "packageManager": "bun@1.4.5",
@@ -10,11 +10,15 @@
   "files": [
     "dist",
     "scripts/serve.ts",
+    "scripts/serveBrokers.ts",
     "scripts/serveCli.ts",
     "scripts/serveHandler.ts",
+    "scripts/serveMetrics.ts",
+    "scripts/serveOps.ts",
     "scripts/servePolicy.ts",
     "scripts/serveProxyBody.ts",
     "scripts/serveRuntime.ts",
+    "scripts/serveUpstream.ts",
     "scripts/bunVersion.ts",
     "scripts/embedded.gen.ts",
     "agent",

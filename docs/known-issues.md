@@ -51,7 +51,7 @@ With `BIND_ADDR=0.0.0.0`, every reachable hostname or IP must be listed in `AGEN
 
 ### Read-only mode and audit coverage
 
-`DASHBOARD_READ_ONLY=1` is enforced by the dashboard server on its own `/api/*` proxy and `/agent/*` bridge, and by the Docker image on its `/api/*` proxy. Fleet profiles that send the browser straight to another broker do not pass through either, so the browser refuses those changes but nothing on the server does; put read-only brokers behind their own dashboard or a proxy with the same rule. `bun start` (development) governs `/agent/*` only.
+`DASHBOARD_READ_ONLY=1` is enforced by the dashboard server on its own `/api/*` proxy, its `/brokers/*` proxies and its `/agent/*` bridge, and by the Docker image on its `/api/*` and `/brokers/*` proxies. Read-only mode also restricts the page to `connect-src 'self'`, so fleet profiles cannot send the browser straight to another broker. With `DASHBOARD_ALLOW_DIRECT_BROKERS=1` they can, and then only the browser refuses those changes; list such brokers in `DASHBOARD_BROKERS` instead. `bun start` (development) governs `/agent/*` only.
 
 The audit trail records changes made through the dashboard server. Changes made with the CLI, SDK workers, or another dashboard are not in it. The in-memory window resets on restart unless `DASHBOARD_AUDIT_LOG` points at a file. See [Audit log and read-only mode](guide/audit.md).
 

@@ -10,6 +10,8 @@ export interface ConnectionProfile {
   name: string;
   baseUrl: string;
   agentBaseUrl: string;
+  /** Announced by the dashboard server (`DASHBOARD_BROKERS`): its URL is not editable. */
+  managed?: boolean;
 }
 
 export interface PersistedConnectionState {
@@ -64,6 +66,7 @@ function profileFrom(
     name: safeProfileName(raw.name, `Bunqueue ${index + 1}`),
     baseUrl,
     agentBaseUrl: safeTarget(raw.agentBaseUrl, defaults.agentBaseUrl),
+    ...(raw.managed === true && baseUrl.startsWith('/') ? { managed: true } : {}),
   };
 }
 

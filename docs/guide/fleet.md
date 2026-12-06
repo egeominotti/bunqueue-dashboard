@@ -48,6 +48,7 @@ Every broker joining the same cluster must share `BUNQUEUE_POSTGRES_URL` and `BU
 
 - Fleet polls every **10 seconds** with a **7.5-second** per-probe deadline and endpoint-level failure isolation, so one unreachable broker or agent never blocks healthy cards.
 - Server and agent bearer tokens are stored separately per profile in memory only. Profile names and URLs persist across reloads, while tokens must be re-entered in a new browser session.
+- Brokers listed in the server's `DASHBOARD_BROKERS` appear as `(server)` nodes: the dashboard server proxies them, so read-only mode and the audit log cover them, and their URLs cannot be edited or removed. When the server restricts connections (the default with managed brokers or read-only mode), only those nodes and the server's own `/api` are reachable. See [Audit log and read-only mode](/guide/audit#server-managed-brokers).
 - Run the disposable three-broker PostgreSQL E2E gate against Bunqueue and three authenticated agents:
 
 ```bash

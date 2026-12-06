@@ -73,6 +73,36 @@ jobs:
       - name: Run quality:${{ matrix.group }}
         run: bun run quality:${{ matrix.group }}
 
+  helm:
+    name: Helm chart
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+      - name: Lint, render and validate the chart against Kubernetes schemas
+        run: |
+          set -euo pipefail
+          chart=deploy/helm/bunqueue-dashboard
+          for values in "" "$chart"/ci/*.yaml; do
+            args=()
+            if [ -n "$values" ]; then args=(-f "$values"); fi
+            helm lint --strict "$chart" ${args[@]+"${args[@]}"}
+            helm template ci "$chart" ${args[@]+"${args[@]}"} \
+              | docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 \
+                  -strict -summary -kubernetes-version 1.29.0 -skip ServiceMonitor
+          done
+          # Combinations the image would refuse must not render either.
+          for bad in "brokers[0].id=eu,brokers[0].url=http://a:1" "metrics.enabled=true" "containerPort=80"; do
+            if helm template ci "$chart" --set "$bad" >/dev/null 2>&1; then
+              echo "Expected --set $bad to fail"
+              exit 1
+            fi
+          done
+          helm package "$chart" --destination "$RUNNER_TEMP"
+
   browser-e2e:
     name: Browser E2E (${{ matrix.suite }})
     runs-on: ubuntu-latest

@@ -6,12 +6,19 @@ import {
   READ_ONLY_META_NAME,
 } from '../../shared/governancePolicy';
 import { AuditTrail, DEFAULT_AUDIT_CAPACITY } from './auditTrail';
+import {
+  AuthLimiter,
+  DEFAULT_AUTH_LOCKOUT_SECONDS,
+  DEFAULT_AUTH_MAX_FAILURES,
+} from './authLimiter';
 
 /** Server-enforced operator policy shared by the dashboard server and the agent. */
 export interface Governance {
   /** Block every state-changing request with 403, whatever the client does. */
   readOnly: boolean;
   audit: AuditTrail;
+  /** Failed-token lockout shared by `/api`, `/brokers/*` and `/agent`. */
+  authLimiter?: AuthLimiter;
 }
 
 const TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
@@ -25,11 +32,17 @@ export function parseReadOnlyFlag(raw: string | undefined): boolean {
   throw new Error(`Invalid DASHBOARD_READ_ONLY value "${raw}": use 1/true or 0/false`);
 }
 
-function parseCapacity(raw: string | undefined): number {
-  if (!raw?.trim()) return DEFAULT_AUDIT_CAPACITY;
+function parseInteger(
+  name: string,
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+  max: number
+): number {
+  if (!raw?.trim()) return fallback;
   const value = Number(raw.trim());
-  if (!Number.isInteger(value) || value < 10 || value > 100_000) {
-    throw new Error(`Invalid DASHBOARD_AUDIT_CAPACITY "${raw}": use an integer from 10 to 100000`);
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`Invalid ${name} "${raw}": use an integer from ${min} to ${max}`);
   }
   return value;
 }
@@ -38,8 +51,31 @@ export function governanceFromEnv(env: Record<string, string | undefined>): Gove
   return {
     readOnly: parseReadOnlyFlag(env.DASHBOARD_READ_ONLY),
     audit: new AuditTrail({
-      capacity: parseCapacity(env.DASHBOARD_AUDIT_CAPACITY),
+      capacity: parseInteger(
+        'DASHBOARD_AUDIT_CAPACITY',
+        env.DASHBOARD_AUDIT_CAPACITY,
+        DEFAULT_AUDIT_CAPACITY,
+        10,
+        100_000
+      ),
       filePath: env.DASHBOARD_AUDIT_LOG,
+    }),
+    authLimiter: new AuthLimiter({
+      maxFailures: parseInteger(
+        'DASHBOARD_AUTH_MAX_FAILURES',
+        env.DASHBOARD_AUTH_MAX_FAILURES,
+        DEFAULT_AUTH_MAX_FAILURES,
+        0,
+        1000
+      ),
+      lockoutMs:
+        parseInteger(
+          'DASHBOARD_AUTH_LOCKOUT_SECONDS',
+          env.DASHBOARD_AUTH_LOCKOUT_SECONDS,
+          DEFAULT_AUTH_LOCKOUT_SECONDS,
+          10,
+          86_400
+        ) * 1000,
     }),
   };
 }
@@ -57,14 +93,19 @@ export function auditClientOf(request: Request): string {
   return auditClients.get(request) ?? 'loopback';
 }
 
-/** First X-Forwarded-For hop when the proxy is trusted, else the socket address. */
+/**
+ * Client address for audit and lockout. With a trusted proxy this is the last
+ * X-Forwarded-For entry, the one that proxy appended: earlier entries come from
+ * the client and could be forged to dodge the lockout or fake the audit trail.
+ */
 export function clientAddress(
   request: Request,
   socketAddress: string | undefined,
   trustProxy: boolean
 ): string {
   if (trustProxy) {
-    const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+    const hops = request.headers.get('x-forwarded-for')?.split(',') ?? [];
+    const forwarded = hops[hops.length - 1]?.trim();
     if (forwarded) return forwarded.slice(0, 64);
   }
   return socketAddress || 'unknown';
@@ -92,11 +133,19 @@ export async function governRequest(
   path: string,
   client: string,
   run: () => Promise<Response>,
-  blocked: () => Response
+  blocked: () => Response,
+  broker?: string
 ): Promise<Response> {
   if (!isMutatingRequest(surface, request.method, path)) return run();
   const at = Date.now();
-  const base = { at, surface, method: request.method.toUpperCase(), path, client };
+  const base = {
+    at,
+    surface,
+    method: request.method.toUpperCase(),
+    path,
+    client,
+    ...(broker ? { broker } : {}),
+  };
   if (governance.readOnly) {
     const response = blocked();
     governance.audit.record({ ...base, status: response.status, outcome: 'blocked', durationMs: 0 });

@@ -1,0 +1,27 @@
+Bunqueue Dashboard {{ .Chart.AppVersion }} is deployed as {{ include "bunqueue-dashboard.fullname" . }}.
+
+{{- if .Values.ingress.enabled }}
+Open it at:
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
+{{- end }}
+{{- else }}
+Reach it locally with:
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "bunqueue-dashboard.fullname" . }} 8080:{{ .Values.service.port }}
+and open http://127.0.0.1:8080
+{{- end }}
+
+{{- if .Values.bunqueue.url }}
+The dashboard proxies /api to {{ .Values.bunqueue.url }}.
+{{- else }}
+No bunqueue.url is set: the browser connects to brokers itself. Set bunqueue.url
+to proxy a Bunqueue service through the dashboard.
+{{- end }}
+{{- if .Values.brokers }}
+Server-managed brokers: {{ range $i, $b := .Values.brokers }}{{ if $i }}, {{ end }}{{ $b.id }}{{ end }}
+{{- end }}
+{{- if .Values.readOnly }}
+Read-only mode is on: every change is refused with 403.
+{{- end }}
+
+Check it with: helm test {{ .Release.Name }} --namespace {{ .Release.Namespace }}

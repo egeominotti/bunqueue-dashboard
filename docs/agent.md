@@ -43,6 +43,8 @@ Because `PUT /control/config` sets the launch command and `POST /control/start` 
 
 With `DASHBOARD_READ_ONLY=1`, a sixth rule sits after authentication: every state-changing request gets `403 { ok: false, readOnly: true }` before routing, and every change (allowed, failed or blocked) is recorded in the audit trail.
 
+Whenever a token is required, a failed-token lockout runs before the comparison: an address that sends a wrong or missing `AGENT_TOKEN` `10` times within a minute gets `429` with `Retry-After` for `300` seconds, even with the right token. The dashboard server applies the same lockout to `BUNQUEUE_TOKEN` on `/api/*` and `/brokers/*` and to the metrics token.
+
 ::: warning Reverse proxies, `BIND_ADDR`, and separate `/api/*` auth
 - A proxy preserving the public `Host` must allowlist it in `AGENT_ALLOWED_HOSTS` or `AGENT_ALLOWED_ORIGINS`. A Host-rewriting proxy must allowlist its rewritten raw `Host`, overwrite `X-Forwarded-Host` with the external authority, and set `TRUST_PROXY=1`. Any non-loopback or proxied signal activates all-route `AGENT_TOKEN` enforcement.
 - Only the all-in-one server reads `BIND_ADDR`. With `BIND_ADDR=0.0.0.0`, list every LAN or public hostname/IP explicitly in `AGENT_ALLOWED_HOSTS` (or full origins in `AGENT_ALLOWED_ORIGINS`).
@@ -74,12 +76,17 @@ The agent splits `command` without a shell (honoring balanced single or double q
 | `BUNQUEUE_AGENT_TCP_TLS` | _(auto)_ | Set `true` when the broker command passes `--tls-cert`/`--tls-key` flags instead of env vars |
 | `BUNQUEUE_AGENT_TCP_CA_FILE` | _(unset)_ | Absolute path to private CA PEM for SDK TCP bridges and HTTPS health probes (also enables TLS) |
 | `BUNQUEUE_WORKFLOW_MODULE` | _(unset)_ | Absolute path to user module registering Workflow Engine handlers |
-| `TRUST_PROXY` | `0` | All-in-one server: trust `X-Forwarded-Host` from a Host-rewriting reverse proxy, and the first `X-Forwarded-For` hop as the audited client |
+| `TRUST_PROXY` | `0` | All-in-one server: trust `X-Forwarded-Host` from a Host-rewriting reverse proxy, and the last `X-Forwarded-For` entry (the one the proxy appended) as the client for audit and lockout |
 | `BIND_ADDR` | `127.0.0.1` | All-in-one server listen address |
 | `LOG_LEVEL` | `info` | Structured logger level (`trace`..`fatal`) |
 | `DASHBOARD_READ_ONLY` | `0` | `1` refuses every state-changing `/agent/*` and `/api/*` request with `403` (strict boolean; invalid values stop startup) |
 | `DASHBOARD_AUDIT_LOG` | _(unset)_ | Append every audited change as one JSON line to this file (mode `0600`) |
 | `DASHBOARD_AUDIT_CAPACITY` | `1000` | Audit entries kept in memory for `GET /audit` (`10` to `100000`) |
+| `DASHBOARD_AUTH_MAX_FAILURES` | `10` | Wrong tokens per address per minute before a `429` lockout (`0` to `1000`; `0` turns it off) |
+| `DASHBOARD_AUTH_LOCKOUT_SECONDS` | `300` | Lockout length (`10` to `86400`) |
+| `DASHBOARD_BROKERS` | _(unset)_ | All-in-one server: server-managed brokers `id=url,...`, proxied at `/brokers/<id>/*` with the `/api/*` rules |
+| `DASHBOARD_ALLOW_DIRECT_BROKERS` | _(auto)_ | All-in-one server: `1` keeps direct browser connections to other brokers; off by default with `DASHBOARD_BROKERS` or read-only mode (CSP `connect-src 'self'`) |
+| `DASHBOARD_METRICS_TOKEN` | _(unset)_ | All-in-one server: bearer token for `/-/metrics` (at least 16 characters); without it, metrics are served to loopback clients only |
 
 ## Native TLS & zero-downtime reload
 

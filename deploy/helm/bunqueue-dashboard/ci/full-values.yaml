@@ -1,0 +1,33 @@
+# Every feature on: proxy, managed brokers, read-only, metrics with a
+# ServiceMonitor, ingress with TLS and autoscaling.
+bunqueue:
+  url: http://bunqueue.queues.svc.cluster.local:6790
+brokers:
+  - id: eu
+    url: http://bunqueue-eu.queues.svc.cluster.local:6790
+  - id: us-east
+    url: https://bunqueue-us.example.com
+readOnly: true
+metrics:
+  enabled: true
+  token: ci-metrics-token-0123456789
+  serviceMonitor:
+    enabled: true
+    labels:
+      release: prometheus
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: dashboard.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: dashboard-tls
+      hosts:
+        - dashboard.example.com
+autoscaling:
+  enabled: true
+image:
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

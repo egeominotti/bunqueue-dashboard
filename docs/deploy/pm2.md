@@ -60,6 +60,9 @@ CLI flags override environment variables: `-p/--port`, `--host`, `-u/--url`, `--
 | `AGENT_CONFIG_PATH` | `.bunqueue-dashboard/config.json` | Saved config file (`0600`/`0700`, one path per agent) |
 | `LOG_LEVEL` | `info` | Built-in NDJSON logger (`trace` `debug` `info` `warn` `error` `fatal`) |
 | `LOG_FORMAT` | auto | Set `json` to force NDJSON logs even on an interactive TTY |
+| `DASHBOARD_BROKERS` | _unset_ | Server-managed brokers `id=url,...` at `/brokers/<id>/*` ([details](/guide/audit#server-managed-brokers)) |
+| `DASHBOARD_METRICS_TOKEN` | _unset_ | Bearer token for Prometheus metrics at `/-/metrics` (loopback only without it) |
+| `DASHBOARD_AUTH_MAX_FAILURES` | `10` | Wrong tokens per address per minute before a `429` lockout (`0` turns it off) |
 
 Use an absolute `AGENT_CONFIG_PATH` under PM2 or systemd and never share it across two agents. Setting `BUNQUEUE_MANAGED=0` hides process controls and rejects lifecycle edits and stopped-only backup restores with `409`.
 
@@ -70,7 +73,11 @@ Any non-loopback `BIND_ADDR`, `TRUST_PROXY=1`, forwarding header, or non-loopbac
 - `AGENT_TOKEN` gates every `/agent/*` read and write (`Authorization: Bearer` or `x-agent-token`).
 - `BUNQUEUE_TOKEN` gates every `/api/*` call and is forwarded upstream (match it in Bunqueue `AUTH_TOKENS` if upstream auth is enabled).
 
-Enter both tokens per session in **[Settings](/guide/settings)**. They stay in browser memory only.
+Enter both tokens per session in **[Settings](/guide/settings)**. They stay in browser memory only. Ten wrong tokens from one address within a minute lock it out with `429` for five minutes.
+
+### Health checks and metrics
+
+`/-/healthz` answers `200` while the server runs and `/-/readyz` turns `503` once shutdown starts, so a load balancer can drain it. Both answer any `Host`, so probes can use the server's IP. `/-/metrics` serves Prometheus text (requests, upstream latency per broker, changes by result, token failures and lockouts) to loopback clients, or to anyone with `Authorization: Bearer <DASHBOARD_METRICS_TOKEN>` when that variable is set. All three live under `BASE_PATH`.
 
 ### Reverse proxy (recommended: preserve `Host`)
 

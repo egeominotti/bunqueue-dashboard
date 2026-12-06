@@ -105,6 +105,30 @@ describe('audit view model', () => {
       status: 200,
     });
     expect(csv[1]?.target).toBe('');
+    expect(csv[1]?.broker).toBe('');
+  });
+
+  test('changes sent to a server-managed broker name it in the request line and CSV', () => {
+    const [row] = toAuditRows([
+      {
+        seq: 9,
+        at: 0,
+        surface: 'api',
+        method: 'POST',
+        path: '/queues/orders/pause',
+        status: 200,
+        outcome: 'ok',
+        durationMs: 3,
+        client: '10.0.0.8',
+        broker: 'eu',
+      },
+    ]);
+    expect(row).toMatchObject({
+      action: 'Pause queue',
+      request: 'POST /brokers/eu/queues/orders/pause',
+    });
+    expect(auditCsvRows(row ? [row] : [])[0]?.broker).toBe('eu');
+    expect(filterAuditRows(row ? [row] : [], '/brokers/eu', 'all')).toHaveLength(1);
   });
 
   test('the table shows result, status and duration per row', () => {

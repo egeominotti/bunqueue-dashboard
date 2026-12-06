@@ -1,0 +1,25 @@
+{{- if .Values.metrics.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "bunqueue-dashboard.fullname" . }}
+  labels:
+    {{- include "bunqueue-dashboard.labels" . | nindent 4 }}
+    {{- with .Values.metrics.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "bunqueue-dashboard.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /-/metrics
+      interval: {{ .Values.metrics.serviceMonitor.interval }}
+      scrapeTimeout: {{ .Values.metrics.serviceMonitor.scrapeTimeout }}
+      authorization:
+        type: Bearer
+        credentials:
+          name: {{ include "bunqueue-dashboard.metricsSecretName" . }}
+          key: {{ include "bunqueue-dashboard.metricsSecretKey" . }}
+{{- end }}

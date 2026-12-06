@@ -10,6 +10,7 @@ import {
   governRequest,
   readOnlyBody,
 } from '../governance/governance';
+import { tooManyAttemptsBody } from '../governance/authLimiter';
 import { resolveManagedTargetPolicy } from '../managedTarget';
 import { errorMessage, errorStatus } from './errors';
 import { MANAGED_CONTROL_TARGET } from './controlTarget';
@@ -79,8 +80,20 @@ export function createFetchHandler(
     const configurationRead =
       pathname === '/control/config' || pathname === '/control/status' || pathname === '/audit';
     const authRequired = requireTokenForAll || ((mutating || configurationRead) && Boolean(token));
-    if (authRequired && !tokenOk(request, token)) {
-      return json({ ok: false, error: 'Unauthorized' }, 401, origin);
+    if (authRequired) {
+      const limiter = governance?.authLimiter;
+      const client = auditClientOf(request);
+      const lock = limiter?.check(client);
+      if (lock?.locked) {
+        const refused = json(tooManyAttemptsBody(lock.retryAfterSeconds), 429, origin);
+        refused.headers.set('Retry-After', String(lock.retryAfterSeconds));
+        return refused;
+      }
+      if (!tokenOk(request, token)) {
+        limiter?.fail(client);
+        return json({ ok: false, error: 'Unauthorized' }, 401, origin);
+      }
+      limiter?.succeed(client);
     }
     if (governance && pathname === '/audit' && method === 'GET') {
       return json(auditResponseBody(governance, request.url), 200, origin);

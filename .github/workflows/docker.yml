@@ -3,9 +3,9 @@ name: Docker
 # Builds the dashboard container and publishes it to the GitHub Container
 # Registry (ghcr.io/<owner>/<repo>).
 #
-# - On pull requests: builds the native linux/amd64 image and smoke-tests both
-#   static SPA mode and runtime -e BUNQUEUE_URL proxy mode under --read-only
-#   (no push).
+# - On pull requests: builds the native linux/amd64 image and smoke-tests
+#   static SPA mode, runtime -e BUNQUEUE_URL proxy mode under --read-only, and
+#   a non-root, capability-free run with server-managed brokers (no push).
 # - On pushes to main: waits for the CI Stability gate, runs the container
 #   smoke test, and publishes multi-arch (amd64 + arm64) images tagged with
 #   `edge`, `latest`, `<version>`, `<major>.<minor>`, and `sha-<short>` (using
@@ -87,6 +87,7 @@ jobs:
             sleep 0.5
           done
           curl -fsSI http://127.0.0.1:18081/ | grep -qi 'X-Frame-Options: DENY'
+          curl -fsS http://127.0.0.1:18081/-/healthz | grep -qx ok
           docker rm -f "$cid" >/dev/null
           cid=""
 
@@ -101,6 +102,32 @@ jobs:
 
           if docker run --rm -e 'BUNQUEUE_URL=http://bad:6790 { respond 200 }' bunqueue-dashboard:ci-smoke >/dev/null 2>&1; then
             echo "Expected invalid BUNQUEUE_URL to fail closed"
+            exit 1
+          fi
+
+          # Kubernetes "restricted" profile: non-root, no capabilities, custom
+          # port, plus a server-managed broker, restricted connections and
+          # token-gated metrics.
+          cid=$(docker run -d --read-only --user 65532:65532 --cap-drop ALL \
+            --security-opt no-new-privileges -p 127.0.0.1:18083:8080 -e PORT=8080 \
+            -e BUNQUEUE_URL=http://127.0.0.1:6790 -e DASHBOARD_BROKERS=eu=http://127.0.0.1:6791 \
+            -e DASHBOARD_METRICS_TOKEN=ci-metrics-token-0123 bunqueue-dashboard:ci-smoke)
+          for _ in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:18083/-/healthz >/dev/null 2>&1; then break; fi
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:18083/-/readyz | grep -qx ready
+          curl -fsS http://127.0.0.1:18083/-/config | grep -q '"baseUrl":"/brokers/eu"'
+          curl -fsSI http://127.0.0.1:18083/ | grep -qi "connect-src 'self'"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18083/-/metrics)" = 401
+          metrics=$(curl -fsS -H 'Authorization: Bearer ci-metrics-token-0123' http://127.0.0.1:18083/-/metrics)
+          grep -q '^caddy_' <<<"$metrics"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18083/brokers/nope/queues)" = 404
+          docker rm -f "$cid" >/dev/null
+          cid=""
+
+          if docker run --rm -e BUNQUEUE_URL=http://127.0.0.1:6790 -e 'DASHBOARD_BROKERS=eu=http://bad:1 { respond 200 }' bunqueue-dashboard:ci-smoke >/dev/null 2>&1; then
+            echo "Expected invalid DASHBOARD_BROKERS to fail closed"
             exit 1
           fi
 
@@ -199,4 +226,44 @@ jobs:
             echo '```text'
             printf '%s\n' "$TAGS"
             echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  helm-chart:
+    name: Publish Helm chart
+    needs: [build-push]
+    # Main only: the chart version follows package.json, like the image tags.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build-push.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+
+      - name: Package and push the chart to GHCR (oci://ghcr.io/<owner>/charts)
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          chart=deploy/helm/bunqueue-dashboard
+          version=$(sed -n 's/^version: *//p' "$chart/Chart.yaml")
+          repo="oci://ghcr.io/${OWNER,,}/charts"
+          printf '%s' "$REGISTRY_TOKEN" | helm registry login ghcr.io -u "$REGISTRY_USER" --password-stdin
+          if helm show chart "$repo/bunqueue-dashboard" --version "$version" >/dev/null 2>&1; then
+            echo "Chart $version is already published"
+            exit 0
+          fi
+          helm package "$chart" --destination "$RUNNER_TEMP"
+          helm push "$RUNNER_TEMP/bunqueue-dashboard-${version}.tgz" "$repo"
+          {
+            echo "### Helm chart"
+            echo "helm install bunqueue-dashboard $repo/bunqueue-dashboard --version $version"
           } >> "$GITHUB_STEP_SUMMARY"

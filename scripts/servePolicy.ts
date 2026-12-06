@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { Governance } from '../agent/governance/governance';
+import type { ServeOperations } from './serveOps';
 import { corsHeaders, hostnameOf, resolveAllowedHosts } from '../agent/server';
 
 const BASE_PATH_PATTERN = /^\/(?:[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*)?\/?$/;
@@ -18,14 +19,16 @@ export const RESPONSE_SECURITY_HEADERS = {
 /**
  * Document CSP: scripts only from this origin plus the exact inline scripts the
  * shipped index.html carries (the pre-paint theme script), pinned by SHA-256, so
- * an injected inline script cannot run. Styles and fetch targets stay open:
- * Tailwind sets inline styles, and fleet profiles may point at other brokers.
+ * an injected inline script cannot run. Styles stay open (Tailwind sets inline
+ * styles); fetch targets stay open unless `connectSrc` restricts them, because
+ * fleet profiles may point at other brokers.
  */
-export function documentCsp(indexHtml: string): string {
+export function documentCsp(indexHtml: string, connectSrc?: string): string {
   const hashes = [...indexHtml.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(
     (match) => `'sha256-${createHash('sha256').update(match[1] ?? '').digest('base64')}'`
   );
-  return `${BASE_CSP}; script-src 'self'${hashes.map((hash) => ` ${hash}`).join('')}`;
+  const scripts = `script-src 'self'${hashes.map((hash) => ` ${hash}`).join('')}`;
+  return `${BASE_CSP}; ${scripts}${connectSrc ? `; connect-src ${connectSrc}` : ''}`;
 }
 
 export function withSecurityHeaders(response: Response, csp?: string): Response {
@@ -287,4 +290,6 @@ export interface ServeHandlerOptions {
   basePath?: string;
   /** Read-only enforcement and audit trail for `/api` (the agent governs `/agent`). */
   governance?: Governance;
+  /** Health, metrics, client config and server-managed brokers. */
+  operations?: ServeOperations;
 }

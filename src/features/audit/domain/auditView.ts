@@ -29,7 +29,9 @@ export function toAuditRows(entries: readonly AuditEntry[]): AuditRow[] {
       ...entry,
       action,
       ...(target === undefined ? {} : { target }),
-      request: `${entry.method} /${entry.surface}${entry.path}`,
+      request: entry.broker
+        ? `${entry.method} /brokers/${entry.broker}${entry.path}`
+        : `${entry.method} /${entry.surface}${entry.path}`,
     };
   });
 }
@@ -71,6 +73,7 @@ export const AUDIT_CSV_COLUMNS = [
   'status',
   'durationMs',
   'client',
+  'broker',
   'request',
 ] as const;
 
@@ -84,6 +87,7 @@ export function auditCsvRows(rows: readonly AuditRow[]): Array<Record<string, un
     status: row.status,
     durationMs: row.durationMs,
     client: row.client,
+    broker: row.broker ?? '',
     request: row.request,
   }));
 }

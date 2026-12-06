@@ -1,0 +1,5 @@
+# Values files used only by CI to render every feature combination.
+ci/
+.DS_Store
+*.tmp
+*.orig
