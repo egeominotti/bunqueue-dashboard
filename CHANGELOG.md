@@ -15,6 +15,18 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.4.4] - 2026-12-07
+
+### Fixed
+
+- **Demo:** the Audit log page now shows sample changes, with the same filters, paging, and CSV export as a real agent. It used to show "Not found".
+- **Add Job and Bulk Add:** the queue field says when its suggestions cover only the first `500` queues on the server.
+- **Classic Logs:** states that search and filters cover the last `250` streamed events, as the current Logs screen already did.
+
+### Changed
+
+- **Docs:** the Audit log guide shows a real screenshot. `scripts/docs-screenshots.ts` accepts a list of screen names to capture only those.
+
 ## [1.4.3] - 2026-12-07
 
 ### Fixed
@@ -1897,7 +1909,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.3...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.4...HEAD
+[1.4.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.0...v1.4.1

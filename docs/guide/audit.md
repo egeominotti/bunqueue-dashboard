@@ -9,6 +9,8 @@ Two server-side controls for teams that share one dashboard. The audit trail rec
 
 **Route:** `/audit` · **Needs:** Control agent · **Keys:** `⌘K` or `Ctrl+K`, then type "audit"
 
+![Audit log screen listing recent changes with their target, result, duration, and client](../screenshots/audit.png)
+
 ## What you can do
 
 | Task | How |

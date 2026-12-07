@@ -8,7 +8,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { StatCard } from '@/components/ui/StatCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { formatNumber, formatRelativeTime } from '@/lib/format';
-import { useActivityStream } from '@/lib/useActivityStream';
+import { MAX_EVENTS, useActivityStream } from '@/lib/useActivityStream';
 import { usePolledData } from '@/lib/usePolledData';
 import { discoverAllQueues } from './Jobs';
 
@@ -170,6 +170,9 @@ export function Logs() {
           />
         </div>
       </div>
+      <p className="-mt-2 mb-4 text-xs text-faint">
+        Search and filters cover the last {MAX_EVENTS} streamed events held in this browser.
+      </p>
 
       {rows.length === 0 ? (
         <EmptyState

@@ -1,3 +1,4 @@
+import { demoAuditResponse } from './audit';
 import { demoBackupResponse } from './backups';
 import {
   DEMO_CONFIG,
@@ -24,6 +25,7 @@ import {
 import { demoWorkflowResponse } from './workflows';
 
 export const API_ROOTS = new Set([
+  'audit',
   'events',
   'health',
   'healthz',
@@ -223,6 +225,7 @@ export function demoApiResponse(
     if (segments[1] === 'config') return { ...DEMO_CONFIG, configRevision: 1 };
     return demoStatus();
   }
+  if (clean === '/audit' && method === 'GET') return demoAuditResponse(search);
   if (segments[0] === 'workflows') return demoWorkflowResponse(segments, search, method);
   if (segments[0] === 'backup') return demoBackupResponse(segments, method);
   if (segments[0] === 'flows') return demoFlowResponse(segments, method, search, requestBody);

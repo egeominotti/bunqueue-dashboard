@@ -25,7 +25,7 @@ export interface ActivityCounters {
 }
 
 const EMPTY: ActivityCounters = { total: 0, completed: 0, failed: 0, waiting: 0, active: 0 };
-const MAX_EVENTS = 250;
+export const MAX_EVENTS = 250; // Newest events kept; the Logs screens search these.
 
 interface ActivitySnapshot {
   sessionVersion: number;

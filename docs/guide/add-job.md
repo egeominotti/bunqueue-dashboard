@@ -26,7 +26,7 @@ A **Job** card and an **Options** card sit above the **Count** field and the **A
 
 | Job card field | Purpose |
 | --- | --- |
-| **Queue** | Target queue. It autocompletes from existing queues, and a new name creates the queue on submit. |
+| **Queue** | Target queue. It autocompletes from the first `500` existing queues and says so when the server has more. A new name creates the queue on submit. |
 | **Job name** | Name workers route on, separate from the payload and **Custom job ID**. Defaults to `default`, max 256 characters. |
 | **Data (JSON)** | Any valid JSON, validated inline. Max 10 MiB UTF-8 per job. |
 

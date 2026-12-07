@@ -174,6 +174,7 @@ export function BulkAddJobs() {
           values={values}
           setValue={setValue}
           queueNames={(queues?.queues ?? []).map((queue) => queue.name)}
+          queueTotal={queues?.total}
           queueDiscoveryError={queueDiscoveryError}
           onRetryQueues={() => void refetchQueues()}
           busy={busy}

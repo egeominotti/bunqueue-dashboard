@@ -12,6 +12,7 @@ function record(value: unknown): Record<string, unknown> {
 describe('demo API dispatcher complete route surface', () => {
   test('recognizes every public API root used by the dashboard', () => {
     const expectedRoots = [
+      'audit',
       'events',
       'health',
       'healthz',

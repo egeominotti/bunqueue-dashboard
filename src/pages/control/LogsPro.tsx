@@ -13,7 +13,7 @@ import { bq } from '@/lib/bq';
 import { useControlConnectionEpoch } from '@/lib/controlConnectionEpoch';
 import { formatNumber, formatRelativeTime } from '@/lib/format';
 import type { ActivityEvent } from '@/lib/types';
-import { useActivityStream } from '@/lib/useActivityStream';
+import { MAX_EVENTS, useActivityStream } from '@/lib/useActivityStream';
 import { usePageShortcuts } from '@/lib/usePageShortcuts';
 import { usePolledData } from '@/lib/usePolledData';
 import { useScopedState } from '@/lib/useScopedState';
@@ -23,8 +23,6 @@ const EMPTY_NAMES: string[] = [];
 const STATUS = ['all', 'waiting', 'active', 'completed', 'failed'] as const;
 type StatusFilter = (typeof STATUS)[number];
 const PAGE = 10;
-// Mirrors MAX_EVENTS in useActivityStream — the ring buffer search/filters run over.
-const BUFFER_SIZE = 250;
 
 export function LogsPro() {
   const connectionEpoch = useControlConnectionEpoch();
@@ -172,7 +170,7 @@ export function LogsPro() {
         />
       </div>
       <p className="-mt-2 mb-4 text-xs text-faint">
-        Search and filters cover the last {BUFFER_SIZE} streamed events held in this browser.
+        Search and filters cover the last {MAX_EVENTS} streamed events held in this browser.
       </p>
 
       <div className="overflow-hidden rounded-lg border border-line bg-surface">
