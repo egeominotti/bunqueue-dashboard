@@ -8,7 +8,7 @@ export const ALL_QUEUES = '__all__';
 export const JOB_STATUS = ['all', 'waiting', 'active', 'completed', 'failed'] as const;
 export type StatusFilter = (typeof JOB_STATUS)[number];
 export const JOBS_PER_QUEUE = 40;
-export const DISPLAY_LIMIT = 100;
+export const CLASSIC_JOBS_PAGE_SIZE = 25;
 export const MAX_ALL_QUEUE_JOB_FANOUT = 100;
 
 const JOB_FANOUT = 8;

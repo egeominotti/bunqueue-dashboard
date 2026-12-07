@@ -5,6 +5,7 @@ import {
   READ_ONLY_ERROR,
   READ_ONLY_META_NAME,
 } from '../../shared/governancePolicy';
+import { isAuditOutcomeFilter } from '../../shared/auditFilter';
 import { AuditTrail, DEFAULT_AUDIT_CAPACITY } from './auditTrail';
 import {
   AuthLimiter,
@@ -176,6 +177,7 @@ export async function governRequest(
 }
 
 const MAX_AUDITED_BODY = 256 * 1024;
+const MAX_AUDIT_QUERY = 200;
 
 function isJsonResponse(response: Response): boolean {
   if (!response.body) return false;
@@ -197,10 +199,20 @@ async function reportsFailure(copy: { text(): Promise<string> }): Promise<boolea
   }
 }
 
-/** `GET /agent/audit?limit=&after=` payload. */
+/** `GET /agent/audit?limit=&offset=&after=&outcome=&q=` payload. */
 export function auditResponseBody(governance: Governance, url: string): Record<string, unknown> {
   const params = new URL(url).searchParams;
-  const limit = Number(params.get('limit') ?? '') || undefined;
-  const after = Number(params.get('after') ?? '') || undefined;
-  return { ok: true, readOnly: governance.readOnly, ...governance.audit.snapshot({ limit, after }) };
+  const number = (name: string) => Number(params.get(name) ?? '') || undefined;
+  const outcome = params.get('outcome');
+  return {
+    ok: true,
+    readOnly: governance.readOnly,
+    ...governance.audit.snapshot({
+      limit: number('limit'),
+      offset: number('offset'),
+      after: number('after'),
+      outcome: isAuditOutcomeFilter(outcome) ? outcome : 'all',
+      query: (params.get('q') ?? '').slice(0, MAX_AUDIT_QUERY),
+    }),
+  };
 }

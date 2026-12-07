@@ -2,12 +2,16 @@ import { useCallback } from 'react';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { IconArrowRight } from '@/components/ui/icons';
+import { Pagination } from '@/components/ui/Pagination';
 import { SafeLink } from '@/components/ui/SafeLink';
 import { bq } from '@/lib/bq';
 import type { QueueWorkerFull } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/format';
 import { usePolledData } from '@/lib/usePolledData';
+import { useScopedState } from '@/lib/useScopedState';
+
+const QUEUE_WORKERS_PAGE_SIZE = 10;
 
 interface QueueRuntimeInfo {
   queue: string;
@@ -51,6 +55,8 @@ export function QueueWorkersCard({ queue }: { queue: string }) {
   );
   const { data } = usePolledData(fetcher, [queue], { intervalMs: 10_000 });
   const info = data?.queue === queue ? data : null;
+  const [page, setPage] = useScopedState(queue, 0);
+  const start = page * QUEUE_WORKERS_PAGE_SIZE;
   if (!info || (info.workers.length === 0 && info.priorityRows.length === 0)) return null;
 
   return (
@@ -79,7 +85,7 @@ export function QueueWorkersCard({ queue }: { queue: string }) {
               </tr>
             </thead>
             <tbody>
-              {info.workers.map((worker) => (
+              {info.workers.slice(start, start + QUEUE_WORKERS_PAGE_SIZE).map((worker) => (
                 <tr key={worker.id} className="border-b border-line last:border-0">
                   <td className="py-2 pr-4">
                     <div className="font-medium text-fg">{worker.name || 'worker'}</div>
@@ -111,6 +117,13 @@ export function QueueWorkersCard({ queue }: { queue: string }) {
               ))}
             </tbody>
           </table>
+          <Pagination
+            page={page}
+            pageSize={QUEUE_WORKERS_PAGE_SIZE}
+            total={info.workers.length}
+            onPageChange={setPage}
+            label="workers"
+          />
         </div>
       )}
       {info.priorityRows.length > 0 && (

@@ -5,14 +5,16 @@ import { LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { SegmentedControl, Select } from '@/components/ui/form';
 import { IconSearch } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
 import { StatCard } from '@/components/ui/StatCard';
 import { api } from '@/lib/api';
 import { errorRate, formatNumber, formatPercent } from '@/lib/format';
 import { usePolledData } from '@/lib/usePolledData';
+import { useScopedState } from '@/lib/useScopedState';
 import { parseClassicJobsOverview } from './classicPayloads';
 import {
   ALL_QUEUES,
-  DISPLAY_LIMIT,
+  CLASSIC_JOBS_PAGE_SIZE,
   discoverAllQueues,
   fetchClassicJobs,
   JOB_STATUS,
@@ -106,6 +108,8 @@ export function Jobs() {
   const activeLoad = loaded?.scopeKey === scopeKey ? loaded : null;
   const jobs = activeLoad?.blockedReason ? null : (activeLoad?.jobs ?? null);
 
+  // A new queue, status or search term starts again from the first page.
+  const [page, setPage] = useScopedState(`${scopeKey}\u0000${search}`, 0);
   const { rows, matchingCount } = useMemo(() => {
     const list = jobs ?? [];
     const term = search.trim().toLowerCase();
@@ -117,8 +121,12 @@ export function Jobs() {
             (jobDataName(j.data)?.toLowerCase().includes(term) ?? false)
         )
       : list;
-    return { rows: filtered.slice(0, DISPLAY_LIMIT), matchingCount: filtered.length };
-  }, [jobs, search]);
+    const start = page * CLASSIC_JOBS_PAGE_SIZE;
+    return {
+      rows: filtered.slice(start, start + CLASSIC_JOBS_PAGE_SIZE),
+      matchingCount: filtered.length,
+    };
+  }, [jobs, search, page]);
 
   const stats = overview?.stats;
   const rate = stats ? errorRate(stats.totalCompleted, stats.totalFailed) : null;
@@ -244,17 +252,23 @@ export function Jobs() {
           {queue === ALL_QUEUES
             ? `Queried all ${formatNumber(activeLoad.queueCount)} discovered queues`
             : `Queried ${queue}`}{' '}
-          · up to {JOBS_PER_QUEUE} recent jobs per queue
-          {matchingCount > DISPLAY_LIMIT
-            ? ` · showing the newest ${DISPLAY_LIMIT} of ${formatNumber(matchingCount)} matches`
-            : ''}
+          · up to {JOBS_PER_QUEUE} recent jobs per queue · {formatNumber(matchingCount)} loaded
         </p>
       )}
 
       {initialJobsLoading ? (
         <LoadingState label="Loading jobs…" />
       ) : (
-        <ClassicJobsTable rows={rows} emptyMessage={emptyMessage} />
+        <>
+          <ClassicJobsTable rows={rows} emptyMessage={emptyMessage} />
+          <Pagination
+            page={page}
+            pageSize={CLASSIC_JOBS_PAGE_SIZE}
+            total={matchingCount}
+            onPageChange={setPage}
+            label="jobs"
+          />
+        </>
       )}
     </div>
   );

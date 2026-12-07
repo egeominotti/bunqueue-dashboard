@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState, OfflineBanner } from '@/components/ui/feedback';
 import { IconCheck } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
 import { formatRelativeTime } from '@/lib/format';
 import {
   alertConnectionIdentity,
@@ -18,6 +19,8 @@ import { RuleForm } from './alerts/RuleForm';
 export type { AlertRuleDraft } from './alerts/model';
 export { buildAlertRule, channelTargetError } from './alerts/model';
 export { RuleForm } from './alerts/RuleForm';
+
+const BREACH_PAGE_SIZE = 25;
 
 function initialPermission(): NotificationPermission | 'unsupported' {
   if (typeof Notification === 'undefined') return 'unsupported';
@@ -39,6 +42,8 @@ export function Alerts() {
   // render that changes connection so server A's breaches never paint under B.
   const runtimeIsCurrent = runtimeIdentity === connectionIdentity;
   const breaching = runtimeIsCurrent ? runtimeBreaches : [];
+  const [breachPage, setBreachPage] = useState(0);
+  const breachStart = breachPage * BREACH_PAGE_SIZE;
   const status = runtimeIsCurrent ? runtimeStatus : hasEnabledRules ? 'checking' : 'idle';
   const statusError = runtimeIsCurrent ? runtimeError : null;
   const [showRuleForm, setShowRuleForm] = useState(false);
@@ -130,35 +135,46 @@ export function Alerts() {
             }
           />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-danger/30 bg-red-500/5">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-line text-left text-[0.786rem] uppercase tracking-wider text-faint">
-                  <th className="px-5 py-3 font-medium">Rule</th>
-                  <th className="px-5 py-3 font-medium">Condition</th>
-                  <th className="px-5 py-3 font-medium">Queue</th>
-                  <th className="px-5 py-3 text-right font-medium">Current</th>
-                  <th className="px-5 py-3 text-right font-medium">Since</th>
-                </tr>
-              </thead>
-              <tbody>
-                {breaching.map((b) => (
-                  <tr key={b.ruleId} className="border-b border-line last:border-0">
-                    <td className="px-5 py-3 font-medium text-danger">{b.ruleName}</td>
-                    <td className="px-5 py-3 text-muted">
-                      {b.metricLabel} {b.operator}{' '}
-                      <span className="font-semibold text-fg">{b.threshold}</span>
-                    </td>
-                    <td className="px-5 py-3 text-muted">{b.queue || 'All queues'}</td>
-                    <td className="px-5 py-3 text-right tnum font-semibold text-danger">
-                      {Math.round(b.value * 100) / 100}
-                    </td>
-                    <td className="px-5 py-3 text-right text-faint">{formatRelativeTime(b.at)}</td>
+          <>
+            <div className="overflow-x-auto rounded-xl border border-danger/30 bg-red-500/5">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-line text-left text-[0.786rem] uppercase tracking-wider text-faint">
+                    <th className="px-5 py-3 font-medium">Rule</th>
+                    <th className="px-5 py-3 font-medium">Condition</th>
+                    <th className="px-5 py-3 font-medium">Queue</th>
+                    <th className="px-5 py-3 text-right font-medium">Current</th>
+                    <th className="px-5 py-3 text-right font-medium">Since</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {breaching.slice(breachStart, breachStart + BREACH_PAGE_SIZE).map((b) => (
+                    <tr key={b.ruleId} className="border-b border-line last:border-0">
+                      <td className="px-5 py-3 font-medium text-danger">{b.ruleName}</td>
+                      <td className="px-5 py-3 text-muted">
+                        {b.metricLabel} {b.operator}{' '}
+                        <span className="font-semibold text-fg">{b.threshold}</span>
+                      </td>
+                      <td className="px-5 py-3 text-muted">{b.queue || 'All queues'}</td>
+                      <td className="px-5 py-3 text-right tnum font-semibold text-danger">
+                        {Math.round(b.value * 100) / 100}
+                      </td>
+                      <td className="px-5 py-3 text-right text-faint">
+                        {formatRelativeTime(b.at)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={breachPage}
+              pageSize={BREACH_PAGE_SIZE}
+              total={breaching.length}
+              onPageChange={setBreachPage}
+              label="triggered alerts"
+            />
+          </>
         )}
       </section>
 

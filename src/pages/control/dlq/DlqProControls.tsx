@@ -2,10 +2,15 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Select } from '@/components/ui/form';
 import { IconDownload, IconRefresh } from '@/components/ui/icons';
+import { Pagination } from '@/components/ui/Pagination';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { cn } from '@/lib/cn';
 import { FLOW_BULK_RETRY_UNAVAILABLE, FLOW_DELETION_UNAVAILABLE } from '@/lib/flowMutationSafety';
 import { formatNumber } from '@/lib/format';
+import { useScopedState } from '@/lib/useScopedState';
+
+/** Four rows of five cards on a wide screen. */
+const DLQ_GRID_PAGE_SIZE = 20;
 
 export interface DlqQueueOption {
   name: string;
@@ -119,7 +124,14 @@ export function DlqQueueGrid({
   queue: string;
   onSelect: (name: string) => void;
 }) {
+  // Open on the page that holds the selected queue; a new selection jumps to its page.
+  const selectedPage = Math.max(
+    0,
+    Math.floor(queues.findIndex((q) => q.name === queue) / DLQ_GRID_PAGE_SIZE)
+  );
+  const [page, setPage] = useScopedState(queue, selectedPage);
   if (queues.length === 0) return null;
+  const start = page * DLQ_GRID_PAGE_SIZE;
   return (
     <Card className="mb-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -136,7 +148,7 @@ export function DlqQueueGrid({
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-5">
-        {queues.map((item) => (
+        {queues.slice(start, start + DLQ_GRID_PAGE_SIZE).map((item) => (
           <button
             key={item.name}
             type="button"
@@ -160,6 +172,13 @@ export function DlqQueueGrid({
           </button>
         ))}
       </div>
+      <Pagination
+        page={page}
+        pageSize={DLQ_GRID_PAGE_SIZE}
+        total={queues.length}
+        onPageChange={setPage}
+        label="queues"
+      />
     </Card>
   );
 }

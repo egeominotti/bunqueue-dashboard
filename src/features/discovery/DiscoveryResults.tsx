@@ -3,9 +3,14 @@ import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CopyButton } from '@/components/ui/CopyButton';
+import { Pagination } from '@/components/ui/Pagination';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { formatNumber } from '@/lib/format';
 import { activateResultProfile } from './inspect';
 import type { DiscoveryRow, ScanReport } from './model';
+import { SCAN_LIMITS } from './scanner';
+
+const RESULTS_PAGE_SIZE = 25;
 
 const MAX_DATE_MS = 8.64e15;
 
@@ -81,8 +86,9 @@ export function ScanCoverage({ report }: { report: ScanReport }) {
       <div role="status" className="text-sm text-muted">
         {report.partial ? 'Partial scan' : 'Scan complete'} · {report.inspectedJobs} jobs inspected
         · {report.scannedQueues} queues · {report.requests} requests · {report.elapsedMs} ms. These
-        offset-based live reads can change during scanning. Showing {report.rows.length} of{' '}
-        {report.matches} observed matches (display cap: 500).
+        offset-based live reads can change during scanning. Listing{' '}
+        {formatNumber(report.rows.length)} of {formatNumber(report.matches)} observed matches (a
+        scan keeps at most {formatNumber(SCAN_LIMITS.results)}).
       </div>
       {report.limitsHit.length > 0 && (
         <p className="mt-2 text-sm text-warning">Limits reached: {report.limitsHit.join(', ')}.</p>
@@ -101,6 +107,10 @@ export function ScanCoverage({ report }: { report: ScanReport }) {
 }
 export function DiscoveryResults({ report }: { report: ScanReport }) {
   const { errorState, onInspect } = useInspectJobAction();
+  // A new scan starts on its first page.
+  const [paging, setPaging] = useState({ report, page: 0 });
+  const page = paging.report === report ? paging.page : 0;
+  const start = page * RESULTS_PAGE_SIZE;
   return (
     <>
       <ScanCoverage report={report} />
@@ -119,7 +129,7 @@ export function DiscoveryResults({ report }: { report: ScanReport }) {
             </tr>
           </thead>
           <tbody>
-            {report.rows.map((row) => {
+            {report.rows.slice(start, start + RESULTS_PAGE_SIZE).map((row) => {
               const key = discoveryRowKey(row);
               const inspectKey = inspectRowKey(row);
               return (
@@ -152,6 +162,13 @@ export function DiscoveryResults({ report }: { report: ScanReport }) {
           <p className="p-5 text-sm text-muted">No matches observed in scanned coverage.</p>
         )}
       </div>
+      <Pagination
+        page={page}
+        pageSize={RESULTS_PAGE_SIZE}
+        total={report.rows.length}
+        onPageChange={(next) => setPaging({ report, page: next })}
+        label="matches"
+      />
     </>
   );
 }
