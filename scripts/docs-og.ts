@@ -14,7 +14,7 @@ const dataUri = (path: string, type: string) =>
   `data:${type};base64,${readFileSync(join(root, path)).toString('base64')}`;
 
 const sans = dataUri(
-  'node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2',
+  'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2',
   'font/woff2'
 );
 const mono = dataUri(

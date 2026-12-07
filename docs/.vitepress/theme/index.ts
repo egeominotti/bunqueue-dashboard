@@ -5,9 +5,9 @@ import DocCards from './DocCards.vue';
 import Layout from './Layout.vue';
 import Mermaid from './Mermaid.vue';
 import ScreenGallery from './ScreenGallery.vue';
-// Self-hosted variable fonts: IBM Plex Sans for reading, JetBrains Mono for code and
+// Self-hosted variable fonts, the same two as the dashboard: Inter for reading, JetBrains Mono for code and
 // for anything that mirrors the dashboard's terminal views. No font CDN, works offline.
-import '@fontsource-variable/ibm-plex-sans/wght.css';
+import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/jetbrains-mono';
 import './styles/tokens.css';
 import './styles/base.css';

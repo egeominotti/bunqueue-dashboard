@@ -26,7 +26,7 @@ function themeVariables(dark: boolean) {
     clusterBkg: c.bg,
     clusterBorder: c.rule,
     edgeLabelBackground: c.bg,
-    fontFamily: 'IBM Plex Sans Variable, ui-sans-serif, system-ui, sans-serif',
+    fontFamily: 'Inter Variable, ui-sans-serif, system-ui, sans-serif',
   };
 }
 
