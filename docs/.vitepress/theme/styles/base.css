@@ -1,0 +1,289 @@
+/* Site shell: type rendering, navigation bar, sidebar, outline, search and footer. */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--bq-font-sans);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  background: var(--bq-bg);
+}
+
+::selection {
+  background: var(--bq-cyan-soft);
+  color: var(--bq-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--bq-cyan);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ── Navigation bar ─────────────────────────────────────────────────────── */
+
+.VPNavBar,
+.VPNavBar.has-sidebar .content,
+.VPNavBar:not(.home) .content-body,
+.VPNavBar .content-body {
+  background: var(--bq-bg) !important;
+}
+.VPNavBar .divider-line,
+.VPNavBar.has-sidebar .divider .divider-line {
+  background-color: var(--bq-rule) !important;
+}
+.VPNavBar:not(.top) .divider-line,
+.VPNavBar.home .divider-line {
+  background-color: var(--bq-rule) !important;
+}
+
+.VPNavBarTitle .title {
+  gap: 0.6rem;
+  font-family: var(--bq-font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--bq-ink);
+}
+
+/* The dashboard's own mark: the bunny ears from `bunqueue top`. */
+.bq-mark {
+  font-family: var(--bq-font-mono);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--bq-pink);
+  white-space: pre;
+}
+
+.VPNavBarMenuLink,
+.VPNavBarMenuGroup .button {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--bq-ink-2);
+}
+.VPNavBarMenuLink:hover,
+.VPNavBarMenuGroup .button:hover,
+.VPNavBarMenuLink.active,
+.VPNavBarMenuGroup.active .button {
+  color: var(--bq-ink);
+}
+.VPNavBarMenuLink.active {
+  box-shadow: inset 0 -2px 0 var(--bq-cyan);
+}
+
+.VPNavBarSearch .DocSearch-Button,
+.VPNavBarSearchButton {
+  border: 1px solid var(--bq-rule);
+  border-radius: 8px;
+  background: var(--bq-panel);
+}
+.VPNavBarSearchButton:hover {
+  border-color: var(--bq-rule-strong);
+}
+
+.VPMenu {
+  border: 1px solid var(--bq-rule);
+  border-radius: 10px;
+  background: var(--bq-bg);
+  box-shadow: var(--bq-shadow);
+}
+.VPMenuLink .link {
+  border-radius: 6px;
+  font-size: 0.875rem;
+  color: var(--bq-ink-2);
+}
+.VPMenuLink .link:hover,
+.VPMenuLink .link.active {
+  background: var(--bq-select);
+  color: var(--bq-ink);
+}
+
+/* ── Sidebar: mirrors the dashboard's own sidebar ───────────────────────── */
+
+.VPSidebar {
+  border-right: 1px solid var(--bq-rule);
+  scrollbar-width: thin;
+}
+@media (min-width: 960px) {
+  .VPSidebar {
+    padding-top: calc(var(--vp-nav-height) + 1rem);
+  }
+}
+
+.VPSidebarItem.level-0 {
+  padding-bottom: 1.1rem;
+}
+.VPSidebarItem.level-0 > .item > .text,
+.VPSidebarItem.level-0 > .item > .link > .text {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--bq-ink);
+}
+.VPSidebarItem.level-0 > .item {
+  padding-bottom: 0.15rem;
+}
+.VPSidebarItem.level-1 .text {
+  font-size: 0.875rem;
+  font-weight: 450;
+  line-height: 1.45;
+  color: var(--bq-ink-2);
+}
+.VPSidebarItem.level-1 > .item {
+  margin-left: -0.75rem;
+  padding-left: 0.75rem;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
+}
+.VPSidebarItem.level-1 > .item:hover {
+  background: var(--bq-panel);
+}
+.VPSidebarItem.level-1 > .item:hover .text {
+  color: var(--bq-ink);
+}
+.VPSidebarItem.level-1.is-active > .item {
+  background: var(--bq-select);
+}
+.VPSidebarItem.level-1.is-active > .item .link > .text {
+  color: var(--bq-cyan);
+  font-weight: 550;
+}
+.VPSidebarItem.level-1.is-active > .item > .indicator {
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 2px;
+  border-radius: 2px;
+  background-color: var(--bq-cyan);
+}
+.VPSidebarItem .caret {
+  color: var(--bq-ink-3);
+}
+
+/* ── Local nav (mobile "Menu / On this page" bar) ───────────────────────── */
+
+.VPLocalNav {
+  border-bottom: 1px solid var(--bq-rule) !important;
+  background: var(--bq-bg) !important;
+}
+
+/* ── Outline ────────────────────────────────────────────────────────────── */
+
+.VPDocAsideOutline .content {
+  border-left: 1px solid var(--bq-rule);
+}
+.VPDocAsideOutline .outline-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--bq-ink);
+}
+.VPDocAsideOutline .outline-link {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  padding: 0.25rem 0;
+  color: var(--bq-ink-3);
+}
+.VPDocAsideOutline .outline-link:hover,
+.VPDocAsideOutline .outline-link.active {
+  color: var(--bq-ink);
+}
+.VPDocAsideOutline .outline-marker {
+  width: 2px;
+  background-color: var(--bq-cyan);
+}
+
+/* ── Doc footer: edit link, last updated, previous and next ─────────────── */
+
+.VPDocFooter .edit-info {
+  padding-bottom: 1.25rem;
+}
+.VPDocFooter .edit-link-button,
+.VPDocFooterLastUpdated {
+  font-size: 0.8125rem;
+  color: var(--bq-ink-3);
+}
+.VPDocFooter .edit-link-button:hover {
+  color: var(--bq-cyan);
+}
+.VPDocFooter .prev-next {
+  border-top: 1px solid var(--bq-rule);
+}
+.VPDocFooter .pager-link {
+  border: 1px solid var(--bq-rule);
+  border-radius: 10px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.VPDocFooter .pager-link:hover {
+  border-color: var(--bq-cyan);
+  background: var(--bq-panel);
+}
+.VPDocFooter .desc {
+  font-size: 0.75rem;
+  color: var(--bq-ink-3);
+}
+.VPDocFooter .title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--bq-ink);
+}
+
+/* ── Site footer (home page) ────────────────────────────────────────────── */
+
+.VPFooter {
+  border-top: 1px solid var(--bq-rule) !important;
+  background: var(--bq-bg) !important;
+}
+.VPFooter .message,
+.VPFooter .copyright {
+  font-size: 0.875rem;
+  color: var(--bq-ink-3);
+}
+.VPFooter a {
+  color: var(--bq-ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--bq-rule-strong);
+  text-underline-offset: 3px;
+}
+.VPFooter a:hover {
+  color: var(--bq-cyan);
+}
+
+/* ── Local search ───────────────────────────────────────────────────────── */
+
+.VPLocalSearchBox .shell {
+  border: 1px solid var(--bq-rule);
+  border-radius: 12px;
+  box-shadow: var(--bq-shadow);
+}
+.VPLocalSearchBox .search-bar {
+  border-radius: 8px;
+  border-color: var(--bq-rule-strong);
+}
+.VPLocalSearchBox .result {
+  border-radius: 8px;
+}
+
+/* ── Motion ─────────────────────────────────────────────────────────────── */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

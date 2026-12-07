@@ -9,6 +9,8 @@ Inspect durable workflow executions and operate the live Engine. You can start r
 
 **Routes:** `/workflows`, `/workflows/executions`, `/workflows/waiting`, `/workflows/compensation`, `/workflows/archive` · **Needs:** Control agent
 
+![Workflow Engine screen with runtime status and executions that need attention](../screenshots/workflows.png)
+
 ## What you can do
 
 | Task | How |

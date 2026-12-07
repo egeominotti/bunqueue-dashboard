@@ -9,7 +9,7 @@ Pair each Bunqueue HTTP API with its control agent in a named profile, test the 
 
 **Route:** `/settings` · **Needs:** Bunqueue HTTP API, Control agent · **Keys:** `⌘K` or `Ctrl+K` switch node or theme
 
-![Settings](../screenshots/settings.png)
+![Settings screen with fleet connections, theme, and refresh interval](../screenshots/settings.png)
 
 ## What you can do
 

@@ -9,6 +9,8 @@ Import up to 10,000 different jobs into one queue from a JSON array, newline-del
 
 **Route:** `/jobs/bulk-add` (Topbar breadcrumb **Jobs / Bulk Add**) · **Needs:** Bunqueue HTTP API
 
+![Bulk Add screen with the JSON job list and shared options](../screenshots/bulk-add.png)
+
 ## What you can do
 
 ### Import a batch

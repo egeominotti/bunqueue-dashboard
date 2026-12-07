@@ -9,7 +9,7 @@ Run the Bunqueue server process from the dashboard: start, stop, or restart it, 
 
 **Route:** `/server` · **Needs:** Control agent, Bunqueue HTTP API
 
-![Server Control](../screenshots/server.png)
+![Server screen with status, configuration, storage, and process logs](../screenshots/server.png)
 
 ## What you can do
 

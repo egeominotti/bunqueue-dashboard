@@ -9,7 +9,7 @@ Register HTTP callback URLs so Bunqueue pushes job lifecycle events to your serv
 
 **Route:** `/webhooks` · **Needs:** Bunqueue HTTP API
 
-![Webhooks](../screenshots/webhooks.png)
+![Webhooks screen with registered endpoints and their events](../screenshots/webhooks.png)
 
 ## What you can do
 

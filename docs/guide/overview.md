@@ -9,7 +9,7 @@ Check server health, throughput, and the six busiest queues, and watch live job 
 
 **Route:** `/` · **Needs:** Bunqueue HTTP API · **Keys:** `j`/`k` or arrow keys select a queue, `Enter` open, `d` DLQ
 
-![Overview](../screenshots/overview.png)
+![Overview screen with throughput, latency, totals, and the queue table](../screenshots/overview.png)
 
 ## What you can do
 

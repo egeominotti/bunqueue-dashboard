@@ -26,21 +26,19 @@ function resolveHref(item: DocCardItem): string {
 </script>
 
 <template>
-  <div class="bq-card-grid" :class="columns === 3 ? 'bq-card-grid-3' : 'bq-card-grid-2'">
-    <a
-      v-for="item in items"
-      :key="item.link + item.title"
-      class="bq-doc-card"
-      :href="resolveHref(item)"
-      :target="item.external ? '_blank' : undefined"
-      :rel="item.external ? 'noreferrer' : undefined"
-    >
-      <div class="bq-doc-card-head">
-        <span class="bq-doc-card-title">{{ item.title }}</span>
-        <span v-if="item.badge" class="bq-doc-card-badge">{{ item.badge }}</span>
-        <span class="bq-doc-card-arrow" aria-hidden="true">→</span>
-      </div>
-      <p class="bq-doc-card-desc">{{ item.description }}</p>
-    </a>
-  </div>
+  <ul class="bq-links" :class="columns === 3 ? 'bq-links-3' : 'bq-links-2'">
+    <li v-for="item in items" :key="item.link + item.title">
+      <a
+        :href="resolveHref(item)"
+        :target="item.external ? '_blank' : undefined"
+        :rel="item.external ? 'noreferrer' : undefined"
+      >
+        <span class="bq-links-title">
+          {{ item.title }}
+          <span v-if="item.badge" class="bq-links-badge">{{ item.badge }}</span>
+        </span>
+        <span class="bq-links-desc">{{ item.description }}</span>
+      </a>
+    </li>
+  </ul>
 </template>

@@ -9,7 +9,7 @@ Watch real-time job activity across the broker or one queue in a single **Activi
 
 **Route:** `/logs` · **Needs:** Bunqueue HTTP API · **Keys:** `/` search
 
-![Logs](../screenshots/logs.png)
+![Logs screen with the live stream of job events](../screenshots/logs.png)
 
 ## What you can do
 

@@ -1,33 +1,44 @@
 import llmstxt from 'vitepress-plugin-llms';
 
-// Emits /llms.txt and /llms-full.txt with an accurate up-front project model.
+/**
+ * Emits /llms.txt (index), /llms-full.txt (every page) and one Markdown copy per page,
+ * so AI assistants and coding agents read the same facts as people do.
+ * Links are absolute: an agent that was handed only llms.txt can follow them.
+ */
 export function createLlmsPlugin() {
   return llmstxt({
-    ignoreFiles: ['AGENTS.md', 'superpowers/**'],
+    ignoreFiles: ['AGENTS.md', 'README.md', 'superpowers/**'],
+    domain: 'https://egeominotti.github.io',
     title: 'bunqueue dashboard',
     description:
-      'Open-source web control plane for Bunqueue over its public HTTP API (:6790) plus a loopback-bound control agent (:6800) for server lifecycle, Flow/Workflow SDK operations, backups, and read-only SQLite inspection. Built with React, React Router, Zustand, Vite, Tailwind CSS, and Bun.',
+      'Open-source web dashboard for Bunqueue, the job queue for Bun. Watch queues and jobs live, find out why jobs failed, and start, stop, or configure the Bunqueue server from a browser. MIT License.',
     details: [
-      '## Mental model',
+      '## Facts to get right',
       '',
-      'The dashboard **reads** Bunqueue through generation-guarded HTTP polling and fetch-based Server-Sent Events (supporting bearer tokens). HTTP commands include single and bulk enqueue (full `RepeatOptions`, `backoff.maxDelay`, `stallTimeout`, `stackTraceLimit`, `dedup`), pause/resume, delayed-job promotion, eligible metadata/progress updates, bounded wait-for-completion, cron schedules, webhooks, and queue policies.',
+      '- **Install and run:** `bunx bunqueue-dashboard`, or the native installer `curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh` then `bunqueue-dashboard`. A Docker image (`ghcr.io/egeominotti/bunqueue-dashboard`) and a Helm chart (`oci://ghcr.io/egeominotti/charts/bunqueue-dashboard`) also exist.',
+      '- **Defaults:** the dashboard serves `http://127.0.0.1:8080`, proxies `/api/*` to Bunqueue at `http://localhost:6790` (`BUNQUEUE_URL`), and runs a control agent on `127.0.0.1:6800`.',
+      '- **Attach mode:** `bunqueue-dashboard --attach --url <bunqueue-url>` connects to a Bunqueue that Docker, Kubernetes, or systemd already runs, and hides the start and stop buttons.',
+      '- **Remote access fails closed:** behind a proxy or on a LAN, `/api/*` and `/agent/*` answer `403` until `BUNQUEUE_TOKEN` and `AGENT_TOKEN` are set. Tokens stay in browser memory and must never go into `VITE_*` build variables.',
+      '- **Read-only mode:** `DASHBOARD_READ_ONLY=1` makes the server refuse every state-changing request with `403`.',
+      '- **Disabled on purpose:** DLQ retry, individual DLQ removal, completed-job requeue, Cancel, Discard, Drain, Clean, Obliterate, and DLQ Purge. Bunqueue cannot yet check job state, generation, or flow topology in the same step, so the dashboard keeps them off. Do not promise them; see Known issues.',
+      '- **Live demo:** https://egeominotti.github.io/bunqueue-dashboard/ runs the full dashboard on sample data.',
       '',
-      'Where Bunqueue lacks atomic generation/state/topology preconditions, mutations deliberately fail closed: every DLQ retry path, individual DLQ removal, completed-job requeue, Cancel, Discard, Drain, Clean (except session-owned Benchmark cleanup), Obliterate, and DLQ Purge remain unavailable. See `src/lib/jobActions.ts` and `src/lib/flowMutationSafety.ts`.',
+      '## How it works',
       '',
-      'The local **control agent** (`agent/`) supervises start/stop/restart and zero-downtime `SIGHUP` TLS reloads, read-only SQLite inspection in timeout-enforced worker processes, and pinned public Bunqueue Queue, FlowProducer, Workflow Engine, and S3 backup CLI bridges (with native TCP TLS support). Direct listeners bind loopback only. Any LAN or reverse-proxied deployment requires `AGENT_TOKEN` on every `/agent/*` route, an explicit Host/Origin policy, and `BUNQUEUE_TOKEN` on `/api/*`.',
+      'The browser reads Bunqueue through HTTP polling and Server-Sent Events on the public Bunqueue HTTP API. Changes it can make include single and bulk enqueue, pause and resume, delayed-job promotion, job metadata and progress updates, cron schedules, webhooks, and queue policies.',
       '',
-      '## Two API clients, by design',
+      'The local control agent starts, stops, and restarts Bunqueue, reloads TLS certificates without downtime, inspects SQLite read-only, and bridges the Bunqueue Queue, FlowProducer, Workflow Engine, and S3 backup tools. It listens on loopback only.',
       '',
-      '- `src/lib/bq.ts`: complete, shape-verified, strict-error-checked client behind every Pro page (`src/pages/control/*`) and feature slice. Throws on HTTP-200 `{ ok: false }` (except `health()` with `strict: false`).',
-      '- `src/lib/api.ts`: original client used only by retained first-generation classic pages (`*-classic` routes). New work always uses `bq`.',
-      '',
-      '## Verified API-shape gotchas',
+      '## For agents that write code against the API',
       '',
       '- `GET /webhooks`, `/workers`, `/storage`, `/ping` wrap data in `{ ok, data: {...} }`; `/queues/:q/dlq`, `/dlq/stats`, `/crons`, `/queues/:q/counts` are flat; `/queues/summary` is a bare JSON array.',
-      '- DLQ entries are nested `{ job, enteredAt, reason, error, attempts[] }` with no top-level `id`/`name`.',
-      '- Jobs expose first-class `name`, terminal `returnvalue` / `failedReason`, `startedAt` / `completedAt` (not `processedOn` / `finishedOn`), and `backoffConfig`.',
+      '- DLQ entries are nested `{ job, enteredAt, reason, error, attempts[] }` with no top-level `id` or `name`.',
+      '- Jobs expose `name`, terminal `returnvalue` and `failedReason`, `startedAt` and `completedAt` (not `processedOn` or `finishedOn`), and `backoffConfig`.',
+      '- An HTTP `200` with `{ ok: false }` is an error. API mapping documents every endpoint the dashboard calls.',
       '',
-      'See Quickstart to install and connect, Configuration for every flag and environment variable, the User Guide for per-screen guides, API Mapping for verified endpoint contracts, Control Agent for the security model, Troubleshooting for error messages, and Known Issues for honest limits.',
+      '## Where to look',
+      '',
+      'Quickstart to install and connect. Configuration for every flag and environment variable. The User Guide for one page per screen. Troubleshooting for error messages. Known issues for limits. API mapping, Architecture, and Control agent for internals. `llms-full.txt` holds every page in one file.',
     ].join('\n'),
   });
 }

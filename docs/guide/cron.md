@@ -9,7 +9,7 @@ Create and delete repeatable job schedules. Bunqueue runs them with Bun's native
 
 **Route:** `/cron` (alias `/cron-manager`) · **Needs:** Bunqueue HTTP API
 
-![Cron Jobs](../screenshots/cron.png)
+![Cron Jobs screen with the schedule form and saved schedules](../screenshots/cron.png)
 
 ## What you can do
 

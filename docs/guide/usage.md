@@ -9,7 +9,7 @@ Check retained job totals, ready backlog, error rate, memory footprint, uptime, 
 
 **Route:** `/usage` · **Needs:** Bunqueue HTTP API
 
-![Usage](../screenshots/usage.png)
+![Usage screen with job totals, uptime, memory, and disk health](../screenshots/usage.png)
 
 ## What you can do
 

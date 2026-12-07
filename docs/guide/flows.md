@@ -9,6 +9,8 @@ Explore the parent, child, and dependency graph of any job over HTTP. Create flo
 
 **Route:** `/flows` · **Needs:** Bunqueue HTTP API for **Explore**, Control agent for **Create** and **Job methods**
 
+![Job Flows screen with a parent and child job graph](../screenshots/flows.png)
+
 ## What you can do
 
 | Task | How |

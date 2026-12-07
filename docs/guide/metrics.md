@@ -9,7 +9,7 @@ Track live broker performance: rolling throughput, backlog depth trend, TCP oper
 
 **Route:** `/metrics` · **Needs:** Bunqueue HTTP API
 
-![Metrics](../screenshots/metrics.png)
+![Metrics screen with live throughput, queue depth, and latency](../screenshots/metrics.png)
 
 ## What you can do
 

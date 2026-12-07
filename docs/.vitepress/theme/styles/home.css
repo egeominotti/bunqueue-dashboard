@@ -1,0 +1,340 @@
+/* Home page: hero with the live console, task index, install, architecture, keys, FAQ. */
+
+.VPHome {
+  margin-bottom: 0 !important;
+}
+.VPHomeContent.vp-doc {
+  max-width: 78rem !important;
+}
+
+.bq-home {
+  padding-bottom: 5rem;
+}
+
+/* Home headings opt out of the article rules. */
+.bq-home h1,
+.bq-home h2 {
+  border-top: 0;
+}
+
+/* ── Hero ───────────────────────────────────────────────────────────────── */
+
+.bq-hero {
+  display: grid;
+  gap: 2rem 4rem;
+  align-items: end;
+  padding: 3rem 0 2.5rem;
+}
+@media (min-width: 1024px) {
+  .bq-hero {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    padding: 4.5rem 0 3rem;
+  }
+}
+
+.vp-doc h1.bq-hero-title {
+  margin: 0 0 1.25rem;
+  font-size: clamp(2.5rem, 4.6vw + 0.6rem, 4.25rem);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.vp-doc p.bq-hero-lead {
+  max-width: 36rem;
+  margin: 0;
+  color: var(--bq-ink-2);
+  font-size: 1.15rem;
+  line-height: 1.6;
+}
+@media (min-width: 768px) {
+  .vp-doc p.bq-hero-lead {
+    font-size: 1.25rem;
+  }
+}
+.bq-hero-cmd .bq-cmd {
+  margin: 0;
+  font-size: 1rem;
+}
+.vp-doc p.bq-hero-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem 0 1.1rem;
+}
+.vp-doc p.bq-hero-note {
+  margin: 0;
+  color: var(--bq-ink-3);
+  font-size: 0.9rem;
+}
+
+/* ── Screenshot gallery: real screens behind the app's own [1]-[8] tab bar ── */
+
+.bq-gallery {
+  margin: 0;
+}
+.bq-gallery-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  overflow-x: auto;
+  border: 1px solid var(--bq-rule-strong);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--bq-panel);
+  scrollbar-width: none;
+}
+.bq-gallery-tabs button {
+  flex: none;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--bq-ink-3);
+  font-family: var(--bq-font-mono);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.bq-gallery-tabs button:hover {
+  color: var(--bq-ink);
+}
+.bq-gallery-tabs button[aria-selected='true'] {
+  border-color: color-mix(in srgb, var(--bq-cyan) 55%, transparent);
+  background: var(--bq-select);
+  color: var(--bq-cyan);
+  font-weight: 700;
+}
+.vp-doc img.bq-gallery-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  border: 1px solid var(--bq-rule-strong);
+  border-radius: 0 0 12px 12px;
+  background: var(--bq-panel);
+  box-shadow: var(--bq-shadow);
+  cursor: zoom-in;
+}
+.dark .bq-only-light,
+html:not(.dark) .bq-only-dark {
+  display: none !important;
+}
+.vp-doc p.bq-gallery-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 1.5rem;
+  margin: 1rem 0 0;
+  color: var(--bq-ink-2);
+  font-size: 1rem;
+}
+.vp-doc p.bq-gallery-note {
+  margin: 0.6rem 0 0;
+  color: var(--bq-ink-3);
+  font-size: 0.875rem;
+}
+
+/* ── Sections ───────────────────────────────────────────────────────────── */
+
+.bq-section {
+  padding-top: 4.5rem;
+}
+.vp-doc .bq-section > h2 {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  font-size: clamp(1.6rem, 1.2vw + 1.2rem, 2rem);
+  letter-spacing: -0.025em;
+}
+.vp-doc .bq-section > p.bq-lead {
+  max-width: 46rem;
+  margin: 0 0 1.75rem;
+  color: var(--bq-ink-2);
+  font-size: 1.08rem;
+}
+.bq-section-narrow {
+  max-width: 52rem;
+}
+
+/* Task index: one row per thing a developer comes here to do. */
+.vp-doc .bq-tasks ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--bq-rule);
+  border-radius: 12px;
+  overflow: hidden;
+}
+@media (min-width: 768px) {
+  .vp-doc .bq-tasks ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vp-doc .bq-tasks li:nth-child(odd) {
+    border-right: 1px solid var(--bq-rule);
+  }
+  .vp-doc .bq-tasks li:nth-last-child(-n + 2):nth-child(odd),
+  .vp-doc .bq-tasks li:nth-last-child(-n + 2):nth-child(odd) ~ li {
+    border-bottom: 0;
+  }
+}
+.vp-doc .bq-tasks li {
+  position: relative;
+  margin: 0;
+  padding: 1.05rem 1.25rem;
+  border-bottom: 1px solid var(--bq-rule);
+  color: var(--bq-ink-3);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  transition: background-color 0.15s ease;
+}
+.vp-doc .bq-tasks li:last-child {
+  border-bottom: 0;
+}
+.vp-doc .bq-tasks li:hover {
+  background: var(--bq-select);
+}
+.vp-doc .bq-tasks li > a:first-child {
+  display: block;
+  margin-bottom: 0.2rem;
+  color: var(--bq-ink);
+  font-size: 1.02rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.vp-doc .bq-tasks li > a:first-child::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.vp-doc .bq-tasks li:hover > a:first-child {
+  color: var(--bq-cyan);
+}
+
+/* How it connects: three boxes and the wires between them. */
+.bq-flow {
+  display: grid;
+  gap: 0;
+  margin: 0 0 1.25rem;
+  font-size: 0.92rem;
+}
+@media (min-width: 900px) {
+  .bq-flow {
+    grid-template-columns: minmax(0, 1fr) 7rem minmax(0, 1.25fr) 7rem minmax(0, 1fr);
+    align-items: stretch;
+  }
+}
+.bq-node {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--bq-rule);
+  border-radius: 10px;
+  background: var(--bq-panel);
+}
+.bq-node b {
+  color: var(--bq-ink);
+  font-weight: 600;
+}
+.bq-node code {
+  align-self: flex-start;
+}
+.bq-node span {
+  color: var(--bq-ink-3);
+  line-height: 1.5;
+}
+.bq-node.is-main {
+  border-color: var(--bq-pink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bq-pink) 14%, transparent);
+}
+.bq-node-sub {
+  margin-top: 0.4rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--bq-rule-strong);
+}
+.bq-wire {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  color: var(--bq-ink-3);
+  font-family: var(--bq-font-mono);
+  font-size: 0.72rem;
+  text-align: center;
+}
+.bq-wire::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 1px dashed var(--bq-rule-strong);
+}
+.bq-wire span {
+  position: relative;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: var(--bq-bg);
+}
+@media (min-width: 900px) {
+  .bq-wire::before {
+    top: 50%;
+    right: 0;
+    bottom: auto;
+    left: 0;
+    border-top: 1px dashed var(--bq-rule-strong);
+    border-left: 0;
+  }
+}
+
+/* Questions */
+.bq-faq {
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--bq-rule);
+}
+@media (min-width: 900px) {
+  .bq-faq {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 3rem;
+  }
+}
+.bq-faq > div {
+  padding: 1.25rem 0 1rem;
+  border-bottom: 1px solid var(--bq-rule);
+}
+.vp-doc .bq-faq h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+.vp-doc .bq-faq p {
+  margin: 0;
+  color: var(--bq-ink-2);
+  font-size: 0.97rem;
+  line-height: 1.65;
+}
+
+/* The one orchestrated moment: the hero and its screenshot settle in on first paint. */
+@media (prefers-reduced-motion: no-preference) {
+  .bq-hero,
+  .bq-hero + .bq-gallery {
+    animation: bq-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .bq-hero + .bq-gallery {
+    animation-delay: 0.12s;
+  }
+}
+@keyframes bq-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -9,7 +9,7 @@ Browse, filter, and export the jobs of one queue with server-side pagination. **
 
 **Route:** `/jobs` (accepts `?queue=...&status=...`) · **Needs:** Bunqueue HTTP API · **Keys:** `/` focus filter, `r` refresh
 
-![Jobs Explorer](../screenshots/jobs.png)
+![Jobs screen with the job list of one queue](../screenshots/jobs.png)
 
 ## What you can do
 

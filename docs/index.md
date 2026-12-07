@@ -1,86 +1,70 @@
 ---
-title: "Web dashboard for Bunqueue with queue control and server lifecycle"
-description: "Open-source web UI for Bunqueue: queues, jobs, DLQ, cron, webhooks, flows, workflows, metrics, SQLite, S3 backups, and server lifecycle."
+title: "bunqueue dashboard: the web dashboard for Bunqueue"
+description: "Open-source web dashboard for Bunqueue. Watch queues and jobs live, fix failed jobs, and start, stop, or configure the Bunqueue server from your browser."
 layout: home
+titleTemplate: false
 ---
 
-<script setup>
-import { withBase } from 'vitepress'
-</script>
+<div class="bq-home">
 
-<div class="lp">
+<section class="bq-hero">
 
-<section class="lp-hero">
+<div>
 
-<p class="lp-pill"><span class="lp-pill-dot" aria-hidden="true"></span>Open source · MIT · Built on Bun</p>
+<h1 class="bq-hero-title">The web dashboard for Bunqueue</h1>
 
-<h1 class="lp-h1">The web dashboard for<br><span class="lp-h1-accent">running Bunqueue</span></h1>
+<p class="bq-hero-lead">Watch every queue and job live, find out why jobs failed, and run the Bunqueue server from one browser tab.</p>
 
-<p class="lp-sub">Watch queues and jobs live, fix failures, and run the Bunqueue server from one browser tab. One command to start.</p>
+</div>
 
-<p class="lp-ctas">
-<a class="lp-btn lp-btn-primary" href="./quickstart">Get started →</a>
-<a class="lp-btn" href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer">Live demo</a>
-<a class="lp-btn" href="https://github.com/egeominotti/bunqueue-dashboard" target="_blank" rel="noreferrer">GitHub</a>
-</p>
+<div>
 
-<div class="lp-cmd-wrap">
+<div class="bq-hero-cmd">
 <CopyCommand command="bunx bunqueue-dashboard" />
 </div>
 
-<a class="lp-window" href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer" aria-label="Open the live demo of bunqueue dashboard">
-<span class="lp-window-bar">
-<span class="lp-dot"></span>
-<span class="lp-dot"></span>
-<span class="lp-dot"></span>
-<span class="lp-window-url">egeominotti.github.io/bunqueue-dashboard</span>
-<span class="lp-live"><span class="lp-live-dot" aria-hidden="true"></span>Live demo · click to try</span>
-</span>
+<p class="bq-hero-ctas">
+<a class="bq-btn bq-btn-primary" href="./quickstart">Read the quickstart</a>
+<a class="bq-btn" href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer">Try the live demo</a>
+</p>
 
-![bunqueue dashboard overview showing stat cards, queue health grid, and live activity feed](./screenshots/overview.png){.lp-window-shot}
+<p class="bq-hero-note">Free and open source under the MIT License. No account and no telemetry.</p>
 
-</a>
-
-</section>
-
-<section class="lp-proof" aria-label="Project facts">
-<span>MIT License</span>
-<span>Native binaries for 5 platforms</span>
-<span>Multi-arch Docker image</span>
-<span>Helm chart</span>
-<span>No telemetry</span>
-<a href="./known-issues">Known limits →</a>
-</section>
-
-<section class="lp-section">
-
-<p class="lp-chip">Start here</p>
-
-## Find your way in one click {.lp-title}
-
-<div class="lp-tiles">
-<a href="./quickstart"><strong>Quickstart</strong><span>Install, connect to Bunqueue, first shortcuts</span></a>
-<a href="./deploy/"><strong>Deploy</strong><span>Docker · Kubernetes · PM2 · systemd · static hosts</span></a>
-<a href="./user-guide"><strong>User Guide</strong><span>One short guide per dashboard screen</span></a>
-<a href="./configuration"><strong>Configuration</strong><span>Every flag and environment variable</span></a>
-<a href="./troubleshooting"><strong>Troubleshooting</strong><span>Error message, cause, fix</span></a>
-<a href="./api-mapping"><strong>API Mapping</strong><span>The Bunqueue endpoints behind each screen</span></a>
 </div>
 
 </section>
 
-<section class="lp-section">
+<ScreenGallery />
 
-<p class="lp-chip">Install</p>
+<section class="bq-section">
 
-## Run it your way {.lp-title}
+## What do you want to do?
 
-<p class="lp-lead">Every option serves the same dashboard on <code>http://127.0.0.1:8080</code>.</p>
+<div class="bq-tasks">
+
+- [Run it on my machine](./quickstart) Install it, connect it to Bunqueue, and open it in a few minutes.
+- [Connect to a Bunqueue that already runs](./quickstart#_2-connect-it-to-bunqueue) Point the dashboard at Docker, Kubernetes, or systemd.
+- [Deploy it for my team](./deploy/) Docker, Kubernetes with Helm, PM2, systemd, or a static host.
+- [Learn what a screen does](./user-guide) One short guide for each screen of the dashboard.
+- [Look up a flag or variable](./configuration) Every CLI flag and environment variable, with its default.
+- [Fix an error message](./troubleshooting) Find the message you see, its cause, and the fix.
+- [Give an AI agent the docs](./ai) `llms.txt`, a Markdown copy of every page, and the MCP server.
+- [See what is turned off and why](./known-issues) Actions the dashboard keeps disabled until Bunqueue can make them safe.
+
+</div>
+
+</section>
+
+<section class="bq-section bq-section-narrow">
+
+## Install it your way
+
+<p class="bq-lead">Every option serves the same dashboard on <code>http://127.0.0.1:8080</code>.</p>
 
 ::: code-group
 
-```bash [Native binary]
-# macOS / Linux. Verifies SHA256SUMS, needs no Bun.
+```bash [macOS / Linux]
+# Downloads the native binary and verifies SHA256SUMS. Needs no Bun.
 curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh
 bunqueue-dashboard --open
 ```
@@ -109,182 +93,95 @@ helm install bunqueue-dashboard oci://ghcr.io/egeominotti/charts/bunqueue-dashbo
 
 </section>
 
-<section class="lp-section">
+<section class="bq-section">
 
-<p class="lp-chip">Features</p>
+## How it connects
 
-## What you can do {.lp-title}
+<p class="bq-lead">One process serves the dashboard and talks to Bunqueue for you. Nothing else to install.</p>
 
-<div class="lp-cards">
-
-<article class="lp-card">
-<span class="lp-icon" aria-hidden="true">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-</span>
-
-### Queues and jobs
-
-Pause and resume queues, set rate and concurrency limits, add one job or 10,000, and inspect any job's payload, logs, and children.
-
-<a class="lp-card-link" href="./guide/queues">Queues →</a>
-
-</article>
-
-<article class="lp-card">
-<span class="lp-icon" aria-hidden="true">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-</span>
-
-### Flows and workflows
-
-Explore parent and child job trees, create every `FlowProducer` shape, and follow workflow executions, signals, and compensation.
-
-<a class="lp-card-link" href="./guide/flows">Job Flows →</a>
-
-</article>
-
-<article class="lp-card">
-<span class="lp-icon" aria-hidden="true">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-</span>
-
-### Live monitoring
-
-Throughput, backlog, and `p50`/`p95`/`p99` latency, a live event stream, metric history, alerts, and Prometheus exports.
-
-<a class="lp-card-link" href="./guide/metrics">Metrics →</a>
-
-</article>
-
-<article class="lp-card">
-<span class="lp-icon" aria-hidden="true">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>
-</span>
-
-### Server and fleet
-
-Start, stop, and configure Bunqueue, tail its logs, reload TLS certificates, and watch several brokers or an Active-Active cluster together.
-
-<a class="lp-card-link" href="./guide/server">Server Control →</a>
-
-</article>
-
-<article class="lp-card">
-<span class="lp-icon" aria-hidden="true">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
-</span>
-
-### Data and integrations
-
-Query the SQLite database read-only, back up to S3, register signed webhooks, and connect AI clients through `bunqueue-mcp`.
-
-<a class="lp-card-link" href="./guide/database">Database →</a>
-
-</article>
-
-<article class="lp-card">
-<span class="lp-icon" aria-hidden="true">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-</span>
-
-### Built for teams
-
-Read-only viewer mode, an audit log of every change, server-managed brokers, health probes, and tokens that never leave browser memory.
-
-<a class="lp-card-link" href="./guide/audit">Audit &amp; Read-only →</a>
-
-</article>
-
+<div class="bq-flow" role="group" aria-label="How the dashboard connects to Bunqueue">
+<div class="bq-node"><b>Your browser</b><span>Opens the dashboard and keeps tokens in memory only.</span></div>
+<div class="bq-wire"><span>HTTP</span></div>
+<div class="bq-node is-main"><b>bunqueue-dashboard</b><code>127.0.0.1:8080</code><span>Serves the screens and forwards <code>/api/*</code> to Bunqueue.</span><span class="bq-node-sub">Its control agent on <code>127.0.0.1:6800</code> starts and stops Bunqueue, reads SQLite read-only, and runs backups.</span></div>
+<div class="bq-wire"><span>/api</span></div>
+<div class="bq-node"><b>Bunqueue</b><code>:6790</code><span>Your queue server. It can run anywhere the dashboard can reach.</span></div>
 </div>
+
+Bunqueue already runs in Docker, Kubernetes, or systemd? Start the dashboard with `--attach` and it only connects. See [Architecture](./architecture) for the full picture.
 
 </section>
 
-<section class="lp-section">
+<section class="bq-section">
 
-<p class="lp-chip">Tour</p>
+## Questions
 
-## See it in 30 seconds {.lp-title}
+<div class="bq-faq">
 
-<div class="lp-video-frame">
-<video class="lp-video" :src="withBase('/tour.mp4')" autoplay muted loop playsinline preload="metadata" aria-label="Video tour of bunqueue dashboard covering overview, queues, jobs, DLQ, flows, and SQLite inspector"></video>
-</div>
+<div>
 
-</section>
+### Does it change my Bunqueue server or database?
 
-<section class="lp-section">
-
-<p class="lp-chip">FAQ</p>
-
-## Common questions {.lp-title}
-
-<div class="lp-faq-list">
-
-<details class="lp-faq-item" open>
-<summary>Does it change my Bunqueue server or database?</summary>
-<div class="lp-faq-body">
-<p>Only when you ask it to. Screens call Bunqueue's public HTTP API (<code>:6790</code>). Flow, Workflow, Queue SDK, and S3 backup controls go through the local control agent. The SQLite inspector opens a read-only connection and accepts read-only queries.</p>
-</div>
-</details>
-
-<details class="lp-faq-item">
-<summary>Is it safe to expose on a network?</summary>
-<div class="lp-faq-body">
-<p>By default it binds <code>127.0.0.1</code> and rejects unknown <code>Host</code> and <code>Origin</code> headers. LAN or reverse-proxy access answers <code>403</code> until you set <code>AGENT_TOKEN</code> and <code>BUNQUEUE_TOKEN</code>. See <a href="./deploy/pm2">PM2 &amp; All-in-One</a>.</p>
-</div>
-</details>
-
-<details class="lp-faq-item">
-<summary>Where are my tokens stored?</summary>
-<div class="lp-faq-body">
-<p>In browser memory only. Server tokens, agent tokens, S3 credentials, and alert channel URLs are never written to <code>localStorage</code>, and must never go into <code>VITE_*</code> build variables.</p>
-</div>
-</details>
-
-<details class="lp-faq-item">
-<summary>Why are DLQ retry, cancel, and purge disabled?</summary>
-<div class="lp-faq-body">
-<p>Bunqueue's endpoints for those actions cannot yet check a job's generation, state, or dependents in one step. A retry or delete could hit a recreated job or break a parent flow, so the dashboard keeps them off. Each gap is listed in <a href="./known-issues">Known Issues</a>.</p>
-</div>
-</details>
-
-<details class="lp-faq-item">
-<summary>Can I use it with a Bunqueue that Docker, Kubernetes, or systemd runs?</summary>
-<div class="lp-faq-body">
-<p>Yes. Start it with <code>--attach --url http://127.0.0.1:6790</code>, or deploy the <a href="./deploy/docker">Docker image</a>. Process controls are hidden in both cases.</p>
-</div>
-</details>
-
-<details class="lp-faq-item">
-<summary>Does it work with several brokers?</summary>
-<div class="lp-faq-body">
-<p>Yes. Add up to 32 nodes in <a href="./guide/settings">Settings</a>, or let the server proxy them with <code>DASHBOARD_BROKERS</code>, then open <a href="./guide/fleet">Fleet</a>.</p>
-</div>
-</details>
-
-<details class="lp-faq-item">
-<summary>Does it send telemetry?</summary>
-<div class="lp-faq-body">
-<p>No. It contacts only the Bunqueue servers, S3 endpoints, and webhooks you configure.</p>
-</div>
-</details>
+Only when you ask it to. Screens call the public Bunqueue HTTP API on `:6790`. The SQLite inspector opens a read-only connection and accepts read-only queries.
 
 </div>
 
-</section>
+<div>
 
-<section class="lp-final">
+### Is it safe to expose on a network?
 
-## Start in one command
+By default it listens on `127.0.0.1` and rejects unknown hosts and origins. Remote access answers `403` until you set `AGENT_TOKEN` and `BUNQUEUE_TOKEN`. See [Remote access](./deploy/pm2#remote-access).
 
-<div class="lp-cmd-wrap">
-<CopyCommand command="bunx bunqueue-dashboard" />
 </div>
 
-<p class="lp-ctas">
-<a class="lp-btn lp-btn-primary" href="./quickstart">Quickstart →</a>
-<a class="lp-btn" href="./user-guide">User Guide</a>
-<a class="lp-btn" href="https://egeominotti.github.io/bunqueue-dashboard/" target="_blank" rel="noreferrer">Live demo</a>
-</p>
+<div>
+
+### Where are my tokens stored?
+
+In browser memory only. Server tokens, agent tokens, and S3 credentials are never written to `localStorage`, and must never go into `VITE_*` build variables.
+
+</div>
+
+<div>
+
+### Why are DLQ retry, cancel, and purge disabled?
+
+Bunqueue cannot yet check a job's state or dependents in the same step as these actions. A retry or delete could hit a recreated job or break a parent flow, so they stay off. [Known Issues](./known-issues) lists each one.
+
+</div>
+
+<div>
+
+### Can it watch a Bunqueue that Docker, Kubernetes, or systemd runs?
+
+Yes. Start it with `--attach --url http://127.0.0.1:6790`, or run the [Docker image](./deploy/docker). The start and stop buttons are hidden in both cases.
+
+</div>
+
+<div>
+
+### Does it work with several brokers?
+
+Yes. Add up to 32 nodes in [Settings](./guide/settings), or let the server proxy them with `DASHBOARD_BROKERS`, then open [Fleet](./guide/fleet).
+
+</div>
+
+<div>
+
+### Does it send telemetry?
+
+No. It contacts only the Bunqueue servers, S3 endpoints, and webhooks you configure.
+
+</div>
+
+<div>
+
+### Can AI assistants read these docs?
+
+Yes. Every page has a Markdown copy, and [`llms.txt`](./ai) indexes them all. The MCP server lets an agent operate Bunqueue directly.
+
+</div>
+
+</div>
 
 </section>
 

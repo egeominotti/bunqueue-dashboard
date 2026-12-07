@@ -1,3 +1,5 @@
+# Everyone may read these docs, including AI crawlers and assistants.
+# A Markdown copy of every page is indexed at llms.txt.
 User-agent: *
 Allow: /
 
