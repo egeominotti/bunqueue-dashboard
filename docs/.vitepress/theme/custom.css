@@ -234,6 +234,10 @@ body {
 .vp-doc tbody tr:nth-child(2n) {
   background-color: color-mix(in srgb, var(--vp-c-bg-soft) 50%, transparent);
 }
+/* Flag tables: a CLI flag never breaks at its hyphens */
+.vp-doc .bq-flags td:first-child code {
+  white-space: nowrap;
+}
 
 /* Framed product screenshots */
 .vp-doc img:not(.VPImage):not([src$='.svg']) {

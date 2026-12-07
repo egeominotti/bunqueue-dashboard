@@ -15,6 +15,19 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-07
+
+### Changed
+
+- **Documentation rewritten:** every page now follows one template per page type. Screen guides open with the route, what the screen needs, and its keys, then list what you can do, what you see, the API calls behind it, and its limits. Deployment pages run from prerequisites through steps to a check that it works. Long paragraphs became short sentences and tables.
+- **New Configuration and Troubleshooting pages:** one page lists every CLI flag and environment variable with its default and range, and one maps each error message to its cause and fix.
+- **Docs navigation:** the sidebar is grouped as Get Started, Deploy, the dashboard's own sections, Reference, and Contribute. The landing page, Quickstart, User Guide, and deployment pages are shorter.
+- **README:** a three-step quick start, common setups with copyable commands, configuration tables, and a troubleshooting table.
+
+### Fixed
+
+- **Docs accuracy:** pages now match the code where they had drifted. Examples: the heap endpoint is `GET /heapstats`, the Workflow Engine cancel and health routes and the `cancelled` state are documented, monitoring templates scrape `GET /prometheus`, and Flow and Job IDs may contain `%` and `.`.
+
 ## [1.4.0] - 2026-12-06
 
 ### Added
@@ -1853,7 +1866,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.4...v1.3.0
 [1.2.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.3...v1.2.4

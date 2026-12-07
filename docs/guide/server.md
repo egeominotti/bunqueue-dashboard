@@ -1,87 +1,100 @@
 ---
 title: Server Control
-description: Start, stop, restart, reload TLS certificates, edit launch configuration, and tail live logs for your Bunqueue server.
+description: Start, stop, or restart the Bunqueue server, reload TLS certificates, edit its launch configuration, and read live process logs.
 ---
 
 # Server Control
 
-Manage the Bunqueue server process from one screen: start, stop, or restart the broker, reload TLS certificates without downtime, edit launch settings, check SQLite disk usage, and read live process logs.
+Run the Bunqueue server process from the dashboard: start, stop, or restart it, reload TLS certificates without downtime, edit launch settings, check SQLite disk usage, and read live process logs.
 
-**Route:** `/server`
+**Route:** `/server` · **Needs:** Control agent, Bunqueue HTTP API
 
 ![Server Control](../screenshots/server.png)
 
-## What you see
+## What you can do
 
-The page contains four panels: a **Status console**, a **Configuration** card, a **Storage** panel, and a live **Process logs** tail.
+| Task | How |
+| --- | --- |
+| Start, stop, or restart | Click **Start**, **Stop**, or **Restart**. **Stop** and **Restart** ask for confirmation and report the TCP and WebSocket connections that will drop. |
+| Reload TLS certificates | Click **Reload TLS**, shown while the server runs with `TLS_CERT_FILE` and `TLS_KEY_FILE` set. It sends `SIGHUP`, so certificates reload in place and clients stay connected. |
+| Change launch settings | Edit the command, ports, data path, or environment variables, then click **Save config**. |
+| Apply settings now | Click **Save & restart** (shown while the server runs) and confirm. |
+| Add a common variable | Click a preset chip in the environment editor. |
+| Read the logs | Filter **Process logs** by stream or text. Use **Follow**, **Times**, **Copy**, and **Download** (`.log`). |
+
+Saved settings never change the running process. They apply on the next start, and a **Restart to apply changes** hint stays visible until then.
+
+## What you see
 
 ### Status console
 
-A colored status dot and top power bar show current process state: green when running and healthy, amber while starting, stopping, or waiting for health, and red when stopped or crashed.
+The status dot and top bar show the process state. Green: running and healthy. Amber: starting, stopping, or waiting for health. Red: stopped or crashed.
 
 | Vital | Meaning |
 | --- | --- |
-| **State & version** | `Running`, `Starting`, `Stopping`, `Stopped` (or `External` when `BUNQUEUE_MANAGED=0`), reported Bunqueue version, and non-zero exit code if the child crashed. |
-| **Health & uptime** | Health check result (`healthy` or `waiting for health…`), PID, and a client-side 1-second uptime clock (paused when the tab is hidden). |
-| **Memory** | Live RSS in MB from `GET /health` (hover for heap used and total). Shows a dash while stopped. |
-| **Connections** | Live `tcp`, `ws`, and `sse` client counts from `GET /health`. Shows a dash while stopped. |
-| **API endpoint** | Clickable server health link (`http` or `https` when TLS is configured) with a copy button. |
-| **Ports** | Active HTTP and TCP ports (`6790` and `6789` by default). |
-| **Started & Storage** | Start timestamp, control agent address, and active storage driver (`sqlite` or `postgres · <namespace>`). |
+| State and version | `Running`, `Starting`, `Stopping`, `Stopped`, or `External`, the Bunqueue version, and a non-zero exit code after a crash. |
+| Health and uptime | `healthy` or `waiting for health…`, the PID, and an uptime clock that ticks every second while the tab is visible. |
+| **Memory** | RSS in MB from `GET /health`, with heap used and total on hover. A dash while stopped. |
+| **Connections** | `tcp`, `ws`, and `sse` client counts from `GET /health`. A dash while stopped. |
+| **API endpoint** | Link to the server's health URL (`https` when TLS is configured), with a copy button. |
+| **Ports** | HTTP and TCP ports, `6790` and `6789` by default. |
+| **Started**, **Control agent**, **Storage** | Start time, agent address, and storage driver (`sqlite` or `postgres · <namespace>`). |
 
-### Configuration, Storage, and Process logs
+### Panels
 
-- **Configuration:** launch command (default `bunx bunqueue start` using the pinned Bunqueue version in `package.json`), HTTP port, TCP port, SQLite data path, and extra environment variables. The agent creates the data path's parent folder (for example `./data`) before each SQLite start, so a fresh install starts on the first click.
-- **Storage:** proportional bar showing the SQLite database file plus its `-wal` and `-shm` sidecars, total size on disk, copyable path, and last write time.
-- **Process logs:** rolling tail of the last ~800 lines, color-coded by stream (`stdout`, `stderr`, `sys`), with stream filter, text search, **Follow** auto-scroll toggle, **Times** toggle, **Copy**, and **Download** (`.log`).
+| Panel | Content |
+| --- | --- |
+| **Configuration** | Launch command, HTTP port, TCP port, SQLite data path, and extra environment variables. |
+| **Storage** | A proportional bar for the SQLite file and its `-wal` and `-shm` sidecars, total size on disk, copyable path, and last write time. |
+| **Process logs** | A rolling tail of the last ~800 lines, colored by stream (`stdout`, `stderr`, `sys`). |
 
-## What you can do
+The default command is `bunx bunqueue start`, pinned to the Bunqueue version in `package.json`. Before each SQLite start the agent creates the data path's parent folder (for example `./data`), so a fresh install starts on the first click.
 
-- Start, stop, or restart the managed process. Stop and Restart prompt for confirmation and report active TCP and WebSocket connections that will be disconnected.
-- Click **Reload TLS** while running with both `TLS_CERT_FILE` and `TLS_KEY_FILE` set to send `SIGHUP` via `POST /control/reload-tls` and reload certificates in place without dropping clients.
-- Edit command, ports, data path, or environment variables, then click **Save config** (applied on next start) or **Save & restart** (shown while running).
-- Click preset chips in the environment editor to insert common Bunqueue keys (`AUTH_TOKENS`, `LOG_LEVEL`, `LOG_FORMAT`, `TLS_CERT_FILE`, `TLS_KEY_FILE`, `METRICS_AUTH`, `METRICS_MAX_QUEUES`, `CORS_ALLOW_ORIGIN`, PostgreSQL keys, retention settings, timeouts, `WEBHOOK_MAX_RETRIES`, `S3_BACKUP_ENABLED`, `S3_BUCKET`).
-
-::: tip Configuration changes apply on the next start
-Editing command, ports, data path, or environment variables never modifies the running process in place. Click **Save & restart** to apply changes right away; otherwise a "Restart to apply changes" hint stays visible until the next restart.
-:::
-
-## Controls, options & behavior
+Preset chips cover `AUTH_TOKENS`, `LOG_LEVEL`, `LOG_FORMAT`, `TRUST_PROXY`, `TLS_CERT_FILE`, `TLS_KEY_FILE`, `METRICS_AUTH`, `METRICS_MAX_QUEUES`, `CORS_ALLOW_ORIGIN`, the PostgreSQL keys, retention settings, timeouts, `WEBHOOK_MAX_RETRIES`, `S3_BACKUP_ENABLED`, and `S3_BUCKET`.
 
 ### Attach-only mode (`BUNQUEUE_MANAGED=0`)
 
-Set `BUNQUEUE_MANAGED=0` when systemd, Docker, Kubernetes, or another supervisor owns Bunqueue:
+Set `BUNQUEUE_MANAGED=0` when systemd, Docker, Kubernetes, or another supervisor owns Bunqueue.
 
-- The Status console switches to **External** and reports the agent's authenticated `BUNQUEUE_URL/health` probe, separating a reachable degraded broker from an unreachable one.
+- The status console reads **External**. It reports the agent's authenticated probe of `BUNQUEUE_URL/health`, which separates a reachable but degraded broker from an unreachable one.
 - **Start**, **Stop**, **Restart**, **Reload TLS**, launch configuration, local storage stats, and child logs are hidden.
-- Direct lifecycle or config requests return HTTP `409`, and S3 backup restore is blocked because the agent cannot verify that an external broker is stopped.
+- Direct lifecycle or config requests return HTTP `409`.
+- S3 backup restore is blocked, because the agent cannot verify that an external broker is stopped.
 
-### Storage modes, migrations, and retention
+### Storage and retention
 
-| Topic | Behavior |
+- **PostgreSQL.** Set `BUNQUEUE_STORAGE_DRIVER=postgres`, `BUNQUEUE_POSTGRES_URL`, and the same `BUNQUEUE_POSTGRES_NAMESPACE` on every broker. Upgrade every broker in a shared namespace together across schema migrations.
+- **Workflow Engine with PostgreSQL.** Keep **Data path** on a durable folder. The agent strips SQLite path aliases from the broker environment and keeps Workflow state local.
+- **Completed jobs.** `BUNQUEUE_MAX_COMPLETED_JOBS` caps the hot in-memory and recovery snapshot without deleting durable rows. Set `BUNQUEUE_COMPLETED_RETENTION_MS` only when durable completed jobs should expire by age.
+- **Saved settings.** They persist in `.bunqueue-dashboard/config.json`, or in the file named by `AGENT_CONFIG_PATH`. On agent restart they override the initial environment defaults and do not start Bunqueue.
+
+## API calls
+
+| Action | Request |
 | --- | --- |
-| **PostgreSQL multi-broker** | Set `BUNQUEUE_STORAGE_DRIVER=postgres`, `BUNQUEUE_POSTGRES_URL`, and the same `BUNQUEUE_POSTGRES_NAMESPACE` on every broker. Upgrade every broker in a shared namespace together across schema migrations. Keep **Data path** on a durable folder if you use the Workflow Engine; the agent strips SQLite path aliases from the broker env while keeping Workflow state local. |
-| **SQLite migrations** | Copy your SQLite database before upgrading. Bunqueue applies schema migrations before binding ports and resumes checkpointed migrations across restarts. Do not downgrade a migrated file. |
-| **Completed-job retention** | `BUNQUEUE_MAX_COMPLETED_JOBS` caps the hot in-memory/recovery snapshot without deleting durable rows. Set `BUNQUEUE_COMPLETED_RETENTION_MS` only when durable completed jobs should expire by age. |
-| **Config persistence** | Saved launch settings persist in `.bunqueue-dashboard/config.json` (or an absolute `AGENT_CONFIG_PATH`) and override initial env defaults on agent restart without starting Bunqueue automatically. |
+| Status, logs | `GET /control/status` and `GET /control/logs` on the agent, on the global refresh interval |
+| Memory, connections | `GET /health` on Bunqueue with `strict: false`, only while the server runs or is reachable |
+| Start, stop, restart | `POST /control/start`, `POST /control/stop`, `POST /control/restart` |
+| Reload TLS | `POST /control/reload-tls` |
+| Save config | `PUT /control/config` |
 
-::: details Endpoints and polling
-- Control agent (`:6800` default): `GET /control/status`, `POST /control/start`, `POST /control/stop`, `POST /control/restart`, `POST /control/reload-tls`, `PUT /control/config`, and `GET /control/logs`.
-- Live vitals: `GET /health` (called with `strict: false`) while the process is running or reachable.
-- Polling uses the global interval from [Settings](/guide/settings) (default 3,000 ms, floor 500 ms), pauses in hidden tabs and on HTTP 401, and allows at most one request in flight.
+The agent listens on `:6800` by default. The refresh interval comes from [Settings](/guide/settings): `3000 ms` by default, `500 ms` at least. Polling stops in hidden tabs and after an HTTP `401`, with at most one request in flight.
+
+## Limits
+
+::: warning Copy the SQLite database before you upgrade Bunqueue
+Bunqueue applies schema migrations before it binds ports and resumes checkpointed migrations across restarts. Do not downgrade a migrated file.
 :::
 
-## Safety & limits
+- **Ports.** HTTP and TCP ports must be whole numbers from `1` to `65535` and must differ. Invalid values block saving.
+- **Reload TLS.** It needs both `TLS_CERT_FILE` and `TLS_KEY_FILE` (saved `extraEnv` is checked before `process.env`) and a running server. It works on POSIX only: the agent rejects it on Windows and on a stopped or exited child (`ESRCH`).
+- **Offline agent.** If the agent stops answering after the first load, an amber banner marks the state as stale. **Start**, **Stop**, **Restart**, and **Reload TLS** stay disabled until it answers, and the screen reconnects without a reload.
+- **Parent folder.** Bunqueue creates the SQLite file, not its parent directory. If startup still fails with "cannot open", create the folder first.
+- **SQLite-only tools.** [Database](/guide/database) and [S3 Backup](/guide/s3) are unavailable while PostgreSQL storage is active.
 
-- **Port validation:** HTTP and TCP ports must be whole numbers from `1` to `65535` and must differ. Invalid values block saving.
-- **Reload TLS guards:** `POST /control/reload-tls` works on POSIX only (rejected on Windows), fails on stopped or exited children (`ESRCH`), and requires both `TLS_CERT_FILE` and `TLS_KEY_FILE` (checking saved `extraEnv` before `process.env`).
-- **Offline agent:** if the control agent stops answering after initial load, an amber banner warns that the state is stale and disables Start, Stop, Restart, and Reload TLS until the agent responds again. Reconnection happens automatically with no page reload.
-- **Parent folder required:** Bunqueue creates the SQLite file itself, not its parent directory. Create the folder first if startup fails with "cannot open".
-- **SQLite-only tools:** [Database](/guide/database) and [S3 Backup](/guide/s3) are unavailable while PostgreSQL storage is active.
+## Related
 
-## Related pages
-
-- [Control Agent](/agent): agent architecture, `AGENT_TOKEN` authentication, and environment variables
-- [Fleet](/guide/fleet): operate multiple PostgreSQL-backed brokers together
-- [Diagnostics](/guide/diagnostics): health checks, orchestrator probes, GC, and CLI diagnostics
-- [S3 Backup](/guide/s3): snapshots and stopped-server restore through the local agent
+- [Control Agent](/agent): agent architecture, `AGENT_TOKEN` authentication, and environment variables.
+- [Fleet](/guide/fleet): operate several PostgreSQL-backed brokers together.
+- [Diagnostics](/guide/diagnostics): health checks, orchestrator probes, GC, and CLI diagnostics.
+- [S3 Backup](/guide/s3): snapshots and stopped-server restore through the agent.

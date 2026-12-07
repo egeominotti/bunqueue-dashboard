@@ -1,73 +1,92 @@
 ---
 title: Job Inspector
-description: Look up any job by ID or custom ID, inspect full Bunqueue metadata, wait for completion, clone jobs, and run state-gated actions.
+description: Look up one job by ID or custom ID, read its payload, result, errors and logs, and run the actions its state allows.
 ---
 
 # Job Inspector
 
-Look up any single job to inspect its metadata, payload, return value, errors, logs, children, timeline, and retry schedule, and run only the actions allowed for its current state.
+Look up one job to read its metadata, payload, result, errors, logs, children, and retry schedule. The screen offers only the actions that are safe in the job's current state.
 
-**Route:** `/job` (supports `?id=<jobId>` and `?custom=<customId>`)
+**Route:** `/job` (accepts `?id=<jobId>` or `?custom=<customId>`) · **Needs:** Bunqueue HTTP API
 
 ![Job Inspector](../screenshots/job-inspector.png)
 
+## What you can do
+
+| Task | How |
+| --- | --- |
+| Look up a job | Choose **By job ID** or **By custom ID**, enter the value, and click **Look up**. |
+| Jump from any screen | Press `⌘K` or `Ctrl+K`, type an ID, and pick **Inspect job "..."** or **Inspect custom ID "..."**. |
+| See the job's flow | Click **View flow** to open `/flows?root=<id>`. It shows only when the job has a parent or children. |
+| Clone the job | Click **Clone** to open [Add Job](/guide/add-job) with this job's settings filled in. |
+| Export the job | Click **Download JSON**. |
+| Edit the payload | Edit the **Data** card and click **Save data**. Invalid JSON is rejected locally. |
+| Manage logs | In **Logs**, click **Refresh**, append an `info`, `warn`, or `error` entry, or click **Clear logs** and confirm. |
+| Wait for the result | Click **Wait for completion (15s)**, or **Cancel wait (15s)** to stop early. The job reloads when the wait ends. |
+
+Every lookup updates the URL, so you can bookmark it. A custom ID lookup resolves to the canonical `?id=` URL.
+
+**Clone** copies the queue, name, payload (without flow metadata keys), priority, attempts, structured backoff with `maxDelay`, timeout, TTL, stall timeout, stack trace limit, tags, group ID, dedup options, `removeOnComplete`, and `removeOnFail`.
+
+### State-gated actions
+
+The **Actions** rail enables each control only in the states listed.
+
+| Action | Allowed states | Request and range |
+| --- | --- | --- |
+| **Promote (run now)** | `delayed` | `POST /jobs/:id/promote`. Moves the job to waiting at once. |
+| **Set priority**, with a **LIFO** toggle | `waiting`, `delayed`, `prioritized` | `PUT /jobs/:id/priority`. `-1,000,000` to `1,000,000`, or `0` to `2,097,151` for a grouped job. |
+| **Set delay (ms)** | `waiting`, `delayed`, `prioritized` | `PUT /jobs/:id/delay`. From 0 to 365 days, in milliseconds. |
+| **Set progress**, with a message | `active` | `POST /jobs/:id/progress`. Progress `0` to `100`, message up to 512 characters. |
+| **Wait for completion (15s)** | `waiting`, `prioritized`, `active`, `delayed`, `waiting-children`, `paused` | `POST /jobs/:id/wait`. A bounded wait that you can abort. |
+
 ## What you see
-
-A lookup bar at the top switches between **By job ID** and **By custom ID** and updates the URL for bookmarking. Once a job loads, header actions provide **View flow** (when the job has a parent or children), **Clone** (pre-fills [Add Job](/guide/add-job)), and **Download JSON**.
-
-### Detail cards (left column)
 
 | Card | Content |
 | --- | --- |
-| **Summary** | Copyable job ID, clickable queue link (`/queues/:name`), status badge, `name`, priority, attempts, progress (with optional `progressMessage`), timestamps, duration, copyable `customId` and `uniqueKey`, clickable `parentId`, `groupId`, `cronName`, `timeout`, `ttl`, `stallTimeout`, `repeat`, `dedup`, flags (`LIFO`, `Durable`, `Manually parked`), and `tags`. |
-| **Data** | Formatted JSON payload. Editable only while a non-Flow job is in `waiting`, `prioritized`, or `delayed`. |
-| **Result** | Return value for `completed` jobs, with copy and JSON download buttons. |
-| **Error** | Last failure message, attempt number, timestamp, and copyable stack trace (shown above Data for `failed` jobs; preview truncates at 262,144 characters, while **Download JSON** exports the full stack). |
-| **Logs** | Structured entries shown as time, colored level, and message (other shapes fall back to JSON), with **Refresh**, append (`info`, `warn`, `error`), and confirmed **Clear logs**. |
-| **Child values** | Lazy-loaded resolved return values for flow parents. |
-| **Timeline & Backoff** | State transition history (up to the 20 latest entries) and projected retry intervals. |
+| **Summary** | Job ID, queue link (`/queues/:name`), status badge, `name`, priority, attempts, progress with optional `progressMessage`, timestamps, and duration. Also `customId`, `uniqueKey`, `parentId`, `groupId`, `cronName`, `timeout`, `ttl`, `stallTimeout`, `repeat`, `dedup`, `tags`, and the flags `LIFO`, `Durable`, `Manually parked`. |
+| **Data** | JSON payload. Editable only for a non-Flow job in `waiting`, `prioritized`, or `delayed`. |
+| **Result** | Return value of a `completed` job, with copy and JSON download buttons |
+| **Error** | Last failure message, attempt number, timestamp, and copyable stack trace. Shown above **Data** for a `failed` job. |
+| **Logs** | Entries as time, colored level, and message. Other shapes fall back to JSON. |
+| **Child values** | Resolved return values of a flow parent's children, loaded when you expand the card |
+| **Timeline** | State transition history, the 20 latest entries |
+| **Backoff schedule** | Projected times of the next retry attempts, up to 10 |
 
-## What you can do
+In **Summary**, the job ID, `customId`, and `uniqueKey` have copy buttons, and `parentId` is a link.
 
-- Open `⌘K` / `Ctrl+K`, type any ID, and select **Inspect job** or **Inspect custom ID** to jump directly to `/job?id=...` or `/job?custom=...`.
-- Click **Clone** to open [Add Job](/guide/add-job) pre-filled with the job's queue, name, payload, priority, attempts, structured backoff (`maxDelay`), timeout, TTL, stall timeout, stack trace limit, tags, group ID, and dedup options.
-- Edit JSON in the **Data** card and click **Save data** when permitted; invalid JSON is rejected locally.
-- On any non-terminal job (`waiting`, `prioritized`, `active`, `delayed`, `waiting-children`, `paused`), click **Wait for completion (15s)** to run a bounded wait via `POST /jobs/:id/wait`. Click **Cancel wait (15s)** to abort early; the job reloads automatically when the wait ends.
+## API calls
 
-### State-gated actions (right rail)
+| Action | Request |
+| --- | --- |
+| Look up | `GET /jobs/:id`, or `GET /jobs/custom/:customId` followed by `GET /jobs/:id` |
+| Result | `GET /jobs/:id/result`, only for a `completed` job whose response carries no `returnvalue` |
+| Logs | `GET`, `POST`, and `DELETE /jobs/:id/logs` |
+| Child values | `GET /jobs/:id/children` |
+| Save data | `PUT /jobs/:id/data` |
+| Promote, priority, delay | `POST /jobs/:id/promote`, `PUT /jobs/:id/priority`, `PUT /jobs/:id/delay` |
+| Progress, wait | `POST /jobs/:id/progress`, `POST /jobs/:id/wait` |
 
-| Action | Allowed states | Behavior |
-| --- | --- | --- |
-| **Promote (run now)** | `delayed` | Moves the job to waiting immediately (`POST /jobs/:id/promote`). |
-| **Set priority (+ LIFO)** | Runnable queued states | Updates priority (`0` to `2,097,151` when grouped) with an optional LIFO toggle (`PUT /jobs/:id/priority`). |
-| **Set delay (ms)** | Runnable queued states | Reschedules delay in milliseconds (`PUT /jobs/:id/delay`). |
-| **Set progress (+ message)** | `active` only | Updates `0` to `100` progress and optional `progressMessage` (max 512 characters) via `POST /jobs/:id/progress`. |
-| **Wait for completion (15s)** | Non-terminal states | Bounded long-poll via `POST /jobs/:id/wait` with abort support. |
+The screen does not poll and uses no SSE. It fetches once per lookup, then reloads after an action, a **Logs** refresh, expanding **Child values**, or the end of a wait. Lookups are sequence-guarded, so a slow earlier response never overwrites a newer one.
 
-::: warning Unsafe mutations fail closed
-- Active jobs expose progress updates only. Bunqueue cannot stop worker code already executing a job, so failing, moving, or discarding it could run side effects twice.
-- Cancel, Delete, and Discard are disabled in every state because Bunqueue has no atomic reverse-dependency check or expected-state Discard precondition.
-- DLQ retry (`failed`) and completed requeue (`completed` / `retryCompleted`) are disabled because neither guarantees atomic generation/topology safety or restores flow dependency order.
+## Limits
+
+::: warning Unsafe mutations are disabled
+- An active job allows progress updates only. Bunqueue cannot stop worker code that is already running, so failing, moving, or discarding the job could run its side effects twice.
+- **Cancel**, **Delete**, and **Discard** are disabled in every state. Bunqueue has no atomic reverse-dependency check and no expected-state precondition for Discard.
+- DLQ retry (`failed`) and completed requeue (`completed`, `retryCompleted`) are disabled. Neither guarantees atomic generation and topology safety, and neither restores flow dependency order.
 :::
 
-## Controls, options & behavior
+- **Flow payloads are read-only.** A job with `parentId`, `childrenIds`, or reserved FlowProducer payload keys keeps **Data** locked, because a full-payload write could break the flow topology.
+- **Data saves are capped at 10 MiB.** The broker owns the keys `__parentId`, `__parentQueue`, `__childrenIds`, `__flowParentId`, and `__flowParentIds`, so a payload that contains one is rejected.
+- **The stack preview is truncated.** **Error** renders at most 100 lines or 262,144 characters of a long stack. **Download JSON** exports the complete stored stack.
+- **Backoff times are approximate.** The server adds jitter that the projection omits: up to +/-50% for exponential backoff and +/-20% for fixed backoff.
+- **Timeline keeps 20 entries.** The server stores only the 20 most recent transitions, so older retries drop off.
+- **Clearing logs asks first.** **Clear logs** confirms before it calls `DELETE /jobs/:id/logs`.
 
-::: details Endpoints and fetch model
-- No polling and no SSE. The inspector fetches once per lookup, then reloads only after an action, a Logs refresh, expanding child values, or finishing a wait.
-- Endpoints: `GET /jobs/:id`, `GET /jobs/custom/:customId`, `GET /jobs/:id/result`, `GET`/`POST`/`DELETE /jobs/:id/logs`, `GET /jobs/:id/children`, `POST /jobs/:id/wait`, `POST /jobs/:id/promote`, `PUT /jobs/:id/data|priority|delay`, and `POST /jobs/:id/progress`.
-- Rapid lookups are sequence-guarded so an earlier slow response never overwrites a newer one.
-:::
+## Related
 
-## Safety & limits
-
-- **Flow payload lock:** jobs with `parentId`, `childrenIds`, or reserved FlowProducer payload keys keep the Data editor read-only so full-payload writes cannot break flow topology.
-- **Backoff approximation:** projected retry times omit server-side jitter (up to +/-50% for exponential backoff and +/-20% for fixed backoff).
-- **Timeline cap:** keeps only the 20 most recent transitions; older retries drop off.
-- **Log deletion confirmation:** **Clear logs** confirms before calling `DELETE /jobs/:id/logs`.
-
-## Related pages
-
-- [Add Job](/guide/add-job): destination for **Clone** pre-fill
-- [Jobs Explorer](/guide/jobs): browse and filter jobs by queue and state
-- [Job Flows](/guide/flows): inspect parent-child dependency trees
-- [DLQ Control](/guide/dlq-control): single-queue dead-letter triage
+- [Add Job](/guide/add-job): where **Clone** sends you, with the form filled in.
+- [Jobs Explorer](/guide/jobs): browse and filter the jobs of a queue by state.
+- [Job Flows](/guide/flows): the parent and child graph behind **View flow**.
+- [DLQ Control](/guide/dlq-control): dead-letter triage for one queue.

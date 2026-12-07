@@ -1,71 +1,72 @@
 ---
 title: User Guide
-description: Walkthrough of every screen in bunqueue dashboard, grouped the same way as the sidebar.
+description: Find the guide for each dashboard screen, grouped the same way as the sidebar of the app.
 ---
 
 # User Guide
 
-Every page in **bunqueue dashboard** has a dedicated guide covering what it shows, which actions are enabled, which endpoints it calls, and which operations fail closed.
+One guide per screen, grouped like the dashboard's sidebar. Each guide lists what you can do, the API calls behind it, and what is disabled on purpose.
 
-::: tip Fast navigation
-Press **`⌘K` / `Ctrl+K`** anywhere in the dashboard to jump to any page, open a job by ID or custom ID, open a queue, run global search, or switch active broker profiles.
+::: tip Jump anywhere
+Press `⌘K` or `Ctrl+K` in the dashboard to open a screen, a queue, a job by id, or another node.
 :::
 
 ## Home & Fleet
 
 <DocCards :columns="2" :items="[
-  { title: 'Overview', description: 'Connection banner, clickable headline stat cards, top-6 queue health grid, and live SSE activity feed.', link: '/guide/overview' },
-  { title: 'Fleet', description: 'Check multiple Bunqueue brokers, group shared PostgreSQL topologies, and switch active nodes atomically.', link: '/guide/fleet' }
+  { title: 'Overview', description: 'Connection state, headline counts, queue health, and live activity.', link: '/guide/overview' },
+  { title: 'Fleet', description: 'Several brokers side by side, including Active-Active clusters.', link: '/guide/fleet' }
 ]" />
 
 ## Queues & Jobs
 
 <DocCards :columns="2" :items="[
-  { title: 'Queues', description: 'Fleet-wide queue table with inline pause/resume, plus per-queue workers and priority bucket drill-in.', link: '/guide/queues' },
-  { title: 'Jobs Explorer', description: 'Server-paginated single-queue job browser across all 8 states, delayed-job promotion, and CSV export.', link: '/guide/jobs' },
-  { title: 'Search, Failures & History', description: 'Cross-profile job search, grouped failure signatures, retained 7-day metrics, and Prometheus setup.', link: '/guide/native-operations', badge: 'Native' },
-  { title: 'Dead Letter Queue', description: 'Cross-queue dead-letter triage with failure reasons, attempt history, and CSV export.', link: '/guide/dlq' },
-  { title: 'Cron Jobs', description: 'Schedule recurring jobs by cron expression or interval with timezone, priority, presets, and next-runs preview.', link: '/guide/cron' },
-  { title: 'Job Flows', description: 'Interactive parent/child/dependency DAG viewer, all 5 FlowProducer creation modes, and paginated job methods.', link: '/guide/flows' },
-  { title: 'Workflow Engine', description: 'Inspect durable workflow executions, waiting signals, saga compensation, and archive maintenance.', link: '/guide/workflows' }
+  { title: 'Queues', description: 'Live counts for every queue, pause and resume, per-queue limits.', link: '/guide/queues' },
+  { title: 'Jobs Explorer', description: 'Browse the jobs of one queue by state and export them.', link: '/guide/jobs' },
+  { title: 'Search, Failures & History', description: 'Search across nodes, group failures, and read metric history.', link: '/guide/native-operations' },
+  { title: 'Dead Letter Queue', description: 'Triage dead-lettered jobs across queues.', link: '/guide/dlq' },
+  { title: 'Cron Jobs', description: 'Schedule jobs by cron expression or interval.', link: '/guide/cron' },
+  { title: 'Job Flows', description: 'View and create parent and child job trees.', link: '/guide/flows' },
+  { title: 'Workflow Engine', description: 'Inspect executions, signals, and compensation.', link: '/guide/workflows' }
 ]" />
 
 ## Monitoring
 
 <DocCards :columns="2" :items="[
-  { title: 'Metrics', description: '60-second throughput and backlog charts with hover crosshairs, error rate, and p50/p95/p99 latencies.', link: '/guide/metrics' },
-  { title: 'Workers', description: 'Live worker registry with concurrency slots, hostname, PID, uptime, active job links, and stale-record cleanup.', link: '/guide/workers' },
-  { title: 'Live Logs', description: 'Real-time fetch-based SSE job activity stream with queue, status, and text filters.', link: '/guide/logs' },
-  { title: 'Alerts', description: 'Browser-local threshold rules with live sidebar breaching badge, toasts, and desktop notifications.', link: '/guide/alerts' }
+  { title: 'Metrics', description: 'Throughput, backlog, error rate, and latency percentiles.', link: '/guide/metrics' },
+  { title: 'Workers', description: 'Connected workers, their slots, and active jobs.', link: '/guide/workers' },
+  { title: 'Live Logs', description: 'The live stream of job events, with filters.', link: '/guide/logs' },
+  { title: 'Alerts', description: 'Threshold rules that notify you in the browser.', link: '/guide/alerts' }
 ]" />
 
 ## Control
 
 <DocCards :columns="2" :items="[
-  { title: 'Server Control', description: 'Start, stop, restart, edit launch env vars, stream logs, and trigger zero-downtime SIGHUP TLS reloads.', link: '/guide/server' },
-  { title: 'Add Job', description: 'Enqueue single or repeated jobs with full RepeatOptions, backoff.maxDelay, stallTimeout, and dedup.', link: '/guide/add-job' },
-  { title: 'Bulk Add Jobs', description: 'Import up to 10,000 validated jobs (64 MiB max) from a JSON array, NDJSON stream, or file.', link: '/guide/bulk-add' },
-  { title: 'Job Inspector', description: 'Timeline, payload, result, logs, children, progressMessage, bounded Wait, Clone, and state-gated edits.', link: '/guide/job-inspector' },
-  { title: 'Queue Control', description: 'Single-queue operations console: pause/resume, promote, rate/concurrency policies, stall/DLQ config, and Queue SDK.', link: '/guide/queue-control' },
-  { title: 'DLQ Control', description: 'Single-queue dead-letter triage and CSV export under the fail-closed atomicity policy.', link: '/guide/dlq-control' },
-  { title: 'Webhooks', description: 'Register HTTP callbacks scoped by queue and event type with optional HMAC signing and delivery counters.', link: '/guide/webhooks' },
-  { title: 'Diagnostics', description: 'Health, disk status, latency ping, WS/SSE/TCP clients, GC compaction, heap stats, and CLI tips.', link: '/guide/diagnostics' },
-  { title: 'Benchmark', description: 'Run isolated push/drain load tests on a dedicated per-tab queue with live charts and run history.', link: '/guide/benchmark' }
+  { title: 'Server Control', description: 'Start, stop, and configure Bunqueue, and read its logs.', link: '/guide/server' },
+  { title: 'Add Job', description: 'Enqueue one job with every option.', link: '/guide/add-job' },
+  { title: 'Bulk Add Jobs', description: 'Import many jobs from JSON or NDJSON.', link: '/guide/bulk-add' },
+  { title: 'Job Inspector', description: 'Everything about one job, and the actions its state allows.', link: '/guide/job-inspector' },
+  { title: 'Queue Control', description: 'Limits and policies of one queue in a single console.', link: '/guide/queue-control' },
+  { title: 'DLQ Control', description: 'Dead-letter triage for one queue.', link: '/guide/dlq-control' },
+  { title: 'Webhooks', description: 'HTTP callbacks for job events.', link: '/guide/webhooks' },
+  { title: 'Diagnostics', description: 'Health, latency, connections, and memory of the broker.', link: '/guide/diagnostics' },
+  { title: 'Benchmark', description: 'Measure push and drain throughput on an isolated queue.', link: '/guide/benchmark' }
 ]" />
 
 ## Management
 
 <DocCards :columns="2" :items="[
-  { title: 'Database', description: 'Read-only SQLite table browser, schema/DDL viewer, and timeout-enforced SELECT query runner.', link: '/guide/database' },
-  { title: 'MCP Server', description: 'Connect AI clients to bunqueue-mcp over stdio or Streamable HTTP (79 default tools plus opt-in Workflow and Agent tools).', link: '/guide/mcp' },
-  { title: 'Usage', description: 'Lifetime job totals, error rate, memory footprint, uptime, and storage health.', link: '/guide/usage' },
-  { title: 'S3 Backup', description: 'Configure S3-compatible backups, create snapshots on demand, and run stopped-only guarded restores.', link: '/guide/s3' },
-  { title: 'Settings', description: 'Manage up to 32 named broker/agent profiles, session-only tokens, theme, and polling interval.', link: '/guide/settings' }
+  { title: 'Database', description: 'Browse the Bunqueue SQLite file and run read-only queries.', link: '/guide/database' },
+  { title: 'MCP Server', description: 'Connect AI clients to Bunqueue through bunqueue-mcp.', link: '/guide/mcp' },
+  { title: 'Usage', description: 'Lifetime totals, memory, uptime, and storage health.', link: '/guide/usage' },
+  { title: 'S3 Backup', description: 'Back up to S3 and restore while Bunqueue is stopped.', link: '/guide/s3' },
+  { title: 'Settings', description: 'Nodes, tokens, theme, time zone, and refresh interval.', link: '/guide/settings' },
+  { title: 'Audit & Read-only', description: 'The audit log, viewer mode, and server-managed brokers.', link: '/guide/audit' }
 ]" />
 
 ## Appendix
 
 <DocCards :columns="2" :items="[
-  { title: 'Classic Pages', description: 'First-generation view pages kept at *-classic routes under the additive codebase rule.', link: '/guide/classic' },
-  { title: 'Pages & Routes', description: 'Complete table mapping every route in src/App.tsx to its component and API client.', link: '/pages' }
+  { title: 'Classic Pages', description: 'First-generation screens kept at their classic routes.', link: '/guide/classic' },
+  { title: 'Pages & Routes', description: 'Every route with its component and API client.', link: '/pages' }
 ]" />

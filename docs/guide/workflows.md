@@ -1,62 +1,97 @@
 ---
 title: Workflow Engine
-description: Inspect Bunqueue Workflow Engine executions, durable decisions, signals, nested runs, and saga compensations.
+description: Inspect durable Workflow Engine executions, send signals, control saga compensation, and archive terminal runs.
 ---
 
 # Workflow Engine
 
-Inspect durable workflow executions from SQLite and operate live handlers: start runs, send durable signals, resume or abandon saga compensations, and archive terminal records.
+Inspect durable workflow executions and operate the live Engine. You can start runs, send durable signals, cancel runs, resume or abandon saga compensation, and archive terminal records.
 
-**Routes:** `/workflows` (Overview), `/workflows/executions`, `/workflows/waiting`, `/workflows/compensation`, and `/workflows/archive`.
+**Routes:** `/workflows`, `/workflows/executions`, `/workflows/waiting`, `/workflows/compensation`, `/workflows/archive` · **Needs:** Control agent
 
-Nested sections show clickable parent breadcrumbs (`Workflows / <Section>`) in the Topbar. Filters, active/archive store, offset, selected execution, and detail tabs stay encoded in the URL for shareable links and Back/Forward history.
+## What you can do
 
-## What you see across views
-
-| Route | Purpose |
+| Task | How |
 | --- | --- |
-| `/workflows` | Command-center overview: runtime status, start execution, recover orphans, reload definitions |
-| `/workflows/executions` | Filter and browse active executions by workflow name and state |
-| `/workflows/waiting` | Isolate parked runs awaiting durable events and send signals |
-| `/workflows/compensation` | Combine `compensating` and `compensation-stuck` runs and inspect every per-step rollback outcome |
-| `/workflows/archive` | Audit retained terminal executions, archive old terminal runs, or clean eligible active terminal rows |
+| Start an execution | On `/workflows`, pick a workflow, enter the JSON input, and click **Start execution**. |
+| Recover orphans | On `/workflows`, click **Recover orphaned** and confirm. |
+| Reload your module | On `/workflows`, click **Reload definitions**. It re-imports `BUNQUEUE_WORKFLOW_MODULE` and swaps the Engine. |
+| Browse executions | On `/workflows/executions`, filter by workflow name and state. |
+| Cancel a run | Open a `running` or `waiting` execution and click **Cancel execution**. You can add a reason and tick **Run saga compensation**. |
+| Send a signal | On `/workflows/waiting`, enter the exact event name and an optional JSON payload. Then click **Send durable signal** and confirm. |
+| Resume or abandon compensation | On `/workflows/compensation`, click **Resume compensation** or **Abandon remainder** on a stuck run and confirm. |
+| Archive or clean up | On `/workflows/archive`, set **Minimum age (hours)** and the states. Then click **Archive eligible** or **Delete eligible** and confirm. |
 
-Each execution shows durable step progress, attempts, results, idempotency keys, loop occurrences, signals, branch decisions, definition identity, parent/child executions, pivot state, failure reasons, and per-step saga compensation outcomes.
+**Start execution** also takes an optional idempotency key (max 256 characters), a custom execution ID (max 128), and a timeout in ms. A cancel reason holds up to 512 characters.
 
-## Connect the live Engine
+### Connect the live Engine
 
-Workflow handlers are user application code, so the dashboard never fabricates handlers or writes to SQLite directly. Configure these variables under **Server -> Extra environment** ([Server Control](/guide/server)) and start the managed Bunqueue server:
+Workflow handlers are your application code. The dashboard never fabricates handlers and never writes to the store directly.
+
+1. Open [Server Control](/guide/server) and add the variables under **Environment variables** (saved as `extraEnv`).
+2. Start the managed Bunqueue server.
+3. Open any Workflow page. With a module configured, the dashboard sends an authenticated, idempotent initialization `POST`.
 
 | Environment variable | Role | Default |
 | --- | --- | --- |
-| `BUNQUEUE_WORKFLOW_MODULE` | Absolute path to the JS/TS module exporting your workflows | None |
+| `BUNQUEUE_WORKFLOW_MODULE` | Absolute path to the JS or TS module that exports your workflows | None |
 | `BUNQUEUE_WORKFLOW_QUEUE_NAME` | Internal step queue used by the Engine | `__wf:steps` |
-| `BUNQUEUE_WORKFLOW_CONCURRENCY` | Worker concurrency (`1-1000`) | `5` |
+| `BUNQUEUE_WORKFLOW_CONCURRENCY` | Worker concurrency, `1` to `1000` | `5` |
+| `BUNQUEUE_WORKFLOW_POSTGRES_URL` | Optional PostgreSQL store. Must start with `postgres://` or `postgresql://`. | None |
+| `BUNQUEUE_WORKFLOW_POSTGRES_NAMESPACE` | Namespace inside the PostgreSQL store | `default` |
 
-Your module can export either a `workflows` array of official Bunqueue `Workflow` definitions, or a `registerWorkflowRuntime(engine)` (or default) function that registers definitions and handlers on the supplied `Engine`.
+The module exports a `workflows` array of official Bunqueue `Workflow` definitions. Or it exports a `registerWorkflowRuntime(engine)` function, or a default function, that registers definitions and handlers on the supplied `Engine`. An optional `workflowNames` string array feeds the start suggestions for callback-style modules. Registrations made inside the callback are also discovered.
 
-An optional `workflowNames` string array populates start-execution suggestions for callback-style modules (registrations inside the callback are also discovered automatically). The runtime panel displays the effective queue name and concurrency.
+## What you see
 
-## Controls, options & behavior
+| Route | Shows |
+| --- | --- |
+| `/workflows` | Overview with runtime status, start execution, recover orphans, and reload definitions |
+| `/workflows/executions` | Executions, filtered by workflow name and state |
+| `/workflows/waiting` | Parked runs that wait for a durable event |
+| `/workflows/compensation` | `compensating` and `compensation-stuck` runs, with every per-step rollback outcome |
+| `/workflows/archive` | Retained terminal executions and the archive and cleanup controls |
 
-- The control agent opens the configured SQLite `dataPath` read-only for observability and decodes Bunqueue's official structured-clone MessagePack blobs. List views return bounded summaries; the selected execution is decoded separately under explicit blob, depth, node, and string limits. An absent `workflow_executions` table renders cleanly as an uninitialized store.
-- Runtime status polling is strictly observational and never imports handlers or starts workers.
-- Opening a Workflow page triggers an authenticated, idempotent initialization `POST` when a module is configured. If `AGENT_TOKEN` is required, enter it in the auth prompt and initialization resumes automatically.
-- **Reload definitions** is an explicit command that re-imports `BUNQUEUE_WORKFLOW_MODULE` and swaps the Engine cleanly. The agent also closes the Engine before server stop or restart.
-- Operator actions are scoped to each section: start a workflow with JSON input or recover orphans on `/workflows`; deliver an exact event name and optional JSON payload on `/workflows/waiting`; resume or abandon stuck compensations (after confirmation) on `/workflows/compensation`; archive old `completed`/`failed` executions or permanently delete eligible terminal rows still in the active store on `/workflows/archive`.
+- Each execution shows durable step progress, attempts, results, idempotency keys, loop occurrences, signals, branch decisions, definition identity, parent and child executions, pivot state, failure reasons, and per-step saga compensation outcomes.
+- The execution states are `running`, `waiting`, `completed`, `failed`, `cancelled`, `compensating`, and `compensation-stuck`.
+- The runtime panel shows the effective queue name, the concurrency, and the **Backend** (`sqlite` or `postgres` with its namespace).
+- The Topbar shows the breadcrumb `Workflows / <Section>`. Filters, the active or archive store, the offset, the selected execution, and the detail tab (**Summary**, **History**, **Payloads**) live in the URL, so links and Back and Forward keep them.
 
-## Safety & limits
+## API calls
 
-::: warning Managed-target pinning and `AGENT_TOKEN` enforcement
-Every Workflow Engine command is pinned to the local control agent's managed TCP port and `dataPath`. A remote or mismatched target, stopped server, missing module, malformed request body, or non-terminal maintenance request fails closed. Whenever `AGENT_TOKEN` is set, every mutation requires a valid bearer token.
+Every request goes to the Control agent.
+
+| Action | Request |
+| --- | --- |
+| Stats, list, detail | `GET /workflows/stats`, `GET /workflows`, `GET /workflows/:id` with `kind=active` or `kind=archive`, every 5 s |
+| Runtime status | `GET /workflows/runtime?target=`, every 5 s |
+| **Engine health** | `GET /workflows/runtime/health?target=` |
+| Initialize, reload | `POST /workflows/runtime/initialize?target=`, `POST /workflows/runtime/reload?target=` |
+| Start, recover | `POST /workflows/start?target=`, `POST /workflows/recover?target=` |
+| Archive, cleanup | `POST /workflows/archive?target=`, `POST /workflows/cleanup?target=` |
+| Signal, cancel | `POST /workflows/:id/signal?target=`, `POST /workflows/:id/cancel?target=` |
+| Compensation | `POST /workflows/:id/resume-compensation?target=`, `POST /workflows/:id/abandon-compensation?target=` |
+
+- With the SQLite store, the agent opens the configured `dataPath` read-only and decodes Bunqueue's structured-clone MessagePack blobs.
+- Runtime status polling only observes. It never imports handlers or starts workers.
+- If `AGENT_TOKEN` is required, enter it in the auth prompt and initialization resumes.
+- The agent closes the Engine before a server stop or restart.
+
+## Limits
+
+::: warning Commands are pinned to the local agent
+Every Workflow Engine command is pinned to the local Control agent's managed TCP port and `dataPath`. A remote or mismatched target, a stopped server, a missing module, a malformed request body, or a maintenance request for non-terminal runs fails closed. When `AGENT_TOKEN` is set, every mutation needs a valid bearer token.
 :::
 
-- Cleanup permanently deletes only eligible terminal rows in the active execution store; it never deletes archive records, and the confirmation states that boundary explicitly.
-- In Fleet setups, Workflow Engine storage uses each profile's local agent `dataPath` and is not merged automatically with PostgreSQL queue storage.
+- **Cleanup deletes active-store rows only.** **Delete eligible** permanently deletes eligible terminal rows from the active execution store. It never deletes archive records, and the confirmation says so.
+- **Maintenance is terminal-only.** Archive and cleanup take only `completed`, `failed`, and `cancelled` runs at least **Minimum age (hours)** old (`720` by default). A request for any other state fails closed.
+- **Reads are bounded.** A list request returns at most 100 summaries. The selected execution is decoded separately under explicit blob, depth, node, and string limits.
+- **A missing table is not an error.** An absent `workflow_executions` table renders as an uninitialized store.
+- **Fleet storage is per agent.** With the SQLite store, each profile uses its local agent's `dataPath`. It is not merged with PostgreSQL queue storage.
 
-## Related pages
+## Related
 
-- [Job Flows](/guide/flows): visualize and run `FlowProducer` parent/child job DAGs.
-- [Server Control](/guide/server): set `BUNQUEUE_WORKFLOW_MODULE` and manage the broker process.
-- [Fleet](/guide/fleet): compare node-local Workflow storage with shared PostgreSQL queues.
-- [Control Agent](/agent): review agent authentication, target pinning, and lifecycle handling.
+- [Job Flows](/guide/flows): `FlowProducer` parent and child job graphs.
+- [Server Control](/guide/server): where you set `BUNQUEUE_WORKFLOW_MODULE` and manage the broker process.
+- [Fleet](/guide/fleet): node-local Workflow storage next to shared PostgreSQL queues.
+- [Control Agent](/agent): agent authentication, target pinning, and lifecycle handling.

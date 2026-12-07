@@ -1,17 +1,33 @@
 ---
 title: Fleet
-description: Monitor multiple Bunqueue brokers, manage paired control agents, and verify shared PostgreSQL topology.
+description: Monitor every Bunqueue broker and its control agent, verify shared PostgreSQL topology, and start, stop, or switch nodes.
 ---
 
 # Fleet
 
-Monitor every configured Bunqueue broker and its paired control agent without switching the active node, verify shared PostgreSQL clustering, and run per-node lifecycle commands.
+Monitor every configured broker and its paired control agent without switching the active node. Open it to verify a shared PostgreSQL cluster or to start, stop, or restart one broker.
 
-**Route:** `/fleet` (or press `⌘K` / `Ctrl+K` from any screen to switch active nodes).
+**Route:** `/fleet` · **Needs:** Bunqueue HTTP API, Control agent · **Keys:** `⌘K` or `Ctrl+K` switch node
 
-## Multi-broker PostgreSQL topology
+## What you can do
 
-Configure one connection profile per broker and run one control agent beside each broker:
+| Task | How |
+| --- | --- |
+| Add or edit nodes | Click **Manage nodes** to open `/settings`. |
+| Probe every node now | Click **Refresh all**. |
+| Switch the active broker | Click **Use node** on a card. The sidebar profile switcher and the Command Palette do the same. |
+| Start, stop, or restart a broker | Click **Start**, **Stop**, or **Restart** on its card. **Stop** and **Restart** ask for confirmation. |
+| Compact memory on every broker | Click **Compact all (GC)** and confirm. |
+| Inspect one node in depth | Switch to it, then open `/server` or `/diagnostics` to see endpoints and copy ids and paths. |
+
+Switching is atomic. In-flight polls abort and the previous broker's data clears before the new node renders on any page.
+
+### Set up a PostgreSQL fleet
+
+1. Start every broker with the same `BUNQUEUE_POSTGRES_URL` and `BUNQUEUE_POSTGRES_NAMESPACE`, and with unique HTTP and TCP ports.
+2. Run one control agent beside each broker, each on its own URL.
+3. In [Settings](/guide/settings), add one profile per broker with its API URL, agent URL, server token, and agent token.
+4. Open `/fleet` and check that the brokers share one group under **Shared PostgreSQL topology**.
 
 ```mermaid
 flowchart LR
@@ -30,56 +46,62 @@ flowchart LR
   B3 --> PG
 ```
 
-Every broker joining the same cluster must share `BUNQUEUE_POSTGRES_URL` and `BUNQUEUE_POSTGRES_NAMESPACE`, while using unique HTTP/TCP ports and a unique agent URL. Add each profile in [Settings](/guide/settings) with its own API URL, agent URL, server token, and agent token.
-
-## What you see
-
-- Three summary cards show configured nodes, healthy API count (`healthy/total`), and detected PostgreSQL clusters.
-- The Shared PostgreSQL topology card groups brokers reporting the same `BUNQUEUE_POSTGRES_URL` target and `BUNQUEUE_POSTGRES_NAMESPACE`. Different targets or namespaces split into separate groups so misconfigurations show up immediately.
-- Each node card reports independent reachability dots for the Bunqueue API (with version) and paired control agent (managed or external mode), plus the storage driver and cluster target.
-
-## What you can do
-
-- Click **Use node** on any card (or use the Sidebar profile switcher or `⌘K` / `Ctrl+K` Command Palette) to switch the active broker atomically. In-flight polls abort and previous-broker data clears before the new node renders across every dashboard page.
-- Click **Start**, **Stop**, or **Restart** on a managed node card to control that broker through its paired agent. **Stop** and **Restart** ask for confirmation; lifecycle buttons are hidden for `external` agents.
-- Click **Manage nodes** to jump straight to `/settings`, click **Refresh all** to probe every node immediately, or inspect endpoints and copy IDs/paths on `/server` and `/diagnostics` after selecting a node.
-
-## Controls, options & behavior
-
-- Fleet polls every **10 seconds** with a **7.5-second** per-probe deadline and endpoint-level failure isolation, so one unreachable broker or agent never blocks healthy cards.
-- Server and agent bearer tokens are stored separately per profile in memory only. Profile names and URLs persist across reloads, while tokens must be re-entered in a new browser session.
-- Brokers listed in the server's `DASHBOARD_BROKERS` appear as `(server)` nodes: the dashboard server proxies them, so read-only mode and the audit log cover them, and their URLs cannot be edited or removed. When the server restricts connections (the default with managed brokers or read-only mode), only those nodes and the server's own `/api` are reachable. See [Audit log and read-only mode](/guide/audit#server-managed-brokers).
-- Run the disposable three-broker PostgreSQL E2E gate against Bunqueue and three authenticated agents:
+To test the setup end to end, run the disposable three-broker PostgreSQL gate against Bunqueue and three authenticated agents:
 
 ```bash
 bun run test:e2e:postgres-fleet
 ```
 
-The [Benchmark](/guide/benchmark) consumer requests explicit owner and lease tokens and forwards them on heartbeat, acknowledge, and compensation calls so PostgreSQL claims stay valid across brokers.
+The [Benchmark](/guide/benchmark) consumer requests explicit owner and lease tokens and forwards them on heartbeat, acknowledge, and compensation calls, so PostgreSQL claims stay valid across brokers.
 
-## Shared versus node-local state
+## What you see
+
+| Panel | Content |
+| --- | --- |
+| Summary | **Configured nodes**, **Healthy APIs** (`healthy/total`), and **PostgreSQL clusters**. |
+| **Cluster Telemetry** | **Active Brokers**, **Fleet Throughput**, **Worst Latency**, and **Aggregate RSS**. Hidden when no broker reports telemetry. |
+| **Active-Active HA Brokers** | One row per broker, marked `DIRECT` (a configured profile) or `PEER` (a cluster member without a profile). Status is `ONLINE`, `DRAINING`, `STALE`, `DEGRADED`, or `OFFLINE`. |
+| **Shared PostgreSQL topology** | Brokers grouped by PostgreSQL target and namespace. A different target or namespace forms its own group, so a misconfigured broker stands out. |
+| Node cards | Separate dots for the Bunqueue API (with version) and the agent (managed or `external`). Also the storage driver and cluster target. |
+
+### Shared and node-local state
+
+In PostgreSQL mode, part of the state is shared by the namespace and part stays on each node.
 
 | Scope | Behavior in PostgreSQL mode |
 | --- | --- |
-| Queues, jobs, FlowProducer DAGs, DLQ, crons, worker registry, queue/group limits, deduplication, durable events, and metrics | Shared under the PostgreSQL namespace and visible through any healthy broker in that group. |
-| Broker lifecycle, launch config, health, memory/connections, and process logs | Node-local. Fleet sends each command to that card's paired control agent. |
-| **Webhooks** | Broker-local in Bunqueue (not a PostgreSQL-wide registry). Configure and inspect them on each intended node. |
-| **Workflow Engine** | Uses each profile's local agent `dataPath` and module handlers. State is not merged automatically with PostgreSQL queue storage. |
-| **Database** and **S3 Backup** | Unavailable in PostgreSQL mode (SQLite-only). Both pages show an explicit SQLite-only notice instead of touching unrelated files. |
-| **Alerts** | Browser-local. Live reads follow the currently active profile. |
+| Queues, jobs, FlowProducer DAGs, DLQ, crons, worker registry, queue and group limits, deduplication, durable events, metrics | Shared under the namespace. Visible through any healthy broker in the group. |
+| Broker lifecycle, launch config, health, memory, connections, process logs | Node-local. Fleet sends each command to that card's agent. |
+| **Webhooks** | Broker-local in Bunqueue, not a PostgreSQL-wide registry. Configure and inspect them on each node. |
+| **Workflow Engine** | Uses each profile's local agent `dataPath` and module handlers. State is not merged with PostgreSQL queue storage. |
+| **Database** and **S3 Backup** | SQLite-only. Both screens show a notice instead of touching unrelated files. |
+| **Alerts** | Browser-local. Live reads follow the active profile. |
 
-## Safety & limits
+## API calls
+
+| Action | Request |
+| --- | --- |
+| Probe a node | `GET /health`, `GET /dashboard`, and `GET /ready` on the broker, `GET /control/status` on its agent, every 10 s |
+| Start, stop, restart | `POST /control/start`, `POST /control/stop`, `POST /control/restart` on that node's agent |
+| Compact all (GC) | `POST /gc` on each reachable broker |
+
+Each probe has a 7.5 s deadline and uses that profile's own tokens. Failures are isolated per endpoint, so one unreachable broker or agent never blocks the healthy cards.
+
+## Limits
 
 ::: warning Upgrade a shared PostgreSQL namespace as one unit
-When a Bunqueue release migrates the PostgreSQL schema, stop or coordinate every broker sharing a namespace before upgrading; all members must run the upgraded Bunqueue version before normal traffic resumes because older brokers cannot join a migrated schema.
+When a Bunqueue release migrates the PostgreSQL schema, stop or coordinate every broker in the namespace before you upgrade. Older brokers cannot join a migrated schema, so all members must run the upgraded version before normal traffic resumes.
 :::
 
-- Stopping or restarting a broker can interrupt in-flight jobs on that node, so both actions prompt for confirmation.
-- External agents cannot manage broker processes; Start, Stop, and Restart appear only for managed brokers.
+- **Stop and Restart interrupt work.** In-flight jobs on that broker can be interrupted, so both actions ask for confirmation.
+- **External agents cannot manage processes.** **Start**, **Stop**, and **Restart** appear only for managed brokers.
+- **Tokens are not persisted.** Server and agent tokens are stored per profile, in memory only. Profile names and URLs survive a reload; re-enter tokens in a new browser session.
+- **Server-managed nodes are fixed.** Brokers in the server's `DASHBOARD_BROKERS` appear as `(server)` nodes. The dashboard server proxies them, so read-only mode and the audit log cover them, and you cannot edit or remove their URLs.
+- **Restricted connections.** With managed brokers or read-only mode, the browser reaches only `(server)` nodes and the server's own `/api` by default. See [Audit & Read-only](/guide/audit#server-managed-brokers).
 
-## Related pages
+## Related
 
-- [Settings](/guide/settings): add, edit, and switch multi-node connection profiles and bearer tokens.
-- [Server Control](/guide/server): inspect process logs, environment variables, and storage details on the active broker.
-- [Benchmark](/guide/benchmark): run lease-aware throughput tests across SQLite or PostgreSQL brokers.
-- [Webhooks](/guide/webhooks): configure broker-local HTTP job event callbacks.
+- [Settings](/guide/settings): add, edit, and switch connection profiles and tokens.
+- [Server Control](/guide/server): process logs, environment variables, and storage of the active broker.
+- [Benchmark](/guide/benchmark): lease-aware throughput tests on SQLite or PostgreSQL brokers.
+- [Webhooks](/guide/webhooks): broker-local HTTP callbacks for job events.

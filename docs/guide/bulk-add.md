@@ -1,29 +1,31 @@
 ---
 title: Bulk Add Jobs
-description: Import up to 10,000 distinct Bunqueue jobs from a JSON array, NDJSON, or file with full RepeatOptions, structured backoff, and single-pass validation.
+description: Import up to 10,000 different jobs into one queue from a JSON array, NDJSON, or a file, validated before anything is sent.
 ---
 
 # Bulk Add Jobs
 
-Import up to 10,000 distinct jobs into one queue from a JSON array, newline-delimited JSON (NDJSON), or a file. Use [Add Job](/guide/add-job) to submit a single job or identical copies of one payload.
+Import up to 10,000 different jobs into one queue from a JSON array, newline-delimited JSON (NDJSON), or a file. For one job or identical copies of one payload, use [Add Job](/guide/add-job).
 
-**Route:** `/jobs/bulk-add` (Topbar breadcrumb: **Jobs / Bulk Add**)
-
-## What you see
-
-The screen has two cards:
-
-- **Jobs input (left):** mode selector (**spec** vs **raw**), file picker, JSON/NDJSON editor, and live parsed count and validation feedback.
-- **Target & defaults (right):** queue picker (with autocomplete or a new queue name), optional fallback **Priority**, **Max attempts**, **Backoff (ms)**, **Timeout (ms)**, and the submit row with result counts.
+**Route:** `/jobs/bulk-add` (Topbar breadcrumb **Jobs / Bulk Add**) · **Needs:** Bunqueue HTTP API
 
 ## What you can do
 
-1. Pick an input mode:
-   - **spec:** each item is an object containing `data` and optional per-job fields (which override form defaults).
-   - **raw:** each item is stored directly as the job's `data` payload using form defaults.
-2. Paste a JSON array, paste NDJSON (one JSON value per line), or load a file from disk.
-3. Choose an existing queue or type a new queue name, optionally enter defaults, and submit.
-4. Check the distinct accepted ID count, then inspect the stored jobs in [Jobs Explorer](/guide/jobs).
+### Import a batch
+
+1. Pick the input mode, **spec** or **raw**.
+2. Paste a JSON array, a single JSON object, or NDJSON with one JSON value per line. Or click **Upload file** (`.json`, `.ndjson`, `.txt`).
+3. Choose an existing **Queue** or type a new queue name.
+4. Optionally set the fallback **Priority**, **Max attempts**, **Backoff (ms)**, and **Timeout (ms)**.
+5. Check the parsed count and the validation message, then click **Import N**.
+6. Check the distinct accepted ID count, then open [Jobs Explorer](/guide/jobs) to see the stored jobs.
+
+| Mode | Each item is |
+| --- | --- |
+| **spec** | An object with `data` plus optional per-job fields. Per-job fields override the form defaults. |
+| **raw** | The `data` payload itself. Every job uses the form defaults. |
+
+A **spec** batch with two jobs:
 
 ```json
 [
@@ -41,38 +43,50 @@ The screen has two cards:
 ]
 ```
 
-## Controls, options & behavior
+## What you see
 
-### Supported `spec` fields
-
-| Field(s) | Validation rules |
+| Card | Content |
 | --- | --- |
-| `data` | Required in `spec` mode; any JSON-serializable value (max 10 MiB UTF-8 per job). |
-| `name` | Non-empty string (max 256 characters); defaults to `default`. |
-| `priority`, `delay`, `maxAttempts`, `timeout`, `ttl`, `timestamp` | Safe integers within server bounds. When `groupId` is set, `priority` must be between `0` and `2,097,151`. |
-| `backoff` | Non-negative ms number or `{ "type": "fixed" \| "exponential", "delay": number, "maxDelay"?: number }`. |
-| `repeat` | Full `RepeatOptions`: `pattern` (cron) or `every` (ms), plus optional `limit`, `tz`, `startDate`, `endDate`, `immediately`, `offset`, `jobId`. ISO dates normalize to epoch ms. Cannot be combined with top-level `jobId`/`customId` or `dependsOn`. |
-| `jobId` / `customId` | Optional custom identity (supply one spelling; conflicting spellings are rejected; max 1,024 characters). |
-| `uniqueKey`, `dedup` | `dedup` (`{ ttl?, extend?, replace? }`) requires `uniqueKey`; `extend` and `replace` are mutually exclusive; `extend` requires `ttl`. |
-| `groupId`, `groupMaxSize` | `groupMaxSize` (`>= 1`) requires `groupId`. |
-| `stallTimeout`, `stackTraceLimit`, `tags`, `dependsOn` | Bulk metadata; `stackTraceLimit` accepts `0` to `10,000`. |
-| `removeOnComplete`, `removeOnFail`, `durable`, `lifo` | Explicit booleans. |
+| **Jobs** | **Upload file**, the JSON or NDJSON editor, the **spec** or **raw** selector, the live parsed count, and validation feedback |
+| **Target & defaults** | **Queue** with autocomplete, the four fallback fields, the **Import N** button, and the result counts |
 
-::: details Endpoints and single-pass encoding
-- Queue autocomplete polls `GET /dashboard/queues` every 30 s.
-- Sends a single `POST /queues/:q/jobs/bulk` request using single-pass captured-JSON encoding (`encodedBulkJobRequest`), preventing nested `toJSON` or getter mutations between validation and transmission.
-:::
+### Fields in `spec` mode
 
-## Safety & limits
+| Field | Rule |
+| --- | --- |
+| `data` | Required. Any JSON-serializable value, max 10 MiB UTF-8 per job. |
+| `name` | Non-empty string, max 256 characters. Defaults to `default`. |
+| `priority`, `delay`, `maxAttempts`, `timeout`, `ttl`, `timestamp` | Safe integers within server bounds. With a `groupId`, `priority` must be `0` to `2,097,151`. |
+| `backoff` | A non-negative number of ms, or `{ "type": "fixed" \| "exponential", "delay": number, "maxDelay"?: number }`. |
+| `repeat` | Full `RepeatOptions`: `pattern` (cron) or `every` (ms), plus optional `limit`, `tz`, `startDate`, `endDate`, `immediately`, `offset`, `jobId`. ISO dates normalize to epoch ms. |
+| `jobId`, `customId` | Optional custom identity, max 1,024 characters. Supply one spelling, because conflicting spellings are rejected. |
+| `uniqueKey`, `dedup` | `dedup` is `{ ttl?, extend?, replace? }` and needs `uniqueKey`. `extend` and `replace` are exclusive, and `extend` needs `ttl`. |
+| `groupId`, `groupMaxSize` | `groupMaxSize` is `1` or more and needs `groupId`. |
+| `stallTimeout`, `stackTraceLimit`, `tags`, `dependsOn` | Bulk metadata. `stackTraceLimit` accepts `0` to `10,000`. |
+| `removeOnComplete`, `removeOnFail`, `durable`, `lifo` | Explicit booleans |
 
-- **Size and count limits:** max **10,000 jobs** per import, **10 MiB** per job payload, and **64 MiB** on both input bytes and serialized request body. Reverse proxies or servers may enforce smaller limits.
-- **Strict preflight rejection:** unknown options, invalid numbers, duplicate batch `jobId`/`customId` values, intra-batch dependency cycles, and unsafe flow/DAG fields (`parentId`, `childrenIds`, dependency-failure flags) fail validation before any request leaves the browser. Use [Job Flows](/guide/flows) for dependency graphs.
-- **Distinct ID reporting:** success counts reflect distinct job IDs returned by the server rather than the HTTP status alone. Server-side deduplication can produce fewer distinct IDs than input items.
-- **No automatic retries:** after an ambiguous network failure, the dashboard never transparently retries the batch. Check the queue before submitting again.
+A job with `repeat` cannot also set a top-level `jobId` or `customId`, or `dependsOn`.
 
-## Related pages
+## API calls
 
-- [Add Job](/guide/add-job): interactive form for one job or identical copies
-- [Job Flows](/guide/flows): atomic parent-child dependency DAGs
-- [Jobs Explorer](/guide/jobs): filter, inspect, and export jobs in a queue
-- [Testing & Verification](/testing): bulk validation and broker integration tests
+| Action | Request |
+| --- | --- |
+| Queue autocomplete | `GET /dashboard/queues`, every 30 s |
+| Import | One `POST /queues/:q/jobs/bulk` for the whole batch |
+
+The request body is encoded once from the captured JSON (`encodedBulkJobRequest`). A nested `toJSON` or getter cannot change a job between validation and sending.
+
+## Limits
+
+- **Size and count caps.** One import holds at most 10,000 jobs, 10 MiB per job payload, and 64 MiB of input and of request body. A reverse proxy or server can enforce less.
+- **Preflight rejects the whole batch.** Unknown options, invalid numbers, duplicate `jobId` or `customId` values, dependency cycles inside the batch, and the flow fields `parentId`, `childrenIds`, and dependency-failure flags fail before any request leaves the browser. Use [Job Flows](/guide/flows) for dependency graphs.
+- **Success counts distinct IDs.** The result counts the distinct job IDs the server returns, not the HTTP status. Server-side deduplication can return fewer IDs than items.
+- **No automatic retry.** After an ambiguous network failure the first request may already be stored, so the dashboard never resends the batch. Check the queue before you submit again.
+- **Loading a file asks first.** A file that would replace text already in the editor needs a confirmation.
+
+## Related
+
+- [Add Job](/guide/add-job): the form for one job or identical copies.
+- [Job Flows](/guide/flows): atomic parent-child dependency graphs.
+- [Jobs Explorer](/guide/jobs): filter, inspect, and export the jobs of a queue.
+- [Testing & Verification](/testing): bulk validation and broker integration tests.

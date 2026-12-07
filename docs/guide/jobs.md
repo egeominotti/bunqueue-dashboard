@@ -1,73 +1,75 @@
 ---
 title: Jobs Explorer
-description: Browse server-paginated jobs across all 8 states, export bounded CSVs, and promote delayed jobs safely.
+description: Browse the jobs of one queue by state, promote delayed jobs, and export the list to CSV.
 ---
 
 # Jobs Explorer
 
-Browse, filter, inspect, and export jobs for a single queue with server-side pagination. **Promote** is the only enabled job-lifecycle mutation; unsafe transitions fail closed.
+Browse, filter, and export the jobs of one queue with server-side pagination. **Promote** is the only job mutation on this screen.
 
-**Route:** `/jobs` (press `/` to focus the page filter and `r` to refresh).
+**Route:** `/jobs` (accepts `?queue=...&status=...`) · **Needs:** Bunqueue HTTP API · **Keys:** `/` focus filter, `r` refresh
 
 ![Jobs Explorer](../screenshots/jobs.png)
 
+## What you can do
+
+| Task | How |
+| --- | --- |
+| Pick a queue | Choose it in the queue dropdown. The queue badge above the table links to `/queues/:name`. |
+| Filter by state | Choose **All states** or one of `waiting`, `prioritized`, `active`, `delayed`, `waiting-children`, `paused`, `completed`, `failed`. |
+| Find a job on the page | Type a job ID or name in the search box. It filters the 25 visible rows only. |
+| Inspect a job | Click its **Job ID** or the eye icon to open [Job Inspector](/guide/job-inspector). |
+| Promote delayed jobs | Click the play icon on a `delayed` row. Or check several rows and click **Promote selected**. |
+| Add a job to this queue | Click **Add job** in the header. |
+| Export the visible rows | Click **Export page CSV**. |
+| Export every match | Click **Export all matching CSV**. It scans all pages for the selected queue, state, and ID or name filter. |
+
+Both exports write the columns `id`, `name`, `queue`, `state`, `priority`, `attempts`, `maxAttempts`, `createdAt`, `durationMs`.
+
 ## What you see
 
-Eight server-wide stat cards appear at the top (collapsed to Total, Active, and Failed on mobile with a toggle for all 8): **Total**, **Waiting**, **Prioritized**, **Active**, **Flow-blocked** (`waiting-children`), **Completed**, **Failed**, and **Error Rate** (red above 5%).
+Eight stat cards total every queue on the broker, so they do not match the selected queue: **Total**, **Waiting**, **Prioritized**, **Active**, **Flow-blocked** (`waiting-children`), **Completed**, **Failed**, and **Error Rate** (red above 5%). On mobile you see **Total**, **Active**, and **Failed**, plus a **Show all 8 statistics** toggle.
 
-::: info Stat cards are server-wide
-The top summary cards total every queue on the connected broker, so they will not match the counts of the single queue selected below.
-:::
-
-Below the toolbar, the table shows 25 jobs per page:
+The table shows 25 jobs per page:
 
 | Column | Content |
 | --- | --- |
-| **Checkbox** | Row and page-header selection (supports indeterminate state) |
-| **Job ID** | Clickable link to `/job?id=` with an inline **Copy** button |
-| **Name** | Job routing name (`default` if unset) |
-| **Status** | Colored badge for the job's current state |
-| **Priority** | **HIGH**, **MEDIUM**, or **LOW** bucket |
-| **Created** | Local timestamp when enqueued |
-| **Duration** | Execution duration once started and completed (shown as a dash otherwise) |
-| **Actions** | **Inspect** icon, plus **Promote** on `delayed` rows only |
+| Checkbox | Selects a row. The header checkbox selects the page and shows an indeterminate state. |
+| **Job ID** | Link to `/job?id=`, with a copy button |
+| **Name** | Job name, `default` if unset |
+| **Status** | Badge for the current state |
+| **Priority** | **HIGH** at 10 or more, **MEDIUM** from 1 to 9, **LOW** below 1 |
+| **Created** | Local time the job was enqueued |
+| **Duration** | Run time once the job has started and completed, otherwise a dash |
+| **Actions** | Inspect icon, plus **Promote** on `delayed` rows only |
 
-The selected queue badge above the table links directly to `/queues/:name`.
+## API calls
 
-## What you can do
-
-- Choose any queue from the dropdown (or arrive via `?queue=...&status=...`) and filter by **All** or any of the **8 states**: `waiting`, `prioritized`, `active`, `delayed`, `waiting-children`, `paused`, `completed`, and `failed`.
-- Type into the clearable search input to filter the 25 visible rows by Job ID or job name.
-- Click any Job ID (or the eye icon) to open [Job Inspector](/guide/job-inspector), or click **Add job** in the header to enqueue into the selected queue.
-- Promote a single `delayed` job with its play icon, or check multiple rows and click **Promote selected** (`POST /jobs/:id/promote`).
-- Click **Export page CSV** to download the filtered rows currently shown, or **Export all matching CSV** to scan across pages for the selected queue, state, and ID/name filter.
-
-## Controls, options & behavior
-
-| Capability | Behavior |
+| Action | Request |
 | --- | --- |
-| **Job list API** | `GET /queues/:q/jobs/list?states=...&limit=25&offset=...` on the global refresh interval (default `3000 ms`) |
-| **Supporting polls** | `GET /stats` every `10 s` (stat cards) and `GET /queues/summary` every `30 s` (queue dropdown and failed totals) |
-| **Pagination** | 25 rows per page; because the API returns no `total`, **Next** stays enabled whenever a full 25-row page arrives |
-| **Selection reset** | Changing queue, status, page, or broker clears row selection so bulk actions cannot hit stale rows |
-| **Shortcuts** | `/` focuses the ID/name search input and `r` refreshes immediately |
-| **CSV hardening** | Text cells starting with `=`, `+`, `-`, `@` (including after leading whitespace) or leading tab/CR/LF are prefixed with `'` to neutralize spreadsheet formula injection; numbers and booleans remain unprefixed |
+| List jobs | `GET /queues/:q/jobs/list?states=...&limit=25&offset=...`, on the global refresh interval (`3000 ms` by default) |
+| Stat cards | `GET /stats`, every 10 s |
+| Queue dropdown and failed totals | `GET /queues/summary`, every 30 s |
+| Promote | `POST /jobs/:id/promote`, once per job |
+| Full export | The same `jobs/list` request, in pages of 100 |
 
-## Safety & limits
+## Limits
 
-::: warning Cancel, DLQ retry, and completed-job requeue fail closed
-The dashboard never exposes `DELETE /jobs/:id` (Cancel), DLQ retry, or `retryCompleted`:
-- Cancel cannot inspect reverse flow dependencies, so deleting a job can permanently strand a parent in `waiting-children`.
-- DLQ retry has no atomic generation, state, or topology precondition and can mutate a different job recreated under the same ID.
-- `retryCompleted` does not rebuild dependency registration or original flow order.
+::: warning Cancel, DLQ retry, and completed-job requeue are never exposed
+- **Cancel** (`DELETE /jobs/:id`) cannot inspect reverse flow dependencies. Deleting a job can permanently strand a parent in `waiting-children`.
+- **DLQ retry** has no atomic generation, state, or topology precondition. It can mutate a different job recreated under the same ID.
+- **`retryCompleted`** does not rebuild dependency registration or the original flow order.
 :::
 
-- The table filter searches only the 25 rows currently displayed. Use [Global Search](/guide/native-operations) (`/search`) for cross-queue scans or [Job Inspector](/guide/job-inspector) for direct ID lookup.
-- Full CSV export caps at **10,000 scanned jobs**. Live offset pagination is not an atomic snapshot; if a scan exceeds 10,000 jobs or encounters a duplicate ID due to concurrent queue movement, the export fails closed instead of downloading a partial or corrupt file.
+- **The search box covers 25 rows.** It filters the loaded page in the browser. Use `/search` in [Search, Failures & History](/guide/native-operations) for cross-queue scans.
+- **Next can open an empty page.** The API returns no `total`, so **Next** stays enabled whenever a full 25-row page arrives.
+- **Selection clears on context change.** Changing queue, status, page, or broker clears checked rows, so a bulk promote cannot hit stale rows.
+- **Full export stops at 10,000 scanned jobs.** Offset pagination is not an atomic snapshot. Above the cap, or on a duplicate ID caused by queue movement, the export fails and downloads nothing.
+- **CSV text cells are neutralized.** A cell that starts with `=`, `+`, `-`, or `@` (also after leading whitespace), or with a tab, CR, or LF, gets a `'` prefix against spreadsheet formula injection. Numbers and booleans stay unprefixed.
 
-## Related pages
+## Related
 
-- [Job Inspector](/guide/job-inspector): look up a single job by ID or custom ID and inspect payloads, logs, and timelines.
-- [Search, Failures & History](/guide/native-operations): run bounded cross-profile scans and save local filter views.
+- [Job Inspector](/guide/job-inspector): look up one job by ID or custom ID and read its payload, logs, and timeline.
+- [Search, Failures & History](/guide/native-operations): scan across queues and profiles, and save filter views.
 - [Add Job](/guide/add-job): enqueue a job with priority, delay, deduplication, and backoff options.
-- [Dead Letter Queue](/guide/dlq): triage jobs that exhausted all retry attempts.
+- [Dead Letter Queue](/guide/dlq): triage jobs that exhausted their retries.

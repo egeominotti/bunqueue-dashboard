@@ -27,7 +27,7 @@ export function createLlmsPlugin() {
       '- DLQ entries are nested `{ job, enteredAt, reason, error, attempts[] }` with no top-level `id`/`name`.',
       '- Jobs expose first-class `name`, terminal `returnvalue` / `failedReason`, `startedAt` / `completedAt` (not `processedOn` / `finishedOn`), and `backoffConfig`.',
       '',
-      'See the User Guide for per-screen walkthroughs, API Mapping for verified endpoint contracts, Control Agent for the security model, and Known Issues for honest limits.',
+      'See Quickstart to install and connect, Configuration for every flag and environment variable, the User Guide for per-screen guides, API Mapping for verified endpoint contracts, Control Agent for the security model, Troubleshooting for error messages, and Known Issues for honest limits.',
     ].join('\n'),
   });
 }
