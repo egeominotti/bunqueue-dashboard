@@ -121,7 +121,7 @@ Any unrecognized path renders inside the normal sidebar and top bar, with a **Ba
 
 - **Reachable by URL only.** Classic screens have no sidebar entry, because the current screens cover every primary task.
 - **Destructive actions stay disabled.** Drain and Obliterate (Queue Detail), Cancel (Jobs), and Retry all and Purge (DLQ) fail closed under the flow-safety policy.
-- **All Queues stops at 100 queues.** Classic Jobs shows the newest 100 jobs across all queues only when at most 100 queues exist. Above that it asks you to select one queue, to prevent excessive request fan-out.
+- **All Queues stops at 100 queues.** Classic Jobs loads up to 40 recent jobs per queue and pages through them, across all queues only when at most 100 queues exist. Above that it asks you to select one queue, to prevent excessive request fan-out.
 - **100 workers.** Classic Workers pages through the summary's worker list in the browser, and shows a hint when that summary is capped at 100 workers.
 - **Session-scoped logs.** Classic Logs holds only events streamed in this session. Counters reset on reload.
 - **No schedule creation.** Classic Cron lists and deletes schedules. Create them in [Cron Jobs](/guide/cron) at `/cron`.

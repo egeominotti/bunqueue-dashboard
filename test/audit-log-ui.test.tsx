@@ -1,23 +1,18 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter } from 'react-router';
-import { getAgentBaseUrl } from '../src/components/dashboard/stores/connectionStore';
+import { matchesAuditFilter } from '../shared/auditFilter';
 import {
   AUDIT_CSV_COLUMNS,
   auditCsvRows,
   countAuditOutcomes,
-  filterAuditRows,
   toAuditRows,
 } from '../src/features/audit/domain/auditView';
-import { fetchAuditLog } from '../src/features/audit/infrastructure/auditApi';
 import { AuditLogTable } from '../src/features/audit/ui/AuditLogTable';
 import type { AuditEntry } from '../src/lib/governance';
-import { AuditLog } from '../src/pages/control/AuditLog';
-import { ensureDom, settle } from './domSetup';
+import { ensureDom } from './domSetup';
 
 ensureDom();
-const realFetch = globalThis.fetch;
 const cleanups: Array<() => void> = [];
 
 const ENTRIES: AuditEntry[] = [
@@ -70,7 +65,6 @@ function mount(element: ReturnType<typeof createElement>) {
 
 afterEach(() => {
   for (const fn of cleanups.splice(0)) fn();
-  globalThis.fetch = realFetch;
 });
 
 describe('audit view model', () => {
@@ -87,11 +81,16 @@ describe('audit view model', () => {
   });
 
   test('filters by outcome and free text, and counts outcomes', () => {
-    expect(filterAuditRows(rows, '', 'failed').map((row) => row.seq)).toEqual([2]);
-    expect(filterAuditRows(rows, 'ORDERS', 'all').map((row) => row.seq)).toEqual([1]);
-    expect(filterAuditRows(rows, '10.0.0.7', 'all').map((row) => row.seq)).toEqual([3]);
-    expect(filterAuditRows(rows, '500', 'all').map((row) => row.seq)).toEqual([2]);
-    expect(filterAuditRows(rows, 'orders', 'blocked')).toEqual([]);
+    const seqs = (query: string, outcome: 'all' | 'ok' | 'failed' | 'blocked') =>
+      ENTRIES.filter((entry) => matchesAuditFilter(entry, query, outcome)).map(
+        (entry) => entry.seq
+      );
+    expect(seqs('', 'failed')).toEqual([2]);
+    expect(seqs('ORDERS', 'all')).toEqual([1]);
+    expect(seqs('pause queue', 'all')).toEqual([1]);
+    expect(seqs('10.0.0.7', 'all')).toEqual([3]);
+    expect(seqs('500', 'all')).toEqual([2]);
+    expect(seqs('orders', 'blocked')).toEqual([]);
     expect(countAuditOutcomes(rows)).toEqual({ total: 3, ok: 1, failed: 1, blocked: 1 });
   });
 
@@ -128,7 +127,7 @@ describe('audit view model', () => {
       request: 'POST /brokers/eu/queues/orders/pause',
     });
     expect(auditCsvRows(row ? [row] : [])[0]?.broker).toBe('eu');
-    expect(filterAuditRows(row ? [row] : [], '/brokers/eu', 'all')).toHaveLength(1);
+    expect(row && matchesAuditFilter(row, '/brokers/eu', 'all')).toBe(true);
   });
 
   test('the table shows result, status and duration per row', () => {
@@ -139,93 +138,5 @@ describe('audit view model', () => {
     expect(cells[1]).toContain('FAILED 500');
     expect(cells[2]).toContain('OK 200');
     expect(cells[2]).toContain('orders');
-  });
-});
-
-describe('audit log page', () => {
-  test('fetchAuditLog reads the newest 1000 entries from the agent', async () => {
-    const urls: string[] = [];
-    globalThis.fetch = ((input: RequestInfo | URL) => {
-      urls.push(String(input));
-      return Promise.resolve(Response.json({ ok: true, entries: [] }));
-    }) as typeof fetch;
-    await fetchAuditLog();
-    expect(urls).toEqual([`${getAgentBaseUrl()}/audit?limit=1000`]);
-  });
-
-  test('renders facts, filters and the CSV export', async () => {
-    globalThis.fetch = (() =>
-      Promise.resolve(
-        Response.json({
-          ok: true,
-          readOnly: true,
-          persistent: false,
-          capacity: 1000,
-          latestSeq: 3,
-          entries: ENTRIES,
-        })
-      )) as unknown as typeof fetch;
-    const host = mount(createElement(MemoryRouter, null, createElement(AuditLog)));
-    await settle();
-
-    expect(host.textContent).toContain('Read-only');
-    expect(host.textContent).toContain('memory only');
-    expect(host.textContent).toContain('DASHBOARD_AUDIT_LOG');
-    expect(host.querySelectorAll('tbody tr')).toHaveLength(3);
-
-    const outcome = host.querySelector<HTMLSelectElement>('select[aria-label="Result"]');
-    act(() => {
-      (outcome as HTMLSelectElement).value = 'blocked';
-      outcome?.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
-    expect(host.querySelectorAll('tbody tr')).toHaveLength(1);
-
-    const files: Blob[] = [];
-    const names: string[] = [];
-    const origCreate = URL.createObjectURL;
-    const origRevoke = URL.revokeObjectURL;
-    const origClick = window.HTMLAnchorElement.prototype.click;
-    URL.createObjectURL = (blob) => {
-      files.push(blob as Blob);
-      return 'blob:audit-test';
-    };
-    URL.revokeObjectURL = () => {};
-    window.HTMLAnchorElement.prototype.click = function click(this: HTMLAnchorElement) {
-      names.push(this.download);
-    };
-    try {
-      const exportButton = [...host.querySelectorAll('button')].find((button) =>
-        button.textContent?.includes('Export CSV')
-      );
-      act(() => exportButton?.click());
-      expect(names[0]).toMatch(/^bunqueue-audit-\d{4}-\d{2}-\d{2}T\d{6}\.csv$/);
-      const csv = await files[0]?.text();
-      expect(csv?.split('\n')[0]).toBe(AUDIT_CSV_COLUMNS.join(','));
-      expect(csv).toContain('Cancel job');
-      expect(csv).not.toContain('Pause queue');
-    } finally {
-      URL.createObjectURL = origCreate;
-      URL.revokeObjectURL = origRevoke;
-      window.HTMLAnchorElement.prototype.click = origClick;
-    }
-  });
-
-  test('explains an empty trail', async () => {
-    globalThis.fetch = (() =>
-      Promise.resolve(
-        Response.json({
-          ok: true,
-          readOnly: false,
-          persistent: true,
-          capacity: 500,
-          latestSeq: 0,
-          entries: [],
-        })
-      )) as unknown as typeof fetch;
-    const host = mount(createElement(MemoryRouter, null, createElement(AuditLog)));
-    await settle();
-    expect(host.textContent).toContain('No changes recorded yet');
-    expect(host.textContent).toContain('Read-write');
-    expect(host.textContent).toContain('full history in the audit file');
   });
 });

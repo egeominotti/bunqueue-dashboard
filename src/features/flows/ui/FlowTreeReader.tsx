@@ -1,4 +1,6 @@
 import { memo, useMemo, useState } from 'react';
+import { Pagination } from '@/components/ui/Pagination';
+import { formatNumber } from '@/lib/format';
 import type { FlowOperationsRepository, FlowTarget } from '../application/FlowOperationsRepository';
 import { flowStateStyle } from '../domain/flowConstants';
 import { bqFlowOperationsRepository } from '../infrastructure/bqFlowOperationsRepository';
@@ -126,14 +128,19 @@ function LimitField({
 function TreeResult({ loaded }: { loaded: LoadedTree }) {
   const root = useMemo(() => flowRoot(loaded.value), [loaded.value]);
   const rows = useMemo(() => (root ? flattenTree(root) : []), [root]);
+  // A newly loaded tree starts on its first page.
+  const [paging, setPaging] = useState({ loaded, page: 0 });
+  const page = paging.loaded === loaded ? paging.page : 0;
+  const setPage = (next: number) => setPaging({ loaded, page: next });
+  const start = page * TREE_PAGE_SIZE;
   return (
     <div className="mt-4 border-t border-line pt-4" aria-live="polite">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="font-mono text-fg">
           {loaded.target.queueName}/{loaded.target.id}
         </span>
-        <span className="text-faint">
-          depth {loaded.depth}, max children {loaded.maxChildren}
+        <span className="text-faint tnum">
+          {formatNumber(rows.length)} nodes, depth {loaded.depth}, max children {loaded.maxChildren}
         </span>
       </div>
       {root === null ? (
@@ -141,27 +148,36 @@ function TreeResult({ loaded }: { loaded: LoadedTree }) {
           Bunqueue returned no flow for this target.
         </p>
       ) : rows.length > 0 ? (
-        <ul
-          aria-label="getFlow tree result"
-          className="max-h-72 overflow-auto rounded-md border border-line bg-bg"
-        >
-          {rows.map((row) => (
-            <li
-              key={row.path}
-              className="flex min-w-max items-center gap-2 border-b border-line/60 px-3 py-2 last:border-b-0"
-              style={{ paddingLeft: `${12 + Math.min(row.level, 20) * 18}px` }}
-            >
-              <span
-                className={`rounded border px-1.5 py-0.5 text-[0.714rem] ${flowStateStyle(row.state)}`}
+        <>
+          <ul
+            aria-label="getFlow tree result"
+            className="max-h-72 overflow-auto rounded-md border border-line bg-bg"
+          >
+            {rows.slice(start, start + TREE_PAGE_SIZE).map((row) => (
+              <li
+                key={row.path}
+                className="flex min-w-max items-center gap-2 border-b border-line/60 px-3 py-2 last:border-b-0"
+                style={{ paddingLeft: `${12 + Math.min(row.level, 20) * 18}px` }}
               >
-                {row.state}
-              </span>
-              <span className="font-mono text-xs text-fg">{row.id}</span>
-              <span className="text-xs text-muted">{row.name}</span>
-              <span className="text-[0.786rem] text-faint">{row.queueName}</span>
-            </li>
-          ))}
-        </ul>
+                <span
+                  className={`rounded border px-1.5 py-0.5 text-[0.714rem] ${flowStateStyle(row.state)}`}
+                >
+                  {row.state}
+                </span>
+                <span className="font-mono text-xs text-fg">{row.id}</span>
+                <span className="text-xs text-muted">{row.name}</span>
+                <span className="text-[0.786rem] text-faint">{row.queueName}</span>
+              </li>
+            ))}
+          </ul>
+          <Pagination
+            page={page}
+            pageSize={TREE_PAGE_SIZE}
+            total={rows.length}
+            onPageChange={setPage}
+            label="nodes"
+          />
+        </>
       ) : (
         <p role="alert" className="rounded-md border border-warning/40 p-3 text-sm text-warning">
           The agent returned an unrecognized getFlow payload. Inspect the raw JSON below.
@@ -193,7 +209,7 @@ function flattenTree(root: Record<string, unknown>): TreeRow[] {
     { node: root, level: 0, path: '0' },
   ];
   const seen = new WeakSet<object>();
-  while (stack.length > 0 && rows.length < 1_000) {
+  while (stack.length > 0) {
     const current = stack.pop();
     if (!current || seen.has(current.node)) continue;
     seen.add(current.node);
@@ -216,6 +232,8 @@ function flattenTree(root: Record<string, unknown>): TreeRow[] {
   return rows;
 }
 
+/** Every node the agent returned is listed, one page at a time. */
+const TREE_PAGE_SIZE = 100;
 const validTreeLimit = (value: string) => /^\d+$/.test(value) && Number(value) <= 500;
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value)

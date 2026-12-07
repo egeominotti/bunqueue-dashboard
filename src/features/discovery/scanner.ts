@@ -10,7 +10,8 @@ export const SCAN_LIMITS: Readonly<ScanLimits> = Object.freeze({
   jobs: 5000,
   requests: 100,
   milliseconds: 20000,
-  results: 500,
+  // Results are paged on screen, so the scan keeps every match it is allowed to inspect.
+  results: 5000,
 });
 class ScanStopped extends Error {}
 

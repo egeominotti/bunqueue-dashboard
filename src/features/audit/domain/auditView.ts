@@ -1,8 +1,17 @@
 import {
-  type AuditEntry,
-  type AuditOutcome,
-  describeAuditAction,
-} from '../../../../shared/governancePolicy';
+  type AuditCounts,
+  type AuditOutcomeFilter,
+  auditRequestLine,
+} from '../../../../shared/auditFilter';
+import { type AuditEntry, describeAuditAction } from '../../../../shared/governancePolicy';
+
+export {
+  type AuditCounts,
+  type AuditOutcomeFilter,
+  countAuditOutcomes,
+} from '../../../../shared/auditFilter';
+
+export const AUDIT_PAGE_SIZE = 50;
 
 export interface AuditLogSnapshot {
   ok: true;
@@ -11,6 +20,16 @@ export interface AuditLogSnapshot {
   capacity: number;
   latestSeq: number;
   entries: AuditEntry[];
+  /** Entries matching the filters across every page. Absent on agents that predate paging. */
+  total?: number;
+  /** Outcomes of every retained entry. Absent on agents that predate paging. */
+  counts?: AuditCounts;
+}
+
+export interface AuditLogQuery {
+  page: number;
+  query: string;
+  outcome: AuditOutcomeFilter;
 }
 
 export interface AuditRow extends AuditEntry {
@@ -20,8 +39,6 @@ export interface AuditRow extends AuditEntry {
   request: string;
 }
 
-export type AuditOutcomeFilter = AuditOutcome | 'all';
-
 export function toAuditRows(entries: readonly AuditEntry[]): AuditRow[] {
   return entries.map((entry) => {
     const { action, target } = describeAuditAction(entry.surface, entry.method, entry.path);
@@ -29,40 +46,9 @@ export function toAuditRows(entries: readonly AuditEntry[]): AuditRow[] {
       ...entry,
       action,
       ...(target === undefined ? {} : { target }),
-      request: entry.broker
-        ? `${entry.method} /brokers/${entry.broker}${entry.path}`
-        : `${entry.method} /${entry.surface}${entry.path}`,
+      request: auditRequestLine(entry),
     };
   });
-}
-
-export function filterAuditRows(
-  rows: readonly AuditRow[],
-  query: string,
-  outcome: AuditOutcomeFilter
-): AuditRow[] {
-  const needle = query.trim().toLowerCase();
-  return rows.filter(
-    (row) =>
-      (outcome === 'all' || row.outcome === outcome) &&
-      (!needle ||
-        [row.action, row.target ?? '', row.client, row.request, String(row.status)].some((value) =>
-          value.toLowerCase().includes(needle)
-        ))
-  );
-}
-
-export interface AuditCounts {
-  total: number;
-  ok: number;
-  failed: number;
-  blocked: number;
-}
-
-export function countAuditOutcomes(rows: readonly AuditRow[]): AuditCounts {
-  const counts: AuditCounts = { total: rows.length, ok: 0, failed: 0, blocked: 0 };
-  for (const row of rows) counts[row.outcome] += 1;
-  return counts;
 }
 
 export const AUDIT_CSV_COLUMNS = [

@@ -38,7 +38,7 @@ A bounded live scan over one or more configured connection profiles. It is read-
 | Jobs scanned | `5,000` |
 | HTTP requests | `100` |
 | Wall-clock timeout | `20 s` |
-| Displayed matches | `500` |
+| Matches kept, `25` per page | `5000` |
 
 ### Failure signatures (`/failures`)
 
@@ -104,7 +104,7 @@ No screen here polls. A scan runs when you start it, and metric history loads wh
 ## Limits
 
 - **Scans are bounded.** Live offset pages can move while workers process jobs, so every scan stops at its bounds and reports what it skipped.
-- **Failure groups come from displayed matches.** Signatures are built from at most 500 matches, with up to 5 example jobs each, so counts are not broker totals.
+- **Failure groups come from scanned matches.** A scan keeps at most 5000 matches and pages them on screen. Signatures are built from those matches, with up to 5 example jobs each, so counts are not broker totals.
 - **No history database.** The dashboard stores no metrics of its own and runs no background Prometheus evaluator.
 - **Metric history needs the agent.** `/metrics/history` requires a running, matching paired Control agent. With a stopped or mismatched agent, `Queue.getMetrics` history is unavailable.
 - **Bearer tokens only.** Bunqueue OSS has no user identities, RBAC roles, or user-attributed audit trails. Those need external infrastructure.

@@ -21,6 +21,7 @@ const PAGE_SIZE = 100;
 const EMPTY_WORKERS: WorkerFull[] = [];
 const EMPTY_BUSY_IDS: Set<string> = new Set();
 type WorkersData = Awaited<ReturnType<typeof bq.workers>>['data'];
+const QUARANTINE_PAGE_SIZE = 20;
 const EMPTY_QUARANTINED: NonNullable<WorkersData['quarantinedWorkers']> = [];
 
 function readConcurrencySlots(stats: unknown, workers: WorkerFull[]): number {
@@ -49,6 +50,7 @@ export function WorkersPro() {
 
   const workers = data?.workers ?? EMPTY_WORKERS;
   const quarantinedWorkers = data?.quarantinedWorkers ?? EMPTY_QUARANTINED;
+  const [quarantinePage, setQuarantinePage] = useState(0);
   const concurrencySlots = useMemo(
     () => readConcurrencySlots(data?.stats, workers),
     [data?.stats, workers]
@@ -194,12 +196,24 @@ export function WorkersPro() {
             registry-only removal action for them.
           </p>
           <ul className="mt-2 space-y-1 text-xs text-muted">
-            {quarantinedWorkers.slice(0, 20).map((issue) => (
-              <li key={`${issue.index}:${issue.id ?? 'unknown'}`} className="truncate font-mono">
-                #{issue.index + 1} {issue.id ?? '(unaddressable id)'} — {issue.reason}
-              </li>
-            ))}
+            {quarantinedWorkers
+              .slice(
+                quarantinePage * QUARANTINE_PAGE_SIZE,
+                (quarantinePage + 1) * QUARANTINE_PAGE_SIZE
+              )
+              .map((issue) => (
+                <li key={`${issue.index}:${issue.id ?? 'unknown'}`} className="truncate font-mono">
+                  #{issue.index + 1} {issue.id ?? '(unaddressable id)'} — {issue.reason}
+                </li>
+              ))}
           </ul>
+          <Pagination
+            page={quarantinePage}
+            pageSize={QUARANTINE_PAGE_SIZE}
+            total={quarantinedWorkers.length}
+            onPageChange={setQuarantinePage}
+            label="quarantined registrations"
+          />
         </div>
       )}
 

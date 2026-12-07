@@ -1,5 +1,11 @@
 import { appendFile, chmod, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import {
+  type AuditCounts,
+  type AuditOutcomeFilter,
+  countAuditOutcomes,
+  matchesAuditFilter,
+} from '../../shared/auditFilter';
 import type { AuditEntry } from '../../shared/governancePolicy';
 
 export const DEFAULT_AUDIT_CAPACITY = 1000;
@@ -18,8 +24,24 @@ export interface AuditTrailOptions {
 
 export type AuditRecord = Omit<AuditEntry, 'seq'>;
 
+export interface AuditQuery {
+  /** Page size, 1 to 1000. */
+  limit?: number;
+  /** Only entries recorded after this sequence number. */
+  after?: number;
+  /** Matching entries to skip, newest first: `offset = page * limit`. */
+  offset?: number;
+  outcome?: AuditOutcomeFilter;
+  /** Free text over action, target, client, request line and status. */
+  query?: string;
+}
+
 export interface AuditSnapshot {
   entries: AuditEntry[];
+  /** Entries that match the filters, across every page. */
+  total: number;
+  /** Outcomes of every entry kept in memory, whatever the filters. */
+  counts: AuditCounts;
   capacity: number;
   persistent: boolean;
   /** Sequence number of the newest entry ever recorded (0 when empty). */
@@ -62,18 +84,29 @@ export class AuditTrail {
     return entry;
   }
 
-  /** Newest first. `after` returns only entries recorded after that sequence number. */
-  snapshot(options: { limit?: number; after?: number } = {}): AuditSnapshot {
+  /**
+   * Newest first. `after` returns only entries recorded after that sequence number;
+   * `outcome` and `query` filter, and `offset` with `limit` pages through the matches.
+   */
+  snapshot(options: AuditQuery = {}): AuditSnapshot {
     const limit = Math.min(MAX_LIST_LIMIT, Math.max(1, Math.floor(options.limit ?? MAX_LIST_LIMIT)));
+    const offset = Math.max(0, Math.floor(options.offset ?? 0));
     const after = options.after ?? 0;
+    const outcome = options.outcome ?? 'all';
+    const query = options.query ?? '';
     const entries: AuditEntry[] = [];
-    for (let index = this.entries.length - 1; index >= 0 && entries.length < limit; index--) {
+    let total = 0;
+    for (let index = this.entries.length - 1; index >= 0; index--) {
       const entry = this.entries[index];
       if (!entry || entry.seq <= after) break;
-      entries.push(entry);
+      if (!matchesAuditFilter(entry, query, outcome)) continue;
+      if (total >= offset && entries.length < limit) entries.push(entry);
+      total += 1;
     }
     return {
       entries,
+      total,
+      counts: countAuditOutcomes(this.entries),
       capacity: this.capacity,
       persistent: Boolean(this.filePath),
       latestSeq: this.seq,

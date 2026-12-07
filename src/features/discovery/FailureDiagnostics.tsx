@@ -1,9 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { LoadingState } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { formatNumber } from '@/lib/format';
 import { DiscoveryFilters } from './DiscoveryFilters';
 import {
   discoveryRowKey,
@@ -15,7 +17,10 @@ import {
 } from './DiscoveryResults';
 import { groupFailures } from './failureGroups';
 import { queryFromSearch, queryToSearch } from './savedViews';
+import { SCAN_LIMITS } from './scanner';
 import { useDiscovery } from './useDiscovery';
+
+const GROUPS_PAGE_SIZE = 10;
 
 export function FailureDiagnostics() {
   const [params, setParams] = useSearchParams();
@@ -27,6 +32,10 @@ export function FailureDiagnostics() {
   const { report, loading, reload } = useDiscovery(query);
   const { errorState, onInspect } = useInspectJobAction();
   const groups = useMemo(() => groupFailures(report?.rows ?? []), [report?.rows]);
+  // A new scan starts on its first page of groups.
+  const [paging, setPaging] = useState({ report, page: 0 });
+  const page = paging.report === report ? paging.page : 0;
+  const start = page * GROUPS_PAGE_SIZE;
   return (
     <div className="space-y-4">
       <PageHeader
@@ -43,11 +52,11 @@ export function FailureDiagnostics() {
       {report && <ScanCoverage report={report} />}
       {report && (
         <p className="text-xs text-muted">
-          Groups reflect the displayed sample of at most 500 matching jobs. Open a job to inspect
-          its original details and logs.
+          Groups reflect the scanned sample of at most {formatNumber(SCAN_LIMITS.results)} matching
+          jobs. Open a job to inspect its original details and logs.
         </p>
       )}
-      {groups.map((group) => (
+      {groups.slice(start, start + GROUPS_PAGE_SIZE).map((group) => (
         <Card key={group.signature}>
           <CardHeader
             title={
@@ -103,6 +112,14 @@ export function FailureDiagnostics() {
           </div>
         </Card>
       ))}
+      <Pagination
+        page={page}
+        pageSize={GROUPS_PAGE_SIZE}
+        total={groups.length}
+        onPageChange={(next) => setPaging({ report, page: next })}
+        label="error groups"
+        className="mt-0"
+      />
       {report && groups.length === 0 && (
         <p className="text-sm text-muted">No failures observed in scanned coverage.</p>
       )}

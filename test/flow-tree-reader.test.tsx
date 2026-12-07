@@ -6,6 +6,7 @@ import type {
   FlowTarget,
 } from '../src/features/flows/application/FlowOperationsRepository';
 import { FlowTreeReader } from '../src/features/flows/ui/FlowTreeReader';
+import { formatNumber } from '../src/lib/format';
 import { ensureDom, settle } from './domSetup';
 
 ensureDom();
@@ -106,6 +107,30 @@ describe('FlowProducer.getFlow operator UI', () => {
     act(() => load.click());
     await settle(3);
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('managed target changed');
+  });
+
+  test('lists every node of a large tree, one page at a time', async () => {
+    const children = Array.from({ length: 1200 }, (_, index) => ({
+      id: `child-${index + 1}`,
+      name: 'charge',
+      queueName: 'payments',
+      state: 'completed',
+      children: [],
+    }));
+    const big = treeResponse('root-1');
+    big.result.flow.children = children;
+    const { host } = render(
+      createElement(Harness, { repository: fakeRepository({ getFlow: async () => big }) })
+    );
+    act(() => requiredButton(host, 'Load getFlow tree').click());
+    await settle(3);
+    const list = () => host.querySelector('[aria-label="getFlow tree result"]');
+    expect(host.textContent).toContain(`${formatNumber(1201)} nodes`);
+    expect(list()?.querySelectorAll('li')).toHaveLength(100);
+    expect(host.textContent).toContain(`1–100 of ${formatNumber(1201)} nodes`);
+    for (let page = 0; page < 12; page++) act(() => requiredButton(host, 'Next').click());
+    expect(list()?.querySelectorAll('li')).toHaveLength(1);
+    expect(list()?.textContent).toContain('child-1200');
   });
 
   test('renders the explicit not-found state returned by getFlow', async () => {

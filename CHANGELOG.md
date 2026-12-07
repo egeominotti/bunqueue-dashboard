@@ -15,6 +15,19 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-07
+
+### Fixed
+
+- **Audit log:** the agent now filters and pages the trail (`GET /agent/audit?limit=&offset=&outcome=&q=`), so the page reaches every retained entry, `50` per page, instead of only the newest `1000`. The filter searches the whole retained window, and **Export CSV** downloads every match.
+- **Classic Jobs:** pages through every loaded job instead of showing only the newest `100`.
+- **Job Flows, getFlow tree:** lists every node of the tree, `100` per page. It used to stop at `1000` rows without saying so.
+- **Dead Letter Queue:** the queue cards page `20` at a time and open on the selected queue.
+- **Global search and Failure diagnostics:** results page `25` at a time and error groups `10` at a time. A scan now keeps up to `5000` matches instead of `500`.
+- **Alerts:** the triggered alerts table pages `25` at a time.
+- **Queue detail:** the workers table pages `10` at a time.
+- **Workers:** every quarantined registration is listed, `20` per page, instead of only the first `20`.
+
 ## [1.4.2] - 2026-12-07
 
 ### Changed
@@ -1884,7 +1897,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.2...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.3...HEAD
+[1.4.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.3.0...v1.4.0

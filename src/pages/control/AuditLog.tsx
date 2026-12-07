@@ -1,23 +1,26 @@
 import { useMemo, useState } from 'react';
+import { toast } from '@/components/dashboard/stores/toastStore';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { Select } from '@/components/ui/form';
 import { IconDownload, IconLogs } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
 import { SearchInput } from '@/components/ui/SearchInput';
 import {
   AUDIT_CSV_COLUMNS,
+  AUDIT_PAGE_SIZE,
   type AuditOutcomeFilter,
   auditCsvRows,
   countAuditOutcomes,
-  filterAuditRows,
   toAuditRows,
 } from '@/features/audit/domain/auditView';
-import { fetchAuditLog } from '@/features/audit/infrastructure/auditApi';
+import { fetchAllAuditEntries, fetchAuditLog } from '@/features/audit/infrastructure/auditApi';
 import { AuditLogTable } from '@/features/audit/ui/AuditLogTable';
 import { downloadCsv } from '@/lib/exportFile';
 import { formatNumber } from '@/lib/format';
 import { usePolledData } from '@/lib/usePolledData';
+import { useScopedState } from '@/lib/useScopedState';
 
 const OUTCOMES: ReadonlyArray<[AuditOutcomeFilter, string]> = [
   ['all', 'All results'],
@@ -36,19 +39,37 @@ function Fact({ label, value, tone }: { label: string; value: string; tone?: str
 }
 
 export function AuditLog() {
-  const { data, error, loading, refetch } = usePolledData(fetchAuditLog);
   const [query, setQuery] = useState('');
   const [outcome, setOutcome] = useState<AuditOutcomeFilter>('all');
+  // A new filter starts again from the newest matching entry.
+  const [page, setPage] = useScopedState(`${outcome}\u0000${query}`, 0);
+  const [exporting, setExporting] = useState(false);
+  const { data, error, loading, refetch } = usePolledData(
+    (signal) => fetchAuditLog({ page, query, outcome }, signal),
+    [page, query, outcome]
+  );
   const rows = useMemo(() => toAuditRows(data?.entries ?? []), [data]);
-  const visible = useMemo(() => filterAuditRows(rows, query, outcome), [rows, query, outcome]);
-  const counts = useMemo(() => countAuditOutcomes(rows), [rows]);
+  // Agents that predate paging send neither field: fall back to the entries they returned.
+  const counts = useMemo(() => data?.counts ?? countAuditOutcomes(data?.entries ?? []), [data]);
+  const matching = data?.total ?? rows.length;
+  const filtered = outcome !== 'all' || query.trim() !== '';
 
-  const exportCsv = () =>
-    downloadCsv(
-      `bunqueue-audit-${new Date().toISOString().slice(0, 19).replaceAll(':', '')}`,
-      auditCsvRows(visible),
-      AUDIT_CSV_COLUMNS
-    );
+  // The export covers every retained entry that matches the filters, not only this page.
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const entries = await fetchAllAuditEntries({ query, outcome });
+      downloadCsv(
+        `bunqueue-audit-${new Date().toISOString().slice(0, 19).replaceAll(':', '')}`,
+        auditCsvRows(toAuditRows(entries)),
+        AUDIT_CSV_COLUMNS
+      );
+    } catch (caught) {
+      toast.error('Audit export failed', (caught as Error).message);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <>
@@ -57,8 +78,8 @@ export function AuditLog() {
         description="Every change made through this dashboard: what, on which target, from where, and the result."
         live={!!data && !error}
         actions={
-          <Button size="sm" onClick={exportCsv} disabled={visible.length === 0}>
-            <IconDownload className="size-3.5" /> Export CSV
+          <Button size="sm" onClick={() => void exportCsv()} disabled={matching === 0 || exporting}>
+            <IconDownload className="size-3.5" /> {exporting ? 'Exporting…' : 'Export CSV'}
           </Button>
         }
       />
@@ -130,20 +151,31 @@ export function AuditLog() {
               ))}
             </Select>
             <span className="ml-auto text-[0.786rem] text-faint tnum">
-              {formatNumber(visible.length)} of {formatNumber(rows.length)}
+              {filtered
+                ? `${formatNumber(matching)} of ${formatNumber(counts.total)} match`
+                : `${formatNumber(counts.total)} retained`}
             </span>
           </div>
 
-          {rows.length === 0 ? (
+          {counts.total === 0 ? (
             <EmptyState
               icon={<IconLogs />}
               title="No changes recorded yet"
               hint="Pausing a queue, retrying a job, editing a cron or restarting the server shows up here with its result."
             />
-          ) : visible.length === 0 ? (
+          ) : matching === 0 ? (
             <EmptyState title="No entries match these filters" />
           ) : (
-            <AuditLogTable rows={visible} />
+            <>
+              <AuditLogTable rows={rows} />
+              <Pagination
+                page={page}
+                pageSize={AUDIT_PAGE_SIZE}
+                total={matching}
+                onPageChange={setPage}
+                label="changes"
+              />
+            </>
           )}
         </div>
       )}

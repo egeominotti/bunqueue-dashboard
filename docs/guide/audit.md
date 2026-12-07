@@ -16,7 +16,7 @@ Two server-side controls for teams that share one dashboard. The audit trail rec
 | Open the log | Click **Management › Audit log** in the sidebar. |
 | Find a change | Type in the filter box. It matches action, target, client, request line, and status. |
 | Show one result type | Pick **Succeeded**, **Failed**, or **Blocked (read-only)**. |
-| Export | Click **Export CSV**. It downloads the filtered rows with ISO-8601 UTC timestamps. |
+| Export | Click **Export CSV**. It downloads every retained entry that matches the filters, with ISO-8601 UTC timestamps. |
 | Keep a durable record | Set `DASHBOARD_AUDIT_LOG` ([Retention](#retention)). |
 | Run a viewer deployment | Set `DASHBOARD_READ_ONLY=1` ([Read-only mode](#read-only-mode)). |
 | Cover other brokers | Set `DASHBOARD_BROKERS` ([Server-managed brokers](#server-managed-brokers)). |
@@ -48,7 +48,7 @@ The dashboard server records one entry for each state-changing request it handle
 
 ## API calls
 
-The page polls `GET /agent/audit?limit=1000` on the global refresh interval and shows the in-memory window. **Export CSV** runs in the browser on the filtered rows.
+The page polls `GET /agent/audit?limit=50&offset=&outcome=&q=` on the global refresh interval. The agent filters and pages, so every retained entry is reachable, `50` per page. **Export CSV** fetches every entry that matches the filters, `1000` per request.
 
 ## Retention
 
@@ -120,7 +120,7 @@ With `DASHBOARD_ALLOW_DIRECT_BROKERS=1`, a fleet profile that points the browser
 
 - **Development server.** `bun start` governs `/agent/*` only, because Vite proxies `/api/*` straight to Bunqueue.
 - **Client address.** It is the address the dashboard server sees. Behind a proxy, set `TRUST_PROXY=1`. The server then trusts only the last `X-Forwarded-For` entry, so behind two proxies (CDN, then ingress) every client shares the address of the first one.
-- **1000 entries on screen.** One response holds at most the newest `1000` entries, even with a larger `DASHBOARD_AUDIT_CAPACITY`. Read the audit file for older ones.
+- **Memory window.** The page reaches every entry the agent keeps in memory, up to `DASHBOARD_AUDIT_CAPACITY`. Read the audit file for older ones.
 
 ## Related
 
