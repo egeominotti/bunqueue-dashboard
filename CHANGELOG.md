@@ -29,6 +29,10 @@ the GitHub Release body.
 - **AI tools page** (`/ai`): how to give an assistant or coding agent the docs through `llms.txt`, `llms-full.txt`, a Markdown copy of each page, and the MCP server. `llms.txt` now starts with the facts agents get wrong most often: install commands, default ports, attach mode, token rules, and the actions the dashboard keeps disabled.
 - **Search metadata:** every page has a canonical URL, social card tags, last-modified time, and schema.org data (software, article, breadcrumb, and FAQ on the home page).
 
+### Removed
+
+- **Unused files:** the old tour video, hero art, and feature icons of the docs site, the unreferenced `tsconfig.node.json`, and the planning documents of already shipped features under `docs/superpowers/`.
+
 ## [1.4.1] - 2026-12-07
 
 ### Changed
