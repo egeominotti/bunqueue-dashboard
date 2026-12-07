@@ -1,19 +1,19 @@
 ---
 title: Copilot (removed)
-description: The in-dashboard AI Copilot has been removed to keep the dashboard lean and dependency-free. Use the MCP Server to connect AI agents instead.
+description: Connect AI agents through the MCP Server instead of the in-dashboard AI Copilot, which was removed to keep dependencies minimal.
 ---
 
 # Copilot (removed)
 
-The built-in AI Copilot and its AI SDK dependencies (`ai`, `@ai-sdk/*`, `zod`) have been removed from **bunqueue dashboard** to keep dependencies minimal and the build fast.
+The built-in AI Copilot is no longer part of the dashboard. It was removed together with its AI SDK dependencies (`ai`, `@ai-sdk/*`, `zod`) to keep dependencies minimal and the build fast.
 
-## Connect AI agents with MCP instead
+## Use MCP instead
 
-Bunqueue ships a native Model Context Protocol server (`bunqueue-mcp`) that connects directly to Claude Desktop, Claude Code, and any MCP-compatible client over **stdio** or **Streamable HTTP**.
+Bunqueue ships a Model Context Protocol server, `bunqueue-mcp`. It connects Claude Desktop, Claude Code, and any MCP-compatible client to Bunqueue over **stdio** or **Streamable HTTP**.
 
-Open **[MCP Server](/guide/mcp)** (`/mcp`) for copy-ready install commands, transport configs, and safety controls (`BUNQUEUE_MCP_CONFIRM=destructive`).
+Open [MCP Server](/guide/mcp) (`/mcp` in the dashboard) for install commands, transport configs, and safety controls such as `BUNQUEUE_MCP_CONFIRM=destructive`.
 
-## Related pages
+## Related
 
-- [MCP Server](/guide/mcp): connect Claude Desktop, Claude Code, and other MCP clients to Bunqueue
-- [Known Issues](/known-issues): active fail-closed boundaries and upstream constraints
+- [MCP Server](/guide/mcp): connect Claude Desktop, Claude Code, and other MCP clients to Bunqueue.
+- [Known Issues](/known-issues): active fail-closed boundaries and upstream constraints.

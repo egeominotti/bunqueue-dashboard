@@ -1,63 +1,67 @@
 ---
 title: Usage
-description: Read-only snapshot of retained job counts, error rate, uptime, process memory, and disk health on the connected Bunqueue server.
+description: Check retained job counts, error rate, uptime, process memory, and disk health of the connected Bunqueue server on one read-only screen.
 ---
 
 # Usage
 
-Check retained job totals, ready backlog, error rate, memory footprint, uptime, and disk health for the active Bunqueue server on one read-only screen.
+Check retained job totals, ready backlog, error rate, memory footprint, uptime, and disk health of the active Bunqueue server. Open it to spot a rising failure rate, a growing backlog, memory pressure, or a full disk.
 
-**Route:** `/usage`
+**Route:** `/usage` · **Needs:** Bunqueue HTTP API
 
 ![Usage](../screenshots/usage.png)
 
+## What you can do
+
+This screen is strictly read-only.
+
+| Task | How |
+| --- | --- |
+| Investigate failures | Go to [DLQ Control](/guide/dlq-control). |
+| Investigate a backlog | Go to [Queue Control](/guide/queue-control). |
+| Investigate memory or disk | Go to [Diagnostics](/guide/diagnostics). |
+| Recover from a failed poll | Click **Retry** in the banner for an immediate refresh. |
+
 ## What you see
 
-A **Live** badge sits in the header above six summary cards and two detail cards (**Runtime** and **Storage**).
+A **Live** badge sits in the header, above six summary cards and the **Runtime** and **Storage** cards.
 
-### Summary cards
-
-| Card | Value shown |
+| Card | Value |
 | --- | --- |
-| **Completed** | Retained completed jobs reported by `/dashboard` (green). |
-| **Failed** | Current failed jobs summed across `/queues/summary` (turns red above zero). |
-| **Ready backlog** | Sum of `waiting` and `prioritized` jobs across `/queues/summary` (amber). |
-| **Active** | Jobs currently running on workers (blue). |
-| **Error Rate** | Share of finished jobs (`completed + failed`) that failed. Green at or below 5%, red above 5%, or a dash when no jobs have finished. |
-| **Uptime** | Process uptime formatted from `/dashboard`'s millisecond counter. Shows a dash just after startup or when missing. |
-
-### Runtime and Storage cards
+| **Completed** | Retained completed jobs reported by `/dashboard` (green) |
+| **Failed** | Current failed jobs, summed across `/queues/summary` (red above zero) |
+| **Ready backlog** | Sum of `waiting` and `prioritized` jobs across `/queues/summary` (amber) |
+| **Active** | Jobs running on workers now (blue) |
+| **Error Rate** | Share of finished jobs (`completed + failed`) that failed. Green up to 5%, red above, a dash when no job has finished. |
+| **Uptime** | Process uptime from the millisecond counter of `/dashboard`. A dash when the counter is `0` or missing. |
 
 | Card | Details |
 | --- | --- |
-| **Runtime** | Process-session counters since restart (**Jobs pushed**, **Jobs pulled**), **Heap used** and **RSS** (converted from MB to formatted bytes), and registered **Cron jobs**. |
-| **Storage** | Shows **Healthy** ("Disk writes are being accepted.") or red **Disk full, writes suspended**, including the server error message and relative start time (`since`) when reported. |
+| **Runtime** | **Jobs pushed** and **Jobs pulled** since restart, **Heap used** and **RSS** (converted from MB to formatted bytes), and registered **Cron jobs** |
+| **Storage** | **Healthy** ("Disk writes are being accepted.") or a red **Disk full, writes suspended**, with the server error message and the relative start time (`since`) when reported |
 
-## What you can do
+Large numbers use the thousands separator of your browser locale.
 
-This page is strictly read-only. Use it to spot rising failure rates, growing backlogs, memory pressure, or a full disk, then switch to [DLQ Control](/guide/dlq-control), [Queue Control](/guide/queue-control), or [Diagnostics](/guide/diagnostics) to investigate. If a poll fails, click **Retry** in the banner to trigger an immediate refresh.
+## API calls
 
-## Controls, options & behavior
+| Action | Request |
+| --- | --- |
+| All cards | `GET /dashboard`, `GET /storage`, and `GET /queues/summary`, in parallel on the global refresh interval from [Settings](/guide/settings) (`3000 ms` by default, floor `500 ms`) |
 
-- **Separate counter lifetimes:** **Completed**, **Failed**, and **Ready backlog** reflect retained queue state (which retention and cleanup can reduce). **Jobs pushed** and **Jobs pulled** reset to zero whenever the broker restarts.
-- **Locale formatting:** large numbers format with your browser locale's thousands separator.
+- No SSE stream is used. An unchanged payload skips the re-render.
+- Polling stops while the tab is hidden, and after an HTTP `401` until the credentials change or you retry manually.
+- `/dashboard` returns `uptime` in milliseconds, floored to minutes before display, and memory in MB.
 
-::: details Endpoints and polling
-- Polls `GET /dashboard`, `GET /storage`, and `GET /queues/summary` in parallel on the global interval from [Settings](/guide/settings) (default 3,000 ms, floor 500 ms).
-- No SSE stream is used. Change detection skips re-renders when polled payloads are unchanged.
-- Polling pauses automatically while the browser tab is hidden and pauses on HTTP 401 until credentials change or you trigger a manual retry.
-- `/dashboard` returns `uptime` in milliseconds (floored to minutes before display) and memory values in MB.
-:::
+## Limits
 
-## Safety & limits
+- **Two counter lifetimes.** **Completed**, **Failed**, and **Ready backlog** reflect retained queue state, which retention and cleanup can reduce. **Jobs pushed** and **Jobs pulled** reset to zero whenever the broker restarts.
+- **No fake zeroes.** If the first load fails, the screen shows an error state. If a later refresh fails, the last valid snapshot stays on screen, marked stale by an offline banner.
+- **Strict storage check.** If `GET /storage` omits the boolean `diskFull` flag, the poll fails instead of reporting the disk as healthy.
+- **Totals only.** Throughput charts and latency percentiles are on [Metrics](/guide/metrics). Per-worker tables are on [Workers](/guide/workers).
 
-- **Honest failure states:** an initial load failure displays an error state rather than fake zeroes. After a successful read, a later refresh failure keeps the last valid snapshot on screen and marks it stale with an offline banner.
-- **Strict storage check:** if `GET /storage` omits the boolean `diskFull` flag, the poll fails instead of reporting disk storage as healthy.
-- **Scope:** throughput charts, latency percentiles, and per-worker tables live on [Metrics](/guide/metrics) and [Workers](/guide/workers).
+## Related
 
-## Related pages
-
-- [Diagnostics](/guide/diagnostics): detailed health probes, connections, memory GC, and CLI commands
-- [Metrics](/guide/metrics): rolling 60-second throughput charts and latency percentiles
-- [Server Control](/guide/server): disk and WAL breakdown alongside live process logs
-- [Classic Pages](/guide/classic): legacy `/usage-classic` comparison
+- [Diagnostics](/guide/diagnostics): health probes, connections, memory GC, and CLI commands.
+- [Metrics](/guide/metrics): rolling 60-second throughput charts and latency percentiles.
+- [Server Control](/guide/server): disk and WAL breakdown next to live process logs.
+- [Classic Pages](/guide/classic): the legacy `/usage-classic` page, for comparison.

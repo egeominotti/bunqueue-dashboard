@@ -1,6 +1,9 @@
 import type { DefaultTheme } from 'vitepress';
 
-/** Navigation mirrors the dashboard sidebar so every control surface stays discoverable. */
+/**
+ * Task-first navigation: get started, deploy, then one group per dashboard
+ * sidebar section (same names and order as the app), then reference.
+ */
 export function createThemeConfig(base: string): DefaultTheme.Config {
   return {
     logo: '/logo.svg',
@@ -12,14 +15,16 @@ export function createThemeConfig(base: string): DefaultTheme.Config {
       {
         text: 'Reference',
         items: [
-          { text: 'Architecture', link: '/architecture' },
+          { text: 'Configuration', link: '/configuration' },
+          { text: 'Troubleshooting', link: '/troubleshooting' },
+          { text: 'Known Issues', link: '/known-issues' },
           { text: 'API Mapping', link: '/api-mapping' },
+          { text: 'Architecture', link: '/architecture' },
           { text: 'Control Agent', link: '/agent' },
           { text: 'Pages & Routes', link: '/pages' },
           { text: 'Components & Stores', link: '/components' },
           { text: 'Development', link: '/development' },
           { text: 'Testing & Verification', link: '/testing' },
-          { text: 'Known Issues', link: '/known-issues' },
         ],
       },
       {
@@ -31,18 +36,18 @@ export function createThemeConfig(base: string): DefaultTheme.Config {
     ],
     sidebar: [
       {
-        text: 'Start Here',
+        text: 'Get Started',
         items: [
           { text: 'Quickstart', link: '/quickstart' },
           { text: 'User Guide', link: '/user-guide' },
-          { text: 'Development', link: '/development' },
-          { text: 'Testing & Verification', link: '/testing' },
+          { text: 'Configuration', link: '/configuration' },
+          { text: 'Troubleshooting', link: '/troubleshooting' },
         ],
       },
       {
-        text: 'Deployment',
+        text: 'Deploy',
         items: [
-          { text: 'Overview', link: '/deploy/' },
+          { text: 'Choose a Setup', link: '/deploy/' },
           { text: 'Docker', link: '/deploy/docker' },
           { text: 'Kubernetes', link: '/deploy/kubernetes' },
           { text: 'PM2 & All-in-One', link: '/deploy/pm2' },
@@ -106,12 +111,20 @@ export function createThemeConfig(base: string): DefaultTheme.Config {
         text: 'Reference',
         collapsed: false,
         items: [
+          { text: 'Known Issues', link: '/known-issues' },
+          { text: 'API Mapping', link: '/api-mapping' },
           { text: 'Architecture', link: '/architecture' },
+          { text: 'Control Agent', link: '/agent' },
           { text: 'Pages & Routes', link: '/pages' },
           { text: 'Components & Stores', link: '/components' },
-          { text: 'Control Agent', link: '/agent' },
-          { text: 'API Mapping', link: '/api-mapping' },
-          { text: 'Known Issues', link: '/known-issues' },
+        ],
+      },
+      {
+        text: 'Contribute',
+        collapsed: false,
+        items: [
+          { text: 'Development', link: '/development' },
+          { text: 'Testing & Verification', link: '/testing' },
         ],
       },
       {

@@ -1,30 +1,40 @@
 # bunqueue dashboard documentation source
 
-Read the published docs site at **[egeominotti.github.io/bunqueue-dashboard/docs](https://egeominotti.github.io/bunqueue-dashboard/docs/)**, or browse the Markdown files directly here.
+Read the published site at **[egeominotti.github.io/bunqueue-dashboard/docs](https://egeominotti.github.io/bunqueue-dashboard/docs/)**, or browse the Markdown files here. Writing rules and page templates are in [AGENTS.md](AGENTS.md).
 
-Every page matches the current codebase, **Bunqueue**, and **Bun**. Upstream limits are documented explicitly instead of hidden.
+## Get started
 
-## Getting started
-
-| File | Description |
+| File | What it covers |
 | --- | --- |
-| [quickstart.md](quickstart.md) | One-command startup (`bunx bunqueue-dashboard`), source setup, and attach-only mode |
-| [user-guide.md](user-guide.md) | Index of all 29 section guides in [`guide/`](guide/) |
-| [deploy/index.md](deploy/index.md) | Static SPA vs all-in-one server: Docker, Kubernetes, PM2, systemd, and cloud hosts |
+| [quickstart.md](quickstart.md) | Install, connect to Bunqueue, first shortcuts |
+| [user-guide.md](user-guide.md) | Index of the per-screen guides in [`guide/`](guide/) |
+| [configuration.md](configuration.md) | Every flag, environment variable, and build-time setting |
+| [troubleshooting.md](troubleshooting.md) | Error message, cause, fix |
 
-## Reference and internals
+## Deploy
 
-| File | Description |
+| File | What it covers |
 | --- | --- |
-| [architecture.md](architecture.md) | System layout, hexagonal feature slices, polling/SSE data flow, and two-client model |
-| [pages.md](pages.md) | Route, component, and API client table from `src/App.tsx` |
-| [components.md](components.md) | Layout shell, UI kit, Zustand stores, and shared `src/lib/` hooks |
-| [agent.md](agent.md) | Loopback control agent: lifecycle, `SIGHUP` TLS reload, SDK bridges, SQLite reader, and security |
-| [api-mapping.md](api-mapping.md) | Verified Bunqueue HTTP and agent endpoints, payload shapes, and `actionGates` |
-| [known-issues.md](known-issues.md) | Active fail-closed limits, design constraints, and resolved history |
-| [development.md](development.md) | Local dev setup, Bun tooling, quality gates, and additive conventions |
-| [testing.md](testing.md) | Unit tests, runtime suites, PostgreSQL fleet, and Playwright E2E |
+| [deploy/index.md](deploy/index.md) | Compare the options and pick one |
+| [deploy/docker.md](deploy/docker.md) | The container image and Docker Compose |
+| [deploy/kubernetes.md](deploy/kubernetes.md) | The Helm chart and plain manifests |
+| [deploy/pm2.md](deploy/pm2.md) | The all-in-one server under PM2 or systemd, and remote access |
+| [deploy/platforms.md](deploy/platforms.md) | Static and container hosting platforms |
 
-## Summary
+## Reference
 
-The dashboard is a **React + Vite** SPA backed by two clients: `src/lib/bq.ts` (strict, shape-verified client used by every Pro page and feature slice) and `src/lib/api.ts` (kept for legacy `*-classic` pages). It reads **Bunqueue** via generation-guarded HTTP polling (`usePolledData`) and fetch-based Server-Sent Events (`useActivityStream`), gates job mutations centrally in `src/lib/jobActions.ts`, and delegates process supervision, `SIGHUP` TLS reloads, Flow/Workflow/Queue SDK operations, S3 backups, and read-only SQLite queries to the loopback **control agent** (`agent/`).
+| File | What it covers |
+| --- | --- |
+| [known-issues.md](known-issues.md) | Limits that are intentional, with their reasons |
+| [api-mapping.md](api-mapping.md) | Verified Bunqueue HTTP and agent endpoints |
+| [architecture.md](architecture.md) | System layout, data flow, and governance |
+| [agent.md](agent.md) | The control agent: routes, settings, and security model |
+| [pages.md](pages.md) | Every route with its component and API client |
+| [components.md](components.md) | Layout shell, UI kit, stores, and shared hooks |
+
+## Contribute
+
+| File | What it covers |
+| --- | --- |
+| [development.md](development.md) | Local setup, tooling, and conventions |
+| [testing.md](testing.md) | Unit, runtime, and Playwright suites |

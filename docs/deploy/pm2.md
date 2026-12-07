@@ -1,101 +1,75 @@
 ---
 title: PM2 & All-in-One
-description: Run the all-in-one bunqueue dashboard server under PM2 or systemd with same-origin /api proxy, loopback control agent, and remote token auth.
+description: Run the all-in-one bunqueue dashboard server as a service under PM2 or systemd, and open it safely to a LAN or a reverse proxy.
 ---
 
 # PM2 & All-in-One
 
-The all-in-one server (`scripts/serve.ts`) serves the SPA, proxies `/api/*` same-origin, and runs the loopback **[control agent](/agent)** on `127.0.0.1:6800` in a single process. Run it under PM2 or systemd on the Bunqueue host.
+Run one process on the Bunqueue host that serves the dashboard, proxies `/api/*` on the same origin, and runs the [control agent](/agent) on `127.0.0.1:6800`.
 
-## Install
+## Before you start
 
-::: code-group
+- A host that runs, or will run, Bunqueue.
+- [Bun](https://bun.sh) only if you use `bunx`, or if the dashboard starts Bunqueue for you (the default launch command is `bunx bunqueue start`).
 
-```bash [Native installer (macOS / Linux)]
-curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh
-bunqueue-dashboard --open
+## Steps
+
+1. Install the server.
+
+   ::: code-group
+
+   ```bash [macOS / Linux]
+   curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh
+   ```
+
+   ```powershell [Windows]
+   irm https://egeominotti.github.io/bunqueue-dashboard/install.ps1 | iex
+   ```
+
+   ```bash [Bun]
+   bun add -g bunqueue-dashboard
+   ```
+
+   ```bash [From source]
+   git clone https://github.com/egeominotti/bunqueue-dashboard.git
+   cd bunqueue-dashboard && bun install && bun run build:bin
+   ```
+
+   :::
+
+2. Start it once by hand.
+
+   ```bash
+   bunqueue-dashboard --open
+   ```
+
+3. Run it as a service with [PM2](#run-under-pm2) or [systemd](#run-under-systemd).
+
+The native installer verifies `SHA256SUMS` before it installs and supports `--version <tag>`, `--dir <path>`, and `--uninstall`. Checksums and provenance attestations are attached to every release on [GitHub Releases](https://github.com/egeominotti/bunqueue-dashboard/releases).
+
+To run a source checkout without building a binary: `bun install && bun run build && bun scripts/gen-embed.ts`, then `bun run scripts/serve.ts`.
+
+## Check that it works
+
+```bash
+curl http://127.0.0.1:8080/-/healthz   # ok
 ```
 
-```powershell [Native installer (Windows)]
-irm https://egeominotti.github.io/bunqueue-dashboard/install.ps1 | iex
-bunqueue-dashboard --open
-```
+## Configuration
 
-```bash [npm (Bun)]
-bunx bunqueue-dashboard --open
-# or install globally:
-bun add -g bunqueue-dashboard && bunqueue-dashboard
-```
-
-```bash [Build binary]
-git clone https://github.com/egeominotti/bunqueue-dashboard.git
-cd bunqueue-dashboard && bun install && bun run build:bin
-```
-
-```bash [From source]
-bun install && bun run build && bun scripts/gen-embed.ts
-bun run scripts/serve.ts
-```
-
-:::
-
-Checksums (`SHA256SUMS`) and provenance attestations are attached to every release on [GitHub Releases](https://github.com/egeominotti/bunqueue-dashboard/releases). The native installer verifies `SHA256SUMS` automatically before installing and supports `--version <tag>`, `--dir <path>`, and `--uninstall`.
-
-## CLI flags and environment variables
-
-CLI flags override environment variables: `-p/--port`, `--host`, `-u/--url`, `--agent-port`, `--base-path`, `--attach` (`BUNQUEUE_MANAGED=0`), `-o/--open`, `-v/--version`, and `-h/--help`.
+The settings most services need. The complete list is in [Configuration](/configuration).
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PORT` / `BIND_ADDR` | `8080` / `127.0.0.1` | HTTP port and bind address (`0.0.0.0` for LAN) |
-| `BUNQUEUE_URL` | `http://localhost:6790` | Upstream Bunqueue HTTP origin |
-| `AGENT_PORT` | `6800` | Loopback control agent port (`127.0.0.1`) |
-| `AGENT_TOKEN` | _unset_ | Bearer token for `/agent/*` (required remotely) |
-| `BUNQUEUE_TOKEN` | _unset_ | Bearer token for `/api/*` (required remotely) |
-| `AGENT_ALLOWED_ORIGINS` | loopback | Exact allowed browser origins (also allows their hosts) |
-| `AGENT_ALLOWED_HOSTS` | loopback | Extra allowed `Host` headers (required with `0.0.0.0`) |
-| `TRUST_PROXY` | _unset_ | Set `1` only when a proxy overwrites `X-Forwarded-Host` |
-| `BASE_PATH` | `/` | Runtime sub-path mount (e.g. `/internal/queue`) |
-| `BUNQUEUE_MANAGED` | `1` | Set `0` (or pass `--attach`) for attach-only external broker mode |
-| `AGENT_CONFIG_PATH` | `.bunqueue-dashboard/config.json` | Saved config file (`0600`/`0700`, one path per agent) |
-| `LOG_LEVEL` | `info` | Built-in NDJSON logger (`trace` `debug` `info` `warn` `error` `fatal`) |
-| `LOG_FORMAT` | auto | Set `json` to force NDJSON logs even on an interactive TTY |
-| `DASHBOARD_BROKERS` | _unset_ | Server-managed brokers `id=url,...` at `/brokers/<id>/*` ([details](/guide/audit#server-managed-brokers)) |
-| `DASHBOARD_METRICS_TOKEN` | _unset_ | Bearer token for Prometheus metrics at `/-/metrics` (loopback only without it) |
-| `DASHBOARD_AUTH_MAX_FAILURES` | `10` | Wrong tokens per address per minute before a `429` lockout (`0` turns it off) |
+| `PORT`, `BIND_ADDR` | `8080`, `127.0.0.1` | Port and address to listen on |
+| `BUNQUEUE_URL` | `http://localhost:6790` | Bunqueue HTTP API, proxied at `/api/*` |
+| `BUNQUEUE_MANAGED` | `1` | `0` (or `--attach`) when something else runs Bunqueue |
+| `AGENT_CONFIG_PATH` | `.bunqueue-dashboard/config.json` | Saved launch configuration. Use an absolute path under PM2 or systemd, one per agent. |
+| `AGENT_TOKEN`, `BUNQUEUE_TOKEN` | unset | Required for any access that is not loopback |
+| `AGENT_ALLOWED_ORIGINS` | loopback | Origins people use to open the dashboard |
+| `LOG_FORMAT` | auto | `json` forces NDJSON logs |
 
-Use an absolute `AGENT_CONFIG_PATH` under PM2 or systemd and never share it across two agents. Setting `BUNQUEUE_MANAGED=0` hides process controls and rejects lifecycle edits and stopped-only backup restores with `409`.
-
-## Remote, LAN, and reverse-proxy security
-
-Any non-loopback `BIND_ADDR`, `TRUST_PROXY=1`, forwarding header, or non-loopback `Host`/`Origin` enables **remote policy**. Both bridges fail closed with `403` unless their separate tokens are set:
-
-- `AGENT_TOKEN` gates every `/agent/*` read and write (`Authorization: Bearer` or `x-agent-token`).
-- `BUNQUEUE_TOKEN` gates every `/api/*` call and is forwarded upstream (match it in Bunqueue `AUTH_TOKENS` if upstream auth is enabled).
-
-Enter both tokens per session in **[Settings](/guide/settings)**. They stay in browser memory only. Ten wrong tokens from one address within a minute lock it out with `429` for five minutes.
-
-### Health checks and metrics
-
-`/-/healthz` answers `200` while the server runs and `/-/readyz` turns `503` once shutdown starts, so a load balancer can drain it. Both answer any `Host`, so probes can use the server's IP. `/-/metrics` serves Prometheus text (requests, upstream latency per broker, changes by result, token failures and lockouts) to loopback clients, or to anyone with `Authorization: Bearer <DASHBOARD_METRICS_TOKEN>` when that variable is set. All three live under `BASE_PATH`.
-
-### Reverse proxy (recommended: preserve `Host`)
-
-Preserve `Host` and list the public origin in `AGENT_ALLOWED_ORIGINS` (no `TRUST_PROXY` needed):
-
-```nginx
-location / {
-  proxy_pass http://127.0.0.1:8080;
-  proxy_set_header Host $http_host;
-  proxy_set_header X-Forwarded-Proto $scheme;
-}
-```
-
-If your proxy must rewrite `Host`, keep the rewritten `Host` on loopback or in `AGENT_ALLOWED_HOSTS`, overwrite `X-Forwarded-Host $http_host` (never pass client headers through), and set `TRUST_PROXY=1`.
-
-### Direct LAN (`BIND_ADDR=0.0.0.0`)
-
-Wildcard binds cannot infer LAN IPs or DNS aliases. Set both tokens plus every reachable origin in `AGENT_ALLOWED_ORIGINS` (otherwise every route returns `403 Host not allowed`).
+With `BUNQUEUE_MANAGED=0`, the dashboard hides process controls and rejects lifecycle changes and backup restore with `409`.
 
 ## Run under PM2
 
@@ -150,3 +124,58 @@ WantedBy=multi-user.target
 sudo systemctl daemon-reload
 sudo systemctl enable --now bunqueue-dashboard
 ```
+
+## Remote access
+
+Loopback access needs no configuration. The server switches to its remote policy when any of these is true: `BIND_ADDR` is not loopback, `TRUST_PROXY=1`, a forwarding header is present, or the `Host` or `Origin` is not loopback. Under that policy both bridges answer `403` until their tokens are set.
+
+| Token | Protects | Sent as |
+| --- | --- | --- |
+| `AGENT_TOKEN` | Every `/agent/*` read and write | `Authorization: Bearer`, or `x-agent-token` |
+| `BUNQUEUE_TOKEN` | Every `/api/*` and `/brokers/*` call | `Authorization: Bearer`. Forwarded to Bunqueue, so match it in `AUTH_TOKENS` when Bunqueue uses them. |
+
+Generate each with `openssl rand -hex 32`, then enter both in [Settings](/guide/settings) once per browser session. They stay in browser memory only.
+
+### Behind a reverse proxy
+
+Keep the original `Host` header and list the public origin in `AGENT_ALLOWED_ORIGINS`. You do not need `TRUST_PROXY`.
+
+```nginx
+location / {
+  proxy_pass http://127.0.0.1:8080;
+  proxy_set_header Host $http_host;
+  proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+If your proxy must rewrite `Host`: keep the rewritten `Host` on loopback or list it in `AGENT_ALLOWED_HOSTS`, overwrite `X-Forwarded-Host` with `$http_host`, and set `TRUST_PROXY=1`. Never pass a client's own forwarding headers through.
+
+### Directly on a LAN
+
+Bind every interface with `--host 0.0.0.0` (`BIND_ADDR=0.0.0.0`). A wildcard bind cannot guess LAN addresses or DNS names, so list every origin people will type in `AGENT_ALLOWED_ORIGINS`, such as `http://192.168.1.20:8080`. Any other origin gets `403 Host not allowed`.
+
+## Health checks and metrics
+
+| Path | Answer |
+| --- | --- |
+| `/-/healthz` | `200` while the server runs |
+| `/-/readyz` | `200`, then `503` once shutdown starts, so a load balancer can drain it |
+| `/-/metrics` | Prometheus text: requests, upstream latency per broker, changes by result, token failures and lockouts |
+
+Probes answer any `Host`, so a health checker can use the server's IP. Metrics answer loopback clients, or anyone who sends `Authorization: Bearer <DASHBOARD_METRICS_TOKEN>` when that variable is set. All three paths sit under `BASE_PATH`.
+
+## Limits
+
+::: warning Do not expose the server without tokens and TLS
+The dashboard can pause queues, edit jobs, and stop Bunqueue. Put it behind TLS and set both tokens before anyone outside the host can reach it.
+:::
+
+- **Wrong tokens lock out.** Ten wrong tokens from one address within a minute answer `429` for five minutes. Tune it with `DASHBOARD_AUTH_MAX_FAILURES` and `DASHBOARD_AUTH_LOCKOUT_SECONDS`.
+- **One host.** The control agent manages a local process and database. Do not run several replicas of this server.
+
+## Related
+
+- [Configuration](/configuration): every flag and variable.
+- [Control Agent](/agent): what the agent does and its security model.
+- [Audit & Read-only](/guide/audit): viewer mode, the audit log, and managed brokers.
+- [Troubleshooting](/troubleshooting): what each `403`, `401`, and `429` means.

@@ -1,60 +1,66 @@
 ---
 title: Diagnostics
-description: Inspect live Bunqueue health, TCP/WS/SSE connections, orchestrator probes, memory GC, heap stats, Prometheus scrape URL, and CLI diagnostic commands.
+description: Check Bunqueue health, connections, orchestrator probes, memory, and disk state, and run Ping, GC, and heap checks on demand.
 ---
 
 # Diagnostics
 
-Verify whether your Bunqueue server is healthy, ready for traffic, writing to disk, and within memory bounds, and run on-demand Ping, GC, and heap object checks.
+Check whether your Bunqueue server is healthy, ready for traffic, writing to disk, and within memory bounds. Open it when a server misbehaves or before you wire up monitoring.
 
-**Route:** `/diagnostics`
+**Route:** `/diagnostics` · **Needs:** Bunqueue HTTP API
 
 ![Diagnostics](../screenshots/diagnostics.png)
 
-## What you see
+## What you can do
 
-Diagnostics polls seven broker endpoints in parallel and stores each result or error separately so a partial failure never obscures working metrics.
+| Task | How |
+| --- | --- |
+| Measure round-trip time | Click **Ping** in the **Connectivity** card. The button keeps the result, such as `Ping · 12 ms` or `Ping · unreachable`, until you click again. |
+| Reclaim memory | Click **Compact (GC)** in the **Memory** card. It reports the RSS reclaimed, or that none was. |
+| Track memory growth | Click **Load**, later **Refresh**, in **Heap statistics** to list object counts and top object types. |
+| Set up scraping | Copy the scrape URL from the **Prometheus** card. |
+| Diagnose on the host | Copy a command from **CLI diagnostics** and run it on the broker host or inside its container. |
+
+`bunqueue doctor --json` reports config, TLS, storage, and runtime health. `bunqueue healthcheck` is the container HTTP probe.
+
+## What you see
 
 | Section | What it reports |
 | --- | --- |
-| **Status row** | **Status** (`healthy`, `degraded`, or `Unavailable`), **Version** (reported by `/health`), **Uptime**, and **Disk** (`Healthy`, `Degraded`, `Full`, or `Unavailable`). |
-| **Connectivity** | Live **TCP clients** (`health.connections.tcp`), **WebSocket clients**, **SSE clients**, and **Storage error** (`none` when healthy), plus the **Ping** button. |
-| **Memory** | **Heap used**, **Heap total**, and **RSS** in formatted bytes, plus **Compact (GC)**. |
-| **Orchestrator probes** | Separate live statuses for `/healthz`, `/live`, and `/ready` (degraded `/ready` payloads missing `storage` are handled cleanly instead of showing healthy). |
-| **JSON metrics** | Current `GET /metrics` pushed, pulled, completed, and failed counters. |
-| **CLI diagnostics** | Copyable Bunqueue host/container diagnostic commands: `bunqueue doctor --json` and `bunqueue healthcheck`. |
-| **Heap statistics** | On-demand `bun:jsc` object counts (`Objects`, `Protected`, `Global`) and top object types. |
-| **Prometheus & Totals** | Copyable Prometheus text scrape URL and process-session **Totals since restart** (`GET /stats`). |
+| Status row | **Status** (`healthy`, `degraded`, or `Unavailable`), **Version** from `/health`, **Uptime**, and **Disk** (`Healthy`, `Degraded`, `Full`, or `Unavailable`) |
+| **Connectivity** | **TCP clients** (`health.connections.tcp`), **WebSocket clients**, **SSE clients**, and **Storage error** (`none` when healthy) |
+| **Memory** | **Heap used**, **Heap total**, and **RSS**, in formatted bytes |
+| **Orchestrator probes** | A separate live status for `/healthz`, `/live`, and `/ready` |
+| **JSON metrics** | Pushed, pulled, completed, and failed counters from `GET /metrics` |
+| **CLI diagnostics** | Copyable commands: `bunqueue doctor --json`, `bunqueue doctor --deep --json`, `bunqueue healthcheck`, and `bunqueue top --nodes` |
+| **Heap statistics** | On demand: `bun:jsc` object counts (**Objects**, **Protected**, **Global**) and top object types |
+| **Prometheus** | The copyable text scrape URL |
+| **Totals since restart** | Process-session counters from `GET /stats` |
 
-## What you can do
+## API calls
 
-- Click **Ping** in the Connectivity card to measure round-trip time from your browser via `GET /ping`. The latest result (`Ping · 12 ms` or `Ping · unreachable`) remains on the button until you click again.
-- Click **Compact (GC)** to trigger garbage collection on the broker and display reclaimed RSS (or confirm none was reclaimed).
-- Click **Load** (or **Refresh**) in **Heap statistics** to list internal object counts and top object types when tracking memory growth.
-- Copy the Prometheus scrape URL, or copy `bunqueue doctor --json` (config, TLS, storage, and runtime report) and `bunqueue healthcheck` (container HTTP probe) to run on the broker host.
+| Action | Request |
+| --- | --- |
+| Live panels | `GET /health`, `/storage`, `/stats`, `/healthz`, `/live`, `/ready`, and `/metrics`, in parallel on the global refresh interval (`3000 ms` by default) |
+| **Ping** | `GET /ping`, on click only |
+| **Compact (GC)** | `POST /gc`, on click only |
+| **Heap statistics** | `GET /heapstats`, on click only |
 
-::: tip An SSE client count of `1` is expected
-The dashboard's live activity stream holds one SSE connection while open, so `1` under **SSE clients** is normal behavior.
-:::
+Polling stops while the tab is hidden and after an HTTP `401`. Change the interval in [Settings](/guide/settings).
 
-## Controls, options & behavior
+## Limits
 
-::: details Endpoints and independent failure retention
-- Polls seven endpoints together on the global interval from [Settings](/guide/settings) (default 3,000 ms; pauses when hidden or on HTTP 401): `GET /health`, `/storage`, `/stats`, `/healthz`, `/live`, `/ready`, and `/metrics`.
-- Every probe is captured independently. If `/storage` or `/ready` fails, unaffected cards keep updating while banners name the failing probes. Missing disk or readiness data is never labeled healthy.
-- Manual actions invoke `GET /ping`, `POST /gc`, and `GET /heap-stats` on demand only.
-- Use **Monitoring setup** (`/monitoring`) to export full Prometheus scrape configs and alert templates.
-:::
+- **Each probe fails on its own.** The seven results are stored separately, so one failure never hides working metrics. A failed `/health`, `/storage`, or `/stats` shows a named banner, and the other probes report the failure in their own card.
+- **Missing data is never labeled healthy.** Without disk data, **Disk** shows `Unavailable`. A degraded `/ready` payload with no `storage` field shows `Not ready`.
+- **GC pauses the server.** **Compact (GC)** and **Heap statistics** both force a garbage collection in the Bunqueue server process, which can add a short pause on a busy host.
+- **Ping is measured in the browser.** It covers the full round trip, including network, reverse proxies, and TLS, not the broker's internal processing time.
+- **An SSE client count of `1` is expected.** The dashboard's live activity stream holds one SSE connection while it is open.
+- **Prometheus may need a token.** When Bunqueue runs with `METRICS_AUTH=true`, the scraper must send a valid `AUTH_TOKENS` bearer token.
+- **Scrape configs are generated elsewhere.** Use **Monitoring setup** (`/monitoring`) to export full Prometheus scrape configs and alert templates.
 
-## Safety & limits
+## Related
 
-- **GC pauses:** both **Compact (GC)** and **Heap statistics** force garbage collection in the Bunqueue server process, which can add a short pause on busy hosts.
-- **Browser-side Ping:** Ping measures full browser-to-broker round-trip latency (including network, reverse proxies, and TLS), not internal broker processing time.
-- **Prometheus auth:** when `METRICS_AUTH=true` is set on Bunqueue, Prometheus must pass a valid `AUTH_TOKENS` bearer token.
-
-## Related pages
-
-- [Server Control](/guide/server): process lifecycle, TLS reload, and live logs
-- [Usage](/guide/usage): read-only cumulative totals and storage status
-- [Metrics](/guide/metrics): rolling 60-second throughput charts and latency percentiles
-- [Search, Failures & History](/guide/native-operations): Prometheus scrape config and alert rules (`/monitoring`)
+- [Server Control](/guide/server): process lifecycle, TLS reload, and live logs.
+- [Usage](/guide/usage): read-only cumulative totals and storage status.
+- [Metrics](/guide/metrics): rolling 60-second throughput charts and latency percentiles.
+- [Search, Failures & History](/guide/native-operations): Prometheus scrape config and alert rules at `/monitoring`.

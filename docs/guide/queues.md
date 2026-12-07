@@ -1,75 +1,83 @@
 ---
 title: Queues
-description: Monitor all queues in one table, pause or resume work, and drill into per-queue workers, priority buckets, backlog trends, and policies.
+description: See every queue's live job counts, pause or resume work, and open one queue to tune its limits and policies.
 ---
 
 # Queues
 
-Inspect live job counts across every queue, pause or resume traffic, and drill into `/queues/:name` for per-queue workers, priority buckets, backlog sparklines, and policy forms.
+See the live job counts of every queue, pause or resume work, and open a single queue to check its workers, backlog trend, and limits.
 
-**Routes:** `/queues` (list) and `/queues/:name` (`QueueDetailPro`). Press `/` to focus search and `r` to refresh.
+**Routes:** `/queues`, `/queues/:name` · **Needs:** Bunqueue HTTP API · **Keys:** `/` filter, `r` refresh
 
 ![Queues](../screenshots/queues.png)
 
+## What you can do
+
+| Task | How |
+| --- | --- |
+| Find a queue | Type in the filter box. Matching ignores case. |
+| Sort by backlog | Click a numeric column header. It cycles descending, ascending, then alphabetical. |
+| Pause or resume one queue | Click the pause or play icon on its row. It runs at once, with no confirmation. |
+| Pause or resume every queue | Click **Pause all** or **Resume all** and confirm. |
+| Inspect one queue | Click its name to open `/queues/:name`. |
+| Tune a queue | On `/queues/:name`, edit the rate limit, concurrency limit, **Stall detection**, or **DLQ policy** form. |
+
+After a pause or resume, check the **Status** pill: only that row locks while the request runs, and a status line confirms the result.
+
 ## What you see
 
-### Queues list (`/queues`)
+### Queue list (`/queues`)
 
-Five fleet-wide summary cards sit above a searchable, sortable table showing 15 queues per page.
+Five summary cards sit above a table of 15 queues per page. The cards always total every queue on the broker, so filtering the table never hides backlog elsewhere.
 
-| Summary card | Meaning |
+| Card | Meaning |
 | --- | --- |
-| **Waiting** | Standard-priority jobs queued across all queues |
-| **Prioritized** | Non-zero-priority jobs queued across all queues |
-| **Active** | Jobs currently running across all queues |
-| **Failed** | Recorded failed jobs across all queues (red when above 0) |
-| **Paused** | Count of paused **queues** (not paused jobs) |
+| **Waiting** | Standard-priority jobs queued |
+| **Prioritized** | Jobs queued with a non-zero priority |
+| **Active** | Jobs running now |
+| **Failed** | Recorded failed jobs (red when above 0) |
+| **Paused** | Number of paused queues, not paused jobs |
 
-Each row shows **Queue** (click to open `/queues/:name`), **Waiting**, **Prioritized**, **Active**, **Completed**, **Failed**, **Delayed**, **Status** (`Active` or `Paused`), and **Actions** (pause or resume button).
-
-::: tip Totals ignore your search filter
-The five summary cards always total every queue on the broker so filtering the table never hides backlog elsewhere.
-:::
+Each row shows **Queue**, **Waiting**, **Prioritized**, **Active**, **Completed**, **Failed**, **Delayed**, **Status** (`Active` or `Paused`), and the pause or resume action.
 
 ### Queue detail (`/queues/:name`)
 
-Clicking any row opens `QueueDetailPro` with clickable Topbar breadcrumbs (`Queues / <name>`) and header links to **Add job**, **Metric history** (`/metrics/history?queue=:name`), **Jobs**, and **DLQ**.
-
-- Eight state cards cover `waiting`, `prioritized`, `active`, `delayed`, `waiting-children`, `paused`, `completed`, and `failed`.
-- Recent jobs lists recent IDs linked to `/job?id=` with inline copy buttons, job name, state, attempts, and duration.
-- Queue workers & priority buckets shows active workers subscribed to this queue (`GET /queues/:q/workers`) with copyable worker IDs and concurrency/job counters, plus active priority buckets (`GET /queues/:q/priority-counts`) and a **Jobs by priority** histogram.
-- Backlog depth renders an interactive `AreaChart` tracking total non-terminal depth (`waiting + prioritized + active + delayed + waiting-children + paused`) with a `draining`, `steady`, or `accumulating` badge and pointer hover readouts.
-- Lifecycle, limits, and policy panels expose Pause/Resume, rate and concurrency limits, **Stall detection**, and **DLQ policy** forms.
-
-## What you can do
-
-- Click a row's pause or play icon to pause or resume that single queue immediately. Only that row locks while the request runs, and a status line confirms the outcome.
-- Click **Pause all** or **Resume all** in the `/queues` header to freeze or unfreeze every eligible queue (asks for confirmation and fans out up to 6 requests concurrently).
-- Type in the clearable filter box to match queue names (case-insensitive) and click numeric column headers to cycle `descending`, `ascending`, and alphabetical order.
-- Open `/queues/:name` to tune rate limits, concurrency limits, stall detection, and safe DLQ policy fields.
-
-## Controls, options & behavior
-
-| Setting | Behavior |
+| Panel | Content |
 | --- | --- |
-| **List endpoint** | `GET /queues/summary` (single request, no per-queue fan-out) |
-| **Detail endpoints** | `GET /queues/:q/workers` and `GET /queues/:q/priority-counts` (10 s poll, hidden when empty or unsupported), plus recent jobs and stall/DLQ config (30 s poll) |
-| **Mutations** | `POST /queues/:q/pause`, `POST /queues/:q/resume`, and rate, concurrency, stall, and DLQ config updates |
-| **Polling and shortcuts** | Global refresh interval (default `3000 ms`), pauses while hidden or on HTTP 401; `/` focuses search and `r` refreshes |
-| **Pagination** | 15 queues per page (client-side), clamping automatically to the last valid page if filtering shrinks the list |
+| Header | Breadcrumb `Queues / <name>` and links to **Add job**, **Metric history**, **Jobs**, and **DLQ** for this queue |
+| State cards | `waiting`, `prioritized`, `active`, `delayed`, `waiting-children`, `paused`, `completed`, `failed` |
+| Recent jobs | Recent job ids linked to the [Job Inspector](/guide/job-inspector), with name, state, attempts, and duration |
+| Workers and priority buckets | Workers subscribed to this queue, plus a **Jobs by priority** histogram. Hidden when empty or unsupported by the broker. |
+| Backlog depth | Chart of all non-terminal jobs, with a `draining`, `steady`, or `accumulating` badge |
+| Limits and policies | Pause and resume, rate limit, concurrency limit, **Stall detection**, and **DLQ policy** forms |
 
-## Safety & limits
+## API calls
 
-::: warning Pause and Resume act immediately; Drain, Clean, and Obliterate fail closed
-Single-row **Pause** and **Resume** run without a confirmation prompt, so verify the **Status** pill afterward. **Drain**, **Clean**, and **Obliterate** stay visible but permanently disabled because Bunqueue cannot inspect reverse flow dependencies; deleting a referenced job can permanently strand a parent flow in `waiting-children`.
+| Action | Request |
+| --- | --- |
+| List queues | `GET /queues/summary`, one request for every queue, on the global refresh interval (`3000 ms` by default) |
+| Workers and priority buckets | `GET /queues/:q/workers` and `GET /queues/:q/priority-counts`, every 10 s |
+| Recent jobs, stall and DLQ config | `GET /queues/:q/stall-config`, `GET /queues/:q/dlq-config`, and the recent jobs list, every 30 s |
+| Pause, resume | `POST /queues/:q/pause`, `POST /queues/:q/resume` |
+| Rate limit, concurrency | `PUT` or `DELETE /queues/:q/rate-limit`, `PUT` or `DELETE /queues/:q/concurrency` |
+| Stall and DLQ policy | `PUT /queues/:q/stall-config`, `PUT /queues/:q/dlq-config` |
+
+Polling stops while the tab is hidden and after an HTTP `401`. **Pause all** and **Resume all** send up to 6 requests at a time.
+
+## Limits
+
+::: warning Pause and resume act immediately
+A single-row **Pause** or **Resume** runs without a confirmation prompt.
 :::
 
-- DLQ retention fields (`maxAge` and `maxEntries`) can destructively evict entries on the broker, so the DLQ policy form shows them read-only and omits them from saves.
-- The **Live** badge reflects polled freshness, not push streaming. Counts can lag reality by up to one refresh interval.
+- **Drain, Clean, and Obliterate are disabled.** Bunqueue cannot check which flows depend on a job, so deleting one could leave a parent flow stuck in `waiting-children`.
+- **DLQ retention is read-only.** `maxAge` and `maxEntries` can evict entries on the broker, so the form shows them and leaves them out of saves.
+- **Live means polled.** Counts can lag by up to one refresh interval. There is no push stream on this screen.
+- **Pagination is client-side.** If a filter shrinks the list, the table moves to the last valid page.
 
-## Related pages
+## Related
 
-- [Jobs Explorer](/guide/jobs): browse server-paginated jobs and promote delayed items in a queue.
-- [Queue Control](/guide/queue-control): manage rate limits, stall detection, and DLQ policies from a dropdown view.
-- [Workers](/guide/workers): inspect full consumer telemetry across all queues.
-- [Known Issues](/known-issues): full rationale for disabled flow-destructive actions.
+- [Jobs Explorer](/guide/jobs): browse the jobs of one queue and promote delayed ones.
+- [Queue Control](/guide/queue-control): the same limits and policies from a single console.
+- [Workers](/guide/workers): every consumer across all queues.
+- [Known Issues](/known-issues): why the destructive actions stay disabled.

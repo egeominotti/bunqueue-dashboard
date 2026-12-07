@@ -1,71 +1,90 @@
 ---
 title: Queue Control
-description: Pause or resume a queue, promote delayed jobs, set explicit rate-limit and concurrency policies, inspect live Queue SDK state, and edit stall or DLQ configs.
+description: Operate one queue from a single console to pause it, promote delayed jobs, set rate and concurrency limits, and edit stall or DLQ policy.
 ---
 
 # Queue Control
 
-Operate a single queue from one console: toggle pause state, promote delayed jobs, apply rate-limit and concurrency policies, run live Queue SDK operations, and edit stall or DLQ configuration.
+Operate one queue from a single console. Open it to pause or resume a queue, promote delayed jobs, replace its limits, or edit its stall and DLQ policy.
 
-**Route:** `/queue-control` (for a bookmarkable per-queue URL with active per-queue workers, priority buckets, and a backlog sparkline, open `/queues/:name` from [Queues](/guide/queues))
+**Route:** `/queue-control` · **Needs:** Bunqueue HTTP API, plus the Control agent for **Queue SDK operations**
 
 ![Queue Control](../screenshots/queue-control.png)
 
-## What you see
-
-Select a queue at the top (the first discovered queue loads by default). A status dot marks **Active** (green) or **Paused** (amber) beside the latest action message.
-
-### Eight live state counters
-
-| State | Meaning |
-| --- | --- |
-| **Waiting** | Jobs ready to run immediately. |
-| **Prioritized** | Ready jobs held in priority order. |
-| **Active** | Jobs currently locked by running workers. |
-| **Completed** | Retained completed jobs. |
-| **Failed** | Jobs dead-lettered after exhausting retries. |
-| **Delayed** | Jobs scheduled for a future time. |
-| **Waiting-children** | Flow parents waiting on child jobs or dependencies. |
-| **Paused** | Jobs held while the queue is paused. |
-
-Below the counts sit the **Lifecycle** card, **Rate-limit** and **Concurrency** desired-state cards, the **Queue SDK operations** console, and the **Stall detection** and **DLQ policy** forms.
-
 ## What you can do
 
-- **Pause / Resume:** toggle queue processing with one button; re-checks queue existence before writing.
-- **Promote delayed:** move every delayed job, or only the first *N*, to waiting right away.
-- **Set or clear Rate Limit:** replace the policy with an explicit positive `limit`, mandatory positive **Window (ms)** (`duration`), and either a permanent policy or an expiring **TTL**. Clearing (**Ensure no rate limit**) requires typing the exact queue name.
-- **Set or clear Concurrency:** replace the maximum in-flight count (`{ concurrency }`), or clear it after typing the exact queue name.
-- **Run Queue SDK operations:** inspect authoritative global rate-limit, concurrency, remaining TTL, and saturation contracts; read per-group counts, pause state, pending-job pages, and per-priority counts; pause/resume a group or set/clear its limits; resolve or release a deduplication key; read paged 1-minute completed/failed metric buckets; and trim the bounded lifecycle event journal after confirmation.
-- **Edit Stall detection:** toggle enabled and enter safe integers for **Stall interval (ms)**, **Max stalls**, and **Grace period (ms)**, then click **Save**.
-- **Edit DLQ policy:** turn off `autoRetry` if enabled upstream and update **Retry interval** and **Max auto-retries**, then click **Save**.
-
-## Controls, options & behavior
-
-| Panel | Rules |
+| Task | How |
 | --- | --- |
-| **Rate limit & Concurrency** | Safe positive integers only. HTTP writes replace the policy directly; the SDK console below reads back the authoritative state and refreshes after mutations. |
-| **DLQ policy** | `autoRetry` is disable-only (`autoRetry: false`). **Max age** and **Max entries** stay read-only and are omitted from save payloads so lowering retention cannot evict entries without topology checks. |
-| **Queue and profile switching** | Switching queues discards unsaved edits, snapshots, and receipts immediately. Switching connection profiles cancels in-flight reads and post-mutation refreshes so results never cross brokers. |
+| Pick a queue | Choose it in the selector at the top. The first discovered queue loads by default. |
+| Pause or resume | Click **Pause** or **Resume** in the **Lifecycle** card. It runs at once, with no confirmation. |
+| Promote delayed jobs | Leave **Promote N** blank for all, or enter a count. Click **Promote delayed** and confirm. |
+| Set a rate limit | Enter a positive **Limit** and **Window (ms)** (`duration`), and pick **Permanent** or **Expires after** with a **TTL (ms)**. Click **Replace policy** and confirm. |
+| Set a concurrency limit | Enter **Concurrency**, the maximum in-flight count. Click **Replace policy** and confirm. |
+| Clear a limit | Type the exact queue name. Click **Ensure no rate limit** or **Ensure no concurrency limit** and confirm. |
+| Edit stall detection | Toggle **enabled** and set **Stall interval (ms)**, **Max stalls**, and **Grace period (ms)**. Click **Save**. |
+| Edit DLQ policy | Turn off **auto-retry** if it is on, and set **Retry interval (ms)** and **Max auto-retries**. Click **Save**. |
 
-::: details Endpoints and Queue SDK bridge
-- Queue discovery polls `GET /dashboard/queues` every 30 s. Selected queue counts and paused state poll `GET /dashboard/queues/:q?includeJobs=false` on the global cadence (default 3 s, floor 500 ms); stall and DLQ configs poll every 30 s (`GET /queues/:q/stall-config`, `.../dlq-config`).
-- Enabled HTTP mutations: `POST .../pause`, `.../resume`, `.../promote-jobs`; `PUT`/`DELETE .../rate-limit` (`{ limit, duration, ttl? }`) and `.../concurrency` (`{ concurrency }`); `PUT .../stall-config` and `.../dlq-config` (sends only `autoRetry`, `autoRetryInterval`, and `maxAutoRetries`).
-- **Queue SDK operations** call `/agent/queue-operations/:queue/*`, pinned to the managed server's running port, with serialized access and a dedicated `Queue` connection closed after each call.
+Each lifecycle or limit write first checks that the queue still exists. A status line beside the selector reports the result.
+
+### Queue SDK operations
+
+| Section | What it does |
+| --- | --- |
+| Limits readback | Shows the live **Global rate limit**, **Rate-limit TTL**, **Global concurrency**, and **Capacity** (saturation). **Refresh limits** reloads it. |
+| **Groups** | **Read group** shows counts, pause state, a page of pending jobs, and per-priority counts. Buttons pause or resume the group and set or clear its limits. |
+| **Deduplication registry** | **Find owner** resolves a deduplication ID to its current job. **Remove key** releases the key after confirmation. |
+| **Durable queue telemetry** | **Read metrics** reads paged 1-minute `completed` or `failed` buckets. **Trim journal** bounds the lifecycle event journal after confirmation. |
+
+## What you see
+
+A status dot beside the selector marks the queue **Active** (green) or **Paused** (amber). Eight live counters follow:
+
+| Counter | Meaning |
+| --- | --- |
+| `waiting` | Jobs ready to run now |
+| `prioritized` | Ready jobs held in priority order |
+| `active` | Jobs locked by running workers |
+| `completed` | Retained completed jobs |
+| `failed` | Jobs dead-lettered after exhausting retries |
+| `delayed` | Jobs scheduled for a future time |
+| `waiting-children` | Flow parents waiting on child jobs or dependencies |
+| `paused` | Jobs held while the queue is paused |
+
+Below the counters sit the **Lifecycle** card, the **Rate-limit policy** and **Concurrency policy** cards, the **Queue SDK operations** console, and the **Stall detection** and **DLQ policy** forms.
+
+## API calls
+
+| Action | Request |
+| --- | --- |
+| Discover queues | `GET /dashboard/queues`, every 30 s |
+| Counts and paused state | `GET /dashboard/queues/:q?includeJobs=false`, on the global refresh interval (`3000 ms` by default, floor `500 ms`) |
+| Stall and DLQ config | `GET /queues/:q/stall-config`, `GET /queues/:q/dlq-config`, every 30 s |
+| Check before a write | `GET /queues/summary` |
+| Pause, resume, promote | `POST /queues/:q/pause`, `POST /queues/:q/resume`, `POST /queues/:q/promote-jobs` |
+| Rate limit | `PUT /queues/:q/rate-limit` with `{ limit, duration, ttl? }`, or `DELETE /queues/:q/rate-limit` |
+| Concurrency | `PUT /queues/:q/concurrency` with `{ concurrency }`, or `DELETE /queues/:q/concurrency` |
+| Save policy | `PUT /queues/:q/stall-config`, `PUT /queues/:q/dlq-config` |
+| Queue SDK operations | Control agent `/queue-operations/:queue/*`, reached as `/agent/queue-operations/:queue/*` through the all-in-one server |
+
+## Limits
+
+::: warning Pause and resume act immediately
+**Pause** and **Resume** run without a confirmation prompt. Check the status dot afterward.
 :::
 
-## Safety & limits
+- **Destructive actions are disabled.** **Requeue completed**, **Drain**, and **Clean** stay disabled, and Obliterate and DLQ retry or purge are not offered. Bunqueue has no atomic reverse-dependency lookup, generation-checked DLQ retry, or flow-order-preserving `retryCompleted`, so they could strand flow parents in other queues.
+- **Auto-retry is disable-only.** You can save `autoRetry: false` but not turn it on, because Bunqueue cannot prove that a DLQ entry has no hidden flow dependents before a background retry.
+- **DLQ retention is read-only.** **Max age (ms)** and **Max entries** are shown and left out of saves, so lowering retention cannot evict entries without a topology check. A save sends only `autoRetry`, `autoRetryInterval`, and `maxAutoRetries`.
+- **Whole numbers only.** Rate limit and concurrency take safe positive integers. Stall and DLQ fields take safe integers of `0` or more.
+- **HTTP writes replace the policy.** Rate limit and concurrency cannot be read back over HTTP. **Queue SDK operations** shows the authoritative state and refreshes after each change.
+- **Queue SDK operations are pinned.** Calls go to the running port of the Bunqueue server that the control agent manages. Access is serialized, and each call uses a dedicated `Queue` connection that closes afterward.
+- **Switching discards work.** Changing queue drops unsaved edits, snapshots, and receipts. Changing connection profile cancels in-flight reads and refreshes, so results never cross brokers.
+- **Config forms follow the server.** If the stall or DLQ config fails to load, its panel shows an error card with **Retry** instead of empty inputs. A config change made elsewhere on the same queue can overwrite unsaved edits.
+- **No per-queue URL.** For a bookmarkable URL with per-queue workers, priority buckets, and a backlog sparkline, open `/queues/:name` from [Queues](/guide/queues).
 
-::: warning Flow-destructive operations fail closed
-**Drain**, **Clean**, **Obliterate**, **Requeue completed**, and **DLQ retry / purge** stay disabled. Bunqueue lacks an atomic reverse-dependency lookup, generation-checked DLQ retry, and flow-order-preserving `retryCompleted`, so queue-wide deletion or requeue could strand cross-queue flow parents.
-:::
+## Related
 
-- **Config load errors:** if either stall or DLQ config fails to load, the panel displays an error card with **Retry** instead of empty inputs.
-- **External config edits:** a background change made elsewhere on the same queue may overwrite unsaved form edits.
-
-## Related pages
-
-- [Queues](/guide/queues): queue overview and `/queues/:name` (`QueueDetailPro`) drill-in
-- [DLQ Control](/guide/dlq-control): single-queue dead-letter triage and CSV export
-- [Job Flows](/guide/flows): parent-child trees protected by the fail-closed policy
-- [Search, Failures & History](/guide/native-operations): retained 1 h, 24 h, and 7 d queue metric history
+- [Queues](/guide/queues): the queue list and the `/queues/:name` detail view.
+- [DLQ Control](/guide/dlq-control): triage one queue's dead-lettered jobs and export them as CSV.
+- [Job Flows](/guide/flows): the parent and child trees that the disabled actions protect.
+- [Search, Failures & History](/guide/native-operations): retained 1 h, 24 h, and 7 d queue metric history.
