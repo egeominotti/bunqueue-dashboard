@@ -9,6 +9,8 @@ Connect an AI agent (Claude Desktop, Claude Code, or another MCP client) to Bunq
 
 The dashboard's `/mcp` screen has **stdio** and **Streamable HTTP** tabs with these snippets ready to copy. `bunqueue-mcp` runs as a separate process, so that screen is a setup and capability reference, not a live monitor.
 
+![MCP screen with client configuration snippets ready to copy](../screenshots/mcp.png)
+
 ## Before you start
 
 - `bun` on the `PATH` of your MCP client.

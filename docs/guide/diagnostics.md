@@ -9,7 +9,7 @@ Check whether your Bunqueue server is healthy, ready for traffic, writing to dis
 
 **Route:** `/diagnostics` · **Needs:** Bunqueue HTTP API
 
-![Diagnostics](../screenshots/diagnostics.png)
+![Diagnostics screen with health, memory, and probe cards](../screenshots/diagnostics.png)
 
 ## What you can do
 

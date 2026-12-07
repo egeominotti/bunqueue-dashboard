@@ -15,6 +15,24 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-07
+
+### Changed
+
+- **Documentation site rebuilt:** a new design based on the dashboard's own look, with its Cyber colors in dark mode and its Light colors in light mode, the same Inter and JetBrains Mono fonts. The home page opens with real screenshots of the eight numbered views, switched with the same `1` to `8` keys as the app.
+- **Real screenshots everywhere:** every screen guide shows a current capture of its screen, taken in demo mode so it never contains a real broker's data. Click a screenshot to see it at full size. `bun run docs:screenshots` regenerates them and the social card.
+- **Page tools:** every docs page shows a breadcrumb and a **Copy page** menu that copies the page as Markdown or opens it in Claude or ChatGPT. Each guide shows its route, requirements, and keys as a status bar.
+- **Diagrams** follow the light and dark theme.
+
+### Added
+
+- **AI tools page** (`/ai`): how to give an assistant or coding agent the docs through `llms.txt`, `llms-full.txt`, a Markdown copy of each page, and the MCP server. `llms.txt` now starts with the facts agents get wrong most often: install commands, default ports, attach mode, token rules, and the actions the dashboard keeps disabled.
+- **Search metadata:** every page has a canonical URL, social card tags, last-modified time, and schema.org data (software, article, breadcrumb, and FAQ on the home page).
+
+### Removed
+
+- **Unused files:** the old tour video, hero art, and feature icons of the docs site, the unreferenced `tsconfig.node.json`, and the planning documents of already shipped features under `docs/superpowers/`.
+
 ## [1.4.1] - 2026-12-07
 
 ### Changed
@@ -1866,7 +1884,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.2...HEAD
+[1.4.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.2.4...v1.3.0

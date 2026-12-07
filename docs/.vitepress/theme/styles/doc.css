@@ -1,0 +1,388 @@
+/* Reading surface: type scale, tables like the dashboard's registry tables, code and callouts. */
+
+.VPDoc.has-aside .content-container {
+  max-width: 47rem;
+}
+@media (min-width: 1280px) {
+  .VPDoc .container {
+    max-width: 66rem;
+  }
+}
+
+.vp-doc {
+  font-size: 1rem;
+  line-height: 1.72;
+  color: var(--bq-ink);
+}
+@media (min-width: 768px) {
+  .vp-doc {
+    font-size: 1.03rem;
+  }
+}
+
+.vp-doc p,
+.vp-doc li {
+  color: var(--bq-ink);
+}
+.vp-doc p {
+  margin: 1rem 0;
+}
+
+/* Headings: one family, weight and size carry the hierarchy. */
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3,
+.vp-doc h4 {
+  font-family: var(--bq-font-sans);
+  color: var(--bq-ink);
+  font-weight: 600;
+}
+.vp-doc h1 {
+  margin: 0 0 1rem;
+  font-size: 2.125rem;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+@media (min-width: 768px) {
+  .vp-doc h1 {
+    font-size: 2.5rem;
+  }
+}
+.vp-doc h1 + p {
+  font-size: 1.08em;
+  line-height: 1.65;
+  color: var(--bq-ink-2);
+}
+.vp-doc h2 {
+  margin: 3.5rem 0 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--bq-rule);
+  font-size: 1.5rem;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+.vp-doc h3 {
+  margin: 2.25rem 0 0.5rem;
+  font-size: 1.15rem;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+.vp-doc h4 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1rem;
+}
+.vp-doc .header-anchor {
+  color: var(--bq-ink-3);
+}
+
+/* Links */
+.vp-doc a {
+  color: var(--bq-cyan);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--bq-cyan) 35%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s ease;
+}
+.vp-doc a:hover {
+  text-decoration-color: var(--bq-cyan);
+}
+.vp-doc a > code {
+  color: var(--bq-cyan);
+}
+
+.vp-doc strong {
+  font-weight: 600;
+  color: var(--bq-ink);
+}
+
+/* Lists */
+.vp-doc ul,
+.vp-doc ol {
+  padding-left: 1.35rem;
+}
+.vp-doc li + li {
+  margin-top: 0.35rem;
+}
+.vp-doc ul > li::marker {
+  color: var(--bq-ink-3);
+}
+.vp-doc ol > li::marker {
+  color: var(--bq-ink-3);
+  font-family: var(--bq-font-mono);
+  font-size: 0.875em;
+}
+
+/* Inline code: quiet, so the prose leads. */
+.vp-doc :not(pre) > code {
+  padding: 0.12em 0.38em;
+  border: 1px solid var(--bq-rule);
+  border-radius: 5px;
+  background: var(--bq-panel);
+  color: var(--bq-ink);
+  font-size: 0.84em;
+  font-weight: 450;
+  overflow-wrap: anywhere;
+}
+
+kbd,
+.vp-doc kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0.08em 0.4em;
+  border: 1px solid var(--bq-rule-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--bq-panel);
+  color: var(--bq-ink);
+  font-family: var(--bq-font-mono);
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Code blocks */
+.vp-doc div[class*='language-'] {
+  border: 1px solid var(--bq-rule);
+  border-radius: 10px;
+  background: var(--bq-panel);
+}
+.vp-doc div[class*='language-'] pre {
+  padding: 1rem 0;
+}
+.vp-doc div[class*='language-'] code {
+  font-size: 0.84rem;
+}
+.vp-doc .vp-code-group {
+  margin: 1.25rem 0;
+}
+.vp-doc .vp-code-group .tabs {
+  border: 1px solid var(--bq-rule);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--bq-panel);
+  box-shadow: inset 0 -1px var(--bq-rule);
+}
+.vp-doc .vp-code-group .tabs label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.vp-doc .vp-code-group div[class*='language-'] {
+  margin-top: 0;
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+}
+.vp-doc [class*='language-'] > button.copy {
+  border-radius: 6px;
+}
+
+/* Tables: the same anatomy as the dashboard's registry tables. The renderer wraps
+   every table in .bq-table so wide tables scroll inside their frame on phones. */
+.vp-doc .bq-table {
+  margin: 1.25rem 0;
+  overflow-x: auto;
+  border: 1px solid var(--bq-rule);
+  border-radius: 10px;
+  scrollbar-width: thin;
+}
+.vp-doc .bq-table table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.925em;
+  line-height: 1.55;
+}
+.vp-doc tr {
+  border: 0;
+  background: transparent;
+}
+.vp-doc tr:nth-child(2n) {
+  background: transparent;
+}
+.vp-doc th {
+  padding: 0.6rem 0.9rem;
+  border: 0;
+  border-bottom: 1px solid var(--bq-rule);
+  background: var(--bq-panel);
+  color: var(--bq-ink-3);
+  font-family: var(--bq-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.vp-doc td {
+  padding: 0.65rem 0.9rem;
+  border: 0;
+  border-bottom: 1px solid var(--bq-rule);
+  vertical-align: top;
+}
+.vp-doc tbody tr:last-child td {
+  border-bottom: 0;
+}
+.vp-doc tbody tr:hover td {
+  background: color-mix(in srgb, var(--bq-select) 55%, transparent);
+}
+.vp-doc td:first-child {
+  font-weight: 500;
+}
+.vp-doc .bq-flags td:first-child code {
+  white-space: nowrap;
+}
+
+/* Callouts: a state-colored rule, the way the dashboard flags a failure. */
+.vp-doc .custom-block {
+  margin: 1.5rem 0;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--bq-rule);
+  border-left: 3px solid var(--bq-ink-3);
+  border-radius: 8px;
+  background: var(--bq-panel);
+  font-size: var(--vp-custom-block-font-size);
+  line-height: 1.65;
+}
+.vp-doc .custom-block p {
+  margin: 0.4rem 0;
+}
+.vp-doc .custom-block .custom-block-title {
+  margin-bottom: 0.1rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.vp-doc .custom-block.tip {
+  border-left-color: var(--bq-cyan);
+}
+.vp-doc .custom-block.tip .custom-block-title {
+  color: var(--bq-cyan);
+}
+.vp-doc .custom-block.warning {
+  border-left-color: var(--bq-yellow);
+}
+.vp-doc .custom-block.warning .custom-block-title {
+  color: var(--bq-yellow);
+}
+.vp-doc .custom-block.danger {
+  border-left-color: var(--bq-red);
+}
+.vp-doc .custom-block.danger .custom-block-title {
+  color: var(--bq-red);
+}
+.vp-doc .custom-block.info .custom-block-title,
+.vp-doc .custom-block.details summary {
+  color: var(--bq-ink);
+}
+.vp-doc .custom-block.details {
+  border-left-color: var(--bq-rule-strong);
+}
+.vp-doc .custom-block.details summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.vp-doc .custom-block a {
+  color: var(--bq-cyan);
+}
+.vp-doc .custom-block code {
+  background: var(--bq-bg);
+}
+
+/* Screen facts (Route, Needs, Keys): the dashboard's bottom status bar. */
+.vp-doc p.bq-meta {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 1.25rem 0 1.75rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--bq-rule);
+  border-radius: 8px;
+  background: var(--bq-panel);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.vp-doc .bq-meta-cell {
+  flex: 1 1 auto;
+  padding: 0.55rem 0.85rem;
+  border-right: 1px solid var(--bq-rule);
+  box-shadow: 0 1px 0 var(--bq-rule);
+  color: var(--bq-ink);
+}
+.vp-doc .bq-meta-cell:last-child {
+  border-right: 0;
+}
+.vp-doc .bq-meta-cell > strong:first-child {
+  display: block;
+  margin-bottom: 0.15rem;
+  color: var(--bq-ink-3);
+  font-family: var(--bq-font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.vp-doc .bq-meta-cell code {
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+  color: var(--bq-cyan);
+}
+
+/* Screenshots: framed like a window of the app. */
+.vp-doc img {
+  border-radius: 10px;
+}
+.vp-doc p > img:only-child,
+.vp-doc img[src*='screenshots'] {
+  display: block;
+  margin: 1.5rem 0;
+  border: 1px solid var(--bq-rule);
+  box-shadow: var(--bq-shadow);
+}
+
+/* Mermaid diagrams */
+.vp-doc .mermaid {
+  display: flex;
+  justify-content: center;
+  margin: 1.5rem 0;
+  padding: 1.5rem 1rem;
+  overflow-x: auto;
+  border: 1px solid var(--bq-rule);
+  border-radius: 10px;
+  background: var(--bq-panel);
+}
+/* The rendered SVG sizes itself against its wrapper, so the wrapper takes the full width. */
+.vp-doc .mermaid > div {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+/* Labels keep the metrics Mermaid measured them with, not the article's line height. */
+.vp-doc .mermaid .nodeLabel,
+.vp-doc .mermaid .edgeLabel,
+.vp-doc .mermaid .nodeLabel p,
+.vp-doc .mermaid .edgeLabel p {
+  margin: 0;
+  line-height: 1.5;
+}
+.vp-doc .mermaid svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+/* Horizontal rules */
+.vp-doc hr {
+  margin: 2.5rem 0;
+  border-top: 1px solid var(--bq-rule);
+}
+
+/* Blockquotes */
+.vp-doc blockquote {
+  border-left: 3px solid var(--bq-rule-strong);
+  color: var(--bq-ink-2);
+}

@@ -10,6 +10,7 @@ Read the published site at **[egeominotti.github.io/bunqueue-dashboard/docs](htt
 | [user-guide.md](user-guide.md) | Index of the per-screen guides in [`guide/`](guide/) |
 | [configuration.md](configuration.md) | Every flag, environment variable, and build-time setting |
 | [troubleshooting.md](troubleshooting.md) | Error message, cause, fix |
+| [ai.md](ai.md) | `llms.txt`, Markdown copies, and prompts for AI tools |
 
 ## Deploy
 

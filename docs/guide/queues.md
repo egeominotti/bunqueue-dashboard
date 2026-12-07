@@ -9,7 +9,7 @@ See the live job counts of every queue, pause or resume work, and open a single 
 
 **Routes:** `/queues`, `/queues/:name` · **Needs:** Bunqueue HTTP API · **Keys:** `/` filter, `r` refresh
 
-![Queues](../screenshots/queues.png)
+![Queues screen with live counts and a load bar for each queue](../screenshots/queues.png)
 
 ## What you can do
 
@@ -41,6 +41,8 @@ Five summary cards sit above a table of 15 queues per page. The cards always tot
 Each row shows **Queue**, **Waiting**, **Prioritized**, **Active**, **Completed**, **Failed**, **Delayed**, **Status** (`Active` or `Paused`), and the pause or resume action.
 
 ### Queue detail (`/queues/:name`)
+
+![Queue detail screen with state counts and the recent jobs of one queue](../screenshots/queue-detail.png)
 
 | Panel | Content |
 | --- | --- |

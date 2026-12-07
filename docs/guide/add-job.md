@@ -9,7 +9,7 @@ Enqueue one job, or up to 10,000 identical copies, into any queue without writin
 
 **Route:** `/add-job` (accepts `?queue=<name>`, and **Clone** state from [Job Inspector](/guide/job-inspector)) · **Needs:** Bunqueue HTTP API
 
-![Add Job](../screenshots/add-job.png)
+![Add Job screen with queue, payload, and retry options](../screenshots/add-job.png)
 
 ## What you can do
 

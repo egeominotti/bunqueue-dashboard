@@ -9,7 +9,7 @@ Look up one job to read its metadata, payload, result, errors, logs, children, a
 
 **Route:** `/job` (accepts `?id=<jobId>` or `?custom=<customId>`) · **Needs:** Bunqueue HTTP API
 
-![Job Inspector](../screenshots/job-inspector.png)
+![Job Inspector screen with one job, its data, and its actions](../screenshots/job-inspector.png)
 
 ## What you can do
 

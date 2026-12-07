@@ -9,7 +9,7 @@ Browse and query the Bunqueue server's SQLite database through the control agent
 
 **Route:** `/database` · **Needs:** Control agent · **Keys:** `⌘Enter` or `Ctrl+Enter` run query, `Escape` close row drawer
 
-![Database](../screenshots/database.png)
+![Database screen with SQLite tables, rows, and the query box](../screenshots/database.png)
 
 ## What you can do
 

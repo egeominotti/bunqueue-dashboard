@@ -33,7 +33,7 @@ A queue opened from Overview or Queues goes to the current detail screen at `/qu
 
 ### Queue Detail (`/queues-classic/:name`)
 
-![Queue Detail (classic)](../screenshots/queue-detail.png)
+![Classic Queue Detail screen](../screenshots/classic-queue-detail.png)
 
 Stat cards (Waiting, Paused, Active, Completed, Failed, Delayed, Error Rate), a 12-row Recent Jobs table, and a Configuration panel. Pause and Resume stay disabled until `/queues/summary` confirms the queue exists. The Rate Limit and Concurrency forms set an explicit desired state: safe-integer validation, a mandatory rate window, an explicit TTL mode, and a typed queue name to clear a limit.
 
@@ -41,67 +41,67 @@ Prefer `/queues/:name` for live workers, priority counts, the backlog sparkline,
 
 ### Overview (`/overview-classic`)
 
-![Overview (classic)](../screenshots/classic-overview.png)
+![Classic Overview screen](../screenshots/classic-overview.png)
 
 A read-only summary with six stat cards: Waiting, Active, Completed, Failed, DLQ, and Error Rate. Below them: live throughput rates per second, a Resources card (uptime, heap, RSS, storage flag), and the first 6 workers and cron jobs.
 
 ### Queues (`/queues-classic`)
 
-![Queues (classic)](../screenshots/classic-queues.png)
+![Classic Queues screen](../screenshots/classic-queues.png)
 
 A read-only queue list, 20 rows per page, with four global header cards (Waiting, Active, Delayed, DLQ). The name search covers the current page only. Click a row to open `/queues-classic/:name`.
 
 ### Jobs (`/jobs-classic`)
 
-![Jobs (classic)](../screenshots/classic-jobs.png)
+![Classic Jobs screen](../screenshots/classic-jobs.png)
 
 A cross-queue job table with six summary cards, a queue dropdown (refreshed every 30 s, `?queue=` supported), status segments, and a job id filter.
 
 ### DLQ (`/dlq-classic`)
 
-![DLQ (classic)](../screenshots/classic-dlq.png)
+![Classic DLQ screen](../screenshots/classic-dlq.png)
 
 A queue picker with counts, an Entries stat card, and a paginated table that reads the nested `{ job, enteredAt, reason, attempts[] }` entry shape.
 
 ### Cron (`/cron-classic`)
 
-![Cron (classic)](../screenshots/classic-cron.png)
+![Classic Cron screen](../screenshots/classic-cron.png)
 
 Registered cron schedules, 15 rows per page: name, queue, cron pattern or interval, next run time, execution count, and a confirmed delete.
 
 ### Metrics (`/metrics-classic`)
 
-![Metrics (classic)](../screenshots/classic-metrics.png)
+![Classic Metrics screen](../screenshots/classic-metrics.png)
 
 A flat, auto-refreshing readout of throughput rates per second, lifetime totals, and heap and RSS memory. It also lists `push`, `pull`, and `ack` latency at p50, p95, and p99, latency averages, and the sizes of internal in-memory collections.
 
 ### Workers (`/workers-classic`)
 
-![Workers (classic)](../screenshots/classic-workers.png)
+![Classic Workers screen](../screenshots/classic-workers.png)
 
 A read-only table of registered workers, 20 rows per page: name, id, queues, Active, Processed, and Failed counts, and a relative Last Seen time.
 
 ### Logs (`/logs-classic`)
 
-![Logs (classic)](../screenshots/classic-logs.png)
+![Classic Logs screen](../screenshots/classic-logs.png)
 
 A live job-event feed with six counters (Total, Completed, Failed, Waiting, Active, rolling Throughput), queue, state, and search filters, and 10 rows per page.
 
 ### Usage (`/usage-classic`)
 
-![Usage (classic)](../screenshots/classic-usage.png)
+![Classic Usage screen](../screenshots/classic-usage.png)
 
 A read-only snapshot: four lifetime total cards (Pushed, Completed, Failed, Pulled), a Runtime card (uptime, heap, RSS, workers, crons), and a Storage card.
 
 ### S3 Backup (`/s3-classic`)
 
-![S3 Backup (classic)](../screenshots/classic-s3.png)
+![Classic S3 Backup screen](../screenshots/classic-s3.png)
 
 A read-only reference: live disk status next to a static table of the eight `S3_*` server environment variables and their defaults.
 
 ### Not Found (`*`)
 
-![Not found](../screenshots/not-found.png)
+![The page shown for an unknown route](../screenshots/not-found.png)
 
 Any unrecognized path renders inside the normal sidebar and top bar, with a **Back to Overview** button that links to `/`. The top bar and document title read `Page not found · bunqueue`.
 

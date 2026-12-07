@@ -9,6 +9,8 @@ Monitor every configured broker and its paired control agent without switching t
 
 **Route:** `/fleet` · **Needs:** Bunqueue HTTP API, Control agent · **Keys:** `⌘K` or `Ctrl+K` switch node
 
+![Fleet screen with cluster telemetry and the broker table](../screenshots/fleet.png)
+
 ## What you can do
 
 | Task | How |

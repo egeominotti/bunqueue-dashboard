@@ -1,6 +1,6 @@
 {
   "name": "bunqueue-dashboard",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "type": "module",
   "description": "Web dashboard and local control plane for Bunqueue (queues, jobs, DLQ, flows, workflows, cron, metrics, SQLite, S3 backups). Run with bunx bunqueue-dashboard.",
   "packageManager": "bun@1.4.5",
@@ -74,6 +74,7 @@
     "docs:dev": "vitepress dev docs",
     "docs:build": "bun run scripts/build-docs.ts",
     "docs:preview": "vitepress preview docs",
+    "docs:screenshots": "bun run scripts/docs-screenshots.ts && bun run scripts/docs-og.ts",
     "build:bin": "bun run build && bun run scripts/gen-embed.ts && bun build scripts/serve.ts agent/dbReadWorker.ts agent/backup/standaloneWorker.ts --compile --minify --outfile bunqueue-dashboard",
     "preview": "vite preview",
     "test": "bun test",

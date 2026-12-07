@@ -9,7 +9,7 @@ Inspect the dead-lettered jobs of one queue at a time. Open it to see why jobs f
 
 **Route:** `/dlq-control` · **Needs:** Bunqueue HTTP API
 
-![DLQ Control](../screenshots/dlq-control.png)
+![DLQ Control screen with the dead-lettered jobs of one queue](../screenshots/dlq-control.png)
 
 ## What you can do
 

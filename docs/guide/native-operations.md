@@ -9,6 +9,8 @@ Four screens that read Bunqueue's native APIs, with no shadow database in the da
 
 **Routes:** `/search`, `/failures`, `/metrics/history`, `/monitoring` · **Needs:** Bunqueue HTTP API, plus the Control agent for `/metrics/history`
 
+![Global search screen with filters and matching jobs](../screenshots/search.png)
+
 ## What you can do
 
 | Task | How |

@@ -3,8 +3,8 @@ name: bunqueue-dashboard
 description: Web dashboard for Bunqueue, served by the hardened Caddy image with optional read-only mode, server-managed brokers and Prometheus metrics.
 type: application
 # Kept equal to package.json "version" (test/helm-chart.test.ts enforces it).
-version: 1.4.1
-appVersion: "1.4.1"
+version: 1.4.2
+appVersion: "1.4.2"
 kubeVersion: ">=1.25.0-0"
 home: https://egeominotti.github.io/bunqueue-dashboard/
 sources:

@@ -1,0 +1,137 @@
+/*
+ * Design tokens for the docs. The palette is the dashboard's own: the same night
+ * surfaces, cyan selection, pink brand mark and job-state colors as the Cyber
+ * theme in dark mode, and the dashboard's Light theme hues on white in light mode.
+ * Every text token clears WCAG AA on every surface it sits on.
+ */
+:root {
+  --bq-font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', sans-serif;
+  --bq-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo,
+    Consolas, monospace;
+
+  /* Light: paper */
+  --bq-bg: #ffffff;
+  --bq-panel: #f6f8fb;
+  --bq-panel-2: #edf1f6;
+  --bq-select: #e3f4f8;
+  --bq-rule: #dfe5ee;
+  --bq-rule-strong: #c5d0de;
+  --bq-ink: #0f172a;
+  --bq-ink-2: #3a4a62;
+  --bq-ink-3: #56657d;
+  --bq-cyan: #0c6a85;
+  --bq-cyan-soft: rgba(12, 106, 133, 0.1);
+  --bq-pink: #be125c;
+  --bq-pink-ink: #ffffff;
+  --bq-green: #036b4e;
+  --bq-yellow: #9f4708;
+  --bq-red: #be123c;
+  --bq-stipple: rgba(82, 98, 122, 0.32);
+  --bq-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px -12px rgba(15, 23, 42, 0.18);
+}
+
+.dark {
+  /* Dark: the Cyber theme's night surfaces */
+  --bq-bg: #070a0f;
+  --bq-panel: #0b1018;
+  --bq-panel-2: #111827;
+  --bq-select: #0a2c38;
+  --bq-rule: #1d2738;
+  --bq-rule-strong: #2f3e57;
+  --bq-ink: #e6edf7;
+  --bq-ink-2: #b4c0d2;
+  --bq-ink-3: #8597b2;
+  --bq-cyan: #22d3ee;
+  --bq-cyan-soft: rgba(34, 211, 238, 0.12);
+  --bq-pink: #ff3b93;
+  --bq-pink-ink: #070a0f;
+  --bq-green: #2dd48f;
+  --bq-yellow: #facc15;
+  --bq-red: #fb5c7a;
+  --bq-stipple: rgba(122, 139, 166, 0.4);
+  --bq-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 24px 48px -24px rgba(0, 0, 0, 0.8);
+}
+
+/* VitePress tokens, mapped onto the palette */
+:root,
+.dark {
+  --vp-font-family-base: var(--bq-font-sans);
+  --vp-font-family-mono: var(--bq-font-mono);
+
+  --vp-c-bg: var(--bq-bg);
+  --vp-c-bg-alt: var(--bq-bg);
+  --vp-c-bg-elv: var(--bq-panel);
+  --vp-c-bg-soft: var(--bq-panel);
+  --vp-c-border: var(--bq-rule-strong);
+  --vp-c-divider: var(--bq-rule);
+  --vp-c-gutter: var(--bq-rule);
+
+  --vp-c-text-1: var(--bq-ink);
+  --vp-c-text-2: var(--bq-ink-2);
+  --vp-c-text-3: var(--bq-ink-3);
+
+  --vp-c-brand-1: var(--bq-cyan);
+  --vp-c-brand-2: var(--bq-cyan);
+  --vp-c-brand-3: var(--bq-cyan);
+  --vp-c-brand-soft: var(--bq-cyan-soft);
+
+  --vp-c-default-1: var(--bq-ink-3);
+  --vp-c-default-2: var(--bq-rule-strong);
+  --vp-c-default-3: var(--bq-rule);
+  --vp-c-default-soft: var(--bq-panel-2);
+
+  --vp-c-tip-1: var(--bq-cyan);
+  --vp-c-tip-soft: var(--bq-panel);
+  --vp-c-note-1: var(--bq-ink-2);
+  --vp-c-note-soft: var(--bq-panel);
+  --vp-c-important-1: var(--bq-pink);
+  --vp-c-important-soft: var(--bq-panel);
+  --vp-c-warning-1: var(--bq-yellow);
+  --vp-c-warning-soft: var(--bq-panel);
+  --vp-c-danger-1: var(--bq-red);
+  --vp-c-danger-soft: var(--bq-panel);
+
+  --vp-code-color: var(--bq-ink);
+  --vp-code-bg: var(--bq-panel-2);
+  --vp-code-block-bg: var(--bq-panel);
+  --vp-code-block-divider-color: var(--bq-rule);
+  --vp-code-tab-bg: var(--bq-panel);
+  --vp-code-tab-divider: var(--bq-rule);
+  --vp-code-tab-text-color: var(--bq-ink-3);
+  --vp-code-tab-hover-text-color: var(--bq-ink);
+  --vp-code-tab-active-text-color: var(--bq-ink);
+  --vp-code-tab-active-bar-color: var(--bq-cyan);
+  --vp-code-copy-code-bg: var(--bq-panel-2);
+  --vp-code-copy-code-hover-bg: var(--bq-panel-2);
+  --vp-code-copy-code-border-color: var(--bq-rule-strong);
+  --vp-code-copy-code-hover-border-color: var(--bq-cyan);
+  --vp-code-lang-color: var(--bq-ink-3);
+  --vp-code-font-size: 0.875em;
+  --vp-code-line-height: 1.65;
+
+  --vp-button-brand-bg: var(--bq-pink);
+  --vp-button-brand-text: var(--bq-pink-ink);
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-hover-bg: var(--bq-pink);
+  --vp-button-brand-hover-text: var(--bq-pink-ink);
+  --vp-button-brand-active-bg: var(--bq-pink);
+
+  --vp-nav-bg-color: var(--bq-bg);
+  --vp-nav-screen-bg-color: var(--bq-bg);
+  --vp-local-nav-bg-color: var(--bq-bg);
+  --vp-sidebar-bg-color: var(--bq-bg);
+  --vp-sidebar-width: 17.5rem;
+  --vp-layout-max-width: 92rem;
+
+  --vp-local-search-bg: var(--bq-bg);
+  --vp-local-search-result-bg: var(--bq-panel);
+  --vp-local-search-result-border: var(--bq-rule);
+  --vp-local-search-result-selected-bg: var(--bq-select);
+  --vp-local-search-result-selected-border: var(--bq-cyan);
+  --vp-local-search-highlight-bg: var(--bq-cyan);
+  --vp-local-search-highlight-text: var(--bq-bg);
+
+  --vp-custom-block-font-size: 0.95rem;
+  --vp-custom-block-code-font-size: 0.875em;
+}

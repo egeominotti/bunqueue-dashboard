@@ -9,7 +9,7 @@ Inspect, filter, and export the jobs that exhausted their retries, across every 
 
 **Route:** `/dlq` (accepts `?queue=<name>`) · **Needs:** Bunqueue HTTP API
 
-![Dead Letter Queue](../screenshots/dlq.png)
+![Dead Letter Queue screen with failed jobs and their reasons](../screenshots/dlq.png)
 
 ## What you can do
 

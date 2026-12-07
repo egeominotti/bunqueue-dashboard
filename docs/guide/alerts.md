@@ -9,6 +9,8 @@ Evaluate queue and latency thresholds live in your browser. Breaches show as a c
 
 **Route:** `/alerts` · **Needs:** Bunqueue HTTP API
 
+![Alerts screen with threshold rules and their current state](../screenshots/alerts.png)
+
 ## What you can do
 
 | Task | How |

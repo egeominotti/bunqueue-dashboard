@@ -39,7 +39,7 @@ One or two sentences: what the screen is for and when you open it.
 
 **Route:** `/queues` · **Needs:** Bunqueue HTTP API · **Keys:** `/` filter, `r` refresh
 
-![Queues](../screenshots/queues.png)
+![Queues screen with live counts and a load bar for each queue](../screenshots/queues.png)
 
 ## What you can do
 
@@ -87,6 +87,22 @@ One sentence that says what the reference covers, then tables and diagrams. No n
 - Every page needs one visible `h1` and must not overflow horizontally at 390px. Keep wide tables to four columns or fewer.
 - Keep `docs/.vitepress/theme/index.ts` View Transitions wrapper forwarding all router args and skipping `initialLoad`.
 - Global Vue theme helpers available in Markdown: `<CopyCommand command="..." />` and `<DocCards :items="[...]" :columns="2" />`.
+
+## Site design (`docs/.vitepress/`)
+
+- The theme lives in `theme/styles/`: `tokens.css` (palette and fonts), `base.css` (navigation, sidebar, outline), `doc.css` (reading surface), `components.css`, and `home.css`. Colors come from the dashboard's own themes: Cyber in dark mode, Light in light mode. Change a color in `tokens.css`, never in a page.
+- Text is Inter; code and anything that mirrors the app's terminal views is JetBrains Mono. Both are the dashboard's own fonts, self-hosted. Do not add a font package.
+- The sidebar lists the screens in the same groups and order as the app's sidebar (`src/components/layout/Sidebar.tsx`). Add a page to `themeConfig.ts` when you add its file.
+- `markdown.ts` renders a guide's `**Route:** ... · **Needs:** ... · **Keys:** ...` line as a status bar and wraps every table in a scrolling frame. Keep that line a plain sentence in the source.
+- Every page shows a breadcrumb and a **Copy page** menu (`theme/PageHeader.vue`) that serves the page's Markdown copy to AI tools.
+- `seo.ts` adds the canonical URL, social tags, and the schema.org graph; the llms plugin adds each page's Markdown alternate link. The home page's `## Questions` section is also published as `FAQPage` data: keep each question a `###` heading followed by its answer.
+- `llms.ts` writes `llms.txt`, `llms-full.txt`, and a Markdown copy of each page. Update its summary when a default, a command, or a disabled action changes.
+
+## Screenshots
+
+- Screenshots are real captures of the dashboard in demo mode, so they show the bundled sample data and never a real broker. Never add a hand-made mockup or a capture of a private broker.
+- Regenerate them after any visible UI change: run `bun start`, then `bun run docs:screenshots`. It rewrites `docs/screenshots/*.png` (Cyber theme), `docs/screenshots/light/*.png` (the home gallery's Light variants), `docs/public/og.png`, and `docs/public/apple-touch-icon.png`.
+- To add a screen, add its name and route to `SCREENS` in `scripts/docs-screenshots.ts`, then reference `../screenshots/<name>.png` with an alt text that says what the screen shows.
 
 ## Verification
 

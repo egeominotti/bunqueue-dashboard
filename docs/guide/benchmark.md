@@ -9,7 +9,7 @@ Push controlled producer and simulated-worker load at your Bunqueue broker and w
 
 **Route:** `/benchmark` · **Needs:** Bunqueue HTTP API
 
-![Benchmark](../screenshots/benchmark.png)
+![Benchmark screen with load settings and live results](../screenshots/benchmark.png)
 
 ## What you can do
 

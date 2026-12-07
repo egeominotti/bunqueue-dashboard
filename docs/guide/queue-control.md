@@ -9,7 +9,7 @@ Operate one queue from a single console. Open it to pause or resume a queue, pro
 
 **Route:** `/queue-control` · **Needs:** Bunqueue HTTP API, plus the Control agent for **Queue SDK operations**
 
-![Queue Control](../screenshots/queue-control.png)
+![Queue Control screen with pause, limits, and policy cards](../screenshots/queue-control.png)
 
 ## What you can do
 

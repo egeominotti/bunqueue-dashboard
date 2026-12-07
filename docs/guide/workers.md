@@ -9,7 +9,7 @@ Monitor every consumer registered with your Bunqueue broker: host, PID, concurre
 
 **Route:** `/workers` · **Needs:** Bunqueue HTTP API · **Keys:** `/` search, `r` refresh
 
-![Workers](../screenshots/workers.png)
+![Workers screen with each worker, its queues, and its current job](../screenshots/workers.png)
 
 ## What you can do
 
