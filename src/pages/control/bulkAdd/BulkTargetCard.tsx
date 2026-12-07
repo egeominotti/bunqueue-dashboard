@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Field, Input } from '@/components/ui/form';
+import { QueueSuggestionsHint } from '../addJob/QueueSuggestionsHint';
 import { MAX_DURATION_MS, MAX_JOBS } from './constants';
 import type { BulkFormValues, BulkResult, SetBulkFormValue } from './formTypes';
 
@@ -8,6 +9,7 @@ export function BulkTargetCard({
   values,
   setValue,
   queueNames,
+  queueTotal,
   queueDiscoveryError,
   onRetryQueues,
   busy,
@@ -22,6 +24,7 @@ export function BulkTargetCard({
   values: BulkFormValues;
   setValue: SetBulkFormValue;
   queueNames: string[];
+  queueTotal?: number;
   queueDiscoveryError: Error | null;
   onRetryQueues: () => void;
   busy: boolean;
@@ -54,6 +57,7 @@ export function BulkTargetCard({
             ))}
           </datalist>
         </Field>
+        <QueueSuggestionsHint shown={queueNames.length} total={queueTotal} />
         {queueDiscoveryError && (
           <p role="status" className="-mt-2 text-xs text-warning">
             Existing queue suggestions unavailable — {queueDiscoveryError.message}. You can still

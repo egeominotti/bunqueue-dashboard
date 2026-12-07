@@ -11,13 +11,16 @@
  *   bun start                      # in another terminal: serves the app on :5273
  *   bun run docs:screenshots       # writes docs/screenshots/*.png and light/*.png
  *
- * Pass another origin as the first argument to capture from a different build.
+ * Pass another origin as the first argument to capture from a different build, and a
+ * comma-separated list of screen names as the second to capture only those.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type Page } from '@playwright/test';
 
 const ORIGIN = (process.argv[2] ?? 'http://localhost:5273').replace(/\/$/, '');
+const ONLY = process.argv[3]?.split(',').filter(Boolean);
+const wanted = (name: string) => !ONLY || ONLY.includes(name);
 const OUT = join(import.meta.dir, '..', 'docs', 'screenshots');
 const VIEWPORT = { width: 1280, height: 800 };
 const SAMPLE_JOB = '019f252b-8716-7000-bbec-d8c65e09f340';
@@ -40,6 +43,7 @@ const SCREENS: readonly (readonly [string, string])[] = [
   ['workers', '/workers'],
   ['logs', '/logs'],
   ['alerts', '/alerts'],
+  ['audit', '/audit'],
   ['server', '/server'],
   ['add-job', '/add-job'],
   ['bulk-add', '/jobs/bulk-add'],
@@ -126,6 +130,8 @@ async function capture(theme: 'cyber' | 'light', names: (name: string) => boolea
   }
 }
 
-await capture('cyber', () => true, OUT);
-await capture('light', (name) => LIGHT.has(name), join(OUT, 'light'));
-console.log(`Wrote ${SCREENS.length + LIGHT.size} screenshots to docs/screenshots`);
+const light = (name: string) => LIGHT.has(name) && wanted(name);
+await capture('cyber', wanted, OUT);
+if (SCREENS.some(([name]) => light(name))) await capture('light', light, join(OUT, 'light'));
+const written = SCREENS.filter(([name]) => wanted(name)).length + SCREENS.filter(([name]) => light(name)).length;
+console.log(`Wrote ${written} screenshots to docs/screenshots`);

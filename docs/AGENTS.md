@@ -102,6 +102,7 @@ One sentence that says what the reference covers, then tables and diagrams. No n
 
 - Screenshots are real captures of the dashboard in demo mode, so they show the bundled sample data and never a real broker. Never add a hand-made mockup or a capture of a private broker.
 - Regenerate them after any visible UI change: run `bun start`, then `bun run docs:screenshots`. It rewrites `docs/screenshots/*.png` (Cyber theme), `docs/screenshots/light/*.png` (the home gallery's Light variants), `docs/public/og.png`, and `docs/public/apple-touch-icon.png`.
+- To capture only some screens, name them: `bun scripts/docs-screenshots.ts http://localhost:5273 audit,alerts`.
 - To add a screen, add its name and route to `SCREENS` in `scripts/docs-screenshots.ts`, then reference `../screenshots/<name>.png` with an alt text that says what the screen shows.
 
 ## Verification

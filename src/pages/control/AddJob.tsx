@@ -71,6 +71,7 @@ export function AddJob() {
         clone={clone}
         initialQueue={initialQueue}
         queueNames={(queues?.queues ?? []).map((queue) => queue.name)}
+        queueTotal={queues?.total}
         queueDiscoveryError={queueDiscoveryError}
         onRetryQueues={() => void refetchQueues()}
       />
@@ -82,12 +83,14 @@ function AddJobForm({
   clone,
   initialQueue,
   queueNames,
+  queueTotal,
   queueDiscoveryError,
   onRetryQueues,
 }: {
   clone?: CloneJobState['clone'];
   initialQueue?: string;
   queueNames: string[];
+  queueTotal?: number;
   queueDiscoveryError: Error | null;
   onRetryQueues: () => void;
 }) {
@@ -183,6 +186,7 @@ function AddJobForm({
           values={values}
           setValue={setValue}
           queueNames={queueNames}
+          queueTotal={queueTotal}
           queueDiscoveryError={queueDiscoveryError}
           onRetryQueues={onRetryQueues}
           jsonError={jsonError}

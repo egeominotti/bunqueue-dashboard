@@ -2,11 +2,13 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { Field, Input } from '@/components/ui/form';
 import { MAX_JOB_DATA_CHARS, parseJobData } from './data';
 import type { AddJobFormValues, SetAddJobValue } from './formModel';
+import { QueueSuggestionsHint } from './QueueSuggestionsHint';
 
 export function AddJobCard({
   values,
   setValue,
   queueNames,
+  queueTotal,
   queueDiscoveryError,
   onRetryQueues,
   jsonError,
@@ -15,6 +17,7 @@ export function AddJobCard({
   values: AddJobFormValues;
   setValue: SetAddJobValue;
   queueNames: string[];
+  queueTotal?: number;
   queueDiscoveryError: Error | null;
   onRetryQueues: () => void;
   jsonError: string | null;
@@ -41,6 +44,7 @@ export function AddJobCard({
             ))}
           </datalist>
         </Field>
+        <QueueSuggestionsHint shown={queueNames.length} total={queueTotal} />
         <Field
           label="Job name"
           hint="Worker routing name in Bunqueue; separate from the JSON payload."
