@@ -138,7 +138,7 @@
     "zustand": "^5.1.0"
   },
   "dependencies": {
-    "bunqueue": "2.9.26",
+    "bunqueue": "2.9.27",
     "msgpackr": "^2.1.4"
   }
 }
