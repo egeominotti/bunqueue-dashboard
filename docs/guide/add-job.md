@@ -35,18 +35,20 @@ Every option is optional. A blank input or an unchecked toggle defers to the ser
 | Option | Rule |
 | --- | --- |
 | **Priority** | `-1,000,000` to `1,000,000`. With a **Group ID** it becomes **Group priority**, `0` (highest) to `2,097,151`. |
+| **Weight** | Positive integer (`1` or higher) for weighted rate and concurrency cost units. |
 | **Delay (ms)**, **Run at** | Up to 365 days. **Run at** is a local date and time and overrides **Delay (ms)**. |
 | **TTL (ms)** | Up to 365 days |
 | **Max attempts** | `1` to `1,000` |
-| **Backoff (ms)**, **Backoff strategy** | Strategy is `flat`, `fixed`, or `exponential`. |
-| **Backoff max delay (ms)** | Needs the `fixed` or `exponential` strategy. |
-| **Timeout (ms)**, **Stall timeout (ms)** | Up to 24 hours, like both backoff fields |
+| **Backoff (ms)**, **Backoff strategy** | Strategy is `flat`, `fixed`, or `exponential` (or a cloned custom strategy name). |
+| **Backoff max delay (ms)**, **Backoff jitter (0-1)** | Both require a non-flat backoff strategy. `0` disables jitter for deterministic retries. |
+| **Timeout (ms)**, **Stall timeout (ms)** | Up to 24 hours, like both backoff delay fields |
 | **Custom job ID** | Idempotency key for the job |
 | Toggles | `removeOnComplete`, `removeOnFail`, `durable`, `lifo` |
+| **Keep completed / failed count and age (s)** | Structured `KeepJobs` retention (`{ count?, age? }`). Do not combine with the matching immediate-removal toggle. |
 | **Tags**, **Depends on** | Comma-separated lists. **Depends on** takes parent job IDs. |
 | **Group ID**, **Group max size** | **Group ID** holds up to 256 characters. **Group max size** is an atomic cap on pending jobs and needs a **Group ID**. |
 | **Stack trace limit** | `0` to `10,000` |
-| **Unique key**, **Dedup TTL (ms)** | Deduplication, with the `dedup.extend` and `dedup.replace` toggles |
+| **Unique key**, **Dedup TTL (ms)** | Deduplication, with the `dedup.extend`, `dedup.replace`, and `dedup.keepLastIfActive` toggles |
 
 ### Repeat
 
@@ -59,7 +61,7 @@ Fill the structured fields **Repeat every (ms)**, **Repeat pattern**, **Repeat l
 
 ### Deduplication
 
-- `dedup.ttl`, `dedup.extend`, and `dedup.replace` need a non-empty **Unique key**.
+- `dedup.ttl`, `dedup.extend`, `dedup.replace`, and `dedup.keepLastIfActive` need a non-empty **Unique key**.
 - `dedup.extend` and `dedup.replace` cannot both be on, and `dedup.extend` needs **Dedup TTL (ms)**.
 
 ## API calls

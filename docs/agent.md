@@ -35,9 +35,9 @@ Browsers cannot supervise OS processes, read local SQLite files, or speak Bunque
 | `agent/db` handles | Disposable read-only handles with `PRAGMA busy_timeout = 2000`. Duplicate columns are disambiguated through `statement.declaredTypes` and a private `TEMP VIEW`. |
 | `agent/db` CSV | Streams exports in 64 KiB slabs with row and byte caps and formula-injection escaping. |
 | `agent/flow` | Creates (`add`, `addBulk`, `addChain`, `addBulkThen`, `addTree`), `getFlow`, parent results, and cursor-paginated `getDependencies`. `waitUntilFinished` is wired to `request.signal` and the agent's `shutdownSignal`. |
-| `agent/workflow` Engine | `initialize`, `reload`, `start`, `signal`, `cancel`, `recover`, saga compensation, terminal archive and cleanup |
+| `agent/workflow` Engine | `initialize`, `reload`, `start`, `signal`, `cancel`, `recover`, saga compensation, terminal archive and cleanup. Reads both native `v1` workflow blobs (`0xd4 0x76 0x01`) and legacy MessagePack records. |
 | `agent/queue` | Live rate, concurrency, and saturation readback, group controls, deduplication lookup and removal, bucketed metrics, and event-journal trimming |
-| `agent/backup` | Source mode runs the installed CLI without a shell. A compiled binary runs the same pinned command inside an embedded worker (`standaloneWorker.ts`), which prevents executable recursion. |
+| `agent/backup` | Source mode spawns the pinned Bunqueue CLI directly without a shell (`processExecutor.ts`). Compiled binaries execute the same pinned CLI inside an isolated `--bq-backup` subprocess (`standaloneCli.ts`) without executable recursion. |
 
 :::
 

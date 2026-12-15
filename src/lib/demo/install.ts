@@ -5,7 +5,7 @@
 import { API_ROOTS, demoApiResponse } from './api';
 import { dbExportResponse } from './databaseView';
 import { createDemoQueueOperations } from './queueOperations';
-import { jsonResponse, sseResponse } from './responses';
+import { jsonResponse, jobStreamSseResponse, sseResponse } from './responses';
 
 const safeDecode = (segment: string) => {
   try {
@@ -71,6 +71,14 @@ export function installDemo(): () => void {
     }
     if (method === 'GET') {
       const segments = path.replace(/\/+$/, '').split('/').filter(Boolean);
+      if (
+        segments.length === 3 &&
+        segments[0] === 'jobs' &&
+        segments[2] === 'stream' &&
+        url.searchParams.get('mode') !== 'json'
+      ) {
+        return jobStreamSseResponse(safeDecode(segments[1]), init?.signal ?? request?.signal);
+      }
       if (
         segments.length === 4 &&
         segments[0] === 'db' &&

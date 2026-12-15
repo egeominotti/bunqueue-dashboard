@@ -4,11 +4,16 @@ import { bq } from '@/lib/bq';
 import { useScopedState } from '@/lib/useScopedState';
 import { useServerActionGuard } from '@/lib/useServerActionGuard';
 import { collectJobsForExport, downloadJobsCsv } from './exportJobs';
-import type { JobStatusFilter } from './model';
+import { isAscendingSort, type JobSortOrder, type JobStatusFilter } from './model';
 
-export function useJobsExport(queue: string, status: JobStatusFilter, search: string) {
+export function useJobsExport(
+  queue: string,
+  status: JobStatusFilter,
+  search: string,
+  sort: JobSortOrder = 'newest'
+) {
   const active = useRef<AbortController | null>(null);
-  const guard = useServerActionGuard(JSON.stringify(['jobs-export', queue, status, search]));
+  const guard = useServerActionGuard(JSON.stringify(['jobs-export', queue, status, sort, search]));
   const [scopeEpoch, setScopeEpoch] = useState(() => ({ key: guard.scopeKey, id: 0 }));
   if (scopeEpoch.key !== guard.scopeKey) {
     setScopeEpoch({ key: guard.scopeKey, id: scopeEpoch.id + 1 });
@@ -35,7 +40,14 @@ export function useJobsExport(queue: string, status: JobStatusFilter, search: st
         bq.captureServerRequestTarget(),
         controller.signal
       );
-      const jobs = await collectJobsForExport(client, queue, status, search, controller.signal);
+      const jobs = await collectJobsForExport(
+        client,
+        queue,
+        status,
+        search,
+        controller.signal,
+        isAscendingSort(sort)
+      );
       if (!lease.isCurrent()) return;
       if (jobs.length === 0) {
         toast.info('No jobs match this export');

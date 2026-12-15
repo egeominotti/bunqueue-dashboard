@@ -5,7 +5,7 @@ description: Look up one job by ID or custom ID, read its payload, result, error
 
 # Job Inspector
 
-Look up one job to read its metadata, payload, result, errors, logs, children, and retry schedule. The screen offers only the actions that are safe in the job's current state.
+Look up one job to read its metadata, payload, live output stream, result, errors, logs, children, and retry schedule. The screen offers only the actions that are safe in the job's current state.
 
 **Route:** `/job` (accepts `?id=<jobId>` or `?custom=<customId>`) · **Needs:** Bunqueue HTTP API
 
@@ -26,7 +26,7 @@ Look up one job to read its metadata, payload, result, errors, logs, children, a
 
 Every lookup updates the URL, so you can bookmark it. A custom ID lookup resolves to the canonical `?id=` URL.
 
-**Clone** copies the queue, name, payload (without flow metadata keys), priority, attempts, structured backoff with `maxDelay`, timeout, TTL, stall timeout, stack trace limit, tags, group ID, dedup options, `removeOnComplete`, and `removeOnFail`.
+**Clone** copies the queue, name, payload (without flow metadata keys), priority, weight, attempts, structured backoff with `maxDelay` and `jitter`, timeout, TTL, stall timeout, stack trace limit, tags, group ID, dedup options (including `keepLastIfActive`), and structured `removeOnComplete` and `removeOnFail` retention.
 
 ### State-gated actions
 
@@ -44,7 +44,8 @@ The **Actions** rail enables each control only in the states listed.
 
 | Card | Content |
 | --- | --- |
-| **Summary** | Job ID, queue link (`/queues/:name`), status badge, `name`, priority, attempts, progress with optional `progressMessage`, timestamps, and duration. Also `customId`, `uniqueKey`, `parentId`, `groupId`, `cronName`, `timeout`, `ttl`, `stallTimeout`, `repeat`, `dedup`, `tags`, and the flags `LIFO`, `Durable`, `Manually parked`. |
+| **Summary** | Job ID, queue link (`/queues/:name`), status badge, `name`, **Processed by** (`processedBy`), priority, **Weight**, attempts, progress with optional `progressMessage`, timestamps, and duration. Also `customId`, `uniqueKey`, `parentId`, `groupId`, `cronName`, `timeout`, `ttl`, `stallTimeout`, `repeat`, `dedup` (including `keep last if active`), **Retention**, `tags`, and the flags `LIFO`, `Durable`, `Manually parked`. |
+| **Job stream** | Loaded on demand via **Load stream**. Reads buffered chunks (`GET /jobs/:id/stream?mode=json`) and follows live `job.stream()` SSE chunks (`Last-Event-ID`), with **Stop** / **Refresh**, **Hide**, and **Copy** controls. |
 | **Data** | JSON payload. Editable only for a non-Flow job in `waiting`, `prioritized`, or `delayed`. |
 | **Result** | Return value of a `completed` job, with copy and JSON download buttons |
 | **Error** | Last failure message, attempt number, timestamp, and copyable stack trace. Shown above **Data** for a `failed` job. |
@@ -53,13 +54,14 @@ The **Actions** rail enables each control only in the states listed.
 | **Timeline** | State transition history, the 20 latest entries |
 | **Backoff schedule** | Projected times of the next retry attempts, up to 10 |
 
-In **Summary**, the job ID, `customId`, and `uniqueKey` have copy buttons, and `parentId` is a link.
+In **Summary**, the job ID, **Processed by**, `customId`, and `uniqueKey` have copy buttons, and `parentId` is a link.
 
 ## API calls
 
 | Action | Request |
 | --- | --- |
 | Look up | `GET /jobs/:id`, or `GET /jobs/custom/:customId` followed by `GET /jobs/:id` |
+| Job stream | `GET /jobs/:id/stream?mode=json` when you click **Load stream**, followed by `GET /jobs/:id/stream` SSE with `Last-Event-ID` while the stream is open |
 | Result | `GET /jobs/:id/result`, only for a `completed` job whose response carries no `returnvalue` |
 | Logs | `GET`, `POST`, and `DELETE /jobs/:id/logs` |
 | Child values | `GET /jobs/:id/children` |
@@ -67,7 +69,7 @@ In **Summary**, the job ID, `customId`, and `uniqueKey` have copy buttons, and `
 | Promote, priority, delay | `POST /jobs/:id/promote`, `PUT /jobs/:id/priority`, `PUT /jobs/:id/delay` |
 | Progress, wait | `POST /jobs/:id/progress`, `POST /jobs/:id/wait` |
 
-The screen does not poll and uses no SSE. It fetches once per lookup, then reloads after an action, a **Logs** refresh, expanding **Child values**, or the end of a wait. Lookups are sequence-guarded, so a slow earlier response never overwrites a newer one.
+Job metadata does not poll. It fetches once per lookup, then reloads after an action, a **Logs** refresh, expanding **Child values**, or the end of a wait. Clicking **Load stream** opens an SSE connection only while the job's stream remains open. Lookups are sequence-guarded, so a slow earlier response never overwrites a newer one.
 
 ## Limits
 
@@ -80,7 +82,7 @@ The screen does not poll and uses no SSE. It fetches once per lookup, then reloa
 - **Flow payloads are read-only.** A job with `parentId`, `childrenIds`, or reserved FlowProducer payload keys keeps **Data** locked, because a full-payload write could break the flow topology.
 - **Data saves are capped at 10 MiB.** The broker owns the keys `__parentId`, `__parentQueue`, `__childrenIds`, `__flowParentId`, and `__flowParentIds`, so a payload that contains one is rejected.
 - **The stack preview is truncated.** **Error** renders at most 100 lines or 262,144 characters of a long stack. **Download JSON** exports the complete stored stack.
-- **Backoff times are approximate.** The server adds jitter that the projection omits: up to +/-50% for exponential backoff and +/-20% for fixed backoff.
+- **Backoff times are approximate.** When `backoffConfig.jitter` is set, the server subtracts up to that fraction of each retry delay (`0` disables jitter); otherwise it applies up to +/-50% for exponential backoff and +/-20% for fixed backoff.
 - **Timeline keeps 20 entries.** The server stores only the 20 most recent transitions, so older retries drop off.
 - **Clearing logs asks first.** **Clear logs** confirms before it calls `DELETE /jobs/:id/logs`.
 

@@ -11,7 +11,7 @@ import {
 import { DB_INFO, DB_TABLES, dbSchema } from './databaseFixtures';
 import { dbRows } from './databaseView';
 import { demoFlowResponse } from './flows';
-import { DEMO_JOB_POOL, demoJobForId, retagDemoJob } from './jobs';
+import { DEMO_JOB_POOL, demoJobResponse, retagDemoJob } from './jobs';
 import {
   demoCluster,
   demoCronDetail,
@@ -102,7 +102,14 @@ function demoQueueResponse(segments: string[], search: string): Json | null {
   if (segments[2] === 'dlq') {
     const fixture = F[`dlq_${queue}`];
     if (!fixture) return { ok: true, entries: [], total: 0 };
-    const entries = Array.isArray(fixture.entries) ? fixture.entries : [];
+    const entries = (Array.isArray(fixture.entries) ? fixture.entries : []).map((entry) => {
+      if (!entry || typeof entry !== 'object') return entry;
+      const record = entry as Record<string, unknown>;
+      const job = record.job && typeof record.job === 'object' ? (record.job as Json) : null;
+      return job && !Object.hasOwn(job, 'processedBy')
+        ? { ...record, job: { ...job, processedBy: `worker-${queue}-1` } }
+        : record;
+    });
     const params = new URLSearchParams(search);
     const limit = nonNegativeInt(params.get('limit'), 50);
     const offset = nonNegativeInt(params.get('offset'), 0);
@@ -128,6 +135,13 @@ function demoQueueResponse(segments: string[], search: string): Json | null {
   }
   if (segments[2] !== 'jobs' || segments[3] !== 'list') return null;
   const params = new URLSearchParams(search);
+  const ascValues = params.getAll('asc');
+  if (
+    ascValues.length > 1 ||
+    (ascValues.length === 1 && ascValues[0] !== 'true' && ascValues[0] !== 'false')
+  ) {
+    return { ok: false, error: 'asc must be "true" or "false"' };
+  }
   const limit = nonNegativeInt(params.get('limit'), 50);
   const offset = nonNegativeInt(params.get('offset'), 0);
   const wanted = (params.get('states') ?? params.get('state') ?? '')
@@ -141,6 +155,15 @@ function demoQueueResponse(segments: string[], search: string): Json | null {
   const jobs = DEMO_JOB_POOL.flatMap((job, poolIndex) =>
     matches(job.state) ? [retagDemoJob(job, queue, poolIndex)] : []
   );
+  if (ascValues.length === 1) {
+    const dir = ascValues[0] === 'false' ? -1 : 1;
+    jobs.sort((left, right) => {
+      const lc = typeof left.createdAt === 'number' ? left.createdAt : 0;
+      const rc = typeof right.createdAt === 'number' ? right.createdAt : 0;
+      if (lc !== rc) return (lc - rc) * dir;
+      return String(left.id ?? '').localeCompare(String(right.id ?? '')) * dir;
+    });
+  }
   return {
     ok: true,
     jobs: jobs.slice(offset, offset + limit),
@@ -169,34 +192,6 @@ function demoDashboardQueues(search: string): Json {
     limit,
     offset,
   };
-}
-
-function demoJobResponse(segments: string[]): Json | null {
-  if (segments[0] !== 'jobs' || !segments[1]) return null;
-  if (segments[1] === 'custom' && segments[2]) {
-    const customId = safeDecode(segments[2]);
-    return { ok: true, job: demoJobForId(`demo-custom:${customId}`) };
-  }
-  // Opaque /jobs/:id matches Bunqueue v2.9.3 raw pathname lookup (never URL-decoded).
-  const id = segments[1];
-  if (segments[2] === 'result') {
-    return { ok: true, id, result: { sent: true, provider: 'demo' } };
-  }
-  if (segments[2] === 'logs') {
-    const logs = [
-      '[info] picked up by worker-emails-1',
-      '[info] connecting to smtp.example.com:587',
-      '[error] SMTP 550: mailbox unavailable — will retry with backoff',
-    ];
-    return { ok: true, data: { logs, count: logs.length } };
-  }
-  if (segments[2] === 'children') {
-    return {
-      ok: true,
-      data: { values: { 'flow-charge-1': { paid: true, provider: 'demo' } } },
-    };
-  }
-  return segments[2] ? null : { ok: true, job: demoJobForId(id) };
 }
 
 function demoDatabaseResponse(segments: string[], search: string): Json | null {
@@ -276,7 +271,7 @@ export function demoApiResponse(
   }
   return (
     demoQueueResponse(segments, search) ??
-    demoJobResponse(segments) ??
+    demoJobResponse(segments, search) ??
     demoDatabaseResponse(segments, search) ?? { ok: true }
   );
 }

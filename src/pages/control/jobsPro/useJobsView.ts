@@ -5,7 +5,7 @@ import {
   currentControlConnectionEpoch,
   useControlConnectionEpoch,
 } from '@/lib/controlConnectionEpoch';
-import { JOB_STATUSES, type JobStatusFilter } from './model';
+import { JOB_SORT_ORDERS, JOB_STATUSES, type JobSortOrder, type JobStatusFilter } from './model';
 
 const EMPTY_SELECTION = new Set<string>();
 
@@ -18,14 +18,17 @@ export function useJobsView(summary: QueueSummaryFull[] | null) {
   const [params, setParams] = useSearchParams();
   const requestedQueue = params.get('queue') ?? '';
   const requestedStatus = params.get('status') as JobStatusFilter | null;
+  const requestedSort = params.get('sort') as JobSortOrder | null;
   const status =
     requestedStatus && JOB_STATUSES.includes(requestedStatus) ? requestedStatus : 'all';
+  const sort: JobSortOrder =
+    requestedSort && JOB_SORT_ORDERS.includes(requestedSort) ? requestedSort : 'newest';
   const queue =
     summary && !summary.some((item) => item.name === requestedQueue)
       ? (summary[0]?.name ?? '')
       : requestedQueue;
   const connectionEpoch = useControlConnectionEpoch();
-  const listIdentity = JSON.stringify([connectionEpoch, queue, status]);
+  const listIdentity = JSON.stringify([connectionEpoch, queue, status, sort]);
   const [listState, setListState] = useState({ identity: listIdentity, generation: 0 });
   const [pagination, setPagination] = useState({ generation: -1, page: 0 });
   const [pageState, setPageState] = useState({ listGeneration: 0, page: 0, generation: 0 });
@@ -52,7 +55,15 @@ export function useJobsView(summary: QueueSummaryFull[] | null) {
     latestListGen.current = listGeneration;
     latestPageGen.current = generation;
   }, [listGeneration, generation]);
-  const view = JSON.stringify([connectionEpoch, listGeneration, generation, queue, status, page]);
+  const view = JSON.stringify([
+    connectionEpoch,
+    listGeneration,
+    generation,
+    queue,
+    status,
+    sort,
+    page,
+  ]);
   const selected = selection.generation === generation ? selection.ids : EMPTY_SELECTION;
 
   const setPage = (next: number) => {
@@ -101,5 +112,23 @@ export function useJobsView(summary: QueueSummaryFull[] | null) {
     else updated.set('status', next);
     setParams(updated, { replace: true });
   };
-  return { queue, status, page, view, selected, setSelected, setPage, selectQueue, selectStatus };
+  const selectSort = (next: JobSortOrder) => {
+    const updated = new URLSearchParams(params);
+    if (next === 'newest') updated.delete('sort');
+    else updated.set('sort', next);
+    setParams(updated, { replace: true });
+  };
+  return {
+    queue,
+    status,
+    sort,
+    page,
+    view,
+    selected,
+    setSelected,
+    setPage,
+    selectQueue,
+    selectStatus,
+    selectSort,
+  };
 }

@@ -1,7 +1,35 @@
 import { fileURLToPath } from 'node:url';
+import { isCompiledModule } from '../compiledRuntime';
 import type { BackupOperation } from './runner';
 
 const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
+
+export interface BackupSpawnSelection {
+  compiled: boolean;
+  execPath: string | null;
+  bunPath: string | null;
+  cliPath?: string;
+  operation: BackupOperation;
+  key?: string;
+}
+
+export function backupProcessSpawnArgs(selection: BackupSpawnSelection): string[] {
+  const tail = [
+    '--json',
+    'backup',
+    selection.operation,
+    ...(selection.operation === 'restore' ? ['--force', '--', selection.key as string] : []),
+  ];
+  if (selection.compiled) {
+    if (!selection.execPath) {
+      throw new Error('Compiled executable path is required to run Bunqueue backup commands');
+    }
+    return [selection.execPath, '--bq-backup', ...tail];
+  }
+  const bun = selection.bunPath ?? selection.execPath;
+  if (!bun) throw new Error('The Bun executable is required to run Bunqueue backup commands');
+  return [bun, selection.cliPath ?? bunqueueCliPath(), ...tail];
+}
 
 export async function executeBackupProcess(
   environment: Record<string, string>,
@@ -10,17 +38,15 @@ export async function executeBackupProcess(
   signal: AbortSignal
 ): Promise<unknown> {
   signal.throwIfAborted();
-  const bun = Bun.which('bun') ?? (process.execPath || null);
-  if (!bun) throw new Error('The Bun executable is required to run Bunqueue backup commands');
+  const compiled = isCompiledModule(import.meta.url);
   const child = Bun.spawn(
-    [
-      bun,
-      bunqueueCliPath(),
-      '--json',
-      'backup',
+    backupProcessSpawnArgs({
+      compiled,
+      execPath: process.execPath || null,
+      bunPath: compiled ? null : Bun.which('bun'),
       operation,
-      ...(operation === 'restore' ? ['--force', '--', key as string] : []),
-    ],
+      key,
+    }),
     { env: environment, stdout: 'pipe', stderr: 'pipe' }
   );
   const abort = () => child.kill('SIGKILL');

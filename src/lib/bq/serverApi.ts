@@ -21,7 +21,7 @@ import {
   FLOW_METADATA_KEYS,
 } from './jobPayload';
 import { BULK_TIMEOUT_MS, body, srv } from './transport';
-import type { AddJobBody, BulkJobBody, HeapMB } from './types';
+import type { AddJobBody, BulkJobBody, HeapMB, JobStreamSnapshot } from './types';
 
 const MAX_JOB_DATA_BYTES = 10 * 1024 * 1024;
 
@@ -120,11 +120,19 @@ export const serverInfoApi = {
 };
 
 export const jobsApi = {
-  jobsList: (queue: string, states?: string[], limit = 50, offset = 0, signal?: AbortSignal) => {
+  jobsList: (
+    queue: string,
+    states?: string[],
+    limit = 50,
+    offset = 0,
+    signal?: AbortSignal,
+    asc?: boolean
+  ) => {
     const search = new URLSearchParams();
     if (states?.length) search.set('states', states.join(','));
     search.set('limit', String(limit));
     search.set('offset', String(offset));
+    if (asc !== undefined) search.set('asc', String(asc));
     return srv<{ ok: boolean; jobs: JobFull[] }>(
       `/queues/${queueHttpPathSegment(queue)}/jobs/list?${search}`,
       withSignal(signal)
@@ -152,6 +160,26 @@ export const jobsApi = {
       `/jobs/${opaqueHttpPathSegment(id)}/children`,
       withSignal(signal)
     ),
+  jobStreamSnapshot: (
+    id: string,
+    options: { afterSeq?: number; limit?: number } = {},
+    signal?: AbortSignal
+  ) => {
+    const search = new URLSearchParams({ mode: 'json' });
+    if (options.afterSeq !== undefined) search.set('afterSeq', String(options.afterSeq));
+    if (options.limit !== undefined) search.set('limit', String(options.limit));
+    return srv<{ ok: boolean; data: JobStreamSnapshot }>(
+      `/jobs/${encodeURIComponent(opaqueHttpPathSegment(id))}/stream?${search}`,
+      withSignal(signal)
+    );
+  },
+  jobStreamUrl: (id: string, afterSeq?: number) => {
+    const suffix =
+      afterSeq !== undefined && afterSeq > 0
+        ? `?afterSeq=${encodeURIComponent(String(afterSeq))}`
+        : '';
+    return `${getBaseUrl()}/jobs/${encodeURIComponent(opaqueHttpPathSegment(id))}/stream${suffix}`;
+  },
   addJob: async (queue: string, job: AddJobBody) =>
     srv<{ ok: boolean; id: string }>(`/queues/${queueHttpPathSegment(queue)}/jobs`, {
       method: 'POST',

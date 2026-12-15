@@ -100,8 +100,13 @@ export function DlqRow({
                 </pre>
               </div>
             )}
-            <div className="mb-1 flex items-center gap-2 text-[0.786rem] font-medium uppercase tracking-wider text-faint">
+            <div className="mb-1 flex flex-wrap items-center gap-2 text-[0.786rem] font-medium uppercase tracking-wider text-faint">
               Failure history
+              {typeof entry.job.processedBy === 'string' && entry.job.processedBy.trim() && (
+                <span className="rounded-full bg-surface px-2 py-0.5 font-mono text-[0.714rem] normal-case text-muted">
+                  processed by {entry.job.processedBy.trim()}
+                </span>
+              )}
               {typeof entry.retryCount === 'number' && entry.retryCount > 0 && (
                 <span className="rounded-full bg-surface px-2 py-0.5 text-[0.714rem] normal-case text-muted">
                   retried {entry.retryCount}×

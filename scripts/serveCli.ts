@@ -15,6 +15,7 @@ export interface ServeCliConfig {
 
 export type ServeCliAction =
   | { mode: 'db-read' }
+  | { mode: 'backup-cli'; args: string[] }
   | { mode: 'help'; exitCode: 0; text: string }
   | { mode: 'version'; exitCode: 0; text: string }
   | { mode: 'error'; exitCode: 2; message: string }
@@ -151,6 +152,7 @@ export function parseServeCli(
   env: Record<string, string | undefined> = process.env
 ): ServeCliAction {
   if (argv.includes('--bq-db-read')) return { mode: 'db-read' };
+  if (argv[0] === '--bq-backup') return { mode: 'backup-cli', args: argv.slice(1) };
 
   let portRaw = env.PORT?.trim() || undefined;
   let portExplicit = Boolean(portRaw);

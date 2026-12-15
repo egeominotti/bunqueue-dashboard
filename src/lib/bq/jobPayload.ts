@@ -1,5 +1,10 @@
 import { opaqueHttpIdError } from '../upstreamPaths';
-import { assertRepeatRelations, assertSafeBackoff, normalizeSafeRepeat } from './repeatValidation';
+import {
+  assertRepeatRelations,
+  assertSafeBackoff,
+  assertSafeKeepJobs,
+  normalizeSafeRepeat,
+} from './repeatValidation';
 import type { AddJobBody, BulkJobBody } from './types';
 
 const MAX_GROUP_PRIORITY = 2_097_151;
@@ -83,8 +88,18 @@ function manageableId(field: string, id: string): void {
   }
 }
 
+function assertSafeWeight(weight: unknown): void {
+  if (weight === undefined) return;
+  if (typeof weight !== 'number' || !Number.isSafeInteger(weight) || weight < 1) {
+    throw new TypeError('weight must be a positive safe integer');
+  }
+}
+
 function validateAddJob(raw: Record<string, unknown>): boolean {
   assertValidJobName(raw.name);
+  assertSafeWeight(raw.weight);
+  assertSafeKeepJobs(raw.removeOnComplete, 'removeOnComplete');
+  assertSafeKeepJobs(raw.removeOnFail, 'removeOnFail');
   const normalizedRepeat = normalizeSafeRepeat(raw.repeat);
   const repeatChanged =
     normalizedRepeat !== undefined &&
@@ -142,6 +157,9 @@ function validateBulkJobRecord(raw: Record<string, unknown>): boolean {
     throw new TypeError('serialized jobId is invalid; the bulk transport requires customId');
   }
   assertValidJobName(raw.name);
+  assertSafeWeight(raw.weight);
+  assertSafeKeepJobs(raw.removeOnComplete, 'removeOnComplete');
+  assertSafeKeepJobs(raw.removeOnFail, 'removeOnFail');
   const normalizedRepeat = normalizeSafeRepeat(raw.repeat);
   const repeatChanged =
     normalizedRepeat !== undefined &&

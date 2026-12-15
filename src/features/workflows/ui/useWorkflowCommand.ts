@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   currentControlConnectionEpoch,
   useControlConnectionEpoch,
@@ -33,18 +33,28 @@ export function useWorkflowCommand(options: WorkflowCommandOptions) {
     () => ({ local: options.scopeKey, connectionEpoch }),
     [connectionEpoch, options.scopeKey]
   );
-  const optionsRef = useRef(options);
-  optionsRef.current = options;
-  const locked = useRef<symbol | null>(null);
-  const mounted = useRef(true);
-  const renderedScope = useRef(scopeKey);
-  const version = useRef(0);
-  if (!Object.is(renderedScope.current, scopeKey)) {
-    const connectionChanged = renderedScope.current.connectionEpoch !== connectionEpoch;
-    renderedScope.current = scopeKey;
-    version.current += 1;
-    if (connectionChanged) locked.current = null;
+  const [scopeTrack, setScopeTrack] = useState(() => ({ scopeKey, version: 0 }));
+  const currentVersion = Object.is(scopeTrack.scopeKey, scopeKey)
+    ? scopeTrack.version
+    : scopeTrack.version + 1;
+  if (!Object.is(scopeTrack.scopeKey, scopeKey)) {
+    setScopeTrack({ scopeKey, version: currentVersion });
   }
+
+  const optionsRef = useRef(options);
+  const actionGuardRef = useRef(actionGuard);
+  const locked = useRef<{ token: symbol; connectionEpoch: number } | null>(null);
+  const mounted = useRef(true);
+  const version = useRef(0);
+
+  useLayoutEffect(() => {
+    optionsRef.current = options;
+    actionGuardRef.current = actionGuard;
+    version.current = currentVersion;
+    if (locked.current && locked.current.connectionEpoch !== connectionEpoch) {
+      locked.current = null;
+    }
+  }, [actionGuard, connectionEpoch, currentVersion, options]);
 
   const [state, setState] = useState<WorkflowCommandState>(() =>
     idleState(scopeKey, connectionEpoch)
@@ -59,20 +69,23 @@ export function useWorkflowCommand(options: WorkflowCommandOptions) {
     };
   }, []);
 
-  const actionGuardRef = useRef(actionGuard);
-  actionGuardRef.current = actionGuard;
   const run = useCallback(
     async (label: string, command: () => Promise<unknown>) => {
       const sameConnection = (runConnectionEpoch: number) =>
         mounted.current && runConnectionEpoch === currentControlConnectionEpoch();
       const sameScope = (runVersion: number, runConnectionEpoch: number) =>
         sameConnection(runConnectionEpoch) && runVersion === version.current;
-      if (locked.current || connectionEpoch !== currentControlConnectionEpoch()) return;
+      if (
+        locked.current?.connectionEpoch === connectionEpoch ||
+        connectionEpoch !== currentControlConnectionEpoch()
+      ) {
+        return;
+      }
       const persistentLease = actionGuardRef.current.begin(persistentLockKey);
       if (!persistentLease) return;
       const lock = Symbol('workflow-command');
-      locked.current = lock;
-      const runVersion = version.current;
+      locked.current = { token: lock, connectionEpoch };
+      const runVersion = currentVersion;
       const runConnectionEpoch = connectionEpoch;
       const { onApplied, onSucceeded } = optionsRef.current;
       try {
@@ -115,7 +128,7 @@ export function useWorkflowCommand(options: WorkflowCommandOptions) {
         }
       } finally {
         persistentLease.finish();
-        if (locked.current === lock) {
+        if (locked.current?.token === lock) {
           locked.current = null;
           if (mounted.current && runConnectionEpoch === currentControlConnectionEpoch()) {
             setState((currentState) => ({ ...currentState, busy: '' }));
@@ -123,7 +136,7 @@ export function useWorkflowCommand(options: WorkflowCommandOptions) {
         }
       }
     },
-    [connectionEpoch, persistentLockKey, scopeKey]
+    [connectionEpoch, currentVersion, persistentLockKey, scopeKey]
   );
 
   const clearResult = useCallback(

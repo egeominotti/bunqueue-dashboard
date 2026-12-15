@@ -22,6 +22,8 @@ export {
 } from './bq/database';
 export {
   bulkJobPayloadBudgetError,
+  encodedAddJobRequest,
+  encodedBulkJobRequest,
   MAX_BULK_JOB_COUNT,
   MAX_BULK_JOB_PAYLOAD_BYTES,
 } from './bq/jobPayload';
@@ -43,6 +45,7 @@ export type {
   AddJobBody,
   AddWebhookBody,
   Backoff,
+  BackoffObject,
   BulkJobBody,
   CreateCronBody,
   CronJobOptions,
@@ -54,6 +57,10 @@ export type {
   DbRowsPage,
   DedupOptions,
   HeapMB,
+  JobStreamChunk,
+  JobStreamSnapshot,
+  KeepJobs,
+  KeepJobsPolicy,
   RepeatOptions,
 } from './bq/types';
 export { WEBHOOK_EVENTS } from './bq/types';

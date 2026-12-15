@@ -18,7 +18,7 @@ Inspect, filter, and export the jobs that exhausted their retries, across every 
 | Load the failures of a queue | Click a tile in **DLQ by queue**, or choose the queue in the dropdown. The URL syncs `?queue=`. |
 | Filter the page | Choose a reason in **All Reasons**, or type a job ID in the search box. |
 | Sort the page | Choose **Newest First** or **Oldest First**. The label adds `(this page)` when the queue holds more than 25 entries. |
-| Read a full error | Click the **Error** cell to expand it, then copy the text. |
+| Read a full error | Click the **Error** cell to expand it, view `processed by <worker>` when present, and copy the text. |
 | Inspect a failed job | Click its **Job ID** to open the timeline, payload, and logs in [Job Inspector](/guide/job-inspector). |
 | Export | Click **Export page CSV** for the visible, filtered, and sorted entries. |
 

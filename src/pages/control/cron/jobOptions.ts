@@ -1,11 +1,13 @@
 import type { CronJobOptions } from '@/lib/bq';
 import { MAX_DELAY_MS, MAX_DURATION_MS, resolveBackoff } from '../addJob/options';
+import { parseBackoffJitter } from '../addJob/retentionOptions';
 
 export interface CronJobOptionFields {
   jobMaxAttempts: string;
   jobBackoff: string;
-  jobBackoffType?: '' | 'fixed' | 'exponential';
+  jobBackoffType?: '' | 'fixed' | 'exponential' | (string & {});
   jobBackoffMaxDelay?: string;
+  jobBackoffJitter?: string;
   jobTimeout: string;
   jobDelay: string;
   jobStallTimeout: string;
@@ -80,10 +82,16 @@ export function buildCronJobOptions(
     MAX_DURATION_MS
   );
   if (!jobBackoffMaxDelay.ok) return jobBackoffMaxDelay;
+  const jobBackoffJitter = parseBackoffJitter(
+    values.jobBackoffJitter ?? '',
+    'Spawned-job backoff jitter'
+  );
+  if (!jobBackoffJitter.ok) return jobBackoffJitter;
   const backoff = resolveBackoff(
     jobBackoff.value,
     values.jobBackoffType ?? '',
-    jobBackoffMaxDelay.value
+    jobBackoffMaxDelay.value,
+    jobBackoffJitter.jitter
   );
   if (!backoff.ok) return backoff;
   if (backoff.backoff !== undefined) jobOptions.backoff = backoff.backoff;

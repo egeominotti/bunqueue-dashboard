@@ -98,7 +98,53 @@ export function AddJobAdvancedSection({
             checked={values.dedupReplace}
             onChange={(checked) => setValue('dedupReplace', checked)}
           />
+          <ToggleRow
+            label="dedup.keepLastIfActive"
+            controlLabel="dedup keep last if active"
+            checked={values.dedupKeepLastIfActive}
+            onChange={(checked) => setValue('dedupKeepLastIfActive', checked)}
+          />
         </div>
+        <NumberField
+          label="Keep completed count"
+          hint="max retained jobs"
+          name="keep-complete-count"
+          value={values.keepCompleteCount}
+          min={0}
+          max={Number.MAX_SAFE_INTEGER}
+          placeholder="—"
+          onChange={(value) => setValue('keepCompleteCount', value)}
+        />
+        <NumberField
+          label="Keep completed age (s)"
+          hint="max retained seconds"
+          name="keep-complete-age"
+          value={values.keepCompleteAge}
+          min={0}
+          max={Number.MAX_SAFE_INTEGER}
+          placeholder="—"
+          onChange={(value) => setValue('keepCompleteAge', value)}
+        />
+        <NumberField
+          label="Keep failed count"
+          hint="max retained failures"
+          name="keep-fail-count"
+          value={values.keepFailCount}
+          min={0}
+          max={Number.MAX_SAFE_INTEGER}
+          placeholder="—"
+          onChange={(value) => setValue('keepFailCount', value)}
+        />
+        <NumberField
+          label="Keep failed age (s)"
+          hint="max retained seconds"
+          name="keep-fail-age"
+          value={values.keepFailAge}
+          min={0}
+          max={Number.MAX_SAFE_INTEGER}
+          placeholder="—"
+          onChange={(value) => setValue('keepFailAge', value)}
+        />
       </div>
 
       <div className="mt-4 border-t border-line/60 pt-4">

@@ -1,4 +1,4 @@
-import type { RepeatOptions } from './bq/types';
+import type { BackoffObject, KeepJobsPolicy, RepeatOptions } from './bq/types';
 
 export interface JobFull {
   id: string;
@@ -12,6 +12,10 @@ export interface JobFull {
   failedReason?: string;
   /** Legacy dashboard alias; new code should prefer returnvalue. */
   result?: unknown;
+  /** Worker display name (WorkerOptions.name) that processed or claimed the job. */
+  processedBy?: string | null;
+  /** Token/cost weight for weighted rate limiting (default 1, omitted when 1). */
+  weight?: number;
   priority?: number;
   createdAt?: number;
   runAt?: number;
@@ -20,7 +24,7 @@ export interface JobFull {
   attempts?: number;
   maxAttempts?: number;
   backoff?: number;
-  backoffConfig?: { type: 'fixed' | 'exponential'; delay: number; maxDelay?: number } | null;
+  backoffConfig?: BackoffObject | null;
   timeout?: number | null;
   ttl?: number | null;
   progress?: number;
@@ -42,8 +46,9 @@ export interface JobFull {
   deduplicationTtl?: number | null;
   deduplicationExtend?: boolean;
   deduplicationReplace?: boolean;
-  removeOnComplete?: boolean;
-  removeOnFail?: boolean;
+  deduplicationKeepLastIfActive?: boolean;
+  removeOnComplete?: KeepJobsPolicy;
+  removeOnFail?: KeepJobsPolicy;
   lastHeartbeat?: number;
   stallCount?: number;
   state?: string;
@@ -168,18 +173,18 @@ export interface CronFull {
   timezone: string | null;
   priority?: number;
   uniqueKey?: string | null;
-  dedup?: { ttl?: number; extend?: boolean; replace?: boolean } | null;
+  dedup?: { ttl?: number; extend?: boolean; replace?: boolean; keepLastIfActive?: boolean } | null;
   skipMissedOnRestart?: boolean;
   skipIfNoWorker?: boolean;
   preventOverlap?: boolean;
   jobOptions?: {
     maxAttempts?: number;
-    backoff?: number | { type: 'fixed' | 'exponential'; delay: number; maxDelay?: number };
+    backoff?: number | BackoffObject;
     timeout?: number;
     delay?: number;
     stallTimeout?: number;
-    removeOnComplete?: boolean;
-    removeOnFail?: boolean;
+    removeOnComplete?: KeepJobsPolicy;
+    removeOnFail?: KeepJobsPolicy;
   } | null;
 }
 
@@ -216,84 +221,14 @@ export type {
 } from './controlTypes';
 
 // ---- Workflow Engine observability (persisted SQLite / PostgreSQL contract) ----
-export type WorkflowExecutionState =
-  | 'running'
-  | 'waiting'
-  | 'completed'
-  | 'failed'
-  | 'cancelled'
-  | 'compensating'
-  | 'compensation-stuck';
-
-export type WorkflowStoreKind = 'active' | 'archive';
-export type WorkflowStateFilter = WorkflowExecutionState | 'compensation';
-
-export interface WorkflowExecutionSummary {
-  id: string;
-  workflowName: string;
-  state: WorkflowExecutionState;
-  currentNodeIndex: number;
-  createdAt: number;
-  updatedAt: number;
-  archivedAt?: number;
-  rollbackStatus?: string;
-  failureReason?: string;
-  parentExecutionId?: string;
-  definitionHash?: string;
-  idempotencyKey?: string;
-  deadlineAt?: number;
-  cancelled?: boolean;
-  needsRollback?: boolean;
-  waitEvent?: string;
-  sleepWakeAt?: number;
-}
-
-export interface WorkflowCompensationOutcome {
-  status: 'compensated' | 'compensation-failed' | 'compensation-skipped';
-  at: number;
-  error?: string;
-}
-
-export interface WorkflowStepRecord {
-  status: 'pending' | 'running' | 'completed' | 'failed';
-  result?: unknown;
-  error?: string;
-  startedAt?: number;
-  completedAt?: number;
-  attempts?: number;
-  compensatable?: boolean;
-  loopItem?: unknown;
-  loopIndex?: number;
-  compensation?: WorkflowCompensationOutcome;
-  idempotencyKey?: string;
-  childExecutionId?: string;
-  occurrence?: number;
-  wakeAt?: number;
-}
-
-export interface WorkflowExecutionDetail extends WorkflowExecutionSummary {
-  input: unknown;
-  steps: Record<string, WorkflowStepRecord>;
-  resolvedSteps?: string[];
-  signals: Record<string, unknown>;
-  decisions?: Record<string, unknown>;
-  committedAt?: number;
-}
-
-export interface WorkflowStats {
-  ok: boolean;
-  available: boolean;
-  activeTotal: number;
-  archiveTotal: number;
-  states: Record<Exclude<WorkflowExecutionState, 'cancelled'>, number> & { cancelled?: number };
-  workflowNames: string[];
-}
-
-export interface WorkflowExecutionsPage {
-  ok: boolean;
-  available: boolean;
-  executions: WorkflowExecutionSummary[];
-  total: number;
-  limit: number;
-  offset: number;
-}
+export type {
+  WorkflowCompensationOutcome,
+  WorkflowExecutionDetail,
+  WorkflowExecutionState,
+  WorkflowExecutionSummary,
+  WorkflowExecutionsPage,
+  WorkflowStateFilter,
+  WorkflowStats,
+  WorkflowStepRecord,
+  WorkflowStoreKind,
+} from './workflowTypes';

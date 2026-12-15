@@ -97,8 +97,11 @@ export function JobBackoff({ job }: { job: JobFull }) {
         </p>
       )}
       <p className="mt-2 text-[0.786rem] text-faint">
-        Approximate — the server applies ±{cfg?.type === 'fixed' ? '20' : '50'}% jitter at retry
-        time, capped at {formatDuration(cfg?.maxDelay ?? DEFAULT_MAX_BACKOFF)}.
+        {cfg?.jitter === 0
+          ? `Exact — jitter is disabled (0%), capped at ${formatDuration(cfg?.maxDelay ?? DEFAULT_MAX_BACKOFF)}.`
+          : cfg?.jitter !== undefined
+            ? `Approximate — the server subtracts up to ${Math.round(cfg.jitter * 100)}% jitter (${Math.round((1 - cfg.jitter) * 100)}%–100% of each delay), capped at ${formatDuration(cfg?.maxDelay ?? DEFAULT_MAX_BACKOFF)}.`
+            : `Approximate — the server applies ±${cfg?.type === 'fixed' ? '20' : '50'}% jitter at retry time, capped at ${formatDuration(cfg?.maxDelay ?? DEFAULT_MAX_BACKOFF)}.`}
       </p>
     </Card>
   );

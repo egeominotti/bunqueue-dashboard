@@ -58,14 +58,15 @@ A **spec** batch with two jobs:
 | --- | --- |
 | `data` | Required. Any JSON-serializable value, max 10 MiB UTF-8 per job. |
 | `name` | Non-empty string, max 256 characters. Defaults to `default`. |
-| `priority`, `delay`, `maxAttempts`, `timeout`, `ttl`, `timestamp` | Safe integers within server bounds. With a `groupId`, `priority` must be `0` to `2,097,151`. |
-| `backoff` | A non-negative number of ms, or `{ "type": "fixed" \| "exponential", "delay": number, "maxDelay"?: number }`. |
+| `priority`, `weight`, `delay`, `maxAttempts`, `timeout`, `ttl`, `timestamp` | Safe integers within server bounds. `weight` is `1` or higher. With a `groupId`, `priority` must be `0` to `2,097,151`. |
+| `backoff` | A non-negative number of ms, or `{ "type": string, "delay": number, "maxDelay"?: number, "jitter"?: number }` (`jitter` from `0` to `1`). |
 | `repeat` | Full `RepeatOptions`: `pattern` (cron) or `every` (ms), plus optional `limit`, `tz`, `startDate`, `endDate`, `immediately`, `offset`, `jobId`. ISO dates normalize to epoch ms. |
 | `jobId`, `customId` | Optional custom identity, max 1,024 characters. Supply one spelling, because conflicting spellings are rejected. |
-| `uniqueKey`, `dedup` | `dedup` is `{ ttl?, extend?, replace? }` and needs `uniqueKey`. `extend` and `replace` are exclusive, and `extend` needs `ttl`. |
+| `uniqueKey`, `dedup` | `dedup` is `{ ttl?, extend?, replace?, keepLastIfActive? }` and needs `uniqueKey`. `extend` and `replace` are exclusive, and `extend` needs `ttl`. |
 | `groupId`, `groupMaxSize` | `groupMaxSize` is `1` or more and needs `groupId`. |
 | `stallTimeout`, `stackTraceLimit`, `tags`, `dependsOn` | Bulk metadata. `stackTraceLimit` accepts `0` to `10,000`. |
-| `removeOnComplete`, `removeOnFail`, `durable`, `lifo` | Explicit booleans |
+| `removeOnComplete`, `removeOnFail` | `boolean`, integer `>= -1`, or `{ age?, count?, limit? }` |
+| `durable`, `lifo` | Explicit booleans |
 
 A job with `repeat` cannot also set a top-level `jobId` or `customId`, or `dependsOn`.
 

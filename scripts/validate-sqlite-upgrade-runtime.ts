@@ -45,7 +45,7 @@ try {
   assert(countCompletedRows() === 3, 'Bunqueue 2.9.2 fixture did not persist three completions');
 
   broker = await startBroker(newCli, { BUNQUEUE_MAX_COMPLETED_JOBS: '1' });
-  assert(readSchemaVersion() === 37, 'Bunqueue target did not migrate SQLite to schema 37');
+  assert(readSchemaVersion() === 39, 'Bunqueue target did not migrate SQLite to schema 39');
   for (const jobId of jobIds) {
     const body = await request(`/jobs/${jobId}`);
     const job = body.job as { id?: unknown; state?: unknown } | undefined;
@@ -58,6 +58,7 @@ try {
     'BUNQUEUE_MAX_COMPLETED_JOBS incorrectly deleted durable completed rows'
   );
   assert(tableExists('completed_job_counts'), 'SQLite schema 37 maintenance table is missing');
+  assert(tableExists('queue_event_counts'), 'SQLite schema 38 event counts table is missing');
 
   broker = await startBroker(newCli, { BUNQUEUE_MAX_COMPLETED_JOBS: '1' });
   for (const jobId of jobIds) await waitForCompleted(jobId);
@@ -67,13 +68,13 @@ try {
       {
         bun: Bun.version,
         upgraded: `Bunqueue 2.9.2 → ${installedBunqueueVersion}`,
-        sqliteSchema: '35 → 37',
+        sqliteSchema: '35 → 39',
         completedRows: 3,
         maxCompletedJobs: 1,
         verified: [
           'completed jobs survive migration',
           'hot recovery cap does not delete durable rows',
-          'schema-37 database reopens after restart',
+          'schema-39 database reopens after restart',
         ],
         status: 'ok',
       },

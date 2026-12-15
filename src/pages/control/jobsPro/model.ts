@@ -10,6 +10,9 @@ export const JOB_STATUSES = [
   'failed',
 ] as const;
 export type JobStatusFilter = (typeof JOB_STATUSES)[number];
+export const JOB_SORT_ORDERS = ['newest', 'oldest'] as const;
+export type JobSortOrder = (typeof JOB_SORT_ORDERS)[number];
+export const isAscendingSort = (sort: JobSortOrder): boolean => sort === 'oldest';
 export const JOBS_PAGE_SIZE = 25;
 
 export function selectionLabel(visible: number, total: number): string {

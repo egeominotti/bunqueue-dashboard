@@ -79,7 +79,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
         with:
           version: v3.17.3
       - name: Lint, render and validate the chart against Kubernetes schemas
@@ -172,7 +172,7 @@ jobs:
     # slow. The official Playwright image ships them with the matching browsers.
     # Its tag must equal @playwright/test (enforced by scripts/check-playwright-image.ts).
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --user 1001 --ipc=host
     strategy:
       fail-fast: false

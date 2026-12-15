@@ -27,10 +27,12 @@ export interface CronFormValues {
   dedupTtl: string;
   dedupExtend: boolean;
   dedupReplace: boolean;
+  dedupKeepLastIfActive?: boolean;
   jobMaxAttempts: string;
   jobBackoff: string;
-  jobBackoffType?: '' | 'fixed' | 'exponential';
+  jobBackoffType?: '' | 'fixed' | 'exponential' | (string & {});
   jobBackoffMaxDelay?: string;
+  jobBackoffJitter?: string;
   jobTimeout: string;
   jobDelay: string;
   jobStallTimeout: string;
@@ -206,7 +208,9 @@ export function buildCronBody(
   if (uniqueKey) body.uniqueKey = uniqueKey;
   const dedupTtl = parseOptionalWhole(values.dedupTtl, 'Dedup TTL', 1, MAX_DELAY_MS);
   if (!dedupTtl.ok) return dedupTtl;
-  const hasDedup = dedupTtl.value !== undefined || values.dedupExtend || values.dedupReplace;
+  const keepLastIfActive = Boolean(values.dedupKeepLastIfActive);
+  const hasDedup =
+    dedupTtl.value !== undefined || values.dedupExtend || values.dedupReplace || keepLastIfActive;
   if (values.dedupExtend && values.dedupReplace) {
     return { ok: false, msg: 'Dedup extend and replace are mutually exclusive' };
   }
@@ -221,6 +225,7 @@ export function buildCronBody(
       ...(dedupTtl.value !== undefined ? { ttl: dedupTtl.value } : {}),
       ...(values.dedupExtend ? { extend: true } : {}),
       ...(values.dedupReplace ? { replace: true } : {}),
+      ...(keepLastIfActive ? { keepLastIfActive: true } : {}),
     };
   }
 

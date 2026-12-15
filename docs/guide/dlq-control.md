@@ -16,7 +16,7 @@ Inspect the dead-lettered jobs of one queue at a time. Open it to see why jobs f
 | Task | How |
 | --- | --- |
 | Pick a queue | Choose it in the queue picker. The view jumps back to page 1 of that queue's DLQ. |
-| Read the failure history | Expand a row to see each attempt's error and timestamp (`attempts[]`). |
+| Read the failure history | Expand a row to see `processed by <worker>` (when recorded) and each attempt's error and timestamp (`attempts[]`). |
 | Open the job | Click the job ID to open the [Job Inspector](/guide/job-inspector). |
 | Filter rows | Pick a failure reason or type part of a job ID. Rows sort newest first by `enteredAt`. |
 | Export | Click **Export** to download the rows on screen as CSV. |

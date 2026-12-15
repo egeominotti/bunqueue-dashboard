@@ -21,6 +21,10 @@ import { FleetNodeCard } from '@/features/fleet/FleetNodeCard';
 import { useFleetSnapshots } from '@/features/fleet/useFleetSnapshots';
 import { cn } from '@/lib/cn';
 import { confirmAction } from '@/lib/governance';
+import { useScopedState } from '@/lib/useScopedState';
+
+const EMPTY_BUSY: Record<string, string> = {};
+const EMPTY_ERRORS: Record<string, string> = {};
 
 function topologyGroups(nodes: readonly FleetNodeSnapshot[]) {
   const groups = new Map<string, FleetNodeSnapshot[]>();
@@ -47,10 +51,13 @@ export function Fleet() {
   const activateProfile = useConnectionStore((state) => state.activateProfile);
   const profilesKey = useMemo(() => JSON.stringify(profiles), [profiles]);
   const { data, error, loading, refetch } = useFleetSnapshots(profilesKey);
-  const [busy, setBusy] = useState<Record<string, string>>({});
-  const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useScopedState<Record<string, string>>(profilesKey, EMPTY_BUSY);
+  const [actionErrors, setActionErrors] = useScopedState<Record<string, string>>(
+    profilesKey,
+    EMPTY_ERRORS
+  );
   const [gcBusy, setGcBusy] = useState(false);
-  const [gcResult, setGcResult] = useState<FleetGcSummary | null>(null);
+  const [gcResult, setGcResult] = useScopedState<FleetGcSummary | null>(profilesKey, null);
   const busyRef = useRef<Set<string>>(new Set());
   const actionControllers = useRef<Map<string, AbortController>>(new Map());
   const mounted = useRef(true);
@@ -84,9 +91,6 @@ export function Fleet() {
     for (const controller of actionControllers.current.values()) controller.abort();
     actionControllers.current.clear();
     busyRef.current.clear();
-    setBusy({});
-    setActionErrors({});
-    setGcResult(null);
   }, [profilesKey]);
 
   const compactAll = async () => {

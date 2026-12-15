@@ -1,5 +1,5 @@
 import type { BulkJobBody } from '@/lib/bq';
-import { validateRepeatObject } from '@/lib/bq/repeatValidation';
+import { validateKeepJobsPolicy, validateRepeatObject } from '@/lib/bq/repeatValidation';
 import { opaqueHttpIdError } from '@/lib/upstreamPaths';
 import { MAX_JOB_DATA_BYTES, MAX_JOB_DATA_CHARS, utf8ByteLength } from '../addJob/data';
 import { MAX_GROUP_PRIORITY } from '../addJob/options';
@@ -51,6 +51,7 @@ function specOptionError(raw: Record<string, unknown>): string | null {
   if (unknown.length) return `unknown job option(s): ${unknown.join(', ')}`;
 
   const numericChecks: Array<[string, string, number, number]> = [
+    ['weight', 'weight', 1, Number.MAX_SAFE_INTEGER],
     ['delay', 'delay', 0, MAX_DELAY_MS],
     ['maxAttempts', 'maxAttempts', 1, 1000],
     ['timeout', 'timeout', 0, MAX_DURATION_MS],
@@ -68,7 +69,7 @@ function specOptionError(raw: Record<string, unknown>): string | null {
   if (raw.backoff !== undefined) {
     const backoff = asBackoff(raw.backoff);
     if (backoff === undefined) {
-      return 'backoff must be a number or {"type":"fixed|exponential","delay":number,"maxDelay"?:number} with no extra keys';
+      return 'backoff must be a number or {"type":string,"delay":number,"maxDelay"?:number,"jitter"?:0..1} with no extra keys';
     }
     const error = numericError(
       typeof backoff === 'number' ? backoff : backoff.delay,
@@ -109,8 +110,12 @@ function specOptionError(raw: Record<string, unknown>): string | null {
       return 'name must be a non-empty string (or finite number) of at most 256 characters';
     }
   }
-  for (const key of ['removeOnComplete', 'removeOnFail', 'durable', 'lifo']) {
+  for (const key of ['durable', 'lifo']) {
     if (raw[key] !== undefined && typeof raw[key] !== 'boolean') return `${key} must be a boolean`;
+  }
+  for (const key of ['removeOnComplete', 'removeOnFail'] as const) {
+    const keep = validateKeepJobsPolicy(raw[key], key);
+    if (!keep.ok) return keep.error;
   }
   for (const key of ['jobId', 'customId', 'uniqueKey']) {
     const value = raw[key];

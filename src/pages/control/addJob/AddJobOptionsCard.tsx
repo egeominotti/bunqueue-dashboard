@@ -27,6 +27,16 @@ export function AddJobOptionsCard({
           onChange={(value) => setValue('priority', value)}
         />
         <NumberField
+          label="Weight"
+          hint="cost units (default 1)"
+          name="weight"
+          value={values.weight}
+          min={1}
+          max={Number.MAX_SAFE_INTEGER}
+          placeholder="1"
+          onChange={(value) => setValue('weight', value)}
+        />
+        <NumberField
           label="Delay (ms)"
           name="delay"
           value={values.delay}
@@ -82,6 +92,11 @@ export function AddJobOptionsCard({
             <option value="">flat</option>
             <option value="fixed">fixed</option>
             <option value="exponential">exponential</option>
+            {values.backoffType !== '' &&
+              values.backoffType !== 'fixed' &&
+              values.backoffType !== 'exponential' && (
+                <option value={values.backoffType}>{values.backoffType}</option>
+              )}
           </Select>
         </Field>
         <NumberField
@@ -94,6 +109,18 @@ export function AddJobOptionsCard({
           placeholder="—"
           onChange={(value) => setValue('backoffMaxDelay', value)}
         />
+        <Field label="Backoff jitter (0-1)" hint="0 = deterministic">
+          <Input
+            type="number"
+            min={0}
+            max={1}
+            step="0.05"
+            name="backoff-jitter"
+            value={values.backoffJitter}
+            onChange={(event) => setValue('backoffJitter', event.target.value)}
+            placeholder="0.5"
+          />
+        </Field>
         <NumberField
           label="Timeout (ms)"
           name="timeout"

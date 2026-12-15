@@ -1,5 +1,6 @@
 import { Unpackr } from 'msgpackr';
 import { WORKFLOW_LIMITS } from './types';
+import { decodeV1WorkflowBlob, isV1WorkflowBlob } from './v1Codec';
 
 const unpackr = new Unpackr({ structuredClone: true });
 
@@ -14,7 +15,7 @@ export function decodeWorkflowValue(
     throw new Error(`Workflow ${label} exceeds the ${cap}-byte inspection limit`);
   }
   try {
-    return unpackr.unpack(blob);
+    return isV1WorkflowBlob(blob) ? decodeV1WorkflowBlob(blob) : unpackr.unpack(blob);
   } catch (error) {
     throw new Error(`Could not decode workflow ${label}: ${(error as Error).message}`);
   }
@@ -53,6 +54,14 @@ export function jsonSafeWorkflowValue(value: unknown): unknown {
     seen.add(entry);
     try {
       if (entry instanceof Date) return Number.isNaN(entry.getTime()) ? null : entry.toISOString();
+      if (entry instanceof RegExp) return entry.toString();
+      if (entry instanceof Error) {
+        return {
+          name: entry.name,
+          message: entry.message,
+          ...(entry.cause !== undefined ? { cause: visit(entry.cause, depth + 1) } : {}),
+        };
+      }
       if (ArrayBuffer.isView(entry) || entry instanceof ArrayBuffer) {
         return `<binary ${entry.byteLength} B>`;
       }
