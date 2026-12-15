@@ -23,7 +23,8 @@ export async function collectJobsForExport(
   queue: string,
   status: JobStatusFilter,
   search: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  asc?: boolean
 ): Promise<JobFull[]> {
   const matching: JobFull[] = [];
   const seen = new Set<string>();
@@ -33,7 +34,7 @@ export async function collectJobsForExport(
   for (;;) {
     signal.throwIfAborted();
     const limit = offset === JOB_EXPORT_LIMIT ? 1 : Math.min(PAGE_SIZE, JOB_EXPORT_LIMIT - offset);
-    const { jobs } = await client.jobsList(queue, states, limit, offset);
+    const { jobs } = await client.jobsList(queue, states, limit, offset, asc);
     signal.throwIfAborted();
     if (jobs.length > limit) throw new Error('The server returned an invalid export page.');
     if (offset === JOB_EXPORT_LIMIT) {

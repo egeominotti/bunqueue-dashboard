@@ -23,7 +23,8 @@ export interface ServerTargetClient {
     queue: string,
     states?: string[],
     limit?: number,
-    offset?: number
+    offset?: number,
+    asc?: boolean
   ) => Promise<{ ok: true; jobs: JobFull[] }>;
   job: (id: string) => Promise<{ ok: true; job: JobFull }>;
   dlqStats: (queue: string) => Promise<{ ok: true; stats: DlqStatsFull }>;
@@ -140,11 +141,12 @@ export function createServerTargetClient(
         throw new BqError('Malformed queue counts response.', 200);
       return { ok: true, counts: counts as Record<string, number> };
     },
-    jobsList: async (queue: string, states?: string[], limit = 50, offset = 0) => {
+    jobsList: async (queue: string, states?: string[], limit = 50, offset = 0, asc?: boolean) => {
       const search = new URLSearchParams();
       if (states?.length) search.set('states', states.join(','));
       search.set('limit', String(limit));
       search.set('offset', String(offset));
+      if (asc !== undefined) search.set('asc', String(asc));
       const result = okRecord(
         await at<unknown>(`/queues/${queueHttpPathSegment(queue)}/jobs/list?${search}`),
         'jobs list'

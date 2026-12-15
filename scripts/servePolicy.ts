@@ -16,13 +16,7 @@ export const RESPONSE_SECURITY_HEADERS = {
   'Cross-Origin-Opener-Policy': 'same-origin',
 } as const;
 
-/**
- * Document CSP: scripts only from this origin plus the exact inline scripts the
- * shipped index.html carries (the pre-paint theme script), pinned by SHA-256, so
- * an injected inline script cannot run. Styles stay open (Tailwind sets inline
- * styles); fetch targets stay open unless `connectSrc` restricts them, because
- * fleet profiles may point at other brokers.
- */
+/** Document CSP: 'self' plus SHA-256 of inline index.html scripts; optional connectSrc. */
 export function documentCsp(indexHtml: string, connectSrc?: string): string {
   const hashes = [...indexHtml.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(
     (match) => `'sha256-${createHash('sha256').update(match[1] ?? '').digest('base64')}'`
@@ -50,17 +44,10 @@ export function isLoopbackHost(host: string): boolean {
     octets.length === 4 &&
     octets[0] === '127' &&
     octets.every((octet) => /^\d{1,3}$/.test(octet) && Number(octet) <= 255);
-  return (
-    value === 'localhost' ||
-    value === '::1' ||
-    value === '0:0:0:0:0:0:0:1' ||
-    ipv4Loopback
-  );
+  return value === 'localhost' || value === '::1' || value === '0:0:0:0:0:0:0:1' || ipv4Loopback;
 }
 
-export function isLoopbackBind(host: string): boolean {
-  return isLoopbackHost(host);
-}
+export const isLoopbackBind = (host: string): boolean => isLoopbackHost(host);
 
 function configuredValues(value: string | undefined): string[] {
   return (value ?? '')
@@ -258,11 +245,15 @@ export function downstreamHeaders(
   return headers;
 }
 
+const JOB_STREAM_PATH_RE = /^\/(?:api|brokers\/[^/]+)\/jobs\/[^/]+\/stream$/;
+
 /** True when a proxied /api request or response is an SSE/event stream needing no idle timeout. */
 export function isStreamingProxyRequest(pathname: string, req: Request, res?: Response): boolean {
   if (res) return (res.headers.get('content-type')?.toLowerCase() ?? '').includes('text/event-stream');
   const accept = req.headers.get('accept')?.toLowerCase() ?? '';
-  return accept.includes('text/event-stream') || pathname === '/api/events' || pathname.startsWith('/api/events/');
+  if (accept.includes('text/event-stream') || pathname === '/api/events' || pathname.startsWith('/api/events/')) return true;
+  if (!JOB_STREAM_PATH_RE.test(pathname)) return false;
+  try { return new URL(req.url).searchParams.get('mode') !== 'json'; } catch { return true; }
 }
 
 export interface ServeRequestServer {

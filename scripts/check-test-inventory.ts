@@ -7,6 +7,7 @@ const projectRoot = resolve(import.meta.dir, '..');
 const lcovPath = process.env.LCOV_PATH || resolve(projectRoot, 'coverage/lcov.info');
 
 const externalEntrypoints = new Map([
+  ['agent/backup/standaloneCli.ts', 'executed by the standalone --bq-backup subprocess'],
   ['agent/backup/standaloneWorker.ts', 'spawned by the backup process executor'],
   ['agent/dbReadWorker.ts', 'SQLite thread inside the supervised disposable process'],
   ['agent/db/readProcessMain.ts', 'executed by real SQLite process, source and native-binary smoke tests'],
@@ -16,6 +17,7 @@ const externalEntrypoints = new Map([
 ]);
 
 const typeOnlyModules = new Set([
+  'agent/backup/bunqueueCli.d.ts',
   'agent/backup/workerProtocol.ts',
   'agent/flow/types.ts',
   'agent/manager/types.ts',
@@ -28,6 +30,7 @@ const typeOnlyModules = new Set([
   'src/lib/bqTypes.ts',
   'src/lib/controlTypes.ts',
   'src/lib/types.ts',
+  'src/lib/workflowTypes.ts',
   'src/pages/control/bulkAdd/formTypes.ts',
   'src/pages/control/database/types.ts',
   'src/pages/control/jobInspector/types.ts',

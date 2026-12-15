@@ -9,6 +9,7 @@ export const MAX_GROUP_PRIORITY = 2_097_151;
 
 interface AddJobNumericInput {
   priority: string;
+  weight?: string;
   delay: string;
   maxAttempts: string;
   backoff: string;
@@ -23,6 +24,7 @@ interface AddJobNumericInput {
 
 interface AddJobNumericOptions {
   priority?: number;
+  weight?: number;
   delay?: number;
   maxAttempts?: number;
   backoff?: number;
@@ -51,6 +53,7 @@ export function parseAddJobNumbers(
       min: grouped ? 0 : -1_000_000,
       max: grouped ? MAX_GROUP_PRIORITY : 1_000_000,
     },
+    { key: 'weight', label: 'Weight', min: 1, max: Number.MAX_SAFE_INTEGER },
     { key: 'delay', label: 'Delay', min: 0, max: MAX_DELAY_MS },
     { key: 'maxAttempts', label: 'Max attempts', min: 1, max: 1000 },
     { key: 'backoff', label: 'Backoff', min: 0, max: MAX_DURATION_MS },
@@ -86,27 +89,39 @@ export function queueNameError(queue: string): string | null {
 
 export function resolveBackoff(
   delayMs: number | undefined,
-  type: '' | 'fixed' | 'exponential',
-  maxDelayMs?: number
+  type: '' | 'fixed' | 'exponential' | (string & {}),
+  maxDelayMs?: number,
+  jitter?: number
 ): { ok: true; backoff: Backoff | undefined } | { ok: false; msg: string } {
-  if (maxDelayMs != null && !type) {
+  const strategy = type.trim();
+  if (maxDelayMs != null && !strategy) {
     return {
       ok: false,
       msg: 'Backoff max delay requires a backoff strategy (fixed or exponential)',
     };
   }
+  if (jitter != null && !strategy) {
+    return {
+      ok: false,
+      msg: 'Backoff jitter requires a backoff strategy (fixed or exponential)',
+    };
+  }
+  if (jitter != null && (!Number.isFinite(jitter) || jitter < 0 || jitter > 1)) {
+    return { ok: false, msg: 'Backoff jitter must be between 0 and 1' };
+  }
   if (delayMs == null) {
-    return type
+    return strategy
       ? { ok: false, msg: 'Backoff strategy needs a base delay in Backoff (ms)' }
       : { ok: true, backoff: undefined };
   }
-  if (!type) return { ok: true, backoff: delayMs };
+  if (!strategy) return { ok: true, backoff: delayMs };
   return {
     ok: true,
     backoff: {
-      type,
+      type: strategy,
       delay: delayMs,
       ...(maxDelayMs != null ? { maxDelay: maxDelayMs } : {}),
+      ...(jitter != null ? { jitter } : {}),
     },
   };
 }
@@ -183,9 +198,10 @@ export function resolveDedupOptions(
   dedupTtl: number | undefined,
   dedupExtend: boolean,
   dedupReplace: boolean,
-  uniqueKey: string
+  uniqueKey: string,
+  dedupKeepLastIfActive = false
 ): { ok: true; dedup?: DedupOptions } | { ok: false; msg: string } {
-  const hasDedup = dedupTtl !== undefined || dedupExtend || dedupReplace;
+  const hasDedup = dedupTtl !== undefined || dedupExtend || dedupReplace || dedupKeepLastIfActive;
   if (!hasDedup) return { ok: true };
   if (dedupExtend && dedupReplace) {
     return { ok: false, msg: 'Dedup extend and replace are mutually exclusive' };
@@ -202,6 +218,7 @@ export function resolveDedupOptions(
       ...(dedupTtl !== undefined ? { ttl: dedupTtl } : {}),
       ...(dedupExtend ? { extend: true } : {}),
       ...(dedupReplace ? { replace: true } : {}),
+      ...(dedupKeepLastIfActive ? { keepLastIfActive: true } : {}),
     },
   };
 }
@@ -210,7 +227,7 @@ type CloneOptions = CloneJobState['clone']['options'];
 
 export interface AddJobCloneDefaults {
   backoff: string;
-  backoffType: '' | 'fixed' | 'exponential';
+  backoffType: '' | 'fixed' | 'exponential' | (string & {});
   tags: string;
   groupId: string;
   ttl: string;

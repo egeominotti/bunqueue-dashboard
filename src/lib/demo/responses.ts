@@ -64,3 +64,40 @@ export function sseResponse(signal?: AbortSignal | null, queueFilter?: string): 
   });
   return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
 }
+
+export function jobStreamSseResponse(jobId: string, signal?: AbortSignal | null): Response {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(':connected\n\n'));
+      controller.enqueue(
+        encoder.encode(
+          `id: 3\nevent: chunk\ndata: ${JSON.stringify({
+            seq: 3,
+            event: 'chunk',
+            data: 'Streaming live update…\n',
+            timestamp: Date.now(),
+          })}\n\n`
+        )
+      );
+      const close = () => {
+        try {
+          controller.close();
+        } catch {}
+      };
+      if (signal?.aborted) close();
+      else signal?.addEventListener('abort', close, { once: true });
+      setTimeout(() => {
+        try {
+          controller.enqueue(
+            encoder.encode(
+              `event: done\ndata: ${JSON.stringify({ jobId, state: 'completed' })}\n\n`
+            )
+          );
+          controller.close();
+        } catch {}
+      }, 600);
+    },
+  });
+  return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+}

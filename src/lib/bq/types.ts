@@ -38,7 +38,22 @@ export interface DbCsvExportResult {
   cap: DbExportCap;
 }
 
-export type Backoff = number | { type: 'fixed' | 'exponential'; delay: number; maxDelay?: number };
+export interface KeepJobs {
+  age?: number;
+  count?: number;
+  limit?: number;
+}
+
+export type KeepJobsPolicy = boolean | number | KeepJobs;
+
+export interface BackoffObject {
+  type: 'fixed' | 'exponential' | (string & {});
+  delay: number;
+  maxDelay?: number;
+  jitter?: number;
+}
+
+export type Backoff = number | BackoffObject;
 
 /** Bunqueue 2.9.23 RepeatConfig: interval (`every`) and/or cron (`pattern`). */
 export interface RepeatOptions {
@@ -57,6 +72,23 @@ export interface DedupOptions {
   ttl?: number;
   extend?: boolean;
   replace?: boolean;
+  keepLastIfActive?: boolean;
+}
+
+export interface JobStreamChunk {
+  seq: number;
+  event: string;
+  data: unknown;
+  timestamp: number;
+}
+
+export interface JobStreamSnapshot {
+  chunks: JobStreamChunk[];
+  closed: boolean;
+  state?: string;
+  result?: unknown;
+  error?: string;
+  truncated: boolean;
 }
 
 export interface HeapMB {
@@ -74,8 +106,9 @@ export interface AddJobBody {
   backoff?: Backoff;
   timeout?: number;
   jobId?: string;
-  removeOnComplete?: boolean;
-  removeOnFail?: boolean;
+  weight?: number;
+  removeOnComplete?: KeepJobsPolicy;
+  removeOnFail?: KeepJobsPolicy;
   durable?: boolean;
   ttl?: number;
   uniqueKey?: string;
@@ -101,8 +134,8 @@ export interface CronJobOptions {
   timeout?: number;
   delay?: number;
   stallTimeout?: number;
-  removeOnComplete?: boolean;
-  removeOnFail?: boolean;
+  removeOnComplete?: KeepJobsPolicy;
+  removeOnFail?: KeepJobsPolicy;
 }
 
 export interface CreateCronBody {

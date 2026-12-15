@@ -1,4 +1,4 @@
-import type { RepeatOptions } from './types';
+import type { KeepJobsPolicy, RepeatOptions } from './types';
 
 export const MAX_REPEAT_MS = 365 * 24 * 60 * 60 * 1000;
 export const MAX_BACKOFF_MAX_DELAY_MS = 86_400_000;
@@ -16,7 +16,8 @@ const ALLOWED_REPEAT_KEYS = new Set([
   'jobId',
 ]);
 
-const ALLOWED_BACKOFF_KEYS = new Set(['type', 'delay', 'maxDelay']);
+const ALLOWED_BACKOFF_KEYS = new Set(['type', 'delay', 'maxDelay', 'jitter']);
+const ALLOWED_KEEP_JOBS_KEYS = new Set(['age', 'count', 'limit']);
 const ISO_DATE_RE =
   /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 
@@ -205,8 +206,11 @@ export function assertSafeBackoff(backoff: unknown): void {
   const type = raw.type;
   const delay = raw.delay;
   const maxDelay = raw.maxDelay;
-  if (type !== 'fixed' && type !== 'exponential') {
-    throw new TypeError('Backoff "type" must be "fixed" or "exponential"');
+  const jitter = raw.jitter;
+  if (typeof type !== 'string' || type.trim().length === 0 || type.length > 128) {
+    throw new TypeError(
+      'Backoff "type" must be a non-empty strategy name (e.g. "fixed" or "exponential")'
+    );
   }
   if (typeof delay !== 'number' || !Number.isFinite(delay) || delay < 0) {
     throw new TypeError('Backoff "delay" must be a non-negative finite number');
@@ -222,4 +226,66 @@ export function assertSafeBackoff(backoff: unknown): void {
       `Backoff "maxDelay" must be a finite number from 0 to ${MAX_BACKOFF_MAX_DELAY_MS} ms`
     );
   }
+  if (
+    jitter !== undefined &&
+    (typeof jitter !== 'number' || !Number.isFinite(jitter) || jitter < 0 || jitter > 1)
+  ) {
+    throw new TypeError('Backoff "jitter" must be a finite number from 0 to 1');
+  }
+}
+
+export function validateKeepJobsPolicy(
+  value: unknown,
+  field = 'KeepJobs'
+): { ok: true; policy: KeepJobsPolicy | undefined } | { ok: false; error: string } {
+  if (value === undefined) return { ok: true, policy: undefined };
+  if (typeof value === 'boolean') return { ok: true, policy: value };
+  if (typeof value === 'number') {
+    if (!Number.isSafeInteger(value) || value < -1) {
+      return { ok: false, error: `${field} number must be a whole integer >= -1` };
+    }
+    return { ok: true, policy: value };
+  }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return {
+      ok: false,
+      error: `${field} must be a boolean, integer >= -1, or { age?, count?, limit? }`,
+    };
+  }
+  const raw = value as Record<string, unknown>;
+  const unsupported = Object.keys(raw).filter((key) => !ALLOWED_KEEP_JOBS_KEYS.has(key));
+  if (unsupported.length) {
+    return { ok: false, error: `${field} has unsupported option(s): ${unsupported.join(', ')}` };
+  }
+  if (
+    raw.age !== undefined &&
+    (typeof raw.age !== 'number' || !Number.isFinite(raw.age) || raw.age < 0)
+  ) {
+    return { ok: false, error: `${field}.age must be a non-negative finite number of seconds` };
+  }
+  if (
+    raw.count !== undefined &&
+    (typeof raw.count !== 'number' || !Number.isSafeInteger(raw.count) || raw.count < -1)
+  ) {
+    return { ok: false, error: `${field}.count must be a whole integer >= -1` };
+  }
+  if (
+    raw.limit !== undefined &&
+    (typeof raw.limit !== 'number' || !Number.isSafeInteger(raw.limit) || raw.limit < 1)
+  ) {
+    return { ok: false, error: `${field}.limit must be a positive whole integer` };
+  }
+  return {
+    ok: true,
+    policy: {
+      ...(raw.age !== undefined ? { age: raw.age as number } : {}),
+      ...(raw.count !== undefined ? { count: raw.count as number } : {}),
+      ...(raw.limit !== undefined ? { limit: raw.limit as number } : {}),
+    },
+  };
+}
+
+export function assertSafeKeepJobs(value: unknown, field: string): void {
+  const result = validateKeepJobsPolicy(value, field);
+  if (!result.ok) throw new TypeError(result.error);
 }

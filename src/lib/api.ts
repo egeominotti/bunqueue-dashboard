@@ -152,6 +152,7 @@ export interface JobsListParams {
   states?: string[];
   limit?: number;
   offset?: number;
+  asc?: boolean;
 }
 
 export const api = {
@@ -195,6 +196,7 @@ export const api = {
     if (params.states?.length) sp.set('states', params.states.join(','));
     sp.set('limit', String(params.limit ?? 50));
     sp.set('offset', String(params.offset ?? 0));
+    if (params.asc !== undefined) sp.set('asc', String(params.asc));
     return request<{ ok: boolean; jobs: Job[] }>(
       `/queues/${q(queue)}/jobs/list?${sp.toString()}`,
       withSignal(signal)

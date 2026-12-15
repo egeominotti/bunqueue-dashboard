@@ -80,7 +80,7 @@ export function CronAdvancedFields({
         <div className="mb-2 text-[0.786rem] uppercase tracking-wider text-faint">
           Cron deduplication
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           <Field label="Dedup TTL (ms)" hint="blank = no TTL">
             <Input
               type="number"
@@ -105,6 +105,12 @@ export function CronAdvancedFields({
             label="replace duplicate"
             checked={values.dedupReplace}
             onChange={(checked) => setValue('dedupReplace', checked)}
+          />
+          <ToggleField
+            className="items-end pb-2"
+            label="keep last if active"
+            checked={Boolean(values.dedupKeepLastIfActive)}
+            onChange={(checked) => setValue('dedupKeepLastIfActive', checked)}
           />
         </div>
       </div>
@@ -157,6 +163,18 @@ export function CronAdvancedFields({
             placeholder="—"
             onChange={(value) => setValue('jobBackoffMaxDelay', value)}
           />
+          <Field label="Backoff jitter (0-1)">
+            <Input
+              type="number"
+              min={0}
+              max={1}
+              step="0.05"
+              name="cron-job-backoff-jitter"
+              value={values.jobBackoffJitter ?? ''}
+              onChange={(event) => setValue('jobBackoffJitter', event.target.value)}
+              placeholder="0.5"
+            />
+          </Field>
           <NumberField
             label="Timeout (ms)"
             name="cron-job-timeout"

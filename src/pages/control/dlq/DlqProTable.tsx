@@ -59,20 +59,28 @@ export function DlqProTable({
                   </td>
                   <td className="max-w-md px-4 py-2.5 text-xs text-danger/90">
                     {entry.error ? (
-                      <div className="flex items-start gap-1">
-                        <button
-                          type="button"
-                          title={entry.error}
-                          aria-expanded={expanded.has(key)}
-                          onClick={() => onToggle(key)}
-                          className={cn(
-                            'block w-full rounded break-words text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan',
-                            !expanded.has(key) && 'line-clamp-2'
-                          )}
-                        >
-                          {entry.error}
-                        </button>
-                        {expanded.has(key) && <CopyButton value={entry.error} />}
+                      <div>
+                        <div className="flex items-start gap-1">
+                          <button
+                            type="button"
+                            title={entry.error}
+                            aria-expanded={expanded.has(key)}
+                            onClick={() => onToggle(key)}
+                            className={cn(
+                              'block w-full rounded break-words text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan',
+                              !expanded.has(key) && 'line-clamp-2'
+                            )}
+                          >
+                            {entry.error}
+                          </button>
+                          {expanded.has(key) && <CopyButton value={entry.error} />}
+                        </div>
+                        {expanded.has(key) && entry.job.processedBy?.trim() && (
+                          <div className="mt-1 text-[0.714rem] text-faint">
+                            processed by{' '}
+                            <span className="text-fg">{entry.job.processedBy.trim()}</span>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       '—'

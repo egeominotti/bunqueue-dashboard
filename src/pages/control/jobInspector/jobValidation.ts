@@ -1,4 +1,5 @@
 import { BqError } from '@/lib/bq';
+import { validateKeepJobsPolicy } from '@/lib/bq/repeatValidation';
 import type { JobFull } from '@/lib/bqTypes';
 
 const MAX_UPSTREAM_STACKTRACE_LINES = 10_000;
@@ -143,6 +144,7 @@ function validateRenderableJob(job: Record<string, unknown>, canonical: boolean)
   validateOptionalString(job, 'parentId', { nullable: true, nonEmpty: true });
   validateOptionalString(job, 'groupId', { nullable: true });
   validateOptionalString(job, 'progressMessage', { nullable: true });
+  validateOptionalString(job, 'processedBy', { nullable: true, nonEmpty: true });
 
   validateStringArray(job, 'childrenIds', { nonEmpty: true });
   validateStringArray(job, 'dependsOn', { nonEmpty: true });
@@ -155,6 +157,7 @@ function validateRenderableJob(job: Record<string, unknown>, canonical: boolean)
   }
 
   validateOptionalNumber(job, 'priority', { integer: true });
+  validateOptionalNumber(job, 'weight', { integer: true, min: 1 });
   validateOptionalNumber(job, 'createdAt');
   validateOptionalNumber(job, 'runAt');
   validateOptionalNumber(job, 'startedAt', { nullable: true });
@@ -167,8 +170,13 @@ function validateRenderableJob(job: Record<string, unknown>, canonical: boolean)
   validateOptionalNumber(job, 'progress', { min: 0, max: 100 });
   validateOptionalNumber(job, 'lastHeartbeat');
   validateOptionalNumber(job, 'stallCount', { integer: true, min: 0 });
-  validateOptionalBoolean(job, 'removeOnComplete');
-  validateOptionalBoolean(job, 'removeOnFail');
+  validateOptionalBoolean(job, 'deduplicationKeepLastIfActive');
+  for (const field of ['removeOnComplete', 'removeOnFail'] as const) {
+    if (Object.hasOwn(job, field) && job[field] !== undefined) {
+      const keep = validateKeepJobsPolicy(job[field], `job.${field}`);
+      if (!keep.ok) invalidJobEnvelope(keep.error);
+    }
+  }
 
   if (Object.hasOwn(job, 'backoffConfig') && job.backoffConfig !== undefined) {
     const config = job.backoffConfig;
@@ -177,14 +185,15 @@ function validateRenderableJob(job: Record<string, unknown>, canonical: boolean)
         invalidJobEnvelope('job.backoffConfig must be an object or null');
       }
       const raw = config as Record<string, unknown>;
-      if (raw.type !== 'fixed' && raw.type !== 'exponential') {
-        invalidJobEnvelope('job.backoffConfig.type must be fixed or exponential');
+      if (typeof raw.type !== 'string' || !raw.type.trim() || raw.type.length > 128) {
+        invalidJobEnvelope('job.backoffConfig.type must be a non-empty strategy string');
       }
       validateOptionalNumber(raw, 'delay', { integer: true, min: 0 }, 'job.backoffConfig');
       if (!Object.hasOwn(raw, 'delay') || raw.delay === undefined) {
         invalidJobEnvelope('job.backoffConfig.delay is required');
       }
       validateOptionalNumber(raw, 'maxDelay', { integer: true, min: 0 }, 'job.backoffConfig');
+      validateOptionalNumber(raw, 'jitter', { min: 0, max: 1 }, 'job.backoffConfig');
     }
   }
 

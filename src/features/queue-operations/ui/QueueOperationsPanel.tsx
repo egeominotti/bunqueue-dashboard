@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Field, Input } from '@/components/ui/form';
 import { currentControlConnectionEpoch } from '@/lib/controlConnectionEpoch';
 import { useControlActionGuard } from '@/lib/useControlActionGuard';
+import { useScopedState } from '@/lib/useScopedState';
 import type {
   QueueLimitSnapshot,
   QueueOperationsRepository,
@@ -41,15 +42,17 @@ export function QueueOperationsPanel({
     loading: boolean;
     error: string;
   } | null>(null);
-  const [busy, setBusy] = useState('');
-  const [actionError, setActionError] = useState('');
+  const [busy, setBusy] = useScopedState(scopeKey, '');
+  const [actionError, setActionError] = useScopedState(scopeKey, '');
   const lock = useRef(false);
   const limitRequest = useRef(0);
   const limitAbort = useRef<AbortController | null>(null);
   const runAbort = useRef<AbortController | null>(null);
   const active = useRef(true);
   const maxJobsRef = useRef(maxJobs);
-  maxJobsRef.current = maxJobs;
+  useLayoutEffect(() => {
+    maxJobsRef.current = maxJobs;
+  }, [maxJobs]);
   const limits =
     limitsState?.scopeKey === scopeKey
       ? limitsState
@@ -74,9 +77,6 @@ export function QueueOperationsPanel({
     runAbort.current?.abort();
     runAbort.current = null;
     lock.current = false;
-    setLimitsState(null);
-    setBusy('');
-    setActionError('');
   }, [scopeKey]);
 
   const loadLimits = useCallback(async () => {

@@ -118,7 +118,7 @@ export async function loadClassicQueueDetail(name: string, signal: AbortSignal) 
   const [rawDetail, recentJobs] = await Promise.all([
     api.queueDetail(name, false, signal),
     api
-      .jobsList(name, { states: RECENT_STATES, limit: 12 }, signal)
+      .jobsList(name, { states: RECENT_STATES, limit: 12, asc: false }, signal)
       .then((result) => ({ jobs: parseClassicRecentJobs(result), error: null as string | null }))
       .catch((recentError: unknown) => ({
         jobs: [] as Job[],

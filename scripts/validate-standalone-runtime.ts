@@ -33,7 +33,7 @@ function assert(condition: unknown, message: string): asserts condition {
 }
 
 async function stop(): Promise<void> {
-  if (!runtime || runtime.exitCode !== null) return;
+  if (!runtime || runtime.exitCode !== null || runtime.signalCode !== null) return;
   runtime.kill('SIGTERM');
   let timer: ReturnType<typeof setTimeout> | undefined;
   const code = await Promise.race([
@@ -136,13 +136,29 @@ try {
   assert(status.status === 'stopped', 'Standalone unexpectedly auto-started a server');
   const saved = await request(url, '/agent/control/config', {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ extraEnv: { NATIVE_PERSISTENCE_CHECK: 'saved' } }),
+    body: JSON.stringify({
+      extraEnv: {
+        NATIVE_PERSISTENCE_CHECK: 'saved',
+        S3_BACKUP_ENABLED: 'false',
+        S3_ACCESS_KEY_ID: 'smoke-key',
+        S3_SECRET_ACCESS_KEY: 'smoke-secret',
+        S3_BUCKET: 'smoke-bucket',
+      },
+    }),
   });
   assert(saved.ok, `Configuration save failed: ${await saved.text()}`);
-  for (const path of ['/db/tables', '/db/info', '/db/tables/jobs', '/db/tables/jobs/schema', '/db/tables/jobs/cell?rowid=1&column=data', '/workflows', '/workflows/stats']) {
+  const managedTarget = encodeURIComponent(`http://127.0.0.1:${status.config.httpPort}`);
+  for (const path of ['/db/tables', '/db/info', '/db/tables/jobs', '/db/tables/jobs/schema', '/db/tables/jobs/cell?rowid=1&column=data', '/workflows', '/workflows/stats', `/backup/status?target=${managedTarget}`]) {
     const response = await request(url, `/agent${path}`);
     assert(response.ok, `${path} failed: ${await response.text()}`);
   }
+  const backupCli = Bun.spawn([...command, '--bq-backup', 'backup', '--help'], {
+    cwd: scratch,
+    env: { PATH: join(scratch, 'empty-bin'), SystemRoot: process.env.SystemRoot, TEMP: scratch, TMPDIR: scratch },
+    stdout: 'pipe', stderr: 'pipe',
+  });
+  const backupCliOut = await new Response(backupCli.stdout).text();
+  assert((await backupCli.exited) === 0 && backupCliOut.toLowerCase().includes('backup'), 'Compiled --bq-backup CLI submode failed');
   const query = await request(url, '/agent/db/query', { method: 'POST', body: JSON.stringify({ sql: 'SELECT 42 AS answer' }) });
   assert(query.ok && ((await query.json()) as DbQueryResult).rows[0]?.[0] === 42, 'Compiled SQLite query process failed');
   const csv = await request(url, '/agent/db/tables/jobs/export');
@@ -162,7 +178,11 @@ try {
   await stop();
   console.log(JSON.stringify({ status: 'ok', platform: process.platform, arch: process.arch, bun: Bun.version, checks, source: argument === '--source' }));
 } catch (error) {
-  if (runtime?.exitCode === null) { runtime.kill('SIGKILL'); await runtime.exited; }
+  if (runtime && runtime.exitCode === null && runtime.signalCode === null) {
+    runtime.kill('SIGKILL');
+    await runtime.exited;
+  }
+  runtime = undefined;
   console.error((await Promise.all(outputs)).join('\n'));
   throw error;
 } finally {

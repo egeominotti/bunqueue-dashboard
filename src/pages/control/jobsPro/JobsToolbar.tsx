@@ -3,12 +3,13 @@ import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/form';
 import { SearchInput } from '@/components/ui/SearchInput';
 import type { QueueSummaryFull } from '@/lib/bqTypes';
-import { JOB_STATUSES, type JobStatusFilter, selectionLabel } from './model';
+import { JOB_STATUSES, type JobSortOrder, type JobStatusFilter, selectionLabel } from './model';
 
 export function JobsToolbar({
   queue,
   summary,
   status,
+  sort = 'newest',
   search,
   searchRef,
   selectedTotal,
@@ -17,6 +18,7 @@ export function JobsToolbar({
   bulkBusy,
   onQueue,
   onStatus,
+  onSort,
   onSearch,
   onPromote,
   onClearSelection,
@@ -24,6 +26,7 @@ export function JobsToolbar({
   queue: string;
   summary: QueueSummaryFull[];
   status: JobStatusFilter;
+  sort?: JobSortOrder;
   search: string;
   searchRef?: RefObject<HTMLInputElement | null>;
   selectedTotal: number;
@@ -32,6 +35,7 @@ export function JobsToolbar({
   bulkBusy: boolean;
   onQueue: (queue: string) => void;
   onStatus: (status: JobStatusFilter) => void;
+  onSort?: (sort: JobSortOrder) => void;
   onSearch: (search: string) => void;
   onPromote: () => void;
   onClearSelection: () => void;
@@ -69,6 +73,17 @@ export function JobsToolbar({
                 {item === 'all' ? 'All states' : item}
               </option>
             ))}
+          </Select>
+        </div>
+        <div className="w-40">
+          <Select
+            aria-label="Sort order"
+            name="jobs-sort"
+            value={sort}
+            onChange={(event) => onSort?.(event.target.value as JobSortOrder)}
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
           </Select>
         </div>
         <SearchInput

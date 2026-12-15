@@ -1,5 +1,5 @@
-import type { Backoff, BulkJobBody, DedupOptions, RepeatOptions } from '@/lib/bq';
-import { validateRepeatObject } from '@/lib/bq/repeatValidation';
+import type { Backoff, BulkJobBody, DedupOptions, KeepJobsPolicy, RepeatOptions } from '@/lib/bq';
+import { validateKeepJobsPolicy, validateRepeatObject } from '@/lib/bq/repeatValidation';
 import { MAX_DELAY_MS, MAX_DURATION_MS } from './constants';
 
 export type ParseMode = 'spec' | 'raw';
@@ -33,20 +33,39 @@ export const asStringList = (value: unknown): string[] | undefined => {
 export const asPlainObject = <T>(value: unknown): T | undefined =>
   value != null && typeof value === 'object' && !Array.isArray(value) ? (value as T) : undefined;
 
+const ALLOWED_BACKOFF_SPEC_KEYS = new Set(['type', 'delay', 'maxDelay', 'jitter']);
+
 export const asBackoff = (value: unknown): Backoff | undefined => {
   const numeric = asNum(value);
   if (numeric !== undefined) return numeric;
   const raw = asPlainObject<Record<string, unknown>>(value);
-  if (!raw || (raw.type !== 'fixed' && raw.type !== 'exponential')) return undefined;
-  if (Object.keys(raw).some((key) => key !== 'type' && key !== 'delay' && key !== 'maxDelay')) {
-    return undefined;
-  }
+  if (!raw || typeof raw.type !== 'string') return undefined;
+  const type = raw.type.trim();
+  if (!type || raw.type.length > 128) return undefined;
+  if (Object.keys(raw).some((key) => !ALLOWED_BACKOFF_SPEC_KEYS.has(key))) return undefined;
   const delay = asNum(raw.delay);
   if (delay === undefined) return undefined;
-  if (raw.maxDelay === undefined) return { type: raw.type, delay };
-  const maxDelay = asNum(raw.maxDelay);
-  if (maxDelay === undefined || maxDelay < 0 || maxDelay > MAX_DURATION_MS) return undefined;
-  return { type: raw.type, delay, maxDelay };
+  let maxDelay: number | undefined;
+  if (raw.maxDelay !== undefined) {
+    maxDelay = asNum(raw.maxDelay);
+    if (maxDelay === undefined || maxDelay < 0 || maxDelay > MAX_DURATION_MS) return undefined;
+  }
+  let jitter: number | undefined;
+  if (raw.jitter !== undefined) {
+    jitter = asNum(raw.jitter);
+    if (jitter === undefined || jitter < 0 || jitter > 1) return undefined;
+  }
+  return {
+    type,
+    delay,
+    ...(maxDelay !== undefined ? { maxDelay } : {}),
+    ...(jitter !== undefined ? { jitter } : {}),
+  };
+};
+
+export const asKeepJobs = (value: unknown): KeepJobsPolicy | undefined => {
+  const parsed = validateKeepJobsPolicy(value);
+  return parsed.ok ? parsed.policy : undefined;
 };
 
 const asRepeat = (value: unknown): RepeatOptions | undefined => {
@@ -61,7 +80,7 @@ export function parseDedup(
 ): { ok: true; dedup: DedupOptions } | { ok: false; msg: string } {
   const raw = asPlainObject<Record<string, unknown>>(value);
   if (!raw) return { ok: false, msg: 'must be an object' };
-  const allowed = new Set(['ttl', 'extend', 'replace']);
+  const allowed = new Set(['ttl', 'extend', 'replace', 'keepLastIfActive']);
   const unknown = Object.keys(raw).filter((key) => !allowed.has(key));
   if (unknown.length) return { ok: false, msg: `has unknown option(s): ${unknown.join(', ')}` };
   if (
@@ -72,7 +91,7 @@ export function parseDedup(
   ) {
     return { ok: false, msg: `ttl must be a whole number from 1 to ${MAX_DELAY_MS} ms` };
   }
-  for (const key of ['extend', 'replace'] as const) {
+  for (const key of ['extend', 'replace', 'keepLastIfActive'] as const) {
     if (raw[key] !== undefined && typeof raw[key] !== 'boolean') {
       return { ok: false, msg: `${key} must be a boolean` };
     }
@@ -89,6 +108,9 @@ export function parseDedup(
       ...(typeof raw.ttl === 'number' ? { ttl: raw.ttl } : {}),
       ...(typeof raw.extend === 'boolean' ? { extend: raw.extend } : {}),
       ...(typeof raw.replace === 'boolean' ? { replace: raw.replace } : {}),
+      ...(typeof raw.keepLastIfActive === 'boolean'
+        ? { keepLastIfActive: raw.keepLastIfActive }
+        : {}),
     },
   };
 }
@@ -111,13 +133,14 @@ export function coerceBody(element: unknown, defaults: BulkDefaults, mode: Parse
       name: asStr(raw.name),
       data: raw.data,
       priority: asNum(raw.priority) ?? defaults.priority,
+      weight: asNum(raw.weight),
       delay: asNum(raw.delay),
       maxAttempts: asNum(raw.maxAttempts) ?? defaults.maxAttempts,
       backoff: asBackoff(raw.backoff) ?? defaults.backoff,
       timeout: asNum(raw.timeout) ?? defaults.timeout,
       jobId: asStr(raw.jobId) ?? asStr(raw.customId),
-      removeOnComplete: asBool(raw.removeOnComplete),
-      removeOnFail: asBool(raw.removeOnFail),
+      removeOnComplete: asKeepJobs(raw.removeOnComplete),
+      removeOnFail: asKeepJobs(raw.removeOnFail),
       durable: asBool(raw.durable),
       lifo: asBool(raw.lifo),
       ttl: asNum(raw.ttl),
@@ -140,6 +163,7 @@ export const SPEC_KEYS = new Set([
   'name',
   'data',
   'priority',
+  'weight',
   'delay',
   'maxAttempts',
   'backoff',
@@ -166,6 +190,7 @@ export const SPEC_KEYS = new Set([
 const SPEC_COERCERS: Record<string, (value: unknown) => unknown> = {
   name: asStr,
   priority: asNum,
+  weight: asNum,
   delay: asNum,
   maxAttempts: asNum,
   backoff: asBackoff,
@@ -174,8 +199,8 @@ const SPEC_COERCERS: Record<string, (value: unknown) => unknown> = {
   jobId: asStr,
   customId: asStr,
   uniqueKey: asStr,
-  removeOnComplete: asBool,
-  removeOnFail: asBool,
+  removeOnComplete: asKeepJobs,
+  removeOnFail: asKeepJobs,
   durable: asBool,
   lifo: asBool,
   tags: asStringList,

@@ -20,11 +20,45 @@ function formatDedup(job: JobFull): string | null {
   if (job.deduplicationTtl != null) parts.push(`TTL ${formatDuration(job.deduplicationTtl)}`);
   if (job.deduplicationExtend) parts.push('extend');
   if (job.deduplicationReplace) parts.push('replace');
+  if (job.deduplicationKeepLastIfActive) parts.push('keep last if active');
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+function formatKeepPolicy(policy: JobFull['removeOnComplete']): string | null {
+  if (policy === undefined || policy === false) return null;
+  if (policy === true || policy === 0) return 'remove immediately';
+  if (typeof policy === 'number') return policy < 0 ? 'keep all' : `keep ${policy}`;
+  const parts: string[] = [];
+  if (typeof policy.count === 'number') {
+    parts.push(
+      policy.count === 0
+        ? 'remove immediately'
+        : policy.count < 0
+          ? 'keep all'
+          : `keep ${policy.count}`
+    );
+  }
+  if (typeof policy.age === 'number') parts.push(`age ${formatDuration(policy.age * 1000)}`);
+  if (typeof policy.limit === 'number') parts.push(`limit ${policy.limit}`);
+  return parts.join(', ') || 'keep all';
+}
+
+function formatRetention(job: JobFull): string | null {
+  const onComplete = formatKeepPolicy(job.removeOnComplete);
+  const onFail = formatKeepPolicy(job.removeOnFail);
+  const parts: string[] = [];
+  if (onComplete) parts.push(`complete: ${onComplete}`);
+  if (onFail) parts.push(`fail: ${onFail}`);
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 export function JobSummary({ job }: { job: JobFull }) {
   const dedup = formatDedup(job);
+  const retention = formatRetention(job);
+  const processedBy =
+    typeof job.processedBy === 'string' && job.processedBy.trim().length > 0
+      ? job.processedBy.trim()
+      : null;
   const tags = Array.isArray(job.tags) ? job.tags.filter((t) => typeof t === 'string' && t) : [];
   const hasFlags = Boolean(job.lifo || job.durable || job.manuallyParked || tags.length > 0);
   const progressText = job.progressMessage
@@ -65,6 +99,13 @@ export function JobSummary({ job }: { job: JobFull }) {
             job.startedAt && job.completedAt ? job.completedAt - job.startedAt : undefined
           )}
         />
+        <div className="min-w-0">
+          <dt className="text-[0.786rem] uppercase tracking-wider text-faint">Processed by</dt>
+          <dd className="flex items-center gap-1 text-fg">
+            <span className="truncate font-mono">{processedBy ?? '—'}</span>
+            {processedBy && <CopyButton value={processedBy} />}
+          </dd>
+        </div>
         <div>
           <dt className="text-[0.786rem] uppercase tracking-wider text-faint">Custom ID</dt>
           <dd className="flex items-center gap-1 text-fg">
@@ -101,8 +142,12 @@ export function JobSummary({ job }: { job: JobFull }) {
         {job.stallTimeout != null && (
           <KeyValue label="Stall timeout" value={formatDuration(job.stallTimeout)} />
         )}
+        {typeof job.weight === 'number' && job.weight > 1 && (
+          <KeyValue label="Weight" value={String(job.weight)} mono />
+        )}
         {job.repeat && <KeyValue label="Repeat" value={formatRepeat(job.repeat)} />}
         {dedup && <KeyValue label="Deduplication" value={dedup} />}
+        {retention && <KeyValue label="Retention" value={retention} />}
       </dl>
 
       {hasFlags && (

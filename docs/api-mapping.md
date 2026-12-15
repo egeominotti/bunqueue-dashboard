@@ -13,11 +13,11 @@ Every contract is verified against the Bunqueue runtime pinned in `package.json`
 
 | Area | What the dashboard exposes |
 | --- | --- |
-| Enqueue and scheduling | Full `RepeatOptions` (`every` or `pattern`, `limit`, `tz`, `startDate`, `endDate`, `immediately`, `offset`, `jobId`), structured `backoff.maxDelay`, and `dedup` (`ttl`, `extend`, `replace`) |
+| Enqueue and scheduling | Full `RepeatOptions` (`every` or `pattern`, `limit`, `tz`, `startDate`, `endDate`, `immediately`, `offset`, `jobId`), job `weight`, structured `backoff` (`type`, `delay`, `maxDelay?`, `jitter?`), `KeepJobs` retention (`removeOnComplete`, `removeOnFail`), and `dedup` (`ttl`, `extend`, `replace`, `keepLastIfActive`) |
 | Enqueue limits | `stallTimeout`, `stackTraceLimit`, group admission (`groupMaxSize`), and grouped priority (`0-2,097,151`) |
-| Cron options | `jobName`, `timezone`, `priority`, `maxLimit`, `dedup`, `jobOptions` |
-| Queue visibility | Per-queue connected workers (`GET /queues/:q/workers`) and priority buckets (`GET /queues/:q/priority-counts`) |
-| Job visibility | Synchronous completion wait (`POST /jobs/:id/wait`), `progressMessage` on progress updates, and SQLite `extended_options` restoration on `/jobs/list` |
+| Cron options | `jobName`, `timezone`, `priority`, `maxLimit`, `dedup` (including `keepLastIfActive`), `jobOptions` (including `backoff.jitter`) |
+| Queue visibility | Per-queue connected workers (`GET /queues/:q/workers`), priority buckets (`GET /queues/:q/priority-counts`), and server-side list direction (`GET /queues/:q/jobs/list?asc=true\|false`) |
+| Job visibility | Live job output streaming (`GET /jobs/:id/stream`), worker attribution (`processedBy`), synchronous completion wait (`POST /jobs/:id/wait`), `progressMessage`, and SQLite `extended_options` restoration on `/jobs/list` |
 | Retention | Completed-history retention in Server Control |
 | Operations | Zero-downtime `SIGHUP` TLS certificate reload (`POST /control/reload-tls`), native TCP TLS on all SDK bridges, and automatic SQLite and PostgreSQL schema migrations |
 
@@ -44,6 +44,7 @@ Several Bunqueue HTTP endpoints use a different envelope or field names than typ
 | `GET /queues/:q/counts` | `{ ok, counts }` | Flat. |
 | `GET /queues/:q/workers` | `{ ok, workers[] }` | Flat. Connected worker inventory of one queue. |
 | `GET /queues/:q/priority-counts` | `{ ok, queue, counts }` | Flat. Priority-bucket distribution of the queue. |
+| `GET /jobs/:id/stream?mode=json` | `{ ok, data: { chunks[], closed, state?, result?, error?, truncated } }` | Wrapped in `data`. Without `mode=json`, streams SSE frames (`id: <seq>`, `event: <name>`, and terminal `event: done`). |
 | `GET /crons` | `{ ok, crons[] }` | Flat. |
 | `GET /queues/summary` | `[{ name, paused, counts: { waiting, active, completed, failed, delayed } }]` | Bare JSON array with no `{ ok }` wrapper. Returns the counts of every queue in one round trip. |
 
@@ -52,12 +53,13 @@ Several Bunqueue HTTP endpoints use a different envelope or field names than typ
 | Payload | Contract |
 | --- | --- |
 | DLQ entry | `{ job, enteredAt, reason, error, attempts[] }`. There is no top-level `id` or `name`: `bq` and `api` read `entry.job.id` and treat `attempts` as an array. |
-| Job name and times | `name` is first-class, separate from user `data`. Jobs use `startedAt` and `completedAt`, not `processedOn` or `finishedOn`. |
+| Job name and times | `name` is first-class, separate from user `data`. Jobs use `startedAt` and `completedAt`, not `processedOn` or `finishedOn`. `processedBy` records the worker identifier when processed, and `weight` records cost units above `1`. |
 | Job duration | `completedAt - startedAt` |
 | Job result | Direct and list reads embed the terminal `returnvalue` and `failedReason`. `GET /jobs/:id/result` remains available as a fallback. |
 | Job `timeline` | `Array<{ state, timestamp, worker?, error?, attempt? }>` of state transitions. Persisted to SQLite as a packed blob capped at 20 entries (`MAX_TIMELINE_ENTRIES`) across active, completed, and DLQ jobs. |
-| `backoffConfig` | `{ type: 'fixed' \| 'exponential', delay, maxDelay? } \| null` |
+| `backoffConfig` | `{ type: string, delay, maxDelay?, jitter? } \| null` |
 | `backoffConfig: null` | The job uses the plain numeric `backoff` field with the server's default exponential jitter: `backoff * 2^attemptsMade`, +/-50%, capped at 1 h. |
+| `removeOnComplete`, `removeOnFail` | `boolean \| number \| { age?, count?, limit? }`, where `age` is seconds and `count` caps retained jobs. |
 | `extended_options` | Bunqueue decodes SQLite `extended_options` on `/jobs/list` and on `GET /jobs/:id`. This restores `backoffConfig`, `repeat`, `stallTimeout`, `stackTraceLimit`, and the deduplication fields. |
 | Units | `delay` is relative milliseconds, and timestamps are epoch milliseconds. `stats.uptime` is milliseconds and `health.uptime` is seconds. |
 
@@ -112,6 +114,7 @@ Edit data rejects the broker-owned flow metadata keys `__parentId`, `__parentQue
 | Fail | `POST /jobs/:id/fail` | `{ error?, unrecoverable?, stack? }` |
 | Progress | `POST /jobs/:id/progress` | `{ progress, message? }`. The message is the `progressMessage`, optional, up to 512 characters in the UI. |
 | Wait for completion | `POST /jobs/:id/wait` | `{ timeout }` from `0` to `600,000` ms. Returns `{ ok, completed, result?, error? }`. |
+| Job output stream | `GET /jobs/:id/stream` | `?mode=json` returns buffered chunks (`afterSeq?`). SSE mode streams live chunks and resumes from `Last-Event-ID`. |
 | Job logs | `GET`, `POST`, `DELETE /jobs/:id/logs` | Read logs, append `{ message, level? }`, or clear logs. |
 | Benchmark pull | `POST /queues/:q/jobs/pull-batch` | Passes an explicit per-run `owner` and requires one non-empty lease `token` per returned job. |
 | Benchmark ack | `POST /jobs/ack-batch` | Forwards those tokens, also to pre-ACK compensation. Portable across SQLite and PostgreSQL brokers. |
@@ -121,17 +124,19 @@ The UI waits `15,000` ms for completion. The client HTTP timeout for that call i
 #### Single add {#single-add}
 
 ```text
-{ name?, data, priority?, delay?, maxAttempts?, backoff?, timeout?, jobId?,
-  removeOnComplete?, removeOnFail?, durable?, ttl?, uniqueKey?, lifo?, tags?,
-  groupId?, dependsOn?, repeat? }
+{ name?, data, priority?, weight?, delay?, maxAttempts?, backoff?, timeout?,
+  jobId?, removeOnComplete?, removeOnFail?, durable?, ttl?, uniqueKey?, lifo?,
+  tags?, groupId?, dependsOn?, repeat? }
 ```
 
 | Rule | Detail |
 | --- | --- |
 | `repeat` | Full `RepeatOptions`: `every` or `pattern`, `limit`, `tz`, `startDate`, `endDate`, `immediately`, `offset`, `jobId`. |
 | `repeat` conflicts | Rejected when combined with `jobId`, `customId`, or `dependsOn`. |
-| `backoff` | A `number` or `{ type, delay, maxDelay? }`. |
-| Auto-routing | The request goes to `/jobs/bulk` whenever `groupMaxSize`, `stallTimeout`, `stackTraceLimit`, or `dedup` (`{ ttl?, extend?, replace? }`) is set. Upstream single-add would silently drop them. |
+| `weight` | Positive safe integer (`>= 1`) representing job cost units. |
+| `backoff` | A `number` or `{ type, delay, maxDelay?, jitter? }` (`jitter` from `0` to `1`). |
+| `removeOnComplete`, `removeOnFail` | `boolean`, integer `>= -1`, or `{ age?, count?, limit? }`. |
+| Auto-routing | The request goes to `/jobs/bulk` whenever `groupMaxSize`, `stallTimeout`, `stackTraceLimit`, or `dedup` (`{ ttl?, extend?, replace?, keepLastIfActive? }`) is set. Upstream single-add would silently drop them. |
 | Capture | The client validates and sends one captured JSON string, so a mutable getter or `toJSON()` cannot change a field after preflight. |
 
 #### Bulk add {#bulk-add}

@@ -1,5 +1,6 @@
-import type { AddJobBody, BulkJobBody, DedupOptions } from '@/lib/bq';
+import type { AddJobBody, BackoffObject, BulkJobBody, DedupOptions } from '@/lib/bq';
 import { FLOW_METADATA_KEYS } from '@/lib/bq/jobPayload';
+import { validateKeepJobsPolicy } from '@/lib/bq/repeatValidation';
 import type { JobFull } from '@/lib/bqTypes';
 
 /**
@@ -19,6 +20,7 @@ export interface CloneJobState {
       Pick<
         AddJobBody,
         | 'priority'
+        | 'weight'
         | 'maxAttempts'
         | 'backoff'
         | 'timeout'
@@ -35,7 +37,7 @@ export interface CloneJobState {
        * (which stays a plain delay for the form field) so a clone of an
        * exponential job isn't silently downgraded to a flat retry.
        */
-      backoffConfig?: { type: 'fixed' | 'exponential'; delay: number; maxDelay?: number };
+      backoffConfig?: BackoffObject;
     };
   };
 }
@@ -65,11 +67,16 @@ function extractCloneDedup(job: JobFull): DedupOptions | undefined {
   const extend = job.deduplicationExtend === true || rawDedup?.extend === true ? true : undefined;
   const replace =
     job.deduplicationReplace === true || rawDedup?.replace === true ? true : undefined;
-  if (ttl === undefined && !extend && !replace) return undefined;
+  const keepLastIfActive =
+    job.deduplicationKeepLastIfActive === true || rawDedup?.keepLastIfActive === true
+      ? true
+      : undefined;
+  if (ttl === undefined && !extend && !replace && !keepLastIfActive) return undefined;
   return {
     ...(ttl !== undefined ? { ttl } : {}),
     ...(extend ? { extend: true } : {}),
     ...(replace ? { replace: true } : {}),
+    ...(keepLastIfActive ? { keepLastIfActive: true } : {}),
   };
 }
 
@@ -77,6 +84,9 @@ function extractCloneDedup(job: JobFull): DedupOptions | undefined {
 export function buildCloneState(job: JobFull): CloneJobState {
   const options: CloneJobState['clone']['options'] = {};
   if (typeof job.priority === 'number') options.priority = job.priority;
+  if (typeof job.weight === 'number' && Number.isSafeInteger(job.weight) && job.weight >= 1) {
+    options.weight = job.weight;
+  }
   if (typeof job.maxAttempts === 'number') options.maxAttempts = job.maxAttempts;
   if (typeof job.backoff === 'number') options.backoff = job.backoff;
   if (job.backoffConfig && typeof job.backoffConfig.delay === 'number') {
@@ -86,13 +96,22 @@ export function buildCloneState(job: JobFull): CloneJobState {
       ...(typeof job.backoffConfig.maxDelay === 'number'
         ? { maxDelay: job.backoffConfig.maxDelay }
         : {}),
+      ...(typeof job.backoffConfig.jitter === 'number' && Number.isFinite(job.backoffConfig.jitter)
+        ? { jitter: job.backoffConfig.jitter }
+        : {}),
     };
     // The strategy's own delay is the authoritative one for the form.
     if (typeof options.backoff !== 'number') options.backoff = job.backoffConfig.delay;
   }
   if (typeof job.timeout === 'number') options.timeout = job.timeout;
-  if (typeof job.removeOnComplete === 'boolean') options.removeOnComplete = job.removeOnComplete;
-  if (typeof job.removeOnFail === 'boolean') options.removeOnFail = job.removeOnFail;
+  const keepComplete = validateKeepJobsPolicy(job.removeOnComplete);
+  if (keepComplete.ok && keepComplete.policy !== undefined) {
+    options.removeOnComplete = keepComplete.policy;
+  }
+  const keepFail = validateKeepJobsPolicy(job.removeOnFail);
+  if (keepFail.ok && keepFail.policy !== undefined) {
+    options.removeOnFail = keepFail.policy;
+  }
   if (typeof job.ttl === 'number') options.ttl = job.ttl;
   if (Array.isArray(job.tags) && job.tags.length) options.tags = [...job.tags];
   if (typeof job.groupId === 'string' && job.groupId) options.groupId = job.groupId;

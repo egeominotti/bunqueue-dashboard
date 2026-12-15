@@ -165,9 +165,8 @@ describe('Bunqueue 2.9.23 Flow pagination, Diagnostics, MCP & Prometheus alerts'
       )
     );
     const mcp = h.render(createElement(McpServer));
-    for (const absent of ['verify the register_worker response', '2.9.3', '2.9.4']) {
-      expect(mcp.host.textContent).not.toContain(absent);
-    }
+    expect(mcp.host.textContent).not.toContain('verify the register_worker response');
+    expect(mcp.host.textContent).not.toMatch(/\b2\.9\.[34](?!\d)/);
     for (const t of words(
       'BUNQUEUE_MCP_CONFIRM=destructive BUNQUEUE_MCP_PROFILE=agent BUNQUEUE_MCP_WORKFLOW_DB'
     )) {

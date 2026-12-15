@@ -63,7 +63,7 @@ export async function fetchQueueDetailSnapshot(
       .then((detail) => ({ ok: true as const, detail }))
       .catch((caught: unknown) => ({ ok: false as const, error: caught })),
     bq
-      .jobsList(name, QUEUE_DETAIL_RECENT_STATES, 12, 0, signal)
+      .jobsList(name, QUEUE_DETAIL_RECENT_STATES, 12, 0, signal, false)
       .then((result) => ({ jobs: result.jobs ?? [], error: null as string | null }))
       .catch((caught: unknown) => ({
         jobs: [] as JobFull[],

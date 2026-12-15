@@ -104,12 +104,18 @@ describe('Bunqueue 2.9.23 jobPayload validation', () => {
       maxDelay: 0,
     });
 
+    const customValid = encodedAddJobRequest({
+      data: { ok: true },
+      backoff: { type: 'linear', delay: 1000 },
+    });
+    expect(JSON.parse(customValid).backoff).toEqual({ type: 'linear', delay: 1000 });
+
     const invalidBackoffs: unknown[] = [
       { type: 'exponential', delay: 1000, maxDelay: -1 },
       { type: 'exponential', delay: 1000, maxDelay: 86_400_001 },
       { type: 'exponential', delay: 1000, maxDelay: '5000' },
       { type: 'exponential', delay: 1000, extra: true },
-      { type: 'linear', delay: 1000 },
+      { type: '   ', delay: 1000 },
       { type: 'fixed', delay: -10 },
       -5,
     ];

@@ -5,10 +5,8 @@
  */
 import pkg from '../package.json';
 import { logger, shouldUsePrettyLogs } from '../agent/logger';
-import { compiledWorkerUrl } from '../agent/compiledRuntime';
 import { agentConfigStore } from '../agent/manager/configStore';
 import { BunqueueBackupRunner } from '../agent/backup/runner';
-import { setBackupWorkerUrl } from '../agent/backup/workerFactory';
 import { QueueOperationsRuntime } from '../agent/queue/runtime';
 import {
   AgentLifecycleGate,
@@ -69,8 +67,6 @@ export {
 } from './servePolicy';
 
 async function main(config: ServeCliConfig): Promise<void> {
-  setBackupWorkerUrl(compiledWorkerUrl(import.meta.url, 'agent/backup/standaloneWorker.js'));
-
   const env = buildServeRuntimeEnv(config, process.env);
   const interactive = shouldUsePrettyLogs(undefined, env);
   const { host, api, basePath } = config;
@@ -284,6 +280,9 @@ if (import.meta.main) {
   if (action.mode === 'db-read') {
     const { runDatabaseReadProcess } = await import('../agent/db/readProcessMain');
     await runDatabaseReadProcess();
+  } else if (action.mode === 'backup-cli') {
+    const { runStandaloneBackupCli } = await import('../agent/backup/standaloneCli');
+    await runStandaloneBackupCli(action.args);
   } else if (action.mode === 'help' || action.mode === 'version') {
     console.log(action.text);
     process.exit(action.exitCode);

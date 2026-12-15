@@ -35,10 +35,10 @@ In **cron** mode a preview shows the next three run times in browser-local time 
 | --- | --- |
 | Schedule | **Timezone (IANA)**, **Priority**, **Max executions** (`maxLimit`), **Unique key** |
 | Toggles | `prevent overlap`, `skip if no worker`, `run immediately`, `skip missed on restart` |
-| **Cron deduplication** | `Dedup TTL (ms)`, `extend TTL`, `replace duplicate` |
-| **Spawned-job options** | `Max attempts`, `Backoff (ms)`, `Backoff strategy`, `Backoff max delay (ms)`, `Timeout (ms)`, `Delay (ms)`, `Stall timeout (ms)`, `remove on complete`, `remove on fail` |
+| **Cron deduplication** | `Dedup TTL (ms)`, `extend TTL`, `replace duplicate`, `keep last if active` |
+| **Spawned-job options** | `Max attempts`, `Backoff (ms)`, `Backoff strategy`, `Backoff max delay (ms)`, `Backoff jitter (0-1)`, `Timeout (ms)`, `Delay (ms)`, `Stall timeout (ms)`, `remove on complete`, `remove on fail` |
 
-The four toggles start at Bunqueue's defaults and are always sent explicitly, so switching one off cannot fall back to an `on` server default. `Backoff strategy` is `flat`, `fixed`, or `exponential`, and backoff is sent as `{ type, delay, maxDelay? }`.
+The four toggles start at Bunqueue's defaults and are always sent explicitly, so switching one off cannot fall back to an `on` server default. `Backoff strategy` is `flat`, `fixed`, or `exponential`, and backoff is sent as `{ type, delay, maxDelay?, jitter? }`.
 
 ## What you see
 

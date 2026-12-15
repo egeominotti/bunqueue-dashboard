@@ -191,6 +191,8 @@ export interface Job {
   returnvalue?: unknown;
   /** @deprecated Legacy dashboard alias. */
   result?: unknown;
+  processedBy?: string | null;
+  weight?: number;
   attempts?: number;
   maxAttempts?: number;
   progress?: number;

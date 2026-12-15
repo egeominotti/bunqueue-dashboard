@@ -1,4 +1,4 @@
-import type { BulkJobBody, RepeatOptions } from '@/lib/bq';
+import type { BulkJobBody } from '@/lib/bq';
 import type { CloneJobState } from '@/lib/cloneJob';
 import { opaqueHttpIdError } from '@/lib/upstreamPaths';
 import { parseJobData } from './data';
@@ -7,12 +7,16 @@ import {
   MAX_DELAY_MS,
   numberString,
   parseAddJobNumbers,
-  parseRepeat,
-  parseStructuredRepeat,
   queueNameError,
   resolveBackoff,
   resolveDedupOptions,
 } from './options';
+import {
+  cloneKeepJobsDefaults,
+  parseBackoffJitter,
+  resolveKeepJobsPair,
+  resolveRepeatSubmission,
+} from './retentionOptions';
 
 export interface AddJobFormValues {
   queue: string;
@@ -20,19 +24,27 @@ export interface AddJobFormValues {
   dataText: string;
   count: string;
   priority: string;
+  weight: string;
   delay: string;
   runAt: string;
   maxAttempts: string;
   backoff: string;
   backoffMaxDelay: string;
+  backoffJitter: string;
   timeout: string;
   ttl: string;
   jobId: string;
   removeOnComplete: boolean;
   removeOnFail: boolean;
+  keepCompleteCount: string;
+  keepCompleteAge: string;
+  keepCompleteLimit?: string;
+  keepFailCount: string;
+  keepFailAge: string;
+  keepFailLimit?: string;
   durable: boolean;
   lifo: boolean;
-  backoffType: '' | 'fixed' | 'exponential';
+  backoffType: '' | 'fixed' | 'exponential' | (string & {});
   tags: string;
   groupId: string;
   groupMaxSize: string;
@@ -43,6 +55,7 @@ export interface AddJobFormValues {
   dedupTtl: string;
   dedupExtend: boolean;
   dedupReplace: boolean;
+  dedupKeepLastIfActive: boolean;
   repeatEvery: string;
   repeatPattern: string;
   repeatLimit: string;
@@ -66,22 +79,32 @@ export function initialAddJobValues(
   const defaults = addJobCloneDefaults(options);
   const embeddedBackoff = typeof options.backoff === 'object' ? options.backoff : undefined;
   const backoffConfig = options.backoffConfig ?? embeddedBackoff;
+  const keepComplete = cloneKeepJobsDefaults(options.removeOnComplete);
+  const keepFail = cloneKeepJobsDefaults(options.removeOnFail);
   return {
     queue: clone ? clone.queue : (initialQueue ?? ''),
     name: clone?.name ?? 'default',
     dataText: clone?.dataText ?? '{\n  "hello": "world"\n}',
     count: '1',
     priority: numberString(options.priority),
+    weight: numberString(options.weight),
     delay: '',
     runAt: '',
     maxAttempts: numberString(options.maxAttempts),
     backoff: defaults.backoff,
     backoffMaxDelay: numberString(backoffConfig?.maxDelay),
+    backoffJitter: numberString(backoffConfig?.jitter),
     timeout: numberString(options.timeout),
     ttl: defaults.ttl,
     jobId: '',
-    removeOnComplete: options.removeOnComplete ?? false,
-    removeOnFail: options.removeOnFail ?? false,
+    removeOnComplete: keepComplete.remove,
+    removeOnFail: keepFail.remove,
+    keepCompleteCount: keepComplete.count,
+    keepCompleteAge: keepComplete.age,
+    keepCompleteLimit: keepComplete.limit,
+    keepFailCount: keepFail.count,
+    keepFailAge: keepFail.age,
+    keepFailLimit: keepFail.limit,
     durable: false,
     lifo: false,
     backoffType: defaults.backoffType,
@@ -95,6 +118,7 @@ export function initialAddJobValues(
     dedupTtl: numberString(options.dedup?.ttl),
     dedupExtend: options.dedup?.extend ?? false,
     dedupReplace: options.dedup?.replace ?? false,
+    dedupKeepLastIfActive: options.dedup?.keepLastIfActive ?? false,
     repeatEvery: '',
     repeatPattern: '',
     repeatLimit: '',
@@ -109,37 +133,6 @@ export function initialAddJobValues(
 type BuildResult =
   | { ok: true; target: string; body: BulkJobBody; count: number }
   | { ok: false; msg: string; field: 'data' | 'result' };
-
-function resolveRepeatSubmission(
-  values: AddJobFormValues
-): { ok: true; repeat?: RepeatOptions } | { ok: false; msg: string } {
-  const hasJson = values.repeatText.trim() !== '';
-  const structured = parseStructuredRepeat({
-    every: values.repeatEvery,
-    pattern: values.repeatPattern,
-    limit: values.repeatLimit,
-    tz: values.repeatTz,
-    startDate: values.repeatStartDate,
-    endDate: values.repeatEndDate,
-    immediately: values.repeatImmediately,
-  });
-  const hasStructuredFields =
-    Boolean(
-      values.repeatEvery.trim() ||
-      values.repeatPattern.trim() ||
-      values.repeatLimit.trim() ||
-      values.repeatTz.trim() ||
-      values.repeatStartDate.trim() ||
-      values.repeatEndDate.trim()
-    ) || values.repeatImmediately;
-  if (hasJson && hasStructuredFields) {
-    return {
-      ok: false,
-      msg: 'Use either the structured repeat fields or the Repeat policy JSON, not both',
-    };
-  }
-  return hasJson ? parseRepeat(values.repeatText) : structured;
-}
 
 export function buildAddJobSubmission(values: AddJobFormValues, now = Date.now()): BuildResult {
   const target = values.queue.trim();
@@ -166,6 +159,7 @@ export function buildAddJobSubmission(values: AddJobFormValues, now = Date.now()
   const numeric = parseAddJobNumbers(
     {
       priority: values.priority,
+      weight: values.weight,
       delay: values.runAt.trim() ? '' : values.delay,
       maxAttempts: values.maxAttempts,
       backoff: values.backoff,
@@ -193,12 +187,17 @@ export function buildAddJobSubmission(values: AddJobFormValues, now = Date.now()
       return failure('Run at must be within the next 365 days');
     }
   }
+  const jitter = parseBackoffJitter(values.backoffJitter);
+  if (!jitter.ok) return failure(jitter.msg);
   const backoff = resolveBackoff(
     numeric.options.backoff,
     values.backoffType,
-    numeric.options.backoffMaxDelay
+    numeric.options.backoffMaxDelay,
+    jitter.jitter
   );
   if (!backoff.ok) return failure(backoff.msg);
+  const keep = resolveKeepJobsPair(values);
+  if (!keep.ok) return failure(keep.msg);
 
   const tags = commaList(values.tags);
   const dependencies = commaList(values.dependsOn);
@@ -212,7 +211,18 @@ export function buildAddJobSubmission(values: AddJobFormValues, now = Date.now()
     if (idError) return failure(`Dependency ID "${dependency}": ${idError}`);
   }
 
-  const repeat = resolveRepeatSubmission(values);
+  const repeat = resolveRepeatSubmission(
+    {
+      every: values.repeatEvery,
+      pattern: values.repeatPattern,
+      limit: values.repeatLimit,
+      tz: values.repeatTz,
+      startDate: values.repeatStartDate,
+      endDate: values.repeatEndDate,
+      immediately: values.repeatImmediately,
+    },
+    values.repeatText
+  );
   if (!repeat.ok) return failure(repeat.msg);
   if (repeat.repeat) {
     if (requestedJobId) return failure('Repeat jobs cannot use Custom job ID; use repeat.jobId');
@@ -224,7 +234,8 @@ export function buildAddJobSubmission(values: AddJobFormValues, now = Date.now()
     numeric.options.dedupTtl,
     values.dedupExtend,
     values.dedupReplace,
-    uniqueKey
+    uniqueKey,
+    values.dedupKeepLastIfActive
   );
   if (!dedup.ok) return failure(dedup.msg);
 
@@ -240,14 +251,15 @@ export function buildAddJobSubmission(values: AddJobFormValues, now = Date.now()
       name: jobName,
       data: parsedData.data,
       priority: numeric.options.priority,
+      weight: numeric.options.weight,
       delay: effectiveDelay,
       maxAttempts: numeric.options.maxAttempts,
       backoff: backoff.backoff,
       timeout: numeric.options.timeout,
       ttl: numeric.options.ttl,
       jobId: requestedJobId || undefined,
-      removeOnComplete: values.removeOnComplete || undefined,
-      removeOnFail: values.removeOnFail || undefined,
+      removeOnComplete: keep.complete,
+      removeOnFail: keep.fail,
       durable: values.durable || undefined,
       lifo: values.lifo || undefined,
       tags: tags.length ? tags : undefined,

@@ -130,7 +130,7 @@ export async function fetchClassicJobs(
     JOB_FANOUT,
     async (name) => {
       signal.throwIfAborted();
-      const response = await client.jobsList(name, states, JOBS_PER_QUEUE);
+      const response = await client.jobsList(name, states, JOBS_PER_QUEUE, 0, false);
       return response.jobs.map((job) => ({
         ...job,
         stacktrace: job.stacktrace ?? undefined,

@@ -15,6 +15,20 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-16
+
+### Added
+
+- **Live job output streaming (`GET /jobs/:id/stream`):** Job Inspector now shows an on-demand **Job stream** panel (**Load stream**) that loads the initial `?mode=json` chunk snapshot and attaches a fetch-based SSE reader with `Last-Event-ID` resume while a job stream is open. The standalone `/api` and `/brokers/:id` proxy disables idle timeouts on `/jobs/:id/stream` SSE connections and allows `Last-Event-ID` on CORS preflights. Demo mode serves sample stream snapshots and live SSE chunks.
+- **Newest-first job sorting (`#134`):** Jobs Explorer, Queue Detail, and Classic Jobs now pass `asc=false` so recent jobs appear first by default. Jobs Explorer adds a **Sort order** selector (**Newest first** / **Oldest first**), syncs `?sort=oldest` in the URL, and forwards the chosen sort direction to multi-page CSV exports.
+- **Worker attribution (`#135`):** Job Inspector **Summary** now displays **Processed by** (`job.processedBy`) with a copy button, and expanded DLQ rows show `processed by <worker>` alongside the attempt count.
+- **Bunqueue `2.9.32` enqueue, retry, dedup, and retention options:** Add Job, Bulk Add Jobs, Clone, Job Inspector **Summary**, and **Backoff schedule** now support job `weight` cost units, `backoff.jitter` (`0` to `1`) and custom backoff strategy names, `dedup.keepLastIfActive`, and structured `KeepJobs` retention (`boolean`, count integer `>= -1`, or `{ count?, age?, limit? }`) on `removeOnComplete` and `removeOnFail`. Cron Manager adds `dedup.keepLastIfActive` and `jobOptions.backoff.jitter`.
+
+### Changed
+
+- **Bunqueue `2.9.32` runtime, codecs, and schemas:** upgrade pinned `bunqueue` to `2.9.32`; add a native `v1` Workflow MessagePack decoder (`0xd4 0x76 0x01`) with lossless `RegExp` and `Error` (`cause`) support alongside legacy MessagePack blobs; route S3 backup execution through an isolated `--bq-backup` CLI submode compatible with code-split Bunqueue CLI bundles; and update SQLite upgrade validation to schema `39` (`completed_job_counts`, `queue_event_counts`) and PostgreSQL fleet validation to schema `28`.
+- **Dependencies and CI workflows:** update `@playwright/test` to `1.66.0` (with `mcr.microsoft.com/playwright:v1.66.0-noble`), `vite` to `8.4.2`, `oxlint` to `1.97.0` (resolving all React Compiler diagnostics with zero warnings), `react-router` to `8.5.4`, `@vitejs/plugin-react` to `6.3.1`, `@fontsource-variable/inter` and `@fontsource-variable/jetbrains-mono` to `5.3.1`, `azure/setup-helm` to `v5`, `actions/setup-node` to `v7.2.0`, and `treosh/lighthouse-ci-action` to `v13`.
+
 ## [1.4.4] - 2026-12-07
 
 ### Fixed
@@ -1909,7 +1923,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.4...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.4...v1.5.0
 [1.4.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.1...v1.4.2

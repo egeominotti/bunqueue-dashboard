@@ -7,7 +7,7 @@ description: Browse the jobs of one queue by state, promote delayed jobs, and ex
 
 Browse, filter, and export the jobs of one queue with server-side pagination. **Promote** is the only job mutation on this screen.
 
-**Route:** `/jobs` (accepts `?queue=...&status=...`) · **Needs:** Bunqueue HTTP API · **Keys:** `/` focus filter, `r` refresh
+**Route:** `/jobs` (accepts `?queue=...&status=...&sort=oldest`) · **Needs:** Bunqueue HTTP API · **Keys:** `/` focus filter, `r` refresh
 
 ![Jobs screen with the job list of one queue](../screenshots/jobs.png)
 
@@ -17,6 +17,7 @@ Browse, filter, and export the jobs of one queue with server-side pagination. **
 | --- | --- |
 | Pick a queue | Choose it in the queue dropdown. The queue badge above the table links to `/queues/:name`. |
 | Filter by state | Choose **All states** or one of `waiting`, `prioritized`, `active`, `delayed`, `waiting-children`, `paused`, `completed`, `failed`. |
+| Sort the list | Choose **Newest first** (`asc=false`, the default) or **Oldest first** (`asc=true`). Selecting **Oldest first** writes `?sort=oldest` to the URL. |
 | Find a job on the page | Type a job ID or name in the search box. It filters the 25 visible rows only. |
 | Inspect a job | Click its **Job ID** or the eye icon to open [Job Inspector](/guide/job-inspector). |
 | Promote delayed jobs | Click the play icon on a `delayed` row. Or check several rows and click **Promote selected**. |
@@ -47,11 +48,11 @@ The table shows 25 jobs per page:
 
 | Action | Request |
 | --- | --- |
-| List jobs | `GET /queues/:q/jobs/list?states=...&limit=25&offset=...`, on the global refresh interval (`3000 ms` by default) |
+| List jobs | `GET /queues/:q/jobs/list?states=...&limit=25&offset=...&asc=false` (`asc=true` when sorted oldest first), on the global refresh interval (`3000 ms` by default) |
 | Stat cards | `GET /stats`, every 10 s |
 | Queue dropdown and failed totals | `GET /queues/summary`, every 30 s |
 | Promote | `POST /jobs/:id/promote`, once per job |
-| Full export | The same `jobs/list` request, in pages of 100 |
+| Full export | The same `jobs/list` request with the active `asc` direction, in pages of 100 |
 
 ## Limits
 

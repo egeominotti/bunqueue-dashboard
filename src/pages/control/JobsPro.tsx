@@ -15,7 +15,7 @@ import { downloadJobsCsv } from './jobsPro/exportJobs';
 import { JobsStats } from './jobsPro/JobsStats';
 import { JobsTable } from './jobsPro/JobsTable';
 import { JobsToolbar } from './jobsPro/JobsToolbar';
-import { JOBS_PAGE_SIZE } from './jobsPro/model';
+import { isAscendingSort, JOBS_PAGE_SIZE } from './jobsPro/model';
 import { useJobMutations } from './jobsPro/useJobMutations';
 import { useJobsExport } from './jobsPro/useJobsExport';
 import { useJobsView } from './jobsPro/useJobsView';
@@ -36,9 +36,9 @@ export function JobsPro() {
     loading: discoveryLoading,
     refetch: refetchSummary,
   } = usePolledData((signal) => bq.queuesSummary(signal), [], { intervalMs: 30000 });
-  const { queue, status, page, view, selected, setSelected, setPage, selectQueue, selectStatus } =
-    useJobsView(summary);
-  const { busy: exportBusy, exportAll } = useJobsExport(queue, status, search);
+  const viewState = useJobsView(summary);
+  const { queue, status, sort, page, view, selected, setSelected, setPage } = viewState;
+  const { busy: exportBusy, exportAll } = useJobsExport(queue, status, search, sort);
   // `/dashboard` omits prioritized and waiting-children in v2.9.3. `/stats`
   // carries every state needed by the inventory cards.
   const {
@@ -54,17 +54,24 @@ export function JobsPro() {
     async (signal: AbortSignal) => {
       if (!queue) return { view, jobs: [] as JobFull[] };
       const states = status === 'all' ? undefined : [status];
-      const r = await bq.jobsList(queue, states, JOBS_PAGE_SIZE, page * JOBS_PAGE_SIZE, signal);
+      const r = await bq.jobsList(
+        queue,
+        states,
+        JOBS_PAGE_SIZE,
+        page * JOBS_PAGE_SIZE,
+        signal,
+        isAscendingSort(sort)
+      );
       return { view, jobs: (r.jobs ?? []).map((j) => ({ ...j, queue: j.queue ?? queue })) };
     },
-    [queue, status, page, view]
+    [queue, status, sort, page, view]
   );
   const {
     data: raw,
     error,
     loading,
     refetch,
-  } = usePolledData(fetcher, [queue, status, page, view]);
+  } = usePolledData(fetcher, [queue, status, sort, page, view]);
   usePageShortcuts({ searchRef, onRefresh: refetch });
   const jobs = raw?.view === view ? raw.jobs : null;
 
@@ -130,25 +137,12 @@ export function JobsPro() {
     refetch,
   });
 
-  // Per-action eligibility, shared by the button-enable check and runBulk's
-  // target filter so the two can't drift.
-  const eligibleFor = {
-    promote: (j: JobFull) => actionGates(j.state).promote,
-  };
-  const canBulk = {
-    promote: selectedRows.some(eligibleFor.promote),
-  };
-
+  const eligibleFor = { promote: (j: JobFull) => actionGates(j.state).promote };
+  const canBulk = { promote: selectedRows.some(eligibleFor.promote) };
   const exportRows = () => {
-    if (rows.length === 0) {
-      toast.info('No jobs to export on this page');
-      return;
-    }
+    if (rows.length === 0) return void toast.info('No jobs to export on this page');
     downloadJobsCsv(queue, status, rows);
   };
-
-  // Targets are pre-filtered to eligible rows by runBulk, so each fn is a direct
-  // call — no per-job state guard needed (it can never receive an ineligible job).
   const bulkPromote = () => runBulk('Promote', (j) => bq.promoteJob(j.id), eligibleFor.promote);
   return (
     <div>
@@ -229,14 +223,16 @@ export function JobsPro() {
         queue={queue}
         summary={summary ?? []}
         status={status}
+        sort={sort}
         search={search}
         searchRef={searchRef}
         selectedTotal={activeSelected.size}
         selectedVisible={selectedRows.length}
         canPromote={canBulk.promote}
         bulkBusy={bulkBusy}
-        onQueue={selectQueue}
-        onStatus={selectStatus}
+        onQueue={viewState.selectQueue}
+        onStatus={viewState.selectStatus}
+        onSort={viewState.selectSort}
         onSearch={setSearch}
         onPromote={bulkPromote}
         onClearSelection={clearSelection}

@@ -14,6 +14,7 @@ import { JobBackoff } from '../job/JobBackoff';
 import { JobChildren } from '../job/JobChildren';
 import { JobDataEditor, jobDataReadOnlyReason } from '../job/JobDataEditor';
 import { JobLogs } from '../job/JobLogs';
+import { JobStreamPanel } from '../job/JobStreamPanel';
 import { JobTimeline } from '../job/JobTimeline';
 import type { JobLookup } from './createJobLookup';
 import { JobSummary } from './JobMetadataGrid';
@@ -154,6 +155,7 @@ export const JobInspectorContent = memo(function JobInspectorContent({
         )}
 
         {!failureFirst && errorCard}
+        <JobStreamPanel key={`stream-${job.id}`} jobId={job.id} jobState={state} />
         <JobLogs key={`logs-${job.id}`} jobId={job.id} />
         {hasChildren && <JobChildren key={`children-${job.id}`} jobId={job.id} />}
         <JobTimeline timeline={job.timeline} />
