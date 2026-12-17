@@ -56,14 +56,29 @@ export function Usage() {
       )}
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatCard label="Jobs Pushed" value={formatNumber(stats.totalPushed)} />
-        <StatCard label="Jobs Completed" value={formatNumber(stats.totalCompleted)} tone="green" />
+        <StatCard
+          label="Jobs Pushed"
+          value={formatNumber(stats.totalPushed)}
+          hint="since restart"
+        />
+        <StatCard
+          label="Jobs Completed"
+          value={formatNumber(stats.totalCompleted)}
+          hint="since restart"
+          tone="green"
+        />
         <StatCard
           label="Jobs Failed"
           value={formatNumber(stats.totalFailed)}
+          hint="since restart"
           tone={stats.totalFailed ? 'red' : 'default'}
         />
-        <StatCard label="Jobs Pulled" value={formatNumber(stats.totalPulled)} tone="blue" />
+        <StatCard
+          label="Jobs Pulled"
+          value={formatNumber(stats.totalPulled)}
+          hint="since restart"
+          tone="blue"
+        />
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">

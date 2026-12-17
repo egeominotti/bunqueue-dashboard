@@ -8,8 +8,12 @@ import { formatDateTime, formatNumber } from '@/lib/format';
 export const CRON_PAGE_SIZE = 15;
 
 /** A cron past its `endDate` keeps its row but the broker clamps `nextRun` to 0. */
-export function cronEnded(cron: CronFull, now = Date.now()): boolean {
-  return cron.nextRun <= 0 && typeof cron.endDate === 'number' && cron.endDate <= now;
+/** True when the broker reports no next run because the schedule's end date has passed. */
+export function cronEnded(
+  cron: { nextRun?: number | null; endDate?: number | null },
+  now = Date.now()
+): boolean {
+  return (cron.nextRun ?? 0) <= 0 && typeof cron.endDate === 'number' && cron.endDate <= now;
 }
 
 export function cronWindow(cron: CronFull): string | null {

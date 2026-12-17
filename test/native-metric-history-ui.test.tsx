@@ -146,6 +146,23 @@ describe('native metric history screen', () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('paired agent');
     expect(requests).toBe(0);
   });
+
+  test('completed and failed series never share a colour', async () => {
+    globalThis.fetch = (async () =>
+      Response.json({
+        ok: true,
+        metrics: { meta: { count: 3, prevTS: 0, prevCount: 0 }, data: [3], count: 1 },
+      })) as typeof fetch;
+    const host = render('orders');
+    await settle(5);
+    const tone = (selector: string) => host.querySelector(selector)?.getAttribute('class');
+    expect(tone('path[data-metric="completed"]')).toBe('text-success');
+    expect(tone('path[data-metric="failed"]')).toBe('text-danger');
+    const legend = [...host.querySelectorAll('span')].filter((span) =>
+      ['Completed', 'Terminal failed'].includes(span.textContent ?? '')
+    );
+    expect(legend.map((span) => span.className)).toEqual(['text-success', 'text-danger']);
+  });
 });
 
 function render(initialQueue = '') {

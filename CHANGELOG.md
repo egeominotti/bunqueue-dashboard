@@ -15,6 +15,18 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.6.3] - 2026-12-17
+
+### Fixed
+
+- **Queue Control rate limit:** an untouched form no longer shows "Limit and window are required". The window now starts filled in, so the message waits until a field is edited.
+- **Benchmark result:** a finished run shows its average push and done rates, labelled as averages, instead of a live rate of `0` next to the Summary averages.
+- **Metric history chart:** completed buckets use the success colour, so they stay distinct from terminal failures in the Light and Cyber themes, where the accent and danger colours look alike.
+- **Classic queue page:** empty limit fields no longer use numbers such as `100` or `3600000` as placeholders that read like values while the action stays disabled.
+- **Job Flows:** the node and edge summary reads `1 edge` and `1 node` in the singular.
+- **Classic Cron page:** a schedule past its end date reads `Ended` instead of `01/01/1970`, and an unknown next run reads `—`, as on the Cron page.
+- **Classic Overview, Jobs, Usage and Metrics:** completed, failed, pushed and pulled totals are labelled `since restart`. They are the broker's cumulative counters, so `Failed 0` next to a non-empty DLQ no longer reads as a contradiction.
+
 ## [1.6.2] - 2026-12-17
 
 ### Fixed
@@ -1992,7 +2004,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.2...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.3...HEAD
+[1.6.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.2...v1.6.3
 [1.6.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.5.0...v1.6.0

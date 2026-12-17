@@ -131,7 +131,7 @@ function FlowDiagnostics({ graph }: { graph: Graph }) {
         tone="text-muted"
       />
       <div className="mb-1">
-        {graph.jobs.size} nodes · {graph.edges.length} edges
+        {`${graph.jobs.size} node${graph.jobs.size === 1 ? '' : 's'} · ${graph.edges.length} edge${graph.edges.length === 1 ? '' : 's'}`}
       </div>
       <div className="flex items-center gap-3">
         <span className="flex items-center gap-1">

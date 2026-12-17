@@ -203,18 +203,21 @@ export function Jobs() {
         <StatCard
           label="Completed"
           value={statsValue(stats?.totalCompleted)}
+          hint="since restart"
           tone="green"
           compact
         />
         <StatCard
           label="Failed"
           value={statsValue(stats?.totalFailed)}
+          hint="since restart"
           tone={stats?.totalFailed ? 'red' : 'default'}
           compact
         />
         <StatCard
           label="Error Rate"
           value={rate == null ? '—' : formatPercent(rate)}
+          hint="since restart"
           tone={rate == null ? 'default' : rate > 0.05 ? 'red' : 'green'}
           compact
         />

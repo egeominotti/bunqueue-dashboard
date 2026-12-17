@@ -99,7 +99,7 @@ function RateLimitCard({ queue }: { queue: string }) {
             value={limitRaw}
             aria-invalid={limitRaw.trim() !== '' && limit === null}
             onChange={(event) => setLimitRaw(event.target.value)}
-            placeholder="100"
+            placeholder="max per window"
           />
         </Field>
         <Field label="Window (ms)">
@@ -137,7 +137,7 @@ function RateLimitCard({ queue }: { queue: string }) {
             value={ttlRaw}
             aria-invalid={ttlMode === 'expires' && ttlRaw.trim() !== '' && ttl == null}
             onChange={(event) => setTtlRaw(event.target.value)}
-            placeholder="3600000"
+            placeholder={ttlMode === 'permanent' ? 'Not sent' : 'ms'}
           />
         </Field>
       </div>
@@ -223,7 +223,7 @@ function ConcurrencyCard({ queue }: { queue: string }) {
           value={concurrencyRaw}
           aria-invalid={concurrencyRaw.trim() !== '' && concurrency === null}
           onChange={(event) => setConcurrencyRaw(event.target.value)}
-          placeholder="5"
+          placeholder="max in-flight"
         />
       </Field>
       <div className="mt-4 flex items-center gap-2">
