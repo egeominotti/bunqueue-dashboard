@@ -15,6 +15,23 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.6.4] - 2026-12-17
+
+### Changed
+
+- **README:** rewritten around one path: run it, connect it, then go further. Install alternatives sit in a collapsed section, and the full flag and variable reference stays in the Configuration docs. It is about half as long.
+- **Broker offline:** when Bunqueue does not answer, pages say `Can't reach Bunqueue` instead of `Something went wrong`, and link to **Control › Server** and **Settings**. The proxy names the cause in plain words, such as `bunqueue unreachable at http://127.0.0.1:6790 (connection refused)`, instead of the runtime's `ECONNREFUSED: Unable to connect. Is the computer able to access the url?`.
+- **Jobs Explorer offline:** one banner with one **Retry** replaces the two banners that repeated the same cause for the queue list and the totals.
+- **Empty broker:** Overview, Queues, and Jobs explain that a queue appears with its first job and link to **Add Job**. Jobs no longer asks to `Select a queue` when there is none.
+- **S3 Backup:** a server without S3 settings shows which variables are missing and how to apply them, instead of a red `S3 configuration invalid` error, and **Backup now** stays disabled until S3 is set up. In attach mode the panel explains why live backups are unavailable and disables the actions the agent refuses.
+- **Attach mode on other ports:** the error for a Bunqueue on non-default ports now says to set `HTTP_PORT` and `TCP_PORT`, and the Configuration and Troubleshooting docs say so too. They previously stated that these variables had no effect with `--attach`. Relay now mentions that it is unavailable with `--attach`.
+- **Jobs Explorer on phones:** the queue picker takes a full row, so the state and sort menus no longer cut their labels (`Newest firs`).
+
+### Fixed
+
+- **Mobile top bar:** the active node dot was always green, even with the broker offline. It now shows the same health as the sidebar badge, from the same poll.
+- **Overview Heap bar:** it no longer shows a red pressure warning on a healthy broker. Bun reports a heap total that is not a capacity limit and can be lower than the heap in use (`26/9M`), so the bar now shows the heap as a share of resident memory, in a neutral colour.
+
 ## [1.6.3] - 2026-12-17
 
 ### Fixed
@@ -2004,7 +2021,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.3...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.4...HEAD
+[1.6.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.3...v1.6.4
 [1.6.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.2...v1.6.3
 [1.6.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.0...v1.6.1

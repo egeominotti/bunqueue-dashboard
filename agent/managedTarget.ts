@@ -48,7 +48,9 @@ export function assertManagedTarget(
     process.env.BUNQUEUE_URL?.trim() ||
     'http://localhost:6790';
   if (target === '/api' || target === proxyPath) {
-    assertLocalTarget(proxyTarget, config, 'Dashboard /api proxy');
+    // Typical with --attach to a Bunqueue on non-default ports: the agent still
+    // reaches the broker through HTTP_PORT and TCP_PORT for SDK operations.
+    assertLocalTarget(proxyTarget, config, 'Dashboard /api proxy', true);
     return;
   }
   assertLocalTarget(target, config, 'Managed target');
@@ -65,7 +67,16 @@ export function managedAuthToken(config: ServerConfig): string | undefined {
     .find(Boolean);
 }
 
-function assertLocalTarget(target: string, config: ServerConfig, label: string): void {
+const PORT_HINT = 'Set HTTP_PORT and TCP_PORT on the dashboard server to the ports of that Bunqueue.';
+const REMOTE_HINT =
+  'Workflow, Relay, Flow and queue operations need a Bunqueue on the same machine as the dashboard.';
+
+function assertLocalTarget(
+  target: string,
+  config: ServerConfig,
+  label: string,
+  explain = false
+): void {
   let url: URL;
   try {
     url = new URL(target);
@@ -77,8 +88,7 @@ function assertLocalTarget(target: string, config: ServerConfig, label: string):
   const local = ['localhost', '127.0.0.1', '::1'].includes(host);
   const port = Number(url.port || (url.protocol === 'https:' ? 443 : 80));
   if (!local || port !== config.httpPort || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
-    throw new Error(
-      `${label} ${target} does not match the agent-managed Bunqueue server on port ${config.httpPort}`
-    );
+    const message = `${label} ${target} does not match the agent-managed Bunqueue server on port ${config.httpPort}`;
+    throw new Error(explain ? `${message}. ${local ? PORT_HINT : REMOTE_HINT}` : message);
   }
 }

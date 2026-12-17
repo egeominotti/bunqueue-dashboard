@@ -10,9 +10,11 @@ import type {
 } from '../application/BackupRepository';
 import { createBackupRunnerCoordinator } from '../application/backupRunnerCoordinator';
 import { captureBackupRepository, loadBackupSnapshot } from '../application/backupSnapshot';
+import { classifyBackupErrors } from '../domain/backupAvailability';
 import { parseGeneratedEnvironment } from '../domain/environmentRecord';
 import { bqBackupRepository } from '../infrastructure/bqBackupRepository';
 import { BackupList } from './BackupList';
+import { BackupSetupNotice } from './BackupSetupNotice';
 
 interface OperationScope {
   connectionIdentity: string;
@@ -161,6 +163,7 @@ export function BackupOperationsPanel({
   );
   const data = snapshot.data;
   const backups = useMemo(() => data?.backups ?? [], [data?.backups]);
+  const availability = useMemo(() => classifyBackupErrors(data?.errors ?? []), [data?.errors]);
   return (
     <section className="mt-6 overflow-hidden rounded-lg border border-line bg-surface">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
@@ -173,7 +176,7 @@ export function BackupOperationsPanel({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={!environmentText || Boolean(busy)}
+            disabled={!environmentText || Boolean(busy) || availability?.kind === 'external'}
             onClick={apply}
             className="rounded-md border border-line px-3 py-2 text-xs text-muted disabled:opacity-40"
           >
@@ -181,7 +184,8 @@ export function BackupOperationsPanel({
           </button>
           <button
             type="button"
-            disabled={Boolean(busy)}
+            disabled={Boolean(busy) || availability !== null}
+            title={availability ? 'Set up S3 on a managed Bunqueue first' : undefined}
             onClick={backup}
             className="rounded-md bg-accent px-3 py-2 text-xs font-medium text-accent-fg disabled:opacity-40"
           >
@@ -198,7 +202,9 @@ export function BackupOperationsPanel({
         </div>
       </header>
       {data?.status && <BackupStatusStrip status={data.status} context={data.context} />}
-      {error || data?.errors.length ? (
+      {availability && !error ? (
+        <BackupSetupNotice availability={availability} />
+      ) : error || data?.errors.length ? (
         <div role="alert" className="border-b border-line px-4 py-3 text-xs text-danger">
           {error || data?.errors.join(' · ')}
         </div>
@@ -208,16 +214,18 @@ export function BackupOperationsPanel({
           {notice}
         </div>
       )}
-      <BackupList
-        rows={backups}
-        canRestore={data?.context?.serverStatus === 'stopped' && Boolean(data.context.database)}
-        busy={Boolean(busy)}
-        onRestore={restore}
-        scopeKey={connectionIdentity}
-        state={
-          !data ? (snapshot.loading ? 'loading' : 'failed') : data.listFailed ? 'failed' : 'ready'
-        }
-      />
+      {availability ? null : (
+        <BackupList
+          rows={backups}
+          canRestore={data?.context?.serverStatus === 'stopped' && Boolean(data.context.database)}
+          busy={Boolean(busy)}
+          onRestore={restore}
+          scopeKey={connectionIdentity}
+          state={
+            !data ? (snapshot.loading ? 'loading' : 'failed') : data.listFailed ? 'failed' : 'ready'
+          }
+        />
+      )}
     </section>
   );
 }

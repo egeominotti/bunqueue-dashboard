@@ -113,12 +113,16 @@ export function OfflineBanner({
 
 /** Gateway errors and network failures mean the upstream server is down or unreachable. */
 export function isUnreachableError(error: Error): boolean {
-  return /^HTTP 50[234]$|Failed to fetch|NetworkError|Load failed|ECONNREFUSED/i.test(
+  return /^HTTP 50[234]$|Failed to fetch|NetworkError|Load failed|ECONNREFUSED|bunqueue unreachable at/i.test(
     error.message
   );
 }
 
+const HELP_LINK =
+  'whitespace-nowrap rounded-sm font-semibold text-cyan hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+
 export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => void }) {
+  const unreachable = isUnreachableError(error);
   return (
     <div
       role="alert"
@@ -126,19 +130,20 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => v
       className="flex flex-col items-center justify-center gap-2.5 rounded-xl border border-danger/40 bg-danger/10 py-12 text-center"
     >
       <div className="text-xs font-bold uppercase tracking-wider text-danger">
-        Something went wrong
+        {unreachable ? "Can't reach Bunqueue" : 'Something went wrong'}
       </div>
       <div className="max-w-md text-xs text-muted">{error.message}</div>
-      {isUnreachableError(error) && (
+      {unreachable && (
         <p className="max-w-md text-xs text-muted">
           The Bunqueue server is not reachable. Start it from{' '}
-          <SafeLink
-            to="/server"
-            className="whitespace-nowrap rounded-sm font-semibold text-cyan hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
+          <SafeLink to="/server" className={HELP_LINK}>
             Control › Server
-          </SafeLink>{' '}
-          or check the active connection.
+          </SafeLink>
+          , or check its address in{' '}
+          <SafeLink to="/settings" className={HELP_LINK}>
+            Settings
+          </SafeLink>
+          .
         </p>
       )}
       {onRetry && (

@@ -12,6 +12,7 @@ import { actionGates } from '@/lib/jobActions';
 import { usePageShortcuts } from '@/lib/usePageShortcuts';
 import { usePolledData } from '@/lib/usePolledData';
 import { downloadJobsCsv } from './jobsPro/exportJobs';
+import { JobsAvailabilityBanners } from './jobsPro/JobsAvailabilityBanners';
 import { JobsStats } from './jobsPro/JobsStats';
 import { JobsTable } from './jobsPro/JobsTable';
 import { JobsToolbar } from './jobsPro/JobsToolbar';
@@ -174,26 +175,14 @@ export function JobsPro() {
         }
       />
 
-      {discoveryError && (
-        <OfflineBanner
-          onRetry={refetchSummary}
-          message={
-            summary
-              ? `Queue inventory refresh failed — showing the last successful queue totals. ${discoveryError.message}`
-              : `Could not discover queues — ${discoveryError.message}. Select an existing queue from the URL or retry.`
-          }
-        />
-      )}
-      {overviewError && (
-        <OfflineBanner
-          onRetry={refetchOverview}
-          message={
-            overview
-              ? `Server-wide totals refresh failed — showing the last successful totals. ${overviewError.message}`
-              : `Server-wide job totals are unavailable — ${overviewError.message}. The selected queue page may still be current.`
-          }
-        />
-      )}
+      <JobsAvailabilityBanners
+        discoveryError={discoveryError}
+        hasQueueList={Boolean(summary)}
+        onRetryDiscovery={refetchSummary}
+        overviewError={overviewError}
+        hasTotals={Boolean(overview)}
+        onRetryOverview={refetchOverview}
+      />
 
       <JobsStats
         total={
@@ -266,6 +255,7 @@ export function JobsPro() {
           rows={rows}
           search={search}
           discoveryError={!!discoveryError}
+          noQueues={summary?.length === 0}
           selected={activeSelected}
           selectedVisible={selectedRows.length}
           allSelected={allSelected}

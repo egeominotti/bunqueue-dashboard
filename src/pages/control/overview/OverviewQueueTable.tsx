@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Card } from '@/components/ui/Card';
 import { IconArrowRight } from '@/components/ui/icons';
+import { NoQueuesYet } from '@/components/ui/NoQueuesYet';
 import { type BarSegment, SegmentedBar } from '@/components/ui/SegmentedBar';
 import { cn } from '@/lib/cn';
 import { formatNumber } from '@/lib/format';
@@ -78,7 +79,9 @@ export function OverviewQueueTable({
         </div>
 
         {details.length === 0 ? (
-          <p className="py-6 text-center text-xs text-faint">No queues yet.</p>
+          <p className="py-6 text-center text-xs text-faint">
+            <NoQueuesYet />
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">

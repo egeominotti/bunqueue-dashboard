@@ -22,6 +22,7 @@ Find the message or symptom you see, then apply the fix. Start with [Diagnostics
 | You see | Cause | Fix |
 | --- | --- | --- |
 | `bunqueue unreachable at ...` (`502`) | Nothing answers at the Bunqueue URL | Start Bunqueue, or fix `--url` / `BUNQUEUE_URL` |
+| `does not match the agent-managed Bunqueue server` | With `--attach`, the control agent looks for Bunqueue on `HTTP_PORT` and `TCP_PORT` (default `6790` and `6789`) | Set `HTTP_PORT` and `TCP_PORT` on the dashboard server to the ports of your Bunqueue |
 | The dashboard loads but every page shows an error | The active node points at the wrong URL | Open [Settings](/guide/settings) and press **Test connection** |
 | `401` from Bunqueue | Bunqueue has `AUTH_TOKENS` set | Enter the token in [Settings](/guide/settings) |
 | Requests fail only on a static host | The browser calls Bunqueue directly and CORS blocks it | Allow the dashboard origin in Bunqueue, or use a same-origin `/api` proxy |

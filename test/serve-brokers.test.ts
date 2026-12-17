@@ -238,7 +238,9 @@ describe('server-managed broker proxy', () => {
     });
     const res = await handle(call('/brokers/down/queues'), socket);
     expect(res.status).toBe(502);
-    expect((await res.json()).error).toContain('bunqueue unreachable at http://127.0.0.1:9');
+    const body = await res.json();
+    expect(body.error).toContain('bunqueue unreachable at http://127.0.0.1:9');
+    expect(body.error).toBe('bunqueue unreachable at http://127.0.0.1:9 (connection refused)');
     const metrics = operations.metrics.render({
       version: 't',
       governance,

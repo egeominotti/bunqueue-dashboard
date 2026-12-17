@@ -4,7 +4,9 @@ import { commandShortcutHint } from '@/components/commandPaletteCommands';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { nextTheme, themeLabel, useThemeStore } from '@/components/dashboard/stores/themeStore';
 import { IconMenu, IconSearch } from '@/components/ui/icons';
+import { cn } from '@/lib/cn';
 import { isDemo } from '@/lib/demo/isDemo';
+import { CONNECTION_STATE_META, useConnectionHealthStore } from './connectionHealth';
 import { titleFor, useDocumentTitle } from './pageTitle';
 import { ReadOnlyChip } from './ReadOnlyNotice';
 
@@ -68,15 +70,17 @@ const ActiveNodePill = memo(function ActiveNodePill() {
   const baseUrl = useConnectionStore((s) => s.baseUrl);
   const activeProfile = profiles.find((profile) => profile.id === activeProfileId) ?? profiles[0];
   const name = activeProfile?.name ?? 'bunqueue';
+  const health = CONNECTION_STATE_META[useConnectionHealthStore((s) => s.state)];
   return (
     <Link
       to="/settings"
-      title={`Active node: ${name} (${baseUrl})`}
+      title={`Active node: ${name} (${baseUrl}), ${health.label}`}
       aria-label={`Active node: ${name}`}
       className="inline-flex max-w-44 items-center gap-1.5 rounded-sm border border-line bg-bg px-2 py-0.5 text-[0.786rem] text-muted transition-colors hover:border-line-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:hidden"
     >
-      <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
+      <span className={cn('size-1.5 shrink-0 rounded-full', health.dot)} aria-hidden="true" />
       <span className="truncate">{name}</span>
+      <span className="sr-only">, {health.label}</span>
     </Link>
   );
 });
