@@ -23,6 +23,7 @@ const MetricsPro = retryableLazy(ROUTE_LOADERS.metricsPro);
 const QueueControl = retryableLazy(ROUTE_LOADERS.queueControl);
 const QueueDetailPro = retryableLazy(ROUTE_LOADERS.queueDetailPro);
 const QueuesOverview = retryableLazy(ROUTE_LOADERS.queuesOverview);
+const Relay = retryableLazy(ROUTE_LOADERS.relay);
 const S3BackupPro = retryableLazy(ROUTE_LOADERS.s3BackupPro);
 const ServerControl = retryableLazy(ROUTE_LOADERS.serverControl);
 const UsagePro = retryableLazy(ROUTE_LOADERS.usagePro);
@@ -79,6 +80,7 @@ export function App() {
         <Route path="/metrics-classic" element={<Metrics />} />
         <Route path="/workers" element={<WorkersPro />} />
         <Route path="/workers-classic" element={<Workers />} />
+        <Route path="/relay" element={<Relay />} />
         <Route path="/logs" element={<LogsPro />} />
         <Route path="/logs-classic" element={<Logs />} />
         <Route path="/server" element={<ServerControl />} />

@@ -15,6 +15,8 @@ export function repositoryOf(calls: string[]): QueueOperationsRepository {
     group: async (queue, groupId, maxJobs, maxCount, start, end) => {
       calls.push(`group:${queue}:${groupId}:${maxJobs}:${maxCount}:${start}:${end}`);
       return {
+        status: paused ? 'paused' : 'waiting',
+        meta: { concurrency: 2 },
         jobs: 2,
         active: 1,
         totalGrouped: 4,

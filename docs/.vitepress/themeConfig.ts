@@ -101,6 +101,7 @@ export function createThemeConfig(): DefaultTheme.Config {
         items: [
           { text: 'Metrics', link: '/guide/metrics' },
           { text: 'Workers', link: '/guide/workers' },
+          { text: 'Relay', link: '/guide/relay' },
           { text: 'Logs', link: '/guide/logs' },
           { text: 'Alerts', link: '/guide/alerts' },
         ],

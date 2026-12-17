@@ -6,7 +6,10 @@ export interface JobFull {
   /** First-class job name (Bunqueue protocol v3 / v2.9.3). */
   name?: string;
   data?: unknown;
-  /** Terminal value embedded by current job read/list endpoints. */
+  /**
+   * Terminal value embedded by current job read/list endpoints. For an active or retrying job
+   * Bunqueue 2.10+ returns its latest durable Observable checkpoint here instead.
+   */
   returnvalue?: unknown;
   /** Most recent terminal failure message embedded by current job reads. */
   failedReason?: string;
@@ -22,6 +25,10 @@ export interface JobFull {
   startedAt?: number | null;
   completedAt?: number | null;
   attempts?: number;
+  /** Broker claims of this job, incremented on every handoff to a worker (Bunqueue 2.10+). */
+  attemptsStarted?: number;
+  /** When set, the broker fails the job unrecoverably at its next claim (Bunqueue 2.10+). */
+  deferredFailure?: string | null;
   maxAttempts?: number;
   backoff?: number;
   backoffConfig?: BackoffObject | null;
@@ -172,6 +179,13 @@ export interface CronFull {
   maxLimit: number | null;
   timezone: string | null;
   priority?: number;
+  /** Job payload template (Bunqueue 2.10+). */
+  data?: unknown;
+  /** Scheduling window bounds in epoch ms; a cron past `endDate` reports `nextRun = 0`. */
+  startDate?: number;
+  endDate?: number;
+  /** Stable `JobScheduler` key when the cron was created through `upsertJobScheduler`. */
+  schedulerKey?: string;
   uniqueKey?: string | null;
   dedup?: { ttl?: number; extend?: boolean; replace?: boolean; keepLastIfActive?: boolean } | null;
   skipMissedOnRestart?: boolean;

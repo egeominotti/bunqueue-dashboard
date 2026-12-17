@@ -8,6 +8,8 @@ import type { ManagedTargetPolicy } from '../managedTarget';
 import { managedStorageMode, type ProcessManager } from '../manager';
 import { routeQueueOperationsRequest } from '../queue/routes';
 import type { QueueOperationsPort } from '../queue/types';
+import { routeRelayRequest } from '../relay/routes';
+import type { RelayInspectorPort } from '../relay/types';
 import type { WorkflowRuntimePort } from '../workflow/runtime';
 import { configuredWorkflowPostgres } from '../workflow/runtimeConfig';
 import { routeWorkflowRuntimeRequest } from '../workflow/runtimeRoutes';
@@ -27,6 +29,7 @@ export async function routeAgentRequest(
   runtime: WorkflowRuntimePort,
   backupRunner: BackupRunnerPort,
   queueRuntime: QueueOperationsPort,
+  relayRuntime: RelayInspectorPort,
   lifecycle: AgentLifecyclePort,
   origin: string | null,
   allowedOrigins: string[],
@@ -103,6 +106,20 @@ export async function routeAgentRequest(
       managedTargetPolicy
     );
     if (queueOperation) return queueOperation;
+  }
+
+  if (pathname === '/relay' || pathname.startsWith('/relay/')) {
+    const relay = await routeRelayRequest(
+      request,
+      pathname,
+      method,
+      managedConfig,
+      relayRuntime,
+      snapshot.status === 'running',
+      admission,
+      managedTargetPolicy
+    );
+    if (relay) return relay;
   }
 
   if (pathname.startsWith('/backup/')) {

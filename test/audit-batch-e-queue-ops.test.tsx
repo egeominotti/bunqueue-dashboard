@@ -131,9 +131,11 @@ describe('Batch E — Queue Operations fixes', () => {
       rateMax: '0',
       duration: '1000',
       concurrency: '0',
+      concurrencyTtl: '0',
     });
     expect(invalidParsed.readValid).toBe(false);
-    expect(groupValidationErrors(invalidParsed)).toHaveLength(5);
+    expect(invalidParsed.concurrencyValid).toBe(false);
+    expect(groupValidationErrors(invalidParsed)).toHaveLength(6);
   });
 
   test('B3: per-queue lock avoids cross-queue deadlock and non-mutating reads abort on switch', async () => {

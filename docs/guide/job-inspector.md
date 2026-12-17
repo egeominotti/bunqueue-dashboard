@@ -44,10 +44,11 @@ The **Actions** rail enables each control only in the states listed.
 
 | Card | Content |
 | --- | --- |
-| **Summary** | Job ID, queue link (`/queues/:name`), status badge, `name`, **Processed by** (`processedBy`), priority, **Weight**, attempts, progress with optional `progressMessage`, timestamps, and duration. Also `customId`, `uniqueKey`, `parentId`, `groupId`, `cronName`, `timeout`, `ttl`, `stallTimeout`, `repeat`, `dedup` (including `keep last if active`), **Retention**, `tags`, and the flags `LIFO`, `Durable`, `Manually parked`. |
+| **Summary** | Job ID, queue link (`/queues/:name`), status badge, `name`, **Processed by** (`processedBy`), priority, **Weight**, attempts, **Attempts started** (broker claims, `attemptsStarted`), progress with optional `progressMessage`, timestamps, and duration. Also `customId`, `uniqueKey`, `parentId`, `groupId`, `cronName`, `timeout`, `ttl`, `stallTimeout`, `repeat`, `dedup` (including `keep last if active`), **Retention**, `tags`, and the flags `LIFO`, `Durable`, `Manually parked`. |
 | **Job stream** | Loaded on demand via **Load stream**. Reads buffered chunks (`GET /jobs/:id/stream?mode=json`) and follows live `job.stream()` SSE chunks (`Last-Event-ID`), with **Stop** / **Refresh**, **Hide**, and **Copy** controls. |
 | **Data** | JSON payload. Editable only for a non-Flow job in `waiting`, `prioritized`, or `delayed`. |
-| **Result** | Return value of a `completed` job, with copy and JSON download buttons |
+| **Result** | Return value of a `completed` job, with copy and JSON download buttons. For an unfinished or failed job with an Observable checkpoint, the card reads **Checkpoint result** and shows the latest durable checkpoint. On an `active` job, **Refresh checkpoint** reloads it. |
+| **Deferred failure** | Shown in **Summary** when the SDK set `deferredFailure`: the broker fails the job at its next claim without running it. |
 | **Error** | Last failure message, attempt number, timestamp, and copyable stack trace. Shown above **Data** for a `failed` job. |
 | **Logs** | Entries as time, colored level, and message. Other shapes fall back to JSON. |
 | **Child values** | Resolved return values of a flow parent's children, loaded when you expand the card |

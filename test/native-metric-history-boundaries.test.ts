@@ -44,6 +44,8 @@ describe('native metric history bridge bounds', () => {
           count: 20160,
         },
         group: {
+          status: 'waiting',
+          meta: {},
           jobs: 101,
           active: 0,
           totalGrouped: 101,

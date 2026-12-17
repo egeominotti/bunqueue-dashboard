@@ -51,6 +51,8 @@ export const ROUTE_LOADERS = {
   queueDetailPro: () =>
     import('@/pages/control/QueueDetailPro').then((m) => ({ default: m.QueueDetailPro })),
   queues: () => import('@/pages/Queues').then((m) => ({ default: m.Queues })),
+  relay: () =>
+    import('@/features/relay/ui/RelayInspector').then((m) => ({ default: m.RelayInspector })),
   queuesOverview: () =>
     import('@/pages/control/QueuesOverview').then((m) => ({ default: m.QueuesOverview })),
   s3Backup: () => import('@/pages/S3Backup').then((m) => ({ default: m.S3Backup })),
@@ -85,6 +87,7 @@ const PATH_TO_LOADER: Record<string, ModuleLoader> = {
   '/metrics/history': ROUTE_LOADERS.metricHistory,
   '/monitoring': ROUTE_LOADERS.monitoringSetup,
   '/workers': ROUTE_LOADERS.workersPro,
+  '/relay': ROUTE_LOADERS.relay,
   '/logs': ROUTE_LOADERS.logsPro,
   '/alerts': ROUTE_LOADERS.alerts,
   '/audit': ROUTE_LOADERS.auditLog,

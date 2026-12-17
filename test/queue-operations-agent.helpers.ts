@@ -23,6 +23,8 @@ export function fakeRuntime(calls: string[]): QueueOperationsPort {
     group: async (_config, queue, groupId, maxJobs, maxCount, start, end) => {
       calls.push(`group:${queue}:${groupId}:${maxJobs}:${maxCount}:${start}:${end}`);
       return {
+        status: 'waiting',
+        meta: {},
         jobs: 2,
         active: 1,
         totalGrouped: 4,

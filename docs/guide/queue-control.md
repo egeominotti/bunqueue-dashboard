@@ -19,7 +19,7 @@ Operate one queue from a single console. Open it to pause or resume a queue, pro
 | Pause or resume | Click **Pause** or **Resume** in the **Lifecycle** card. It runs at once, with no confirmation. |
 | Promote delayed jobs | Leave **Promote N** blank for all, or enter a count. Click **Promote delayed** and confirm. |
 | Set a rate limit | Enter a positive **Limit** and **Window (ms)** (`duration`), and pick **Permanent** or **Expires after** with a **TTL (ms)**. Click **Replace policy** and confirm. |
-| Set a concurrency limit | Enter **Concurrency**, the maximum in-flight count. Click **Replace policy** and confirm. |
+| Set a concurrency limit | Enter **Concurrency**, the maximum in-flight count, and pick **Permanent** or **Expires after** with a **TTL (s)**. Click **Replace policy** and confirm. An expiring override reverts on its own when the TTL elapses. |
 | Clear a limit | Type the exact queue name. Click **Ensure no rate limit** or **Ensure no concurrency limit** and confirm. |
 | Edit stall detection | Toggle **enabled** and set **Stall interval (ms)**, **Max stalls**, and **Grace period (ms)**. Click **Save**. |
 | Edit DLQ policy | Turn off **auto-retry** if it is on, and set **Retry interval (ms)** and **Max auto-retries**. Click **Save**. |
@@ -31,7 +31,7 @@ Each lifecycle or limit write first checks that the queue still exists. A status
 | Section | What it does |
 | --- | --- |
 | Limits readback | Shows the live **Global rate limit**, **Rate-limit TTL**, **Global concurrency**, and **Capacity** (saturation). **Refresh limits** reloads it. |
-| **Groups** | **Read group** shows counts, pause state, a page of pending jobs, and per-priority counts. Buttons pause or resume the group and set or clear its limits. |
+| **Groups** | **List groups** shows every group with pending jobs and its status (`waiting`, `limited`, `maxed`, `paused`), with a count per status. Click a status to filter, and **Inspect** to load that group. **Read group** shows status, counts, pause state, stored limits (**Stored meta**), a page of pending jobs, and per-priority counts. Buttons pause or resume the group and set or clear its limits. A blank **Concurrency TTL (s)** sets a permanent group concurrency; a value makes it expire. |
 | **Deduplication registry** | **Find owner** resolves a deduplication ID to its current job. **Remove key** releases the key after confirmation. |
 | **Durable queue telemetry** | **Read metrics** reads paged 1-minute `completed` or `failed` buckets. **Trim journal** bounds the lifecycle event journal after confirmation. |
 
@@ -62,7 +62,7 @@ Below the counters sit the **Lifecycle** card, the **Rate-limit policy** and **C
 | Check before a write | `GET /queues/summary` |
 | Pause, resume, promote | `POST /queues/:q/pause`, `POST /queues/:q/resume`, `POST /queues/:q/promote-jobs` |
 | Rate limit | `PUT /queues/:q/rate-limit` with `{ limit, duration, ttl? }`, or `DELETE /queues/:q/rate-limit` |
-| Concurrency | `PUT /queues/:q/concurrency` with `{ concurrency }`, or `DELETE /queues/:q/concurrency` |
+| Concurrency | `PUT /queues/:q/concurrency` with `{ concurrency, ttlSeconds? }`, or `DELETE /queues/:q/concurrency` |
 | Save policy | `PUT /queues/:q/stall-config`, `PUT /queues/:q/dlq-config` |
 | Queue SDK operations | Control agent `/queue-operations/:queue/*`, reached as `/agent/queue-operations/:queue/*` through the all-in-one server |
 
@@ -75,7 +75,9 @@ Below the counters sit the **Lifecycle** card, the **Rate-limit policy** and **C
 - **Destructive actions are disabled.** **Requeue completed**, **Drain**, and **Clean** stay disabled, and Obliterate and DLQ retry or purge are not offered. Bunqueue has no atomic reverse-dependency lookup, generation-checked DLQ retry, or flow-order-preserving `retryCompleted`, so they could strand flow parents in other queues.
 - **Auto-retry is disable-only.** You can save `autoRetry: false` but not turn it on, because Bunqueue cannot prove that a DLQ entry has no hidden flow dependents before a background retry.
 - **DLQ retention is read-only.** **Max age (ms)** and **Max entries** are shown and left out of saves, so lowering retention cannot evict entries without a topology check. A save sends only `autoRetry`, `autoRetryInterval`, and `maxAutoRetries`.
-- **Whole numbers only.** Rate limit and concurrency take safe positive integers. Stall and DLQ fields take safe integers of `0` or more.
+- **Whole numbers only.** Rate limit and concurrency take safe positive integers. Stall and DLQ fields take safe integers of `0` or more. A concurrency TTL takes positive seconds, decimals allowed, up to one year.
+- **Group status needs pending jobs.** Bunqueue reports a status only for groups with pending jobs, so an idle group is absent from **List groups** and shows **No pending jobs** in **Read group**.
+- **Group deletion and repair are not offered.** `deleteGroup`, `deleteGroups`, `removeOrphanedJobs`, `repairMaxedGroup`, and `repairStalledKey` remove or rewrite jobs without a flow dependency check.
 - **HTTP writes replace the policy.** Rate limit and concurrency cannot be read back over HTTP. **Queue SDK operations** shows the authoritative state and refreshes after each change.
 - **Queue SDK operations are pinned.** Calls go to the running port of the Bunqueue server that the control agent manages. Access is serialized, and each call uses a dedicated `Queue` connection that closes afterward.
 - **Switching discards work.** Changing queue drops unsaved edits, snapshots, and receipts. Changing connection profile cancels in-flight reads and refreshes, so results never cross brokers.

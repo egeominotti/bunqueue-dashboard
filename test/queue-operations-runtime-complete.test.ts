@@ -59,8 +59,10 @@ function fakeClient(log: string[]): QueueOperationsClient {
       log.push(`group-rate-ttl:${groupId}:${maxJobs}`);
       return 25;
     },
-    setGroupConcurrency: async (groupId, concurrency) => {
-      log.push(`set-group-concurrency:${groupId}:${concurrency}`);
+    setGroupConcurrency: async (groupId, concurrency, opts) => {
+      log.push(
+        `set-group-concurrency:${groupId}:${concurrency}${opts ? `:ttl=${opts.ttlSeconds}` : ''}`
+      );
     },
     getGroupConcurrency: async (groupId) => {
       log.push(`group-concurrency:${groupId}`);
@@ -93,6 +95,30 @@ function fakeClient(log: string[]): QueueOperationsClient {
           timestamp: 100,
         } as Job,
       ];
+    },
+    getGroups: async (start, end) => {
+      log.push(`groups:${start}:${end}`);
+      return [{ id: 'tenant-7', status: 'paused' }];
+    },
+    getGroupsByStatus: async (status, start, end) => {
+      log.push(`groups-by-status:${status}:${start}:${end}`);
+      return [{ id: 'tenant-7', count: 7 }];
+    },
+    getGroupsCount: async () => {
+      log.push('groups-count');
+      return 4;
+    },
+    getGroupsCountByStatus: async () => {
+      log.push('groups-count-by-status');
+      return { waiting: 2, limited: 0, maxed: 1, paused: 1 };
+    },
+    getGroupStatus: async (groupId) => {
+      log.push(`group-status:${groupId}`);
+      return 'paused';
+    },
+    getGroupMeta: async (groupId) => {
+      log.push(`group-meta:${groupId}`);
+      return { concurrency: 3, limit: { max: 5, duration: 2_000 } };
     },
     getCountsPerPriorityForGroup: async (groupId) => {
       log.push(`group-priorities:${groupId}`);
@@ -140,6 +166,8 @@ describe('Queue SDK runtime complete method surface', () => {
       maxed: true,
     });
     expect(await runtime.group(config, 'orders', 'tenant-7', 2, 50, 10, 19)).toEqual({
+      status: 'paused',
+      meta: { concurrency: 3, limit: { max: 5, duration: 2_000 } },
       jobs: 7,
       active: 2,
       totalGrouped: 18,
@@ -153,6 +181,17 @@ describe('Queue SDK runtime complete method surface', () => {
     await runtime.setGroupRateLimit(config, 'orders', 'tenant-7', 5, 2_000);
     expect(await runtime.removeGroupRateLimit(config, 'orders', 'tenant-7')).toBe(1);
     await runtime.setGroupConcurrency(config, 'orders', 'tenant-7', 3);
+    await runtime.setGroupConcurrency(config, 'orders', 'tenant-7', 3, 1.5);
+    expect(await runtime.groups(config, 'orders', undefined, 0, 24)).toEqual({
+      total: 4,
+      counts: { waiting: 2, limited: 0, maxed: 1, paused: 1 },
+      groups: [{ id: 'tenant-7', status: 'paused' }],
+    });
+    expect(await runtime.groups(config, 'orders', 'maxed', 25, 49)).toEqual({
+      total: 4,
+      counts: { waiting: 2, limited: 0, maxed: 1, paused: 1 },
+      groups: [{ id: 'tenant-7', status: 'maxed', count: 7 }],
+    });
     expect(await runtime.removeGroupConcurrency(config, 'orders', 'tenant-7')).toBe(1);
     expect(await runtime.pauseGroup(config, 'orders', 'tenant-7')).toBe(true);
     expect(await runtime.resumeGroup(config, 'orders', 'tenant-7')).toBe(true);
@@ -166,9 +205,14 @@ describe('Queue SDK runtime complete method surface', () => {
     });
     expect(await runtime.trimEvents(config, 'orders', 250)).toBe(6);
 
-    expect(queues).toEqual(Array.from({ length: 13 }, () => 'orders'));
-    expect(log.filter((entry) => entry === 'ready')).toHaveLength(13);
-    expect(log.filter((entry) => entry === 'close')).toHaveLength(13);
+    expect(queues).toEqual(Array.from({ length: 16 }, () => 'orders'));
+    expect(log.filter((entry) => entry === 'ready')).toHaveLength(16);
+    expect(log.filter((entry) => entry === 'close')).toHaveLength(16);
+    expect(log).toContain('set-group-concurrency:tenant-7:3:ttl=1.5');
+    expect(log).toContain('groups:0:24');
+    expect(log).toContain('groups-by-status:maxed:25:49');
+    expect(log).toContain('group-status:tenant-7');
+    expect(log).toContain('group-meta:tenant-7');
     expect(log).toContain('rate-ttl:3');
     expect(log).toContain('groups-jobs:50');
     expect(log).toContain('set-group-rate:tenant-7:5:2000');

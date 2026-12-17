@@ -19,6 +19,7 @@ const TITLES: Record<string, string> = {
   '/metrics/history': 'Native metric history',
   '/monitoring': 'Monitoring setup',
   '/workers': 'Workers',
+  '/relay': 'Relay',
   '/logs': 'Logs',
   '/audit': 'Audit log',
   '/server': 'Server',

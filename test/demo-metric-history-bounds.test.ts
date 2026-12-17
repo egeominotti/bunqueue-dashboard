@@ -106,9 +106,12 @@ describe('demo group bounds remain independent of metric history', () => {
       expect(await response.json()).toEqual({
         ok: true,
         group: {
+          status: null,
+          meta: {},
           jobs: 0,
           active: 0,
-          totalGrouped: 0,
+          // The demo seeds tenant groups for this queue; tenant-a itself is empty.
+          totalGrouped: 14,
           paused: false,
           entries: [],
           priorityCounts: {},

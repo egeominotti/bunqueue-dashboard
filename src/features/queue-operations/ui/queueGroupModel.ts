@@ -34,7 +34,18 @@ export function groupPageRange(start: string, end: string): { start: number; end
     : null;
 }
 
-export function parseGroupInputs(raw: {
+/** Seconds the broker keeps a concurrency override; blank means permanent. */
+export const MAX_CONCURRENCY_TTL_SECONDS = 31_536_000;
+
+export function optionalTtlSeconds(value: string): number | undefined | null {
+  if (!value.trim()) return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 && parsed <= MAX_CONCURRENCY_TTL_SECONDS
+    ? parsed
+    : null;
+}
+
+export interface GroupInputs {
   groupId: string;
   maxJobs: string;
   maxCount: string;
@@ -43,7 +54,22 @@ export function parseGroupInputs(raw: {
   rateMax: string;
   duration: string;
   concurrency: string;
-}) {
+  concurrencyTtl: string;
+}
+
+export const DEFAULT_GROUP_INPUTS: GroupInputs = {
+  groupId: 'default',
+  maxJobs: '',
+  maxCount: '100',
+  start: '0',
+  end: '24',
+  rateMax: '100',
+  duration: '60000',
+  concurrency: '1',
+  concurrencyTtl: '',
+};
+
+export function parseGroupInputs(raw: GroupInputs) {
   const id = validGroupId(raw.groupId);
   const thresholdValue = optionalBoundedInteger(raw.maxJobs, 0, MAX_GROUP_LIMIT);
   const maxCountValue = optionalBoundedInteger(raw.maxCount, 1, MAX_GROUP_LIMIT);
@@ -51,6 +77,7 @@ export function parseGroupInputs(raw: {
   const rateMaxValue = positiveInteger(raw.rateMax);
   const durationValue = positiveInteger(raw.duration);
   const concurrencyValue = positiveInteger(raw.concurrency);
+  const concurrencyTtlValue = optionalTtlSeconds(raw.concurrencyTtl);
   return {
     id,
     thresholdValue,
@@ -61,6 +88,8 @@ export function parseGroupInputs(raw: {
     durationValue,
     rateValid: rateMaxValue !== null && durationValue !== null,
     concurrencyValue,
+    concurrencyTtlValue,
+    concurrencyValid: concurrencyValue !== null && concurrencyTtlValue !== null,
   };
 }
 
@@ -81,5 +110,10 @@ export function groupValidationErrors(parsed: ParsedGroupInputs): string[] {
   }
   if (!parsed.rateValid) errors.push('Rate max and duration must be positive whole numbers.');
   if (parsed.concurrencyValue === null) errors.push('Concurrency must be a positive whole number.');
+  if (parsed.concurrencyTtlValue === null) {
+    errors.push(
+      `Concurrency TTL must be blank (permanent) or a positive number of seconds up to ${MAX_CONCURRENCY_TTL_SECONDS}.`
+    );
+  }
   return errors;
 }

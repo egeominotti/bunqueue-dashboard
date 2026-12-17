@@ -145,6 +145,7 @@ function validateRenderableJob(job: Record<string, unknown>, canonical: boolean)
   validateOptionalString(job, 'groupId', { nullable: true });
   validateOptionalString(job, 'progressMessage', { nullable: true });
   validateOptionalString(job, 'processedBy', { nullable: true, nonEmpty: true });
+  validateOptionalString(job, 'deferredFailure', { nullable: true });
 
   validateStringArray(job, 'childrenIds', { nonEmpty: true });
   validateStringArray(job, 'dependsOn', { nonEmpty: true });
@@ -163,6 +164,7 @@ function validateRenderableJob(job: Record<string, unknown>, canonical: boolean)
   validateOptionalNumber(job, 'startedAt', { nullable: true });
   validateOptionalNumber(job, 'completedAt', { nullable: true });
   validateOptionalNumber(job, 'attempts', { integer: true, min: 0 });
+  validateOptionalNumber(job, 'attemptsStarted', { integer: true, min: 0 });
   validateOptionalNumber(job, 'maxAttempts', { integer: true, min: 0 });
   validateOptionalNumber(job, 'backoff', { integer: true, min: 0 });
   validateOptionalNumber(job, 'timeout', { nullable: true, integer: true, min: 0 });

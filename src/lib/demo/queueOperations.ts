@@ -1,3 +1,4 @@
+import { demoGroupList, demoGroupMeta, demoGroupStatus, seedGroups } from './queueGroups';
 import {
   bodyInteger,
   deduplicationId,
@@ -100,7 +101,7 @@ export function createDemoQueueOperations(): DemoQueueOperations {
   const states = new Map<string, QueueState>();
   const makeState = (queue: string): QueueState => {
     const seed = QUEUES[queue] ?? EMPTY_QUEUE;
-    return { ...seed, deduplications: new Map(seed.deduplications), groups: new Map() };
+    return { ...seed, deduplications: new Map(seed.deduplications), groups: seedGroups(queue) };
   };
   const peekState = (queue: string): QueueState => states.get(queue) ?? makeState(queue);
   const stateFor = (queue: string): QueueState => {
@@ -152,6 +153,7 @@ async function routeRequest(
       },
     };
   }
+  if (request.method === 'GET' && operation === 'group-list') return demoGroupList(request, state);
   if (request.method === 'GET' && operation === 'groups') {
     const query = exactQuery(request, ['target', 'groupId', 'maxJobs', 'maxCount', 'start', 'end']);
     const id = groupId(query.get('groupId'));
@@ -177,6 +179,8 @@ async function routeRequest(
     return {
       ok: true,
       group: {
+        status: demoGroupStatus(group),
+        meta: demoGroupMeta(group),
         jobs: group.jobs,
         active: group.active,
         totalGrouped: [...state.groups.values()].reduce((sum, item) => sum + item.jobs, 0),
@@ -227,7 +231,7 @@ async function routeRequest(
       ? ['groupId']
       : rateLimit
         ? ['groupId', 'max', 'duration']
-        : ['groupId', 'concurrency'];
+        : ['groupId', 'concurrency', 'ttlSeconds'];
     const body = await exactBody(request, allowed);
     const group = groupFor(state, groupId(body.groupId));
     if (remove) {
@@ -243,6 +247,14 @@ async function routeRequest(
       };
     } else {
       group.concurrency = positiveSafeInteger(body.concurrency, 'concurrency');
+      if (
+        body.ttlSeconds !== undefined &&
+        (typeof body.ttlSeconds !== 'number' ||
+          !Number.isFinite(body.ttlSeconds) ||
+          body.ttlSeconds <= 0)
+      ) {
+        throw new Error('ttlSeconds must be a positive number');
+      }
     }
     return { ok: true, applied: true };
   }

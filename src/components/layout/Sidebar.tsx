@@ -67,6 +67,7 @@ export const NAV: NavGroup[] = [
       { to: '/metrics/history', label: 'Metric history', icon: IconMetrics, end: true },
       { to: '/monitoring', label: 'Monitoring setup', icon: IconLightning, end: true },
       { to: '/workers', label: 'Workers', icon: IconWorkers },
+      { to: '/relay', label: 'Relay', icon: IconArrowRight, end: true },
       { to: '/logs', label: 'Logs', icon: IconLogs },
       { to: '/alerts', label: 'Alerts', icon: IconAlerts },
     ],

@@ -10,6 +10,8 @@ const STYLES: Record<string, string> = {
   prioritized: 'text-violet-400 light:text-violet-700',
   delayed: 'text-warning',
   paused: 'text-orange-400 light:text-orange-700',
+  limited: 'text-warning',
+  maxed: 'text-blue-400 light:text-blue-700',
   'waiting-children': 'text-cyan-400 light:text-cyan-700',
   stalled: 'text-orange-400 light:text-orange-700',
   running: 'text-blue-400 light:text-blue-700',

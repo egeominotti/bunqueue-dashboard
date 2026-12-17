@@ -49,10 +49,10 @@ The form sits above a table of every registered schedule, 15 rows per page. The 
 | **Name** | Unique schedule name |
 | **Queue** | Link to `/queues/:name` |
 | **Job name** | Name workers route on, `default` if unset |
-| **Schedule** | Cron expression, for example `0 9 * * *`, or `every <N>ms` |
+| **Schedule** | Cron expression, for example `0 9 * * *`, or `every <N>ms`. A schedule created with the Bunqueue `JobScheduler` SDK also shows its window (`from` / `until`) and `key`. |
 | **Timezone** | Configured IANA timezone, or a dash for the server default |
 | **Priority** | Priority of the spawned jobs, or a dash |
-| **Next Run** | Local date and time of the next run |
+| **Next Run** | Local date and time of the next run. **Ended** once the schedule is past its `endDate`. |
 | **Runs** | Execution count, shown as `executions / maxLimit` when capped |
 
 The last column holds the trash icon. A failed delete shows in an alert banner above the form.
@@ -87,6 +87,7 @@ Bunqueue has no create-only or version precondition on `POST /crons`, so the las
 - **No edit or pause in place.** The form refuses a name that already exists, so you delete the schedule, wait for the table to refresh, and submit a replacement.
 - **Legacy Croner syntax can block startup.** Persisted schedules that use `L`, `W`, `#`, `?`, or 7 fields, created on older Bunqueue releases, can make newer brokers fail closed on startup. Remove or rewrite them before you upgrade.
 - **Intervals are milliseconds.** `30000` is 30 seconds, not 30 minutes.
+- **No start or end date in the form.** `POST /crons` does not forward `startDate`, `endDate`, or `schedulerKey`. Set a window with the Bunqueue `JobScheduler` SDK; the table then shows it.
 
 ## Related
 

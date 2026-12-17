@@ -89,6 +89,9 @@ export function JobSummary({ job }: { job: JobFull }) {
         <KeyValue label="Priority" value={String(job.priority ?? 0)} />
         <KeyValue label="Name" value={job.name ?? 'default'} />
         <KeyValue label="Attempts" value={`${job.attempts ?? 0} / ${job.maxAttempts ?? '?'}`} />
+        {typeof job.attemptsStarted === 'number' && (
+          <KeyValue label="Attempts started" value={String(job.attemptsStarted)} />
+        )}
         <KeyValue label="Progress" value={progressText} />
         <KeyValue label="Created" value={formatDateTime(job.createdAt)} />
         <KeyValue label="Started" value={formatDateTime(job.startedAt ?? undefined)} />
@@ -149,6 +152,19 @@ export function JobSummary({ job }: { job: JobFull }) {
         {dedup && <KeyValue label="Deduplication" value={dedup} />}
         {retention && <KeyValue label="Retention" value={retention} />}
       </dl>
+
+      {typeof job.deferredFailure === 'string' && job.deferredFailure.length > 0 && (
+        <div
+          role="note"
+          className="mt-4 rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs"
+        >
+          <span className="font-medium text-danger">Deferred failure</span>
+          <span className="ml-2 text-muted">
+            The broker fails this job without running it at its next claim:
+          </span>
+          <span className="mt-1 block break-words font-mono text-fg">{job.deferredFailure}</span>
+        </div>
+      )}
 
       {hasFlags && (
         <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-line pt-3">

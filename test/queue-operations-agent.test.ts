@@ -37,6 +37,8 @@ describe('Queue operations agent contract', () => {
     expect(group?.body).toEqual({
       ok: true,
       group: {
+        status: 'waiting',
+        meta: {},
         jobs: 2,
         active: 1,
         totalGrouped: 4,

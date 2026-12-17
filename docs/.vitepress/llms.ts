@@ -27,7 +27,7 @@ export function createLlmsPlugin() {
       '',
       'The browser reads Bunqueue through HTTP polling and Server-Sent Events on the public Bunqueue HTTP API. Changes it can make include single and bulk enqueue, pause and resume, delayed-job promotion, job metadata and progress updates, cron schedules, webhooks, and queue policies.',
       '',
-      'The local control agent starts, stops, and restarts Bunqueue, reloads TLS certificates without downtime, inspects SQLite read-only, and bridges the Bunqueue Queue, FlowProducer, Workflow Engine, and S3 backup tools. It listens on loopback only.',
+      'The local control agent starts, stops, and restarts Bunqueue, reloads TLS certificates without downtime, inspects SQLite read-only, reads Relay namespaces, nodes, and retained messages without changing them, and bridges the Bunqueue Queue, FlowProducer, Workflow Engine, and S3 backup tools. It listens on loopback only.',
       '',
       '## For agents that write code against the API',
       '',

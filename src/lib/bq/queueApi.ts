@@ -71,8 +71,11 @@ export const queueApi = {
     ),
   clearRateLimit: (queue: string) =>
     srv(`/queues/${queueHttpPathSegment(queue)}/rate-limit`, { method: 'DELETE' }),
-  setConcurrency: (queue: string, concurrency: number) =>
-    srv(`/queues/${queueHttpPathSegment(queue)}/concurrency`, body('PUT', { concurrency })),
+  setConcurrency: (queue: string, concurrency: number, ttlSeconds?: number) =>
+    srv(
+      `/queues/${queueHttpPathSegment(queue)}/concurrency`,
+      body('PUT', { concurrency, ...(ttlSeconds === undefined ? {} : { ttlSeconds }) })
+    ),
   clearConcurrency: (queue: string) =>
     srv(`/queues/${queueHttpPathSegment(queue)}/concurrency`, { method: 'DELETE' }),
   getStallConfig: (queue: string, signal?: AbortSignal) =>

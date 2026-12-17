@@ -34,6 +34,22 @@ export const queueOperationsApi = {
       withSignal(signal)
     );
   },
+  groupList: (
+    queue: string,
+    status?: 'waiting' | 'limited' | 'maxed' | 'paused',
+    start?: number,
+    end?: number,
+    signal?: AbortSignal
+  ): Promise<unknown> => {
+    const query = new URLSearchParams({ target: getBaseUrl() });
+    if (status !== undefined) query.set('status', status);
+    if (start !== undefined) query.set('start', String(start));
+    if (end !== undefined) query.set('end', String(end));
+    return agentRequest(
+      `/queue-operations/${queueHttpPathSegment(queue)}/group-list?${query}`,
+      withSignal(signal)
+    );
+  },
   setGroupRateLimit: (
     queue: string,
     groupId: string,
@@ -49,10 +65,15 @@ export const queueOperationsApi = {
       `/queue-operations/${queueHttpPathSegment(queue)}/groups/rate-limit/remove?target=${targetQuery()}`,
       body('POST', { groupId })
     ),
-  setGroupConcurrency: (queue: string, groupId: string, concurrency: number): Promise<unknown> =>
+  setGroupConcurrency: (
+    queue: string,
+    groupId: string,
+    concurrency: number,
+    ttlSeconds?: number
+  ): Promise<unknown> =>
     agentRequest(
       `/queue-operations/${queueHttpPathSegment(queue)}/groups/concurrency?target=${targetQuery()}`,
-      body('POST', { groupId, concurrency })
+      body('POST', { groupId, concurrency, ...(ttlSeconds === undefined ? {} : { ttlSeconds }) })
     ),
   removeGroupConcurrency: (queue: string, groupId: string): Promise<unknown> =>
     agentRequest(

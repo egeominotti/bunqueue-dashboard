@@ -6,6 +6,10 @@ import { Queue, Worker, type Job } from 'bunqueue/client';
 import type { ServerConfig } from '../agent/manager';
 import { QueueOperationsRuntime } from '../agent/queue/runtime';
 import { assert, freePort, waitForServer } from './flowRuntimeSupport';
+import {
+  validateExpiringGroupConcurrency,
+  validatePausedGroupAdmin,
+} from './queueOperationsGroupAdmin';
 import { validateGroupScheduling } from './queueOperationsGroupScheduling';
 
 const root = await mkdtemp(join(tmpdir(), 'bunqueue-dashboard-queue-operations-'));
@@ -72,6 +76,12 @@ try {
           'isGroupPaused',
           'getGroupJobs',
           'getCountsPerPriorityForGroup',
+          'getGroupStatus',
+          'getGroupMeta',
+          'getGroups',
+          'getGroupsByStatus',
+          'getGroupsCountByStatus',
+          'setGroupConcurrency ttlSeconds expiry',
           'group.maxSize admission',
           'group.priority ordering',
           'getDeduplicationJobId',
@@ -178,7 +188,7 @@ async function validateGroups(): Promise<void> {
   assert(configured.rateLimitTtl >= -2, 'group rate TTL returned an invalid sentinel');
   assert(configured.concurrency === 2, 'group concurrency was not readable');
   assert(await runtime.pauseGroup(config, queueName, groupId), 'group pause did not change state');
-  assert((await runtime.group(config, queueName, groupId)).paused, 'group pause was not readable');
+  await validatePausedGroupAdmin(runtime, config, queueName, groupId, configured);
   assert(!(await runtime.pauseGroup(config, queueName, groupId)), 'second group pause was not idempotent');
   assert(await runtime.resumeGroup(config, queueName, groupId), 'group resume did not change state');
   assert(!(await runtime.group(config, queueName, groupId)).paused, 'group resume was not readable');
@@ -187,6 +197,7 @@ async function validateGroups(): Promise<void> {
   const removed = await runtime.group(config, queueName, groupId);
   assert(removed.rateLimit === null, 'removed group rate limit remained visible');
   assert(removed.concurrency === null, 'removed group concurrency remained visible');
+  await validateExpiringGroupConcurrency(runtime, config, queueName, groupId);
 }
 
 async function expectRejection(promise: Promise<unknown>, message: string): Promise<void> {

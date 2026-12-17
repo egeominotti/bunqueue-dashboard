@@ -76,7 +76,7 @@ export function createJobLookup(state: InspectorState, setParams: SetSearchParam
 
       // Bunqueue 2.9.3 embeds terminal values in canonical reads. Keep the
       // legacy result endpoint fallback for older compatible servers.
-      let resultResponse: { result: unknown } | null = null;
+      let resultResponse: { result: unknown; checkpoint?: boolean } | null = null;
       let resultError: string | null = null;
       if (
         generation !== state.lookupGen.current ||
@@ -85,7 +85,14 @@ export function createJobLookup(state: InspectorState, setParams: SetSearchParam
       ) {
         return;
       }
-      if (loaded.state === 'completed') {
+      if (
+        loaded.state !== 'completed' &&
+        loaded.returnvalue !== undefined &&
+        loaded.returnvalue !== null
+      ) {
+        // Bunqueue 2.10 embeds the latest Observable checkpoint of an unfinished job.
+        resultResponse = { result: loaded.returnvalue, checkpoint: true };
+      } else if (loaded.state === 'completed') {
         if (Object.hasOwn(loaded, 'returnvalue')) {
           resultResponse = { result: loaded.returnvalue };
         } else {
@@ -122,7 +129,11 @@ export function createJobLookup(state: InspectorState, setParams: SetSearchParam
       setParams({ id: loaded.id }, { replace: true });
       state.setResult(
         resultResponse
-          ? { fetched: true, value: resultResponse.result }
+          ? {
+              fetched: true,
+              value: resultResponse.result,
+              ...(resultResponse.checkpoint ? { checkpoint: true } : {}),
+            }
           : { fetched: false, value: undefined }
       );
       state.setResultError(resultError);

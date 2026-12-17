@@ -1,8 +1,11 @@
 import { readLimitedJsonBody } from '../server/jsonBody';
+import { QUEUE_GROUP_STATUSES, type QueueGroupStatus } from './types';
 
 const MAX_BODY_BYTES = 8 * 1024;
 const MAX_METRIC_INDEX = 100_000;
 const MAX_EVENT_RETENTION = 1_000_000;
+/** One year: long enough for any operator override, far below the upstream safe-integer cap. */
+const MAX_CONCURRENCY_TTL_MS = 31_536_000_000;
 
 export function exactQuery(url: string, allowed: readonly string[]): URLSearchParams {
   const query = new URL(url).searchParams;
@@ -51,6 +54,35 @@ export function groupJobsRange(query: URLSearchParams): { start: number; end: nu
   if (end < start) throw new Error('Group jobs end must be at least start');
   if (end - start >= 100) throw new Error('Group jobs page must contain at most 100 jobs');
   return { start, end };
+}
+
+export function optionalGroupStatus(value: string | null): QueueGroupStatus | undefined {
+  if (value === null) return undefined;
+  const status = QUEUE_GROUP_STATUSES.find((candidate) => candidate === value);
+  if (!status) throw new Error('Group status must be waiting, limited, maxed or paused');
+  return status;
+}
+
+export function groupListRange(query: URLSearchParams): { start: number; end: number } {
+  const start = optionalInteger(query.get('start'), 'start', 0, 1_000_000, 0);
+  const end = optionalInteger(query.get('end'), 'end', 0, 1_000_000, Math.min(start + 49, 1_000_000));
+  if (end < start) throw new Error('Group list end must be at least start');
+  if (end - start >= 100) throw new Error('Group list page must contain at most 100 groups');
+  return { start, end };
+}
+
+/** Upstream accepts any positive finite number of seconds whose milliseconds stay safe. */
+export function optionalTtlSeconds(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
+  if (
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    value <= 0 ||
+    Math.ceil(value * 1000) > MAX_CONCURRENCY_TTL_MS
+  ) {
+    throw new Error(`ttlSeconds must be a positive number of at most ${MAX_CONCURRENCY_TTL_MS / 1000}`);
+  }
+  return value;
 }
 
 export function requiredGroupId(value: unknown): string {

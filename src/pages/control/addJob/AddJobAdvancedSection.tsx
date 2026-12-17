@@ -85,7 +85,7 @@ export function AddJobAdvancedSection({
           placeholder="—"
           onChange={(value) => setValue('dedupTtl', value)}
         />
-        <div className="flex flex-wrap items-end gap-4 pb-1.5">
+        <div className="flex min-w-0 flex-wrap items-end gap-4 pb-1.5">
           <ToggleRow
             label="dedup.extend"
             controlLabel="dedup extend"

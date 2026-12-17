@@ -15,6 +15,33 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-17
+
+### Added
+
+- **Job group browser (Bunqueue `2.10.0` group admin):** Queue Control → **Queue SDK operations** → **Groups** lists every group with pending jobs and its status (`waiting`, `limited`, `maxed`, `paused`), with a count per status, status filters, paging (`25` per page), and **Inspect** to load a group. The agent adds `GET /queue-operations/:q/group-list?target=&status=&start=&end=` (`getGroupsCount`, `getGroupsCountByStatus`, `getGroups` / `getGroupsByStatus`, at most `100` groups per page). **Read group** now shows the group **Status** and its **Stored meta** (`getGroupStatus`, `getGroupMeta`). Demo mode seeds groups in every status.
+- **Expiring concurrency (`ttlSeconds`):** the queue **Concurrency policy** card (Queue Control and queue detail) adds **Permanent** / **Expires after** with **TTL (s)**, sent as `PUT /queues/:q/concurrency { concurrency, ttlSeconds }`. Group concurrency accepts an optional **Concurrency TTL (s)**. The confirmation and receipt state when the override reverts, because Bunqueue does not expose the expiry for readback.
+- **Relay inspector (`/relay`):** a read-only view of Bunqueue Relay namespaces, nodes (lease, heartbeat, backlog, dropped, connections), subscriptions (filter by node or pattern), patterns, and retained messages (`1,024`-character preview). The agent serves `GET /relay` and `GET /relay/:ns/{counts,nodes,subscriptions,patterns,retained,connections}` over raw `RelayGet*` TCP commands, so inspecting never registers a Relay node, publishes, deletes, or sweeps. Demo mode includes sample namespaces.
+- **Job Inspector, Bunqueue `2.10.0` fields:** **Attempts started** (`attemptsStarted`, broker claims), a **Deferred failure** note when the SDK set `deferredFailure`, and a **Checkpoint result** card for unfinished or failed jobs whose `returnvalue` carries the latest durable Observable checkpoint. On an `active` job, **Refresh checkpoint** reloads it.
+- **Cron Manager, scheduler windows:** schedules created with the `JobScheduler` SDK show their `startDate` / `endDate` window and `schedulerKey`, and **Next Run** reads **Ended** once a schedule is past its `endDate`. Demo mode includes an ended scheduler.
+
+### Changed
+
+- **Bunqueue `2.10.0`:** pin `bunqueue` to `2.10.0`; SQLite upgrade validation now asserts schema `41` (`jobs.checkpoint_result`, `queue_state` / `group_state.concurrency_expires_at`, and the `relay_*` tables) and PostgreSQL fleet validation asserts schema `31`.
+- **Connection label:** the sidebar, status bar, and Overview header name the address the browser actually uses. A relative server URL (`/api`, or `/<base>/api`) now reads `<host>/api` instead of a hardcoded `localhost:6790`, which was wrong whenever the proxy targeted another broker.
+- **Queue Control copy:** the rate-limit and concurrency cards point to **Queue SDK operations below** when they render inside Queue Control, and the group readback labels the rate-limit TTL as **Rate-limit TTL** so it is not confused with an expiring concurrency.
+
+### Fixed
+
+- **Add Job:** the `dedup.keepLastIfActive` toggle label no longer overflows its column and scrolls the page sideways at common laptop widths.
+- **Rate-limit and concurrency forms:** the TTL fields no longer drop below their row when the TTL is unused; **Not sent** now shows as the disabled field's placeholder.
+
+### Known upstream limits
+
+- `POST /crons` does not forward `startDate`, `endDate`, or `schedulerKey`, so the cron form cannot set a window; set it with the SDK.
+- HTTP `POST /queues/:q/jobs` does not forward `deferredFailure`.
+- Completed-job requeue, DLQ retry, purge, and Obliterate stay disabled: `retryCompleted` still re-inserts flow children without rebuilding dependency registration, and Obliterate `force` is not forwarded over HTTP.
+
 ## [1.5.0] - 2026-12-16
 
 ### Added
@@ -1923,7 +1950,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.4...v1.5.0
 [1.4.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.2...v1.4.3

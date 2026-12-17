@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusDot } from '@/components/ui/StatusBadge';
 import { serverInfoApi } from '@/lib/bq/serverApi';
 import { cn } from '@/lib/cn';
+import { connectionHostLabel } from '@/lib/connectionLabel';
 import {
   errorRate,
   formatBytes,
@@ -94,7 +95,7 @@ export function OverviewPro() {
   const { stats, memory, crons } = overview;
 
   const rate = errorRate(stats.completed, failedTotal);
-  const host = baseUrl === '/api' ? 'localhost:6790' : baseUrl.replace(/^https?:\/\//, '');
+  const host = connectionHostLabel(baseUrl);
   const uptime = stats.uptime == null ? '—' : formatUptime(stats.uptime / 1000);
   const ram = formatBytes(memory.rss * 1024 * 1024);
   const degraded = !!error;

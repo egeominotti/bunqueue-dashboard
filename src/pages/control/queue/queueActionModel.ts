@@ -66,11 +66,25 @@ export function isPositiveWhole(raw: string): boolean {
   return Number.isSafeInteger(value) && value > 0;
 }
 
-export function concurrencyArgs(raw: string): { value: number; valid: boolean } {
+/** One year: Bunqueue accepts any positive seconds value, the UI keeps it to sane overrides. */
+export const MAX_CONCURRENCY_TTL_SECONDS = 31_536_000;
+
+/** `ttlRequired`: the "Expires after" mode; a blank TTL must not be sent as permanent. */
+export function concurrencyArgs(
+  raw: string,
+  ttlRaw = '',
+  ttlRequired = false
+): { value: number; ttlSeconds?: number; valid: boolean } {
   const value = Number(raw);
+  const ttl = ttlRaw.trim() ? Number(ttlRaw) : undefined;
+  const ttlValid =
+    ttl === undefined
+      ? !ttlRequired
+      : Number.isFinite(ttl) && ttl > 0 && ttl <= MAX_CONCURRENCY_TTL_SECONDS;
   return {
     value,
-    valid: raw.trim() !== '' && Number.isSafeInteger(value) && value > 0,
+    ...(ttl !== undefined && ttlValid ? { ttlSeconds: ttl } : {}),
+    valid: raw.trim() !== '' && Number.isSafeInteger(value) && value > 0 && ttlValid,
   };
 }
 

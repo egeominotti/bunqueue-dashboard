@@ -26,6 +26,7 @@ const typeOnlyModules = new Set([
   'src/features/discovery/model.ts',
   'src/features/flows/application/FlowOperationsRepository.ts',
   'src/features/queue-operations/application/QueueOperationsRepository.ts',
+  'src/features/relay/application/RelayRepository.ts',
   'src/features/workflows/application/WorkflowControlRepository.ts',
   'src/lib/bqTypes.ts',
   'src/lib/controlTypes.ts',

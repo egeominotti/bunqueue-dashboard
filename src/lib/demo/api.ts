@@ -38,6 +38,7 @@ export const API_ROOTS = new Set([
   'dashboard',
   'queues',
   'queue-operations',
+  'relay',
   'jobs',
   'crons',
   'webhooks',

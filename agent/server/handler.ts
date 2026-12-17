@@ -3,6 +3,8 @@ import { BunqueueBackupRunner, type BackupRunnerPort } from '../backup/runner';
 import type { ProcessManager } from '../manager';
 import { QueueOperationsRuntime } from '../queue/runtime';
 import type { QueueOperationsPort } from '../queue/types';
+import { RelayInspectorRuntime } from '../relay/runtime';
+import type { RelayInspectorPort } from '../relay/types';
 import { WorkflowRuntime, type WorkflowRuntimePort } from '../workflow/runtime';
 import {
   auditClientOf,
@@ -42,7 +44,8 @@ export function createFetchHandler(
   runtime: WorkflowRuntimePort = new WorkflowRuntime(),
   backupRunner: BackupRunnerPort = new BunqueueBackupRunner(),
   queueRuntime: QueueOperationsPort = new QueueOperationsRuntime(),
-  lifecycle: AgentLifecyclePort = new AgentLifecycleGate()
+  lifecycle: AgentLifecyclePort = new AgentLifecycleGate(),
+  relayRuntime: RelayInspectorPort = new RelayInspectorRuntime()
 ): AgentFetchHandler {
   const {
     allowedOrigins,
@@ -126,6 +129,7 @@ export function createFetchHandler(
         runtime,
         backupRunner,
         queueRuntime,
+        relayRuntime,
         lifecycle,
         origin,
         allowedOrigins,
@@ -149,6 +153,7 @@ export function createFetchHandler(
         () => runtime.close(),
         () => backupRunner.close(),
         () => queueRuntime.close(),
+        () => relayRuntime.close(),
       ])
     );
     return closing;

@@ -13,16 +13,20 @@ import {
   exactJsonBody,
   exactQuery,
   groupJobsRange,
+  groupListRange,
   metricsRange,
   optionalMaxCount,
+  optionalGroupStatus,
   optionalMaxJobs,
+  optionalTtlSeconds,
   positiveSafeInteger,
   requiredDeduplicationId,
   requiredGroupId,
   validateQueueName,
 } from './validation';
 
-const READ_ROUTE = /^\/queue-operations\/([^/]+)\/(limits|groups|deduplication|metrics)$/;
+const READ_ROUTE =
+  /^\/queue-operations\/([^/]+)\/(limits|groups|group-list|deduplication|metrics)$/;
 const MUTATION_ROUTE =
   /^\/queue-operations\/([^/]+)\/(groups\/(?:(?:rate-limit|concurrency)(?:\/remove)?|pause|resume)|deduplication\/remove|events\/trim)$/;
 
@@ -53,6 +57,15 @@ export async function routeQueueOperationsRequest(
       assertRunning(running);
       return admitted(query, config, running, admission, targetPolicy, async ({ config: current }) =>
         ok({ jobId: await runtime.deduplicationJobId(current, queue, id) })
+      );
+    }
+    if (read[2] === 'group-list') {
+      const query = pinnedQuery(request, config, ['target', 'status', 'start', 'end'], targetPolicy);
+      const status = optionalGroupStatus(query.get('status'));
+      const range = groupListRange(query);
+      assertRunning(running);
+      return admitted(query, config, running, admission, targetPolicy, async ({ config: current }) =>
+        ok({ groups: await runtime.groups(current, queue, status, range.start, range.end) })
       );
     }
     if (read[2] === 'groups') {
@@ -129,7 +142,7 @@ export async function routeQueueOperationsRequest(
         ? ['groupId']
         : rateLimit
           ? ['groupId', 'max', 'duration']
-          : ['groupId', 'concurrency'];
+          : ['groupId', 'concurrency', 'ttlSeconds'];
       const body = await exactJsonBody(request, allowed);
       const groupId = requiredGroupId(body.groupId);
       return admitted(query, config, running, admission, targetPolicy, async ({ config: current }) => {
@@ -152,7 +165,8 @@ export async function routeQueueOperationsRequest(
             current,
             queue,
             groupId,
-            positiveSafeInteger(body.concurrency, 'concurrency')
+            positiveSafeInteger(body.concurrency, 'concurrency'),
+            optionalTtlSeconds(body.ttlSeconds)
           );
         }
         return ok({ applied: true });

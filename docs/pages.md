@@ -7,7 +7,7 @@ description: Look up every route registered in src/App.tsx with its component, p
 
 This reference lists every route registered in `src/App.tsx`, the component and client behind it, and its place in the sidebar.
 
-`src/App.tsx` registers 49 routes: 36 primary routes, 1 redirect, 11 Classic routes, and 1 fallback. All render inside one `AppLayout` shell, described in [Architecture](/architecture).
+`src/App.tsx` registers 50 routes: 37 primary routes, 1 redirect, 11 Classic routes, and 1 fallback. All render inside one `AppLayout` shell, described in [Architecture](/architecture).
 
 | Family | Directory | Client |
 | --- | --- | --- |
@@ -43,6 +43,7 @@ Verified against `src/App.tsx`.
 | `/metrics/history` | `features/metric-history/MetricHistory` | Native ops | Agent `/queue-operations/:q/metrics` |
 | `/monitoring` | `features/monitoring/MonitoringSetup` | Native ops | Prometheus exports and Webhook links |
 | `/workers` | `pages/control/WorkersPro` | Pro | `bq` |
+| `/relay` | `features/relay/ui/RelayInspector` | Native ops | Agent `/relay/*` (read-only Relay TCP introspection) |
 | `/logs` | `pages/control/LogsPro` | Pro | `bq` and SSE (`useActivityStream`) |
 | `/alerts` | `pages/Alerts` | Client-side | `alertsStore` and `useAlertEngine` |
 | `/server` | `pages/control/ServerControl` | Pro | `bq` and agent `/control/*` |
@@ -80,14 +81,14 @@ Verified against `src/App.tsx`.
 
 ## Sidebar navigation {#sidebar-page-mapping}
 
-`NAV` in `src/components/layout/Sidebar.tsx` defines 35 destinations in six groups. `CommandPalette` reads the same list.
+`NAV` in `src/components/layout/Sidebar.tsx` defines 36 destinations in six groups. `CommandPalette` reads the same list.
 
 | Group | Items |
 | --- | --- |
 | Root (2) | Overview (`/`) · Fleet (`/fleet`) |
 | Queues (6) | Queues (`/queues`) · Jobs (`/jobs`) · Global search (`/search`) · Failures (`/failures`) · Dead Letter Queue (`/dlq`) · Cron Jobs (`/cron`) |
 | Workflow (6) | Overview (`/workflows`) · Job Flows (`/flows`) · Executions (`/workflows/executions`) · Waiting & Signals (`/workflows/waiting`) · Compensation (`/workflows/compensation`) · Archive (`/workflows/archive`) |
-| Monitoring (6) | Metrics (`/metrics`) · Metric history (`/metrics/history`) · Monitoring setup (`/monitoring`) · Workers (`/workers`) · Logs (`/logs`) · Alerts (`/alerts`) |
+| Monitoring (7) | Metrics (`/metrics`) · Metric history (`/metrics/history`) · Monitoring setup (`/monitoring`) · Workers (`/workers`) · Relay (`/relay`) · Logs (`/logs`) · Alerts (`/alerts`) |
 | Control (9) | Server (`/server`) · Add Job (`/add-job`) · Bulk Add (`/jobs/bulk-add`) · Job Inspector (`/job`) · Queue Control (`/queue-control`) · DLQ Control (`/dlq-control`) · Webhooks (`/webhooks`) · Diagnostics (`/diagnostics`) · Benchmark (`/benchmark`) |
 | Management (6) | Database (`/database`) · MCP (`/mcp`) · Usage (`/usage`) · S3 Backup (`/s3`) · Audit log (`/audit`) · Settings (`/settings`) |
 
@@ -109,6 +110,7 @@ Three DLQ routes exist by design:
 | `/failures` | `FailureDiagnostics` | Groups terminal failures and DLQ evidence across the selected profiles. Shows error signatures, attempt history, and a source drill-in. | [Search, Failures & History](/guide/native-operations) |
 | `/metrics/history` | `MetricHistory` | Retained completion and terminal-failure buckets (`1h`, `24h`, `7d`) from the target-pinned `Queue.getMetrics` agent bridge. Reports unavailable when the broker is unmanaged. | [Search, Failures & History](/guide/native-operations) |
 | `/monitoring` | `MonitoringSetup` | Generates Prometheus scrape configs and Alertmanager metric rules that target `/prometheus`. Links to the broker's native Webhooks. | [Search, Failures & History](/guide/native-operations) |
+| `/relay` | `RelayInspector` | Read-only Relay namespaces with counts, and paged nodes (lease, heartbeat, backlog, dropped), subscriptions, patterns, and retained-message previews through the target-pinned agent bridge. | [Relay](/guide/relay) |
 
 ## Queues, jobs, and monitoring
 

@@ -3,45 +3,45 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Field, Input, Select } from '@/components/ui/form';
 import { bq } from '@/lib/bq';
-import {
-  concurrencyArgs,
-  isPositiveWhole,
-  type RunAction,
-  rateLimitArgs,
-} from './queueActionModel';
+import { ConcurrencyPolicyCard } from './ConcurrencyPolicyCard';
+import { isPositiveWhole, type RunAction, rateLimitArgs } from './queueActionModel';
+
+const READBACK_HINTS = {
+  'queue-control': 'Live SDK readback is in Queue SDK operations below.',
+  'queue-detail': 'Live SDK readback is available in Queue Control.',
+} as const;
 
 export function LimitsCards({
   queue,
   busy,
   run,
+  context = 'queue-detail',
 }: {
   queue: string;
   busy: boolean;
   run: RunAction;
+  /** Where the cards render: Queue Control hosts the SDK readback itself. */
+  context?: keyof typeof READBACK_HINTS;
 }) {
+  const readbackHint = READBACK_HINTS[context];
   const [rateLimit, setRateLimit] = useState('');
   const [rateDuration, setRateDuration] = useState('');
   const [rateTtlMode, setRateTtlMode] = useState<'permanent' | 'expires'>('permanent');
   const [rateTtl, setRateTtl] = useState('');
-  const [concurrency, setConcurrency] = useState('');
   const [rateClearQueue, setRateClearQueue] = useState('');
-  const [concurrencyClearQueue, setConcurrencyClearQueue] = useState('');
   const [rateReceipt, setRateReceipt] = useState<string | null>(null);
-  const [concurrencyReceipt, setConcurrencyReceipt] = useState<string | null>(null);
   const rate = rateLimitArgs(
     rateLimit,
     rateDuration,
     rateTtlMode === 'expires' ? rateTtl : '',
     rateTtlMode === 'expires'
   );
-  const concurrencyInput = concurrencyArgs(concurrency);
   return (
     <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader title="Rate-limit policy" />
         <p className="mb-3 text-xs text-faint">
-          Live SDK readback is available in Queue Control. Applying a policy replaces the broker
-          value for this queue.
+          {readbackHint} Applying a policy replaces the broker value for this queue.
         </p>
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-24 flex-1">
@@ -87,7 +87,7 @@ export function LimitsCards({
             </Field>
           </div>
           <div className="min-w-24 flex-1">
-            <Field label="TTL (ms)" hint={rateTtlMode === 'permanent' ? 'Not sent' : undefined}>
+            <Field label="TTL (ms)">
               <Input
                 type="number"
                 min={1}
@@ -100,7 +100,7 @@ export function LimitsCards({
                 disabled={rateTtlMode === 'permanent'}
                 value={rateTtl}
                 onChange={(event) => setRateTtl(event.target.value)}
-                placeholder="—"
+                placeholder={rateTtlMode === 'permanent' ? 'Not sent' : 'ms'}
               />
             </Field>
           </div>
@@ -162,86 +162,7 @@ export function LimitsCards({
           )}
         </div>
       </Card>
-      <Card>
-        <CardHeader title="Concurrency policy" />
-        <p className="mb-3 text-xs text-faint">
-          Live SDK readback is available in Queue Control. Applying a value replaces the broker
-          concurrency for this queue.
-        </p>
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-0 flex-1">
-            <Field label="Concurrency">
-              <Input
-                type="number"
-                min={1}
-                max={Number.MAX_SAFE_INTEGER}
-                step={1}
-                name="concurrency"
-                aria-invalid={concurrency.trim() !== '' && !concurrencyInput.valid}
-                value={concurrency}
-                onChange={(event) => setConcurrency(event.target.value)}
-                placeholder="max in-flight"
-              />
-            </Field>
-          </div>
-          <Button
-            variant="accent"
-            size="sm"
-            disabled={busy || !concurrencyInput.valid}
-            onClick={() =>
-              run(
-                'Concurrency set',
-                () => bq.setConcurrency(queue, concurrencyInput.value),
-                `Replace the current concurrency policy for "${queue}" with ${concurrencyInput.value} maximum in-flight jobs?`,
-                () =>
-                  setConcurrencyReceipt(
-                    `Applied concurrency ${concurrencyInput.value} at ${new Date().toISOString()}.`
-                  )
-              )
-            }
-          >
-            Replace policy
-          </Button>
-          <div className="min-w-40 flex-1">
-            <Field label={`Type ${queue} to clear`}>
-              <Input
-                name="concurrency-clear-queue"
-                autoComplete="off"
-                spellCheck={false}
-                value={concurrencyClearQueue}
-                onChange={(event) => setConcurrencyClearQueue(event.target.value)}
-              />
-            </Field>
-          </div>
-          <Button
-            size="sm"
-            disabled={busy || concurrencyClearQueue !== queue}
-            onClick={() =>
-              run(
-                'No concurrency limit ensured',
-                () => bq.clearConcurrency(queue),
-                `Remove the current concurrency policy from queue "${queue}"?`,
-                () =>
-                  setConcurrencyReceipt(
-                    `Removed the concurrency policy at ${new Date().toISOString()}.`
-                  )
-              )
-            }
-          >
-            Ensure no concurrency limit
-          </Button>
-          {!concurrencyInput.valid && concurrency.trim() && (
-            <span role="alert" className="self-center text-xs text-danger">
-              Concurrency must be a positive whole number.
-            </span>
-          )}
-          {concurrencyReceipt && (
-            <span role="status" className="w-full text-xs text-success">
-              {concurrencyReceipt}
-            </span>
-          )}
-        </div>
-      </Card>
+      <ConcurrencyPolicyCard queue={queue} busy={busy} run={run} readbackHint={readbackHint} />
     </div>
   );
 }
