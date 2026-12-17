@@ -61,7 +61,8 @@ async function runScenario(page: Page, options: DashboardFleetScenarioOptions): 
     await page.getByRole('textbox', { name: 'Bearer token (optional)' }).fill(node.serverToken);
     await page.getByRole('textbox', { name: 'Agent token (optional)' }).fill(node.agentToken);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await visible(page.getByText('Saved ✓'), `${node.name} save receipt`);
+    // Saving a node opened with Add node creates it; saving the first one edits it.
+    await visible(page.getByText(index > 0 ? 'Added ✓' : 'Saved ✓'), `${node.name} save receipt`);
     await page.getByRole('button', { name: 'Test connection' }).click();
     await visible(
       page.getByText('bunqueue v' + options.bunqueueVersion, { exact: false }),

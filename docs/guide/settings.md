@@ -20,6 +20,8 @@ Pair each Bunqueue HTTP API with its control agent in a named profile, test the 
 3. Click **Test connection** to check the server, then **Test agent** to check its agent.
 4. Click **Save**. The full draft is validated and committed in one step.
 
+A new node is only a draft until you save it: every page keeps using the active node, and **Cancel** discards the draft. **Save** adds the node and makes it active.
+
 Both tests use the unsaved form values, time out after 10 seconds, and validate the full response shape. A test is cancelled when you edit the draft, switch profile, or leave the page.
 
 ### Other tasks

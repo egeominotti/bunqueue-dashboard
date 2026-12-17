@@ -74,20 +74,32 @@ export function ConnectionProfilesCard() {
           </Field>
           <Button
             className="self-end"
-            disabled={editor.atProfileLimit || !editor.directBrokers}
+            disabled={editor.creating || editor.atProfileLimit || !editor.directBrokers}
             onClick={editor.add}
           >
             Add node
           </Button>
-          <Button
-            className="self-end"
-            variant="danger"
-            disabled={editor.profiles.length === 1 || editor.managed}
-            onClick={editor.remove}
-          >
-            Remove
-          </Button>
+          {editor.creating ? (
+            <Button className="self-end" onClick={editor.cancelAdd}>
+              Cancel
+            </Button>
+          ) : (
+            <Button
+              className="self-end"
+              variant="danger"
+              disabled={editor.profiles.length === 1 || editor.managed}
+              onClick={editor.remove}
+            >
+              Remove
+            </Button>
+          )}
         </div>
+        {editor.creating && (
+          <p role="status" className="text-sm text-cyan">
+            New node, not saved yet. Every page keeps using {editor.activeName} until you click{' '}
+            <strong>Save</strong>.
+          </p>
+        )}
 
         {!editor.directBrokers && (
           <p role="note" className="text-sm text-muted">

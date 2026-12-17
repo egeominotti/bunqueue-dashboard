@@ -11,9 +11,16 @@ import {
 } from '@/components/dashboard/stores/serverConnectionPolicy';
 import { useScopedState } from '@/lib/useScopedState';
 import { fetchHealthWithTimeout, fetchJsonWithTimeout } from './health';
+import { type Notice, persistenceNotice, useSaveNotice } from './useSaveNotice';
 
-type Notice = { ok: boolean; msg: string } | null;
 const NAME_REQUIRED_ERROR = 'Node name is required.';
+/** Prefilled values for a new node draft: a local broker on its default ports. */
+const NEW_NODE = {
+  url: 'http://localhost:6790',
+  agentUrl: 'http://localhost:6800',
+  tok: '',
+  agentTok: '',
+};
 
 export function useConnectionProfileEditor() {
   const profiles = useConnectionStore((s) => s.profiles);
@@ -29,8 +36,11 @@ export function useConnectionProfileEditor() {
   const directBrokers = useServerConnectionPolicy((s) => s.directBrokers);
 
   const activeProfile = profiles.find((candidate) => candidate.id === activeProfileId);
+  /** True while the form holds a new node that is not saved yet: no profile exists for it. */
+  const [creating, setCreating] = useState(false);
   const storedName = activeProfile?.name ?? 'Bunqueue';
   const draftScope = JSON.stringify([
+    creating,
     activeProfileId,
     storedName,
     baseUrl,
@@ -38,51 +48,32 @@ export function useConnectionProfileEditor() {
     token,
     agentToken,
   ]);
+  const initial = creating
+    ? { ...NEW_NODE, name: `Bunqueue ${profiles.length + 1}` }
+    : { name: storedName, url: baseUrl, agentUrl: agentBaseUrl, tok: token, agentTok: agentToken };
 
-  const [name, setName] = useScopedState(draftScope, storedName);
-  const [url, setUrl] = useScopedState(draftScope, baseUrl);
-  const [agentUrl, setAgentUrl] = useScopedState(draftScope, agentBaseUrl);
-  const [tok, setTok] = useScopedState(draftScope, token);
-  const [agentTok, setAgentTok] = useScopedState(draftScope, agentToken);
+  const [name, setName] = useScopedState(draftScope, initial.name);
+  const [url, setUrl] = useScopedState(draftScope, initial.url);
+  const [agentUrl, setAgentUrl] = useScopedState(draftScope, initial.agentUrl);
+  const [tok, setTok] = useScopedState(draftScope, initial.tok);
+  const [agentTok, setAgentTok] = useScopedState(draftScope, initial.agentTok);
   const [testing, setTesting] = useScopedState<'server' | 'agent' | null>(draftScope, null);
   const [result, setResult] = useScopedState<Notice>(draftScope, null);
   const [nameError, setNameError] = useScopedState<string | null>(draftScope, null);
   const [urlError, setUrlError] = useScopedState<string | null>(draftScope, null);
   const [agentUrlError, setAgentUrlError] = useScopedState<string | null>(draftScope, null);
-  const [noticeState, setNoticeState] = useState<{ profileId: string; notice: Notice } | null>(
-    null
-  );
-  const saveNotice = noticeState?.profileId === activeProfileId ? noticeState.notice : null;
+  const { saveNotice, showSaveNotice, clearSaveNotice } = useSaveNotice(activeProfileId);
   const mounted = useRef(true);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
-  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isDirty =
-    name !== storedName ||
-    url !== baseUrl ||
-    agentUrl !== agentBaseUrl ||
-    tok !== token ||
-    agentTok !== agentToken;
-
-  const clearSaveNotice = useCallback(() => {
-    if (noticeTimer.current !== null) clearTimeout(noticeTimer.current);
-    noticeTimer.current = null;
-    if (mounted.current) setNoticeState(null);
-  }, []);
-  const showSaveNotice = useCallback(
-    (notice: NonNullable<Notice>, profileId = activeProfileId) => {
-      clearSaveNotice();
-      setNoticeState({ profileId, notice });
-      noticeTimer.current = setTimeout(() => {
-        noticeTimer.current = null;
-        if (mounted.current) {
-          setNoticeState((prev) => (prev?.profileId === profileId ? null : prev));
-        }
-      }, 4000);
-    },
-    [activeProfileId, clearSaveNotice]
-  );
+    creating ||
+    name !== initial.name ||
+    url !== initial.url ||
+    agentUrl !== initial.agentUrl ||
+    tok !== initial.tok ||
+    agentTok !== initial.agentTok;
   const invalidateTest = useCallback(() => {
     generation.current += 1;
     controller.current?.abort(new DOMException('Connection test superseded', 'AbortError'));
@@ -104,7 +95,6 @@ export function useConnectionProfileEditor() {
       mounted.current = false;
       generation.current += 1;
       controller.current?.abort(new DOMException('Settings unmounted', 'AbortError'));
-      if (noticeTimer.current !== null) clearTimeout(noticeTimer.current);
     };
   }, []);
 
@@ -201,54 +191,53 @@ export function useConnectionProfileEditor() {
     setUrlError(serverError);
     setAgentUrlError(agentError);
     if (!trimmedName || !server || !agent || serverError || agentError) return;
-    const outcome = saveConnection({
+    const draft = {
       name: trimmedName,
       baseUrl: server,
       agentBaseUrl: agent,
       token: tok,
       agentToken: agentTok,
-    });
-    showSaveNotice({
-      ok: outcome.persisted,
-      msg: outcome.persisted
-        ? 'Saved ✓'
-        : `Saved for this session only — browser storage unavailable${outcome.error ? `: ${outcome.error}` : '.'}`,
-    });
+    };
+    if (creating) {
+      create(draft);
+      return;
+    }
+    const outcome = saveConnection(draft);
+    showSaveNotice(persistenceNotice('Saved', outcome));
   };
 
   const confirmDiscardIfDirty = () =>
-    !isDirty || window.confirm('Discard unsaved changes to this node?');
+    !isDirty ||
+    window.confirm(creating ? 'Discard the new node?' : 'Discard unsaved changes to this node?');
 
   const activateProfile = (id: string) => {
-    if (id === activeProfileId) return;
+    if (id === activeProfileId && !creating) return;
     if (!confirmDiscardIfDirty()) return;
+    setCreating(false);
     activateStoredProfile(id);
   };
 
+  /** Open an unsaved draft; the dashboard keeps using the active node until Save. */
   const add = () => {
-    if (profiles.length >= MAX_CONNECTION_PROFILES || !directBrokers) return;
+    if (creating || profiles.length >= MAX_CONNECTION_PROFILES || !directBrokers) return;
     if (!confirmDiscardIfDirty()) return;
     edit();
-    const outcome = addProfile({
-      name: `Bunqueue ${profiles.length + 1}`,
-      baseUrl: 'http://localhost:6790',
-      agentBaseUrl: 'http://localhost:6800',
-      token: '',
-      agentToken: '',
-    });
+    setCreating(true);
+  };
+
+  const cancelAdd = () => {
+    edit();
+    setCreating(false);
+  };
+
+  const create = (draft: Parameters<typeof addProfile>[0]) => {
+    const outcome = addProfile(draft);
     if (!outcome.id) {
       showSaveNotice({ ok: false, msg: outcome.error ?? 'Could not add connection profile.' });
       return;
     }
-    if (!outcome.persisted) {
-      showSaveNotice(
-        {
-          ok: false,
-          msg: `Added for this session only — browser storage unavailable${outcome.error ? `: ${outcome.error}` : '.'}`,
-        },
-        outcome.id
-      );
-    }
+    setCreating(false);
+    showSaveNotice(persistenceNotice('Added', outcome), outcome.id);
   };
 
   const remove = () => {
@@ -267,6 +256,8 @@ export function useConnectionProfileEditor() {
     /** False when the server only lets the browser connect to itself. */
     directBrokers,
     atProfileLimit: profiles.length >= MAX_CONNECTION_PROFILES,
+    creating,
+    activeName: storedName,
     isDirty,
     activateProfile,
     name,
@@ -288,6 +279,7 @@ export function useConnectionProfileEditor() {
     edit,
     save,
     add,
+    cancelAdd,
     remove,
     testServer: () => runTest('server'),
     testAgent: () => runTest('agent'),
