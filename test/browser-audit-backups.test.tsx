@@ -9,11 +9,11 @@ import { BackupList } from '../src/features/backups/ui/BackupList';
 // What the control agent answers when the server has no S3 credentials.
 const INVALID = 'S3 configuration invalid:\n  - S3_BUCKET is required';
 
-function repository(list: BackupRepository['list']): BackupRepository {
+function repository(list: BackupRepository['list'], statusError = INVALID): BackupRepository {
   return {
     restoreContext: async () => ({ serverStatus: 'running', database: null }),
     status: async () => {
-      throw new Error(INVALID);
+      throw new Error(statusError);
     },
     list,
     backupNow: async () => ({ success: true, message: 'ok' }),
@@ -49,7 +49,8 @@ describe('backup object list', () => {
 
   test('a listing that succeeds with no objects stays an empty bucket', async () => {
     const snapshot = await loadBackupSnapshot(
-      repository(async () => ({ success: true, message: 'ok', data: [] })),
+      // A status failure that is not a setup state, so the listing still runs.
+      repository(async () => ({ success: true, message: 'ok', data: [] }), 'Access Denied'),
       createBackupRunnerCoordinator(),
       new AbortController().signal
     );

@@ -12,7 +12,9 @@ import { ensureDom, settle } from './domSetup';
 ensureDom();
 const undo: Array<() => void> = [];
 const initConn = useConnectionStore.getState();
-const initHealth = useConnectionHealthStore.getState();
+// Another test file may leave the shared health store connected: always
+// start from the app's first state instead of the one found at import.
+const resetHealth = () => useConnectionHealthStore.setState({ state: 'connecting' });
 
 function stub(obj: object, key: string, value: unknown) {
   const prev = Object.getOwnPropertyDescriptor(obj, key);
@@ -47,13 +49,13 @@ beforeEach(() => {
   ensureDom();
   useGlobalModalStore.getState().reset();
   useConnectionStore.setState(initConn, true);
-  useConnectionHealthStore.setState(initHealth, true);
+  resetHealth();
 });
 
 afterEach(() => {
   for (const fn of undo.splice(0).reverse()) fn();
   useConnectionStore.setState(initConn, true);
-  useConnectionHealthStore.setState(initHealth, true);
+  resetHealth();
 });
 
 describe('mobile top bar node status', () => {

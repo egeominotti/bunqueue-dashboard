@@ -15,6 +15,12 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.6.6] - 2026-12-17
+
+### Fixed
+
+- **S3 Backup without S3 settings:** the page no longer repeats two failing agent requests every 15 seconds, which filled the browser console with `400 (Bad Request)` errors for as long as it stayed open. When the status already says that S3 is not set up, or that the dashboard runs with `--attach`, the panel skips the object listing and checks again once an hour. **Refresh** and **Apply configuration** check at once.
+
 ## [1.6.5] - 2026-12-17
 
 ### Fixed
@@ -2027,7 +2033,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.5...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.6...HEAD
+[1.6.6]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.5...v1.6.6
 [1.6.5]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.4...v1.6.5
 [1.6.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.3...v1.6.4
 [1.6.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.2...v1.6.3

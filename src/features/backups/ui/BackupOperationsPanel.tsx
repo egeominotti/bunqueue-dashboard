@@ -16,6 +16,9 @@ import { bqBackupRepository } from '../infrastructure/bqBackupRepository';
 import { BackupList } from './BackupList';
 import { BackupSetupNotice } from './BackupSetupNotice';
 
+/** Re-check a server in a setup state hourly; Refresh and Apply configuration check at once. */
+const SETUP_STATE_POLL_MS = 60 * 60_000;
+
 interface OperationScope {
   connectionIdentity: string;
   repository: BackupRepository;
@@ -64,12 +67,13 @@ export function BackupOperationsPanel({
     () => ({ scope: agentBaseUrl, runner: createBackupRunnerCoordinator() }),
     [agentBaseUrl]
   ).runner;
+  // A server without S3 settings, or attach mode, changes only through Apply
+  // configuration, a restart or a reload: stop re-checking it every few seconds.
+  const [setupState, setSetupState] = useState(false);
   const snapshot = usePolledData(
     (signal) => loadBackupSnapshot(captureBackupRepository(repository), coordinator, signal),
     [repository, coordinator],
-    {
-      intervalMs: pollIntervalMs,
-    }
+    { intervalMs: setupState ? SETUP_STATE_POLL_MS : pollIntervalMs }
   );
   const [ui, setUi] = useState<OperationUiState>(() => ({
     scope: currentScope,
@@ -164,6 +168,7 @@ export function BackupOperationsPanel({
   const data = snapshot.data;
   const backups = useMemo(() => data?.backups ?? [], [data?.backups]);
   const availability = useMemo(() => classifyBackupErrors(data?.errors ?? []), [data?.errors]);
+  useEffect(() => setSetupState(availability !== null), [availability]);
   return (
     <section className="mt-6 overflow-hidden rounded-lg border border-line bg-surface">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
