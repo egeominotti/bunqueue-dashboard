@@ -50,7 +50,12 @@ export function DlqProTable({
                     </span>
                   </td>
                   <td className="px-4 py-2.5 font-mono text-xs text-muted">
-                    {entry.job.name ?? 'default'}
+                    <span
+                      title={entry.job.name ?? 'default'}
+                      className="block max-w-[12rem] truncate"
+                    >
+                      {entry.job.name ?? 'default'}
+                    </span>
                   </td>
                   <td className="px-4 py-2.5">
                     <span className="rounded border border-danger/35 bg-danger/10 px-2 py-0.5 text-[0.786rem] text-danger">

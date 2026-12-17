@@ -73,7 +73,7 @@ export function AddJobOptionsCard({
         />
         <NumberField
           label="Backoff (ms)"
-          hint="blank = server default"
+          hint="blank = server default (1000)"
           name="backoff"
           value={values.backoff}
           min={0}

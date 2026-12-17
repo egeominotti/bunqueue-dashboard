@@ -22,7 +22,7 @@ import { Topbar } from './Topbar';
 export function AppLayout() {
   // Mobile nav drawer state is owned directly by globalModalStore so a higher-
   // priority modal immediately hides it with no duplicate local state.
-  const { key: locationKey } = useLocation();
+  const { key: locationKey, pathname } = useLocation();
   // Remount the page when the clock preference changes so every timestamp redraws.
   const timeZone = useDisplayStore((s) => s.timeZone);
   const mainRef = useRef<HTMLElement>(null);
@@ -46,7 +46,9 @@ export function AppLayout() {
   // <main> owns the scroll (the document itself never scrolls). React Router
   // cannot restore a nested scroll container for us, so cached lazy routes used
   // to inherit the previous page's offset and open halfway down the content.
-  useRouteScrollReset(mainRef, locationKey);
+  // Keyed on the pathname: a filter, tab or page change only rewrites the
+  // search params and must keep the operator's place on the same page.
+  useRouteScrollReset(mainRef, pathname);
 
   // Close the mobile navigation whenever any navigation occurs (including same-route clicks).
   useEffect(() => closeNav(), [locationKey, closeNav]);
@@ -188,7 +190,9 @@ export function AppLayout() {
             className={cn(
               // A stable gutter keeps content from shifting sideways between pages
               // with and without a scrollbar.
-              'flex-1 px-4 pt-3.5 pb-6 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-5 lg:pt-4',
+              // `relative` contains absolutely positioned descendants (sr-only
+              // labels, popovers) so they never extend the document's own height.
+              'relative flex-1 px-4 pt-3.5 pb-6 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-5 lg:pt-4',
               // Lock content scroll while the drawer overlays it below lg.
               navVisible ? 'overflow-hidden' : 'overflow-y-auto'
             )}

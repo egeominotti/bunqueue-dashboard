@@ -13,9 +13,10 @@ const policySummary = (value: number, ttlSeconds?: number) =>
     : `a limit of ${inFlight(value)} that expires after ${ttlSeconds}s`;
 
 export function concurrencyReceipt(value: number, ttlSeconds?: number, now = Date.now()): string {
-  const applied = `Applied ${policySummary(value, ttlSeconds)} at ${new Date(now).toISOString()}.`;
-  if (ttlSeconds === undefined) return applied;
-  return `${applied} It reverts at ${new Date(now + ttlSeconds * 1000).toISOString()}.`;
+  const at = new Date(now).toISOString();
+  if (ttlSeconds === undefined) return `Applied a permanent limit of ${inFlight(value)} at ${at}.`;
+  const until = new Date(now + ttlSeconds * 1000).toISOString();
+  return `Applied a ${ttlSeconds}s limit of ${inFlight(value)} at ${at}; it reverts at ${until}.`;
 }
 
 export function ConcurrencyPolicyCard({

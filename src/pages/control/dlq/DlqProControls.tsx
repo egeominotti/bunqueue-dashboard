@@ -83,7 +83,7 @@ export function DlqSummary({
         <div className="text-[0.786rem] font-medium uppercase tracking-wider text-faint">
           Top Reason
         </div>
-        <div className="mt-2 text-lg font-semibold text-fg">
+        <div className="mt-2 text-lg font-semibold text-fg [overflow-wrap:anywhere]">
           {discoveryError || statsUnavailable
             ? 'Unavailable'
             : !queue

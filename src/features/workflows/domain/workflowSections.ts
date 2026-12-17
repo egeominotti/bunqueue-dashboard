@@ -76,3 +76,52 @@ export function reconcileWorkflowSelection(
   if (current && rows.some((row) => row.id === current.id)) return current;
   return rows[0] ? { id: rows[0].id, source: 'page' } : null;
 }
+
+/** "1 execution", "2 executions": counts in workflow copy. */
+export function countLabel(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+/** Executions that can still change: the active store also keeps terminal rows. */
+export function openExecutionCount(states: Readonly<Record<string, number>>): number {
+  return (['running', 'waiting', 'compensating', 'compensation-stuck'] as const).reduce(
+    (total, state) => total + (Number.isFinite(states[state]) ? states[state]! : 0),
+    0
+  );
+}
+
+/** Empty-page copy that names only the filters the section actually offers. */
+export function workflowEmptyCopy(
+  section: WorkflowSection['id'],
+  filters: { workflowName: string; state: string }
+): { title: string; hint: string } {
+  const byWorkflow = filters.workflowName !== '';
+  const clearWorkflow = 'Clear the workflow filter to include every workflow.';
+  switch (section) {
+    case 'waiting':
+      return {
+        title: 'No execution is waiting for a signal',
+        hint: byWorkflow ? clearWorkflow : 'Executions parked on a signal or timer appear here.',
+      };
+    case 'compensation':
+      return {
+        title: 'No execution needs compensation',
+        hint: byWorkflow
+          ? clearWorkflow
+          : 'Failed sagas with running or parked compensation appear here.',
+      };
+    case 'archive':
+      return {
+        title: 'No archived records match',
+        hint:
+          byWorkflow || filters.state !== ''
+            ? 'Change the workflow or outcome filter.'
+            : 'Terminal executions appear here after an archive run.',
+      };
+    default:
+      return {
+        title: 'No executions match these filters',
+        hint: 'Change the store, workflow, or state filter.',
+      };
+  }
+}

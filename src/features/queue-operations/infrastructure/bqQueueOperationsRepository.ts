@@ -128,8 +128,10 @@ function validGroupJob(value: unknown): boolean {
     value.name.length > 0 &&
     integerAtLeast(value.priority, 0) &&
     (value.priority as number) <= 2_097_151 &&
-    integerAtLeast(value.delay, 0) &&
-    integerAtLeast(value.timestamp, 0)
+    // Bunqueue keeps fractional milliseconds after a delay change (70981.44), so
+    // these are finite non-negative numbers rather than integers.
+    finiteAtLeast(value.delay, 0) &&
+    finiteAtLeast(value.timestamp, 0)
   );
 }
 
@@ -214,4 +216,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const positiveInteger = (value: unknown) => integerAtLeast(value, 1);
 const integerAtLeast = (value: unknown, minimum: number) =>
   Number.isSafeInteger(value) && (value as number) >= minimum;
+const finiteAtLeast = (value: unknown, minimum: number) =>
+  typeof value === 'number' && Number.isFinite(value) && value >= minimum;
 const malformed = (label: string) => new Error(`Malformed ${label} response`);

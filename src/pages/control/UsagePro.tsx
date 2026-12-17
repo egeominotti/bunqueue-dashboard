@@ -24,6 +24,8 @@ const EMPTY = {
       completed: 0,
       totalPushed: 0,
       totalPulled: 0,
+      totalCompleted: null as number | null,
+      totalFailed: null as number | null,
       uptime: null as number | null,
     },
     memory: { heapUsed: 0, rss: 0 },
@@ -67,6 +69,9 @@ export function UsagePro() {
           completed: overview.stats.completed,
           totalPushed: overview.stats.totalPushed,
           totalPulled: overview.stats.totalPulled,
+          // Session counters: an older server without them shows "—", never zero.
+          totalCompleted: finiteOrNull(overview.stats.totalCompleted),
+          totalFailed: finiteOrNull(overview.stats.totalFailed),
           uptime: floorUptimeMinutes(overview.stats.uptime),
         },
         memory: { heapUsed: overview.memory.heapUsed, rss: overview.memory.rss },
@@ -95,7 +100,12 @@ export function UsagePro() {
   const d = data ?? EMPTY;
   const { stats, memory, crons } = d.overview;
   const { storage, failedTotal, readyTotal } = d;
-  const rate = errorRate(stats.completed, failedTotal);
+  // Outcomes processed since the broker started. Retained counts are no rate
+  // base: removeOnComplete drops finished jobs while failures stay stored.
+  const rate =
+    stats.totalCompleted == null || stats.totalFailed == null
+      ? null
+      : errorRate(stats.totalCompleted, stats.totalFailed);
   // stats.uptime from /dashboard is milliseconds; formatUptime expects seconds.
   const uptime = stats.uptime == null ? '—' : formatUptime(stats.uptime / 1000);
 
@@ -114,11 +124,17 @@ export function UsagePro() {
       )}
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
-        <StatCard label="Completed" value={formatNumber(stats.completed)} tone="green" />
+        <StatCard
+          label="Completed"
+          value={formatNumber(stats.completed)}
+          tone="green"
+          hint="retained jobs"
+        />
         <StatCard
           label="Failed"
           value={formatNumber(failedTotal)}
           tone={failedTotal ? 'red' : 'default'}
+          hint="retained jobs"
         />
         <StatCard
           label="Ready backlog"
@@ -131,6 +147,7 @@ export function UsagePro() {
           label="Error Rate"
           value={rate == null ? '—' : formatPercent(rate)}
           tone={rate == null ? 'default' : rate > 0.05 ? 'red' : 'green'}
+          hint="since restart"
         />
         <StatCard label="Uptime" value={uptime} />
       </div>
@@ -141,6 +158,8 @@ export function UsagePro() {
           <dl className="divide-y divide-line text-sm">
             <Row label="Jobs pushed (since restart)" value={formatNumber(stats.totalPushed)} />
             <Row label="Jobs pulled (since restart)" value={formatNumber(stats.totalPulled)} />
+            <Row label="Jobs completed (since restart)" value={countOrDash(stats.totalCompleted)} />
+            <Row label="Jobs failed (since restart)" value={countOrDash(stats.totalFailed)} />
             <Row label="Heap used" value={formatBytes(memory.heapUsed * 1024 * 1024)} />
             <Row label="RSS" value={formatBytes(memory.rss * 1024 * 1024)} />
             <Row label="Cron jobs" value={String(crons.total)} />
@@ -169,6 +188,11 @@ export function UsagePro() {
     </div>
   );
 }
+
+const finiteOrNull = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+const countOrDash = (value: number | null) => (value == null ? '—' : formatNumber(value));
 
 function Row({ label, value }: { label: string; value: string }) {
   return (

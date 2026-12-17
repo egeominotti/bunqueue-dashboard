@@ -87,6 +87,13 @@ export function queueNameError(queue: string): string | null {
   return !queue && error ? 'Choose a queue' : error;
 }
 
+/**
+ * Bunqueue's base retry delay when a job omits one. A strategy without a delay is
+ * sent with this value: 2.9.11+ would apply it anyway, and 2.9.10 lost such a job
+ * on a SQLite NOT NULL, so stating it keeps older brokers safe.
+ */
+export const SERVER_DEFAULT_BACKOFF_MS = 1000;
+
 export function resolveBackoff(
   delayMs: number | undefined,
   type: '' | 'fixed' | 'exponential' | (string & {}),
@@ -109,17 +116,13 @@ export function resolveBackoff(
   if (jitter != null && (!Number.isFinite(jitter) || jitter < 0 || jitter > 1)) {
     return { ok: false, msg: 'Backoff jitter must be between 0 and 1' };
   }
-  if (delayMs == null) {
-    return strategy
-      ? { ok: false, msg: 'Backoff strategy needs a base delay in Backoff (ms)' }
-      : { ok: true, backoff: undefined };
-  }
+  if (delayMs == null && !strategy) return { ok: true, backoff: undefined };
   if (!strategy) return { ok: true, backoff: delayMs };
   return {
     ok: true,
     backoff: {
       type: strategy,
-      delay: delayMs,
+      delay: delayMs ?? SERVER_DEFAULT_BACKOFF_MS,
       ...(maxDelayMs != null ? { maxDelay: maxDelayMs } : {}),
       ...(jitter != null ? { jitter } : {}),
     },

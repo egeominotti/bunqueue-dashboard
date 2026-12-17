@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import type { WorkflowExecutionSummary, WorkflowStats } from '@/lib/bqTypes';
 import { formatRelativeTime } from '@/lib/format';
-import type { WorkflowSelection } from '../domain/workflowSections';
+import { openExecutionCount, type WorkflowSelection } from '../domain/workflowSections';
 import { ExecutionDetail } from './ExecutionDetail';
 import type { WorkspaceProps } from './WorkflowWorkspace';
 
@@ -45,7 +45,7 @@ export function OverviewWorkspace({
 
 function OverviewPulse({ stats }: { stats: WorkflowStats }) {
   const items = [
-    ['Open executions', stats.activeTotal],
+    ['Open executions', openExecutionCount(stats.states)],
     ['Waiting for signal', stats.states.waiting],
     ['Recovery required', stats.states['compensation-stuck'] + stats.states.failed],
     ['Retained in archive', stats.archiveTotal],

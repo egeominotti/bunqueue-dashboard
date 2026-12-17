@@ -15,6 +15,37 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-17
+
+### Fixed
+
+- **Benchmark under the server rate limit:** an HTTP `429` from the broker now stops the run and says how to avoid it (fewer producers or workers, larger batches, or a higher `RATE_LIMIT_MAX_REQUESTS`). Before, a run kept sending refused requests, starved the dashboard of its share of the same per-IP limit, and filled the agent audit window with refusals.
+- **Benchmark banners:** a verified **Clean queue** clears the "queue is not empty" preflight error, and a new run clears the previous clean receipt.
+- **Backoff strategy without a delay:** Add Job and the Cron spawned-job options send `{ type, delay: 1000 }`, the server default, instead of rejecting the form. The Add Job hint names the default.
+- **Clone job:** a clone keeps `lifo` and `durable`, and a source whose `backoffConfig` has no `delay` clones with its effective delay.
+- **Queue Control groups:** pausing, resuming, or changing a group re-reads the listed group page, so its status is never stale.
+- **Group readback:** a pending job whose delay was changed made **Read group** fail with `Malformed Queue group response`, because Bunqueue keeps fractional milliseconds (`70981.44`) and the parser required an integer. It now accepts any finite non-negative delay and shows it rounded.
+- **Concurrency receipt:** an expiring override receipt states when it was applied and when it reverts, as ISO timestamps.
+- **Metrics and Usage error rate:** **Completed**, **Failed**, and the error rate count jobs processed since the server started (`totalCompleted`, `totalFailed`). They used retained rows, so `removeOnComplete` inflated the rate (25% with no real failure). Usage labels its **Completed** and **Failed** cards as retained jobs and lists **Jobs completed** and **Jobs failed** since restart.
+- **Workflows:**
+  - **Open executions** on the Overview counts running, waiting, compensating, and stuck executions; the active store also keeps terminal rows.
+  - Counts read `1 execution`, and empty Waiting, Compensation, and Archive pages name only the filters those pages offer.
+  - Archive and cleanup confirmations read `completed, failed and cancelled workflows of any age`.
+  - History keeps a step's start before its outcome when both share a timestamp.
+  - A timed `waitFor` shows **Waiting for signal** and reads as `Wait for signal "approved"` instead of the engine record `__waitFor:approved`, which no longer counts toward step progress.
+  - A cancelled execution shows **Cancel reason** instead of **Failure**, and the duplicate status badge beside the definition hash is gone.
+- **Server env presets:** add `BUNQUEUE_WORKFLOW_MODULE`, `BUNQUEUE_WORKFLOW_QUEUE_NAME`, and `BUNQUEUE_WORKFLOW_CONCURRENCY`.
+- **Scroll position:** changing filters, tabs, or pages keeps your place; only a new route scrolls to the top. The main column contains its absolutely positioned descendants, so they never extend the page height.
+- **Global search:** a minimum priority typed right before a text search commits is no longer dropped.
+- **Tables:** long queue names in the Overview queue table truncate (full name on hover) instead of pushing the counts off-screen. Global search and the DLQ table keep profile, queue, and job names on one line with an ellipsis, and Global search keeps job IDs whole instead of breaking them over four lines. A long DLQ **Top Reason** wraps.
+- **Job Inspector:** the grouped priority field reads **Group priority**, and **Wait** reports `Not finished within the 15s wait.` instead of claiming the job is in progress.
+
+### Known upstream limits
+
+- Bunqueue keeps webhooks in memory, so they are gone after a broker restart.
+- An untimed `waitFor` persists no event name, so the awaited signal shows only for timed waits.
+- The agent audit records every mutating request, benchmark traffic included.
+
 ## [1.6.0] - 2026-12-17
 
 ### Added
@@ -1950,7 +1981,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.4...v1.5.0
 [1.4.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.3...v1.4.4

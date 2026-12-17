@@ -97,7 +97,9 @@ export function DiscoveryFilters({
     onChangeRef.current = onChange;
   });
 
-  const queryKey = JSON.stringify([query.text ?? '', query.queue ?? '', query.minPriority ?? '']);
+  // Only unmount drops a pending debounce. A committed query (another field's
+  // blur, a saved view) must not cancel it: the timer flushes the latest drafts
+  // through the refs above, so the value still shown in the field gets applied.
   useEffect(
     () => () => {
       if (timerRef.current !== undefined) {
@@ -105,7 +107,7 @@ export function DiscoveryFilters({
         timerRef.current = undefined;
       }
     },
-    [queryKey]
+    []
   );
 
   const flush = (extra?: Partial<DiscoveryQuery>) => {
