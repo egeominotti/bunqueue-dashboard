@@ -52,4 +52,14 @@ describe('describeUpstreamFailure', () => {
       'bunqueue unreachable at http://q:6790 (not an error)'
     );
   });
+
+  test('stays fast and bounded on a hostile error message', () => {
+    const hostile = new Error(`x${' '.repeat(200_000)}!`);
+    const started = performance.now();
+    const text = describeUpstreamFailure('http://q:6790', hostile);
+    expect(performance.now() - started).toBeLessThan(50);
+    expect(text.length).toBeLessThanOrEqual(
+      'bunqueue unreachable at http://q:6790 ()'.length + 300
+    );
+  });
 });

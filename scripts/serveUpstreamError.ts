@@ -14,7 +14,9 @@ const CAUSE_BY_CODE: Record<string, string> = {
 
 const TLS_CODE = /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|TLS|SSL/i;
 /** Bun appends this question to every connect failure; it adds nothing to the cause. */
-const RUNTIME_HINT = /\.?\s*Is the computer able to access the url\?\s*$/i;
+const RUNTIME_HINT = 'is the computer able to access the url?';
+/** The cause goes into every 502 body and page banner: keep it short. */
+const MAX_CAUSE_CHARS = 300;
 
 function errorCode(error: unknown): string | undefined {
   if (error === null || typeof error !== 'object') return undefined;
@@ -40,11 +42,24 @@ export function upstreamFailureCause(error: unknown): string {
   if (code && Object.hasOwn(CAUSE_BY_CODE, code)) return CAUSE_BY_CODE[code];
   if (code && TLS_CODE.test(code)) return `TLS certificate rejected (${code})`;
   if (errorName(error) === 'TimeoutError') return 'timed out';
-  const message = safeErrorMessage(error)
-    .replace(/^[A-Z][A-Z_]+:\s*/, '')
-    .replace(RUNTIME_HINT, '')
-    .trim();
-  return message || 'unknown error';
+  const message = withoutRuntimeHint(withoutCodePrefix(safeErrorMessage(error).trim()));
+  return message.slice(0, MAX_CAUSE_CHARS) || 'unknown error';
+}
+
+/** `ECONNREFUSED: Unable to connect` becomes `Unable to connect`. */
+function withoutCodePrefix(message: string): string {
+  const colon = message.indexOf(':');
+  if (colon < 2 || colon > 64) return message;
+  const head = message.slice(0, colon);
+  return /^[A-Z][A-Z_]+$/.test(head) ? message.slice(colon + 1).trim() : message;
+}
+
+/** String operations, not a regular expression: the message comes from the network stack. */
+function withoutRuntimeHint(message: string): string {
+  if (!message.toLowerCase().endsWith(RUNTIME_HINT)) return message;
+  let end = message.length - RUNTIME_HINT.length;
+  while (end > 0 && (message[end - 1] === ' ' || message[end - 1] === '.')) end -= 1;
+  return message.slice(0, end);
 }
 
 /**
