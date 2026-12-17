@@ -24,6 +24,8 @@ the GitHub Release body.
 - **Metric history chart:** completed buckets use the success colour, so they stay distinct from terminal failures in the Light and Cyber themes, where the accent and danger colours look alike.
 - **Classic queue page:** empty limit fields no longer use numbers such as `100` or `3600000` as placeholders that read like values while the action stays disabled.
 - **Job Flows:** the node and edge summary reads `1 edge` and `1 node` in the singular.
+- **Classic Cron page:** a schedule past its end date reads `Ended` instead of `01/01/1970`, and an unknown next run reads `—`, as on the Cron page.
+- **Classic Overview, Jobs, Usage and Metrics:** completed, failed, pushed and pulled totals are labelled `since restart`. They are the broker's cumulative counters, so `Failed 0` next to a non-empty DLQ no longer reads as a contradiction.
 
 ## [1.6.2] - 2026-12-17
 

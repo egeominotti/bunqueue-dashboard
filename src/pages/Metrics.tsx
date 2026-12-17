@@ -72,7 +72,7 @@ export function Metrics() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Totals" />
+          <CardHeader title="Totals since restart" />
           <KvGrid
             rows={[
               ['Pushed', formatNumber(stats.totalPushed)],

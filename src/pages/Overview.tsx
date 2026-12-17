@@ -68,8 +68,18 @@ export function Overview() {
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         <StatCard label="Waiting" value={formatNumber(stats.waiting)} tone="amber" />
         <StatCard label="Active" value={formatNumber(stats.active)} tone="blue" />
-        <StatCard label="Completed" value={formatNumber(stats.totalCompleted)} tone="green" />
-        <StatCard label="Failed" value={formatNumber(stats.totalFailed)} tone="red" />
+        <StatCard
+          label="Completed"
+          value={formatNumber(stats.totalCompleted)}
+          hint="since restart"
+          tone="green"
+        />
+        <StatCard
+          label="Failed"
+          value={formatNumber(stats.totalFailed)}
+          hint="since restart"
+          tone="red"
+        />
         <StatCard
           label="DLQ"
           value={formatNumber(stats.dlq)}

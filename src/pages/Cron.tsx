@@ -12,6 +12,7 @@ import { usePolledData } from '@/lib/usePolledData';
 import { useScopedState } from '@/lib/useScopedState';
 import { assertSuccessfulMutationResponse, useServerActionGuard } from '@/lib/useServerActionGuard';
 import { parseClassicCrons } from './classicPayloads';
+import { cronEnded } from './control/cron/CronTable';
 
 const PAGE_SIZE = 15;
 const EMPTY_REMOVING: Set<string> = new Set();
@@ -118,7 +119,13 @@ export function Cron() {
                     <td className="px-5 py-3 font-mono text-xs text-muted">
                       {c.schedule ?? (c.repeatEvery ? `every ${c.repeatEvery}ms` : '—')}
                     </td>
-                    <td className="px-5 py-3 text-faint">{formatDateTime(c.nextRun)}</td>
+                    <td className="px-5 py-3 text-faint">
+                      {c.nextRun && c.nextRun > 0
+                        ? formatDateTime(c.nextRun)
+                        : cronEnded(c)
+                          ? 'Ended'
+                          : '—'}
+                    </td>
                     <td className="px-5 py-3 text-right tnum text-muted">
                       {formatNumber(c.executions ?? 0)}
                     </td>

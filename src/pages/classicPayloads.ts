@@ -264,6 +264,8 @@ export interface ClassicCronRow {
   schedule?: string | null;
   repeatEvery?: number | null;
   nextRun?: number;
+  /** End of the scheduling window; the broker reports `nextRun: 0` once it has passed. */
+  endDate?: number | null;
   executions?: number;
   timezone?: string;
 }
