@@ -22,7 +22,7 @@ Pair each Bunqueue HTTP API with its control agent in a named profile, test the 
 
 A new node is only a draft until you save it: every page keeps using the active node, and **Cancel** discards the draft. **Save** adds the node and makes it active.
 
-Both tests use the unsaved form values, time out after 10 seconds, and validate the full response shape. A test is cancelled when you edit the draft, switch profile, or leave the page.
+Both tests use the unsaved form values, time out after 10 seconds, and validate the full response shape. A test is cancelled when you edit the draft, switch profile, or leave the page. When nothing answers at the URL, the result names the address and asks you to check that the server or agent is running and the URL is correct.
 
 ### Other tasks
 

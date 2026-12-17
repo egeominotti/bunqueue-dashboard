@@ -91,3 +91,19 @@ export async function fetchHealthWithTimeout(
   }
   return { response, health: candidate as HealthResponse };
 }
+
+const NETWORK_FAILURE =
+  /^(Failed to fetch|NetworkError when attempting to fetch resource\.?|Load failed)$/;
+
+/** Turns the browser's network error into what the operator should check. */
+export function connectionTestFailure(
+  kind: 'server' | 'agent',
+  base: string,
+  error: unknown
+): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (!NETWORK_FAILURE.test(message)) return message;
+  return kind === 'server'
+    ? `Can't reach Bunqueue at ${base}. Check that the server is running and the URL is correct.`
+    : `Can't reach the control agent at ${base}. Check that the agent is running and the URL is correct.`;
+}
