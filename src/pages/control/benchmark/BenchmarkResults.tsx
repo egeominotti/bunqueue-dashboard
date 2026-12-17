@@ -31,6 +31,20 @@ export function BenchmarkResults({
   live: Live;
   summary: Summary | null;
 }) {
+  // A finished run has no instantaneous rate: show its averages, labelled as such.
+  const rates = summary
+    ? {
+        push: summary.pushPerSec,
+        done: summary.donePerSec,
+        pushLabel: 'Avg push/s',
+        doneLabel: 'Avg done/s',
+      }
+    : {
+        push: live.pushPerSec,
+        done: live.donePerSec,
+        pushLabel: 'Push/sec',
+        doneLabel: 'Done/sec',
+      };
   return (
     <div className="flex flex-col gap-6 lg:col-span-2">
       <Card>
@@ -52,8 +66,8 @@ export function BenchmarkResults({
         <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
           <StatCard label="Pushed" value={formatNumber(live.pushed)} tone="accent" compact />
           <StatCard label="Completed" value={formatNumber(live.completed)} tone="green" compact />
-          <StatCard label="Push/sec" value={fmtRate(live.pushPerSec)} compact />
-          <StatCard label="Done/sec" value={fmtRate(live.donePerSec)} tone="green" compact />
+          <StatCard label={rates.pushLabel} value={fmtRate(rates.push)} compact />
+          <StatCard label={rates.doneLabel} value={fmtRate(rates.done)} tone="green" compact />
           <StatCard label="Elapsed" value={formatMs(live.elapsedMs)} compact />
           <StatCard
             label="Active workers"
@@ -84,8 +98,8 @@ export function BenchmarkResults({
           ]}
         />
         <div className="mt-2 flex items-center gap-4 font-mono text-[0.786rem] text-faint">
-          <Legend color="#38bdf8" label="Push/sec" value={live.pushPerSec} />
-          <Legend color="#34d399" label="Done/sec" value={live.donePerSec} />
+          <Legend color="#38bdf8" label={rates.pushLabel} value={rates.push} />
+          <Legend color="#34d399" label={rates.doneLabel} value={rates.done} />
         </div>
       </Card>
     </div>

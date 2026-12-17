@@ -227,7 +227,7 @@ const Timeline = memo(function Timeline({ view }: { view: HistoryView }) {
   return (
     <div className="rounded-xl border border-line bg-surface p-4">
       <div className="mb-3 flex gap-5 text-xs">
-        <span className="text-accent">Completed</span>
+        <span className="text-success">Completed</span>
         <span className="text-danger">Terminal failed</span>
       </div>
       <svg
@@ -245,7 +245,7 @@ const Timeline = memo(function Timeline({ view }: { view: HistoryView }) {
           stroke="currentColor"
           strokeWidth="2"
           vectorEffect="non-scaling-stroke"
-          className="text-accent"
+          className="text-success"
         />
         <path
           data-metric="failed"

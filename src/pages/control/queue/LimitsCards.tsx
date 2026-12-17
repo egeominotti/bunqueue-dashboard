@@ -152,13 +152,16 @@ export function LimitsCards({
           >
             Ensure no rate limit
           </Button>
-          {!rate.valid && (rateLimit.trim() || rateDuration.trim() || rateTtl.trim()) && (
-            <span role="alert" className="w-full text-xs text-danger">
-              {rateTtlMode === 'expires'
-                ? 'Limit, window and TTL are required; all values must be positive whole numbers.'
-                : 'Limit and window are required; all values must be positive whole numbers.'}
-            </span>
-          )}
+          {!rate.valid &&
+            (rateLimit.trim() ||
+              rateDuration.trim() !== DEFAULT_RATE_WINDOW_MS ||
+              rateTtl.trim()) && (
+              <span role="alert" className="w-full text-xs text-danger">
+                {rateTtlMode === 'expires'
+                  ? 'Limit, window and TTL are required; all values must be positive whole numbers.'
+                  : 'Limit and window are required; all values must be positive whole numbers.'}
+              </span>
+            )}
           {rateReceipt && (
             <span role="status" className="w-full text-xs text-success">
               {rateReceipt}
