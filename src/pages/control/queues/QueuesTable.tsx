@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { IconButton } from '@/components/ui/Button';
 import { IconArrowRight, IconPause, IconPlay } from '@/components/ui/icons';
+import { NoQueuesYet } from '@/components/ui/NoQueuesYet';
 import { type BarSegment, SegmentedBar } from '@/components/ui/SegmentedBar';
 import type { QueueSummaryFull } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
@@ -129,7 +130,7 @@ export function QueuesTable({
             ) : rows.length === 0 ? (
               <tr>
                 <td colSpan={10} className="px-4 py-10 text-center text-xs text-faint">
-                  {search ? 'No queues match your search.' : 'No queues yet.'}
+                  {search ? 'No queues match your search.' : <NoQueuesYet />}
                 </td>
               </tr>
             ) : (

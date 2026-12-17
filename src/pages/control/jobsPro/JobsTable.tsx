@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { IconButton } from '@/components/ui/Button';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { IconEye, IconPlay } from '@/components/ui/icons';
+import { NoQueuesYet } from '@/components/ui/NoQueuesYet';
 import { Pagination } from '@/components/ui/Pagination';
 import { SafeLink } from '@/components/ui/SafeLink';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -17,6 +18,7 @@ export function JobsTable({
   rows,
   search,
   discoveryError,
+  noQueues = false,
   selected,
   selectedVisible,
   allSelected,
@@ -33,6 +35,8 @@ export function JobsTable({
   rows: JobFull[];
   search: string;
   discoveryError: boolean;
+  /** Discovery succeeded and the broker has no queue yet. */
+  noQueues?: boolean;
   selected: Set<string>;
   selectedVisible?: number;
   allSelected: boolean;
@@ -100,13 +104,17 @@ export function JobsTable({
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={8} className="px-3 py-12 text-center text-sm text-faint">
-                  {search.trim()
-                    ? 'No jobs on this page match your ID or name filter.'
-                    : queue
-                      ? 'No jobs found.'
-                      : discoveryError
-                        ? 'Queue discovery failed. Retry above.'
-                        : 'Select a queue.'}
+                  {search.trim() ? (
+                    'No jobs on this page match your ID or name filter.'
+                  ) : queue ? (
+                    'No jobs found.'
+                  ) : discoveryError ? (
+                    'Queue discovery failed. Retry above.'
+                  ) : noQueues ? (
+                    <NoQueuesYet />
+                  ) : (
+                    'Select a queue.'
+                  )}
                 </td>
               </tr>
             ) : (

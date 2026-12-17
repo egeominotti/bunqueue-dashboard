@@ -199,6 +199,8 @@ describe('Relay inspector page', () => {
     await settle(10);
     expect(stopped.host.textContent).toContain('Managed server is not running');
     expect(stopped.host.querySelector('a[href="/server"]')).not.toBeNull();
+    // Attach mode reports the same 409: say so instead of only offering Start.
+    expect(stopped.host.textContent).toContain('attached to an external Bunqueue');
 
     const broker = render(
       createElement(RelayInspector, {

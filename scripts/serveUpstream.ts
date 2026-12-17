@@ -1,5 +1,5 @@
 import { corsHeaders, isOriginAllowed } from '../agent/server';
-import { safeErrorMessage } from '../agent/errorMessage';
+import { describeUpstreamFailure } from './serveUpstreamError';
 import { tooManyAttemptsBody } from '../agent/governance/authLimiter';
 import { clientAddress, governRequest, readOnlyBody } from '../agent/governance/governance';
 import type { ServeMetrics } from './serveMetrics';
@@ -154,7 +154,7 @@ async function forward(
     metrics?.observeUpstream(target.label, 0, false);
     return secure(
       Response.json(
-        { ok: false, error: `bunqueue unreachable at ${target.origin}: ${safeErrorMessage(err)}` },
+        { ok: false, error: describeUpstreamFailure(target.origin, err) },
         { status: 502 }
       )
     );

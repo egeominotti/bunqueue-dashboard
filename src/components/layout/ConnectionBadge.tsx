@@ -1,17 +1,13 @@
-import { memo } from 'react';
+import { memo, useEffect } from 'react';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { serverInfoApi } from '@/lib/bq/serverApi';
 import { cn } from '@/lib/cn';
 import { usePolledData } from '@/lib/usePolledData';
-
-type ConnectionState = 'connecting' | 'connected' | 'degraded' | 'offline';
-
-const STATE_META: Record<ConnectionState, { dot: string; label: string }> = {
-  connecting: { dot: 'bg-faint', label: 'connecting' },
-  connected: { dot: 'bg-success', label: 'connected' },
-  degraded: { dot: 'bg-warning', label: 'reachable, degraded' },
-  offline: { dot: 'bg-danger', label: 'offline' },
-};
+import {
+  CONNECTION_STATE_META,
+  connectionStateFrom,
+  useConnectionHealthStore,
+} from './connectionHealth';
 
 /** Passive, honest health indicator and node selector pinned at the bottom of the rail. */
 export const ConnectionBadge = memo(function ConnectionBadge() {
@@ -28,14 +24,10 @@ export const ConnectionBadge = memo(function ConnectionBadge() {
     [],
     { intervalMs: 15000 }
   );
-  const state: ConnectionState = loading
-    ? 'connecting'
-    : error || !data
-      ? 'offline'
-      : data.healthy
-        ? 'connected'
-        : 'degraded';
-  const meta = STATE_META[state];
+  const state = connectionStateFrom({ loading, error, data });
+  const report = useConnectionHealthStore((s) => s.report);
+  useEffect(() => report(state), [report, state]);
+  const meta = CONNECTION_STATE_META[state];
   const host = baseUrl.replace(/^https?:\/\//, '') || 'local';
 
   return (

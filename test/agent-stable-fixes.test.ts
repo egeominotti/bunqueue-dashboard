@@ -141,6 +141,23 @@ describe('managed target matching', () => {
       'does not match the agent-managed Bunqueue server'
     );
   });
+
+  test('a port mismatch says which setting to change', () => {
+    const config: ServerConfig = {
+      command: 'bunqueue start',
+      httpPort: 6790,
+      tcpPort: 6789,
+      dataPath: join(dir, 'unused.db'),
+      extraEnv: {},
+    };
+    const query = new URLSearchParams({ target: '/api' });
+    expect(() => assertManagedTarget(query, config, 'http://127.0.0.1:6990')).toThrow(
+      'Dashboard /api proxy http://127.0.0.1:6990 does not match the agent-managed Bunqueue server on port 6790. Set HTTP_PORT and TCP_PORT on the dashboard server to the ports of that Bunqueue.'
+    );
+    expect(() => assertManagedTarget(query, config, 'http://queue.internal:6790')).toThrow(
+      'need a Bunqueue on the same machine as the dashboard.'
+    );
+  });
 });
 
 describe('launch command parsing', () => {

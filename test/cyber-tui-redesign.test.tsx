@@ -259,7 +259,7 @@ describe('Cyber TUI primitives & shell navigation', () => {
     expect(host.textContent).toContain('LATENCY (ms)');
     expect(host.textContent).toContain('TOTALS');
     expect(host.textContent).toContain('W:3/4');
-    expect(host.textContent).toContain('124/192M');
+    expect(host.textContent).toContain('124M');
     expect(host.textContent).toContain('RUNNING');
     expect(host.textContent).toContain('PAUSED');
 

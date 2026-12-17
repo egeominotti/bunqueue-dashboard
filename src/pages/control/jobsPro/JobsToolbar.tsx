@@ -43,7 +43,7 @@ export function JobsToolbar({
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="w-48">
+        <div className="w-full sm:w-48">
           <Select
             value={queue}
             aria-label="Queue"
@@ -61,7 +61,7 @@ export function JobsToolbar({
             ))}
           </Select>
         </div>
-        <div className="w-48">
+        <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
           <Select
             aria-label="Job state"
             name="jobs-state"
@@ -75,7 +75,7 @@ export function JobsToolbar({
             ))}
           </Select>
         </div>
-        <div className="w-40">
+        <div className="min-w-0 flex-1 sm:w-40 sm:flex-none">
           <Select
             aria-label="Sort order"
             name="jobs-sort"
@@ -95,7 +95,7 @@ export function JobsToolbar({
           clearLabel="Clear job filter"
           name="jobs-id-filter"
           autoComplete="off"
-          wrapperClassName="ml-auto min-w-56 flex-1 md:max-w-xs"
+          wrapperClassName="w-full sm:ml-auto sm:w-auto sm:min-w-56 sm:flex-1 md:max-w-xs"
         />
       </div>
       {selectedTotal > 0 && (

@@ -133,6 +133,10 @@ export function RelayFailure({
         </SafeLink>
         , then retry.
       </p>
+      <p className="mt-2 text-xs text-faint">
+        When the dashboard is attached to an external Bunqueue (<code>--attach</code>), the Relay
+        inspector is not available: it needs a server the dashboard starts.
+      </p>
       {retry}
     </Card>
   );

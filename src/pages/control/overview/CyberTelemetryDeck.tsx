@@ -1,9 +1,9 @@
 import { memo } from 'react';
 import { Link } from 'react-router';
 import { DotMatrixSparkline } from '@/components/ui/DotMatrixSparkline';
-import { SegmentedBar } from '@/components/ui/SegmentedBar';
 import { cn } from '@/lib/cn';
 import { formatNumber, formatPercent } from '@/lib/format';
+import { HeapRow } from './HeapRow';
 import { type LatencyBand, type OverviewSnapshot, WAITING_AMBER_THRESHOLD } from './model';
 
 function fmtLatency(v: number | undefined): string {
@@ -91,10 +91,6 @@ export const CyberTelemetryDeck = memo(function CyberTelemetryDeck({
     throughput.pushPerSec + throughput.pullPerSec
   );
   const okRate = rate == null ? null : Math.max(0, 1 - rate);
-  const heapUsed = memory.heapUsed;
-  const heapTotal = memory.heapTotal;
-  const heapRatio =
-    heapUsed != null && heapTotal != null && heapTotal > 0 ? heapUsed / heapTotal : null;
 
   const grid = (
     <div className="grid grid-cols-1 divide-y divide-line lg:grid-cols-[1.35fr_1.15fr_0.75fr] lg:divide-x lg:divide-y-0">
@@ -150,44 +146,7 @@ export const CyberTelemetryDeck = memo(function CyberTelemetryDeck({
           <LatencyRow label="Push" band={percentiles.push} />
           <LatencyRow label="Pull" band={percentiles.pull} />
           <LatencyRow label="Ack" band={percentiles.ack} />
-          <div className="grid min-h-[25px] grid-cols-[3rem_1fr_auto] items-center gap-2 pt-0.5 text-xs leading-5">
-            <span className="text-muted">Heap</span>
-            <SegmentedBar
-              size="sm"
-              widthClass="w-28 sm:w-32"
-              ariaLabel={
-                heapUsed != null && heapTotal != null
-                  ? `Heap usage ${Math.round(heapUsed)} of ${Math.round(heapTotal)} MB`
-                  : `RSS memory ${Math.round(memory.rss)} MB`
-              }
-              total={heapTotal != null && heapTotal > 0 ? heapTotal : Math.max(1, memory.rss * 1.5)}
-              segments={[
-                {
-                  key: 'heap-base',
-                  value:
-                    heapUsed != null
-                      ? Math.min(heapUsed, (heapTotal ?? heapUsed) * 0.7)
-                      : memory.rss,
-                  colorClass: 'bg-success',
-                  label: 'Heap',
-                },
-                {
-                  key: 'heap-high',
-                  value:
-                    heapUsed != null && heapTotal != null && heapUsed > heapTotal * 0.7
-                      ? heapUsed - heapTotal * 0.7
-                      : 0,
-                  colorClass: heapRatio != null && heapRatio > 0.85 ? 'bg-danger' : 'bg-amber-400',
-                  label: 'Pressure',
-                },
-              ]}
-            />
-            <span className="text-right text-[0.786rem] text-faint tnum">
-              {heapUsed != null && heapTotal != null
-                ? `${Math.round(heapUsed)}/${Math.round(heapTotal)}M`
-                : `${Math.round(memory.rss)}M`}
-            </span>
-          </div>
+          <HeapRow memory={memory} />
         </div>
       </div>
 

@@ -36,6 +36,7 @@ Check server health, throughput, and the six busiest queues, and watch live job 
 | **Recent Activity** | The 8 most recent live job events: status dot, queue, job id, status, and relative time. |
 
 - **Stale.** The last snapshot stays visible, with its age, until a poll succeeds.
+- **Heap.** The JavaScript heap of the Bunqueue process as a share of its resident memory (RSS). Bun reports a heap total that is not a capacity limit, so the bar shows size, not pressure.
 - **`% OK`.** The inverse of the error rate, which is recorded failed jobs divided by recorded processed jobs. It turns red when the error rate is above 5%.
 - **Queue order.** Worst first: by failed count, then live work (`waiting + prioritized + active`), then completed count. A queue that is busy now never drops out of view.
 - **More than 6 queues.** The header reads `busiest 6 of N` and the link becomes **View all N**.

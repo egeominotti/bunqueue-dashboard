@@ -60,7 +60,7 @@ Loopback access needs none of these. Any other access needs both tokens. See [PM
 
 ### Managed Bunqueue
 
-These apply to the Bunqueue process the dashboard starts from [Server Control](/guide/server). They have no effect with `--attach`.
+These apply to the Bunqueue process the dashboard starts from [Server Control](/guide/server). With `--attach`, only `HTTP_PORT` and `TCP_PORT` matter: set them to the ports of the attached Bunqueue, so Workflow, Flow, and queue operations reach it.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
