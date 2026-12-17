@@ -15,6 +15,12 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.6.5] - 2026-12-17
+
+### Fixed
+
+- **Settings, Add node:** the button no longer switches the whole dashboard to a placeholder node at `http://localhost:6790` before you fill in the form. It opens a draft: every page keeps using the active node, **Cancel** discards the draft, and **Save** adds the node and makes it active. Before, leaving the page without saving left an unconfigured node active and offline.
+
 ## [1.6.4] - 2026-12-17
 
 ### Changed
@@ -2021,7 +2027,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.4...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.5...HEAD
+[1.6.5]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.4...v1.6.5
 [1.6.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.3...v1.6.4
 [1.6.3]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.2...v1.6.3
 [1.6.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.1...v1.6.2

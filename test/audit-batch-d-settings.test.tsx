@@ -164,6 +164,12 @@ describe('Batch D — Settings security, validation, durability & perf', () => {
     try {
       const { host } = mount(createElement(ConnectionProfilesCard));
       clickButton(host, 'Add node');
+      expect(host.textContent).not.toContain('session only');
+      act(() => {
+        host
+          .querySelector('form')!
+          .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+      });
       expect(host.textContent).toContain('session only');
       expect(host.textContent).toContain('QuotaExceededError');
     } finally {
