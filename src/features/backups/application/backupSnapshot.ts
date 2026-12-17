@@ -1,3 +1,4 @@
+import { classifyBackupErrors } from '../domain/backupAvailability';
 import { parseBackupList, parseBackupStatus } from '../domain/backupData';
 import type { BackupRepository, BackupRestoreContext, BackupStatus } from './BackupRepository';
 import type { BackupRunnerCoordinator } from './backupRunnerCoordinator';
@@ -32,9 +33,11 @@ export async function loadBackupSnapshot(
       void context;
       signal.throwIfAborted();
     }
-    const list = await settle(() =>
-      repository.list(signal).then((result) => parseBackupList(result.data))
-    );
+    // No S3 settings, or attach mode: the listing would fail the same way, so
+    // skip a second request that the browser would also log as an error.
+    const list = isSetupState(status)
+      ? status
+      : await settle(() => repository.list(signal).then((result) => parseBackupList(result.data)));
     return { context, list, status };
   }, signal);
   const { list, status } = runnerSnapshot;
@@ -43,7 +46,7 @@ export async function loadBackupSnapshot(
     new Set(
       [status, list, context]
         .filter((item): item is PromiseRejectedResult => item.status === 'rejected')
-        .map((item) => (item.reason instanceof Error ? item.reason.message : String(item.reason)))
+        .map((item) => reasonText(item.reason))
     )
   );
   return {
@@ -53,6 +56,14 @@ export async function loadBackupSnapshot(
     errors,
     listFailed: list.status === 'rejected',
   };
+}
+
+function isSetupState(result: PromiseSettledResult<unknown>): result is PromiseRejectedResult {
+  return result.status === 'rejected' && classifyBackupErrors([reasonText(result.reason)]) !== null;
+}
+
+function reasonText(reason: unknown): string {
+  return reason instanceof Error ? reason.message : String(reason);
 }
 
 async function settle<T>(operation: () => Promise<T>): Promise<PromiseSettledResult<T>> {
