@@ -10,7 +10,7 @@ import {
   useServerConnectionPolicy,
 } from '@/components/dashboard/stores/serverConnectionPolicy';
 import { useScopedState } from '@/lib/useScopedState';
-import { fetchHealthWithTimeout, fetchJsonWithTimeout } from './health';
+import { connectionTestFailure, fetchHealthWithTimeout, fetchJsonWithTimeout } from './health';
 import { type Notice, persistenceNotice, useSaveNotice } from './useSaveNotice';
 
 const NAME_REQUIRED_ERROR = 'Node name is required.';
@@ -171,7 +171,7 @@ export function useConnectionProfileEditor() {
         });
       }
     } catch (error) {
-      if (canPublish()) setResult({ ok: false, msg: (error as Error).message });
+      if (canPublish()) setResult({ ok: false, msg: connectionTestFailure(kind, base, error) });
     } finally {
       if (mounted.current && requestGeneration === generation.current) {
         controller.current = null;

@@ -15,6 +15,12 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.6.8] - 2026-12-17
+
+### Fixed
+
+- **Settings:** when nothing answers at the URL, **Test connection** and **Test agent** now name the address and say what to check, instead of the browser's raw `Failed to fetch`.
+
 ## [1.6.7] - 2026-12-17
 
 ### Fixed
@@ -2039,7 +2045,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.7...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.8...HEAD
+[1.6.8]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.7...v1.6.8
 [1.6.7]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.6...v1.6.7
 [1.6.6]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.5...v1.6.6
 [1.6.5]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.4...v1.6.5
