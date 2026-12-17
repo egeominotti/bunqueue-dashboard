@@ -45,7 +45,7 @@ try {
   assert(countCompletedRows() === 3, 'Bunqueue 2.9.2 fixture did not persist three completions');
 
   broker = await startBroker(newCli, { BUNQUEUE_MAX_COMPLETED_JOBS: '1' });
-  assert(readSchemaVersion() === 39, 'Bunqueue target did not migrate SQLite to schema 39');
+  assert(readSchemaVersion() === 41, 'Bunqueue target did not migrate SQLite to schema 41');
   for (const jobId of jobIds) {
     const body = await request(`/jobs/${jobId}`);
     const job = body.job as { id?: unknown; state?: unknown } | undefined;
@@ -59,6 +59,15 @@ try {
   );
   assert(tableExists('completed_job_counts'), 'SQLite schema 37 maintenance table is missing');
   assert(tableExists('queue_event_counts'), 'SQLite schema 38 event counts table is missing');
+  assert(columnExists('jobs', 'checkpoint_result'), 'SQLite schema 40 checkpoint column is missing');
+  assert(
+    columnExists('queue_state', 'concurrency_expires_at') &&
+      columnExists('group_state', 'concurrency_expires_at'),
+    'SQLite schema 40 concurrency TTL columns are missing'
+  );
+  for (const table of ['relay_nodes', 'relay_subscriptions', 'relay_retained', 'relay_inbox']) {
+    assert(tableExists(table), `SQLite schema 41 Relay table ${table} is missing`);
+  }
 
   broker = await startBroker(newCli, { BUNQUEUE_MAX_COMPLETED_JOBS: '1' });
   for (const jobId of jobIds) await waitForCompleted(jobId);
@@ -68,13 +77,15 @@ try {
       {
         bun: Bun.version,
         upgraded: `Bunqueue 2.9.2 → ${installedBunqueueVersion}`,
-        sqliteSchema: '35 → 39',
+        sqliteSchema: '35 → 41',
         completedRows: 3,
         maxCompletedJobs: 1,
         verified: [
           'completed jobs survive migration',
           'hot recovery cap does not delete durable rows',
-          'schema-39 database reopens after restart',
+          'schema-40 checkpoint and concurrency TTL columns exist',
+          'schema-41 Relay tables exist',
+          'schema-41 database reopens after restart',
         ],
         status: 'ok',
       },
@@ -161,6 +172,14 @@ function tableExists(name: string): boolean {
   return readDatabase(
     (db) =>
       db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== null
+  );
+}
+
+function columnExists(table: string, column: string): boolean {
+  return readDatabase((db) =>
+    (db.query(`PRAGMA table_info(${JSON.stringify(table)})`).all() as { name: string }[]).some(
+      (row) => row.name === column
+    )
   );
 }
 
