@@ -8,7 +8,37 @@ export interface QueueLimitSnapshot {
   maxed: boolean;
 }
 
+export type QueueGroupStatus = 'waiting' | 'limited' | 'maxed' | 'paused';
+
+export const QUEUE_GROUP_STATUSES: readonly QueueGroupStatus[] = [
+  'waiting',
+  'limited',
+  'maxed',
+  'paused',
+];
+
+export interface QueueGroupMeta {
+  concurrency?: number;
+  limit?: { max: number; duration: number };
+}
+
+export interface QueueGroupListEntry {
+  id: string;
+  status: QueueGroupStatus;
+  /** Pending job count; present only when the list is filtered by status. */
+  count?: number;
+}
+
+export interface QueueGroupList {
+  total: number;
+  counts: Record<QueueGroupStatus, number>;
+  groups: QueueGroupListEntry[];
+}
+
 export interface QueueGroupSnapshot {
+  /** Broker group status; null when the group has no pending jobs. */
+  status: QueueGroupStatus | null;
+  meta: QueueGroupMeta;
   jobs: number;
   active: number;
   totalGrouped: number;
@@ -39,6 +69,13 @@ export interface QueueOperationsPort {
     start?: number,
     end?: number
   ): Promise<QueueGroupSnapshot>;
+  groups(
+    config: ServerConfig,
+    queue: string,
+    status: QueueGroupStatus | undefined,
+    start: number,
+    end: number
+  ): Promise<QueueGroupList>;
   pauseGroup(config: ServerConfig, queue: string, groupId: string): Promise<boolean>;
   resumeGroup(config: ServerConfig, queue: string, groupId: string): Promise<boolean>;
   setGroupRateLimit(
@@ -53,7 +90,8 @@ export interface QueueOperationsPort {
     config: ServerConfig,
     queue: string,
     groupId: string,
-    concurrency: number
+    concurrency: number,
+    ttlSeconds?: number
   ): Promise<void>;
   removeGroupConcurrency(config: ServerConfig, queue: string, groupId: string): Promise<number>;
   deduplicationJobId(

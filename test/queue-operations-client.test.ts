@@ -38,6 +38,8 @@ describe('Queue operations client adapter', () => {
         return Response.json({
           ok: true,
           group: {
+            status: 'waiting',
+            meta: { concurrency: 2, limit: { max: 4, duration: 3000 } },
             jobs: 2,
             active: 1,
             totalGrouped: 5,

@@ -144,9 +144,10 @@ export const JobInspectorContent = memo(function JobInspectorContent({
           onSave={(parsed) => act('Data', () => bq.updateJobData(job.id, parsed))}
         />
 
-        {state === 'completed' && (
+        {(state === 'completed' || result.checkpoint) && (
           <ResultCard
             jobId={job.id}
+            state={state}
             result={result}
             resultError={resultError}
             loading={loading}
@@ -175,14 +176,27 @@ export const JobInspectorContent = memo(function JobInspectorContent({
   );
 });
 
+/** Explains a checkpoint `returnvalue`, which Bunqueue reports for every unfinished job. */
+export function checkpointNote(state: string | undefined): string {
+  if (state === 'active') {
+    return 'Latest durable checkpoint emitted by the running processor. The final result replaces it when the job completes.';
+  }
+  if (state === 'failed') {
+    return 'Last durable checkpoint saved before the job failed. The job produced no final result.';
+  }
+  return 'Last durable checkpoint saved by an earlier attempt. The final result replaces it when the job completes.';
+}
+
 function ResultCard({
   jobId,
+  state,
   result,
   resultError,
   loading,
   onRetry,
 }: {
   jobId: string;
+  state: string | undefined;
   result: InspectorResult;
   resultError: string | null;
   loading: boolean;
@@ -196,7 +210,7 @@ function ResultCard({
   return (
     <Card>
       <CardHeader
-        title="Result"
+        title={result.checkpoint ? 'Checkpoint result' : 'Result'}
         action={
           hasValue ? (
             <JsonToolbar
@@ -207,6 +221,16 @@ function ResultCard({
           ) : undefined
         }
       />
+      {hasValue && result.checkpoint && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-faint">{checkpointNote(state)}</p>
+          {state === 'active' && (
+            <Button size="sm" disabled={loading} onClick={onRetry}>
+              Refresh checkpoint
+            </Button>
+          )}
+        </div>
+      )}
       {hasValue ? (
         <pre className="max-h-64 overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-xs text-muted">
           {serialized}

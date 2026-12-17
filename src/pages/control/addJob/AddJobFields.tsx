@@ -77,9 +77,9 @@ export function ToggleRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       <Toggle checked={checked} onChange={onChange} label={controlLabel} />
-      <span className="font-mono text-xs text-muted">{label}</span>
+      <span className="min-w-0 font-mono text-xs text-muted [overflow-wrap:anywhere]">{label}</span>
     </div>
   );
 }

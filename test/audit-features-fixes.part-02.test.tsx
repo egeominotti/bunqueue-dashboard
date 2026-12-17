@@ -115,6 +115,8 @@ describe('Batch 3 audit regressions — discovery, queue operations & backups', 
         null,
         createElement(QueueGroupReadback, {
           snapshot: {
+            status: 'waiting',
+            meta: {},
             jobs: 1,
             active: 0,
             totalGrouped: 1,

@@ -32,6 +32,7 @@ const EXPECTED_PATHS = [
   '/metrics-classic',
   '/workers',
   '/workers-classic',
+  '/relay',
   '/logs',
   '/logs-classic',
   '/server',

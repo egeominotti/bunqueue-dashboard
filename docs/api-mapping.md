@@ -45,7 +45,7 @@ Several Bunqueue HTTP endpoints use a different envelope or field names than typ
 | `GET /queues/:q/workers` | `{ ok, workers[] }` | Flat. Connected worker inventory of one queue. |
 | `GET /queues/:q/priority-counts` | `{ ok, queue, counts }` | Flat. Priority-bucket distribution of the queue. |
 | `GET /jobs/:id/stream?mode=json` | `{ ok, data: { chunks[], closed, state?, result?, error?, truncated } }` | Wrapped in `data`. Without `mode=json`, streams SSE frames (`id: <seq>`, `event: <name>`, and terminal `event: done`). |
-| `GET /crons` | `{ ok, crons[] }` | Flat. |
+| `GET /crons` | `{ ok, crons[] }` | Flat. Each cron carries `data` and `jobOptions`, plus `startDate`, `endDate`, and `schedulerKey` when a `JobScheduler` set them. A cron past `endDate` reports `nextRun: 0`. |
 | `GET /queues/summary` | `[{ name, paused, counts: { waiting, active, completed, failed, delayed } }]` | Bare JSON array with no `{ ok }` wrapper. Returns the counts of every queue in one round trip. |
 
 ### Payload details
@@ -55,7 +55,8 @@ Several Bunqueue HTTP endpoints use a different envelope or field names than typ
 | DLQ entry | `{ job, enteredAt, reason, error, attempts[] }`. There is no top-level `id` or `name`: `bq` and `api` read `entry.job.id` and treat `attempts` as an array. |
 | Job name and times | `name` is first-class, separate from user `data`. Jobs use `startedAt` and `completedAt`, not `processedOn` or `finishedOn`. `processedBy` records the worker identifier when processed, and `weight` records cost units above `1`. |
 | Job duration | `completedAt - startedAt` |
-| Job result | Direct and list reads embed the terminal `returnvalue` and `failedReason`. `GET /jobs/:id/result` remains available as a fallback. |
+| Job result | Direct and list reads embed the terminal `returnvalue` and `failedReason`. For an active or retrying job, `returnvalue` holds the latest durable Observable checkpoint instead, and completion replaces it. `GET /jobs/:id/result` remains available as a fallback. |
+| Job claims | `attemptsStarted` counts broker handoffs to a worker and appears after the first claim. `attempts` still counts failed attempts. `deferredFailure`, when set by the SDK, fails the job at its next claim without running it. |
 | Job `timeline` | `Array<{ state, timestamp, worker?, error?, attempt? }>` of state transitions. Persisted to SQLite as a packed blob capped at 20 entries (`MAX_TIMELINE_ENTRIES`) across active, completed, and DLQ jobs. |
 | `backoffConfig` | `{ type: string, delay, maxDelay?, jitter? } \| null` |
 | `backoffConfig: null` | The job uses the plain numeric `backoff` field with the server's default exponential jitter: `backoff * 2^attemptsMade`, +/-50%, capped at 1 h. |
@@ -155,11 +156,11 @@ The UI waits `15,000` ms for completion. The client HTTP timeout for that call i
 | --- | --- | --- |
 | Queue inspection | `GET /queues/summary`, `/dashboard/queues`, `/dashboard/queues/:q`, `/queues/:q/counts`, `/queues/:q/workers`, `/queues/:q/priority-counts`, `/queues/:q/jobs/list` | Non-claiming reads. `GET /queues/:q/jobs` claims work and is never called by discovery. |
 | Queue pause, resume, promote | `POST /queues/:q/pause`, `resume`, `promote-jobs` | Promote accepts `{ count? }` and returns `{ ok, count }`. |
-| Rate limit and concurrency | `PUT`, `DELETE /queues/:q/rate-limit`, `concurrency` | `{ limit, duration?, ttl? }` and `{ concurrency }`. Write-only over HTTP: live readback uses the Queue SDK bridge. |
+| Rate limit and concurrency | `PUT`, `DELETE /queues/:q/rate-limit`, `concurrency` | `{ limit, duration?, ttl? }` (`ttl` in ms) and `{ concurrency, ttlSeconds? }` (`ttlSeconds` in seconds). Write-only over HTTP: live readback uses the Queue SDK bridge. |
 | Stall policy | `GET`, `PUT /queues/:q/stall-config` | `{ config: { enabled, stallInterval, maxStalls, gracePeriod } }` |
 | DLQ policy | `GET`, `PUT /queues/:q/dlq-config` | Dashboard saves omit `maxAge` and `maxEntries` (display-only) and reject `autoRetry: true`. |
 | Fail-closed queue routes | `POST /queues/:q/{clean,drain,obliterate,retry-completed,dlq/retry,dlq/purge}` | Documented upstream, deliberately disabled in operator UIs. Session-owned Benchmark cleanup is the only `clean` caller. |
-| Crons | `GET`, `POST /crons`, `GET`, `DELETE /crons/:name` | Last-writer-wins upsert of the [cron body](#cron-body). `jobName` defaults to `"default"`. |
+| Crons | `GET`, `POST /crons`, `GET`, `DELETE /crons/:name` | Last-writer-wins upsert of the [cron body](#cron-body). `jobName` defaults to `"default"`. `POST /crons` does not forward `startDate`, `endDate`, or `schedulerKey`, so windows and keys come only from the SDK. |
 | Webhooks | `GET`, `POST /webhooks`, `PUT /webhooks/:id/enabled`, `DELETE /webhooks/:id` | `{ url, events[], queue?, secret? }`, with events in `job.{pushed,started,completed,failed,progress}`. |
 | Workers | `GET /workers`, `DELETE /workers/:id` | Confirmed, registry-only cleanup. Allowed only for stale workers that report zero active jobs. |
 | Diagnostics and metrics | `GET /health`, `/healthz`, `/live`, `/ready`, `/storage`, `/stats`, `/metrics`, `/ping`, `/heapstats`, `/prometheus`, `POST /gc` | Independent health, readiness, GC, heap, and Prometheus exposition endpoints. |
@@ -225,8 +226,9 @@ The UI waits `15,000` ms for completion. The client HTTP timeout for that call i
 | Agent endpoint | Official Bunqueue `Queue` methods |
 | --- | --- |
 | `GET /queue-operations/:q/limits?target=&maxJobs=` | `getGlobalRateLimit`, `getGlobalConcurrency`, `getRateLimitTtl`, `isMaxed` |
-| `GET /queue-operations/:q/groups?target=&groupId=&maxJobs=&maxCount=&start=&end=` | `getGroupJobsCount`, `getGroupsJobsCount`, `getGroupActiveCount`, `getGroupRateLimit`, `getGroupRateLimitTtl`, `getGroupConcurrency`, `isGroupPaused`, `getGroupJobs` (at most 100 entries), `getCountsPerPriorityForGroup` |
-| `POST /queue-operations/:q/groups/{pause,resume,rate-limit,rate-limit/remove,concurrency,concurrency/remove}?target=` | Group pause and resume, and positive safe-integer rate and concurrency management |
+| `GET /queue-operations/:q/groups?target=&groupId=&maxJobs=&maxCount=&start=&end=` | `getGroupStatus`, `getGroupMeta`, `getGroupJobsCount`, `getGroupsJobsCount`, `getGroupActiveCount`, `getGroupRateLimit`, `getGroupRateLimitTtl`, `getGroupConcurrency`, `isGroupPaused`, `getGroupJobs` (at most 100 entries), `getCountsPerPriorityForGroup` |
+| `GET /queue-operations/:q/group-list?target=&status=&start=&end=` | `getGroupsCount`, `getGroupsCountByStatus`, and `getGroups` (or `getGroupsByStatus` when `status` is `waiting`, `limited`, `maxed`, or `paused`), at most 100 groups per page |
+| `POST /queue-operations/:q/groups/{pause,resume,rate-limit,rate-limit/remove,concurrency,concurrency/remove}?target=` | Group pause and resume, and positive safe-integer rate and concurrency management. `concurrency` accepts an optional `ttlSeconds` (positive, at most one year). |
 | `GET`, `POST /queue-operations/:q/deduplication[/remove]?target=` | `getDeduplicationJobId`, and confirmed `removeDeduplicationKey` |
 | `GET /queue-operations/:q/metrics?target=&type=&start=&end=` | Paged `getMetrics` for `completed` or `failed` |
 | `POST /queue-operations/:q/events/trim?target=` | Confirmed, bounded `trimEvents`. Does not delete metric buckets. |
@@ -239,6 +241,32 @@ The UI waits `15,000` ms for completion. The client HTTP timeout for that call i
 | Anchor | `floor(meta.prevTS / 60000) * 60000` |
 
 These SDK methods are excluded on purpose: `removeDlqJob`, the worker-lease transitions `extendJobLock` and `moveJobTo*`, the process-local `discard`, and `forward`. [Known Issues](/known-issues) gives the reasons.
+
+### Relay inspector (`/relay/*`)
+
+Every route is `GET`, pinned by `target=`, and needs the managed server running. The agent sends raw TCP commands over one short `TcpConnectionPool` session per request. It never constructs a `Relay` client, because that registers a node with a lease and heartbeats.
+
+| Agent endpoint | Bunqueue TCP command |
+| --- | --- |
+| `GET /relay?target=&start=&end=` | `RelayGetNamespaces`, then `RelayGetCounts` for each namespace on the page |
+| `GET /relay/:ns/counts?target=` | `RelayGetCounts` |
+| `GET /relay/:ns/nodes?target=&start=&end=` | `RelayGetNodes` |
+| `GET /relay/:ns/subscriptions?target=&start=&end=&nodeId=\|pattern=` | `RelayGetSubscriptions`, with `filter: { nodeId }` or `filter: { pattern }` |
+| `GET /relay/:ns/patterns?target=&start=&end=` | `RelayGetPatterns` |
+| `GET /relay/:ns/retained?target=&start=&end=` | `RelayGetRetained` |
+| `GET /relay/:ns/connections?target=&nodeId=` | `RelayGetNodeConnections` |
+
+| Rule | Value |
+| --- | --- |
+| Broker reply | `{ ok: true, data: {...}, reqId }`. `{ ok: false, error, relayErrorCode? }` becomes HTTP `502`. |
+| Range | Inclusive `start` and `end`, from `0` to `1000000`. Default `0..24`, at most 100 rows. |
+| `hasMore` | The agent asks for `end + 1` and returns `page: { start, end, hasMore }`. |
+| Namespace and `nodeId` | 1 to 256 characters, not blank, no control characters |
+| `pattern` filter | Relay pattern grammar: dot segments, `*` for one segment, `>` only last |
+| Retained `data` | Replaced by `preview` (first 1,024 characters), `bytes` (UTF-8 size), and `truncated` |
+| Stopped server | HTTP `409` before any command is sent |
+
+`RelayPublish`, `RelayDeleteRetained`, `RelaySweepNodes`, and every node lifecycle command are not exposed.
 
 ### Discovery, monitoring, and S3 backup
 

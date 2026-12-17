@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { IconSettings } from '@/components/ui/icons';
+import { connectionHostLabel } from '@/lib/connectionLabel';
 import { isDemo } from '@/lib/demo/isDemo';
 
 const REPO_URL = 'https://github.com/egeominotti/bunqueue-dashboard';
@@ -47,7 +48,7 @@ function DemoCta() {
 export const SidebarFooter = memo(function SidebarFooter() {
   const baseUrl = useConnectionStore((s) => s.baseUrl);
   const profiles = useConnectionStore((s) => s.profiles);
-  const host = baseUrl === '/api' ? 'localhost:6790' : baseUrl.replace(/^https?:\/\//, '');
+  const host = connectionHostLabel(baseUrl);
   return (
     <>
       {isDemo() && <DemoCta />}

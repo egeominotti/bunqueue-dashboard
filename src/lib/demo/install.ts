@@ -5,6 +5,7 @@
 import { API_ROOTS, demoApiResponse } from './api';
 import { dbExportResponse } from './databaseView';
 import { createDemoQueueOperations } from './queueOperations';
+import { demoRelayResponse } from './relay';
 import { jsonResponse, jobStreamSseResponse, sseResponse } from './responses';
 
 const safeDecode = (segment: string) => {
@@ -59,6 +60,14 @@ export function installDemo(): () => void {
           400
         );
       }
+    }
+    if (root === 'relay') {
+      return method === 'GET'
+        ? demoRelayResponse(url, path)
+        : jsonResponse(
+            { ok: false, error: 'The Relay inspector is read-only: only GET is supported' },
+            405
+          );
     }
     if (root === 'events') {
       const segments = path.replace(/\/+$/, '').split('/').filter(Boolean);

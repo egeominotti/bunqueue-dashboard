@@ -25,6 +25,7 @@ describe('demo API dispatcher complete route surface', () => {
       'dashboard',
       'queues',
       'queue-operations',
+      'relay',
       'jobs',
       'crons',
       'webhooks',

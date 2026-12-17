@@ -8,6 +8,7 @@ import { logger, shouldUsePrettyLogs } from '../agent/logger';
 import { agentConfigStore } from '../agent/manager/configStore';
 import { BunqueueBackupRunner } from '../agent/backup/runner';
 import { QueueOperationsRuntime } from '../agent/queue/runtime';
+import { RelayInspectorRuntime } from '../agent/relay/runtime';
 import {
   AgentLifecycleGate,
   createFetchHandler,
@@ -137,6 +138,7 @@ async function main(config: ServeCliConfig): Promise<void> {
   const workflowRuntime = new WorkflowRuntime();
   const backupRunner = new BunqueueBackupRunner();
   const queueRuntime = new QueueOperationsRuntime();
+  const relayRuntime = new RelayInspectorRuntime();
   const lifecycle = new AgentLifecycleGate();
   const proxyShutdown = new AbortController();
   const localAgentHandle = createFetchHandler(
@@ -154,7 +156,8 @@ async function main(config: ServeCliConfig): Promise<void> {
     workflowRuntime,
     backupRunner,
     queueRuntime,
-    lifecycle
+    lifecycle,
+    relayRuntime
   );
   const remoteAgentHandle = createFetchHandler(
     mgr,
@@ -172,7 +175,8 @@ async function main(config: ServeCliConfig): Promise<void> {
     workflowRuntime,
     backupRunner,
     queueRuntime,
-    lifecycle
+    lifecycle,
+    relayRuntime
   );
   const stopAccepting: Array<() => unknown | Promise<unknown>> = [
     () => (operations.state.draining = true),

@@ -1,10 +1,21 @@
 import { Link } from 'react-router';
-import type { QueueGroupSnapshot } from '../application/QueueOperationsRepository';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import type { QueueGroupMeta, QueueGroupSnapshot } from '../application/QueueOperationsRepository';
 
 export function QueueGroupReadback({ snapshot }: { snapshot: QueueGroupSnapshot }) {
   return (
     <>
-      <dl className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-line p-3 text-xs sm:grid-cols-4 xl:grid-cols-7">
+      <dl className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-line p-3 text-xs sm:grid-cols-4 xl:grid-cols-5">
+        <div>
+          <dt className="text-faint">Status</dt>
+          <dd className="mt-1">
+            {snapshot.status ? (
+              <StatusBadge status={snapshot.status} />
+            ) : (
+              <span className="font-mono text-faint">No pending jobs</span>
+            )}
+          </dd>
+        </div>
         <Readback label="Jobs" value={snapshot.jobs} />
         <Readback label="Active" value={snapshot.active} />
         <Readback label="All grouped" value={snapshot.totalGrouped} />
@@ -16,10 +27,11 @@ export function QueueGroupReadback({ snapshot }: { snapshot: QueueGroupSnapshot 
               : 'None'
           }
         />
-        <Readback label="TTL" value={formatRateLimitTtl(snapshot.rateLimitTtl)} />
+        <Readback label="Rate-limit TTL" value={formatRateLimitTtl(snapshot.rateLimitTtl)} />
         <Readback label="Concurrency" value={snapshot.concurrency ?? 'None'} />
         <Readback label="Paused" value={snapshot.paused ? 'Yes' : 'No'} />
         <Readback label="Priority counts" value={prioritySummary(snapshot.priorityCounts)} />
+        <Readback label="Stored meta" value={metaSummary(snapshot.meta)} />
       </dl>
       <div className="mt-3 overflow-x-auto rounded-lg border border-line">
         <table className="w-full text-left text-xs">
@@ -74,6 +86,14 @@ function Readback({ label, value }: { label: string; value: string | number }) {
 
 const formatRateLimitTtl = (ttl: number) =>
   ttl === -2 ? 'No active limit' : ttl === -1 ? 'No expiry' : `${ttl} ms`;
+
+const metaSummary = (meta: QueueGroupMeta) => {
+  const parts = [
+    ...(meta.concurrency === undefined ? [] : [`concurrency ${meta.concurrency}`]),
+    ...(meta.limit === undefined ? [] : [`limit ${meta.limit.max}/${meta.limit.duration}ms`]),
+  ];
+  return parts.length ? parts.join(' · ') : 'None';
+};
 
 const prioritySummary = (counts: Record<string, number>) => {
   const entries = Object.entries(counts).sort(([left], [right]) => Number(left) - Number(right));

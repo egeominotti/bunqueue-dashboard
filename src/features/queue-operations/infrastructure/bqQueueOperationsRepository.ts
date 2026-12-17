@@ -1,9 +1,13 @@
 import { bq } from '@/lib/bq';
-import type {
-  QueueGroupSnapshot,
-  QueueLimitSnapshot,
-  QueueMetricsSnapshot,
-  QueueOperationsRepository,
+import {
+  QUEUE_GROUP_STATUSES,
+  type QueueGroupList,
+  type QueueGroupMeta,
+  type QueueGroupSnapshot,
+  type QueueGroupStatus,
+  type QueueLimitSnapshot,
+  type QueueMetricsSnapshot,
+  type QueueOperationsRepository,
 } from '../application/QueueOperationsRepository';
 
 export const bqQueueOperationsRepository: QueueOperationsRepository = {
@@ -13,6 +17,8 @@ export const bqQueueOperationsRepository: QueueOperationsRepository = {
     parseGroup(
       await bq.queueOperations.group(queue, groupId, maxJobs, maxCount, start, end, signal)
     ),
+  groups: async (queue, status, start, end, signal) =>
+    parseGroupList(await bq.queueOperations.groupList(queue, status, start, end, signal)),
   pauseGroup: async (queue, groupId) =>
     parseChanged(await bq.queueOperations.pauseGroup(queue, groupId)),
   resumeGroup: async (queue, groupId) =>
@@ -22,8 +28,10 @@ export const bqQueueOperationsRepository: QueueOperationsRepository = {
   },
   removeGroupRateLimit: async (queue, groupId) =>
     parseRemoved(await bq.queueOperations.removeGroupRateLimit(queue, groupId)),
-  setGroupConcurrency: async (queue, groupId, concurrency) => {
-    parseApplied(await bq.queueOperations.setGroupConcurrency(queue, groupId, concurrency));
+  setGroupConcurrency: async (queue, groupId, concurrency, ttlSeconds) => {
+    parseApplied(
+      await bq.queueOperations.setGroupConcurrency(queue, groupId, concurrency, ttlSeconds)
+    );
   },
   removeGroupConcurrency: async (queue, groupId) =>
     parseRemoved(await bq.queueOperations.removeGroupConcurrency(queue, groupId)),
@@ -58,11 +66,57 @@ function parseGroup(value: unknown): QueueGroupSnapshot {
     (rate !== null &&
       (!isRecord(rate) || !positiveInteger(rate.max) || !positiveInteger(rate.duration))) ||
     !integerAtLeast(group.rateLimitTtl, -2) ||
-    (group.concurrency !== null && !positiveInteger(group.concurrency))
+    (group.concurrency !== null && !positiveInteger(group.concurrency)) ||
+    (group.status !== null && !isGroupStatus(group.status)) ||
+    !validGroupMeta(group.meta)
   ) {
     throw malformed('Queue group');
   }
   return group as unknown as QueueGroupSnapshot;
+}
+
+export function parseGroupList(value: unknown): QueueGroupList {
+  const list = record(okRecord(value, 'Queue group list').groups, 'Queue group list');
+  const counts = record(list.counts, 'Queue group list');
+  const groups = list.groups;
+  if (
+    !integerAtLeast(list.total, 0) ||
+    !QUEUE_GROUP_STATUSES.every((status) => integerAtLeast(counts[status], 0)) ||
+    !Array.isArray(groups) ||
+    groups.length > 100 ||
+    !groups.every(
+      (entry) =>
+        isRecord(entry) &&
+        typeof entry.id === 'string' &&
+        entry.id.length > 0 &&
+        isGroupStatus(entry.status) &&
+        (entry.count === undefined || integerAtLeast(entry.count, 0))
+    )
+  ) {
+    throw malformed('Queue group list');
+  }
+  return {
+    total: list.total as number,
+    counts: Object.fromEntries(
+      QUEUE_GROUP_STATUSES.map((status) => [status, counts[status] as number])
+    ) as QueueGroupList['counts'],
+    groups: groups as QueueGroupList['groups'],
+  };
+}
+
+function isGroupStatus(value: unknown): value is QueueGroupStatus {
+  return QUEUE_GROUP_STATUSES.some((status) => status === value);
+}
+
+function validGroupMeta(value: unknown): value is QueueGroupMeta {
+  if (!isRecord(value)) return false;
+  const limit = value.limit;
+  return (
+    Object.keys(value).every((key) => key === 'concurrency' || key === 'limit') &&
+    (value.concurrency === undefined || positiveInteger(value.concurrency)) &&
+    (limit === undefined ||
+      (isRecord(limit) && positiveInteger(limit.max) && positiveInteger(limit.duration)))
+  );
 }
 
 function validGroupJob(value: unknown): boolean {

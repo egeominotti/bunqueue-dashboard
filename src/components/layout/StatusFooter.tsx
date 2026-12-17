@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { useLocation } from 'react-router';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { useDisplayStore } from '@/components/dashboard/stores/displayStore';
+import { connectionHostLabel } from '@/lib/connectionLabel';
 import { displayTimeZoneLabel } from '@/lib/displayTimeZone';
 
 /**
@@ -16,7 +17,7 @@ export const StatusFooter = memo(function StatusFooter() {
 
   const timeZone = useDisplayStore((s) => s.timeZone);
   const profile = profiles.find((p) => p.id === activeProfileId) ?? profiles[0];
-  const host = baseUrl === '/api' ? 'localhost:6790' : baseUrl.replace(/^https?:\/\//, '');
+  const host = connectionHostLabel(baseUrl);
 
   return (
     <footer className="hidden shrink-0 items-center justify-between gap-4 border-t border-line bg-surface px-4 py-1 font-mono text-[0.786rem] text-faint sm:flex sm:px-5">

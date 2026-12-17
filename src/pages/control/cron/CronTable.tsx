@@ -7,6 +7,17 @@ import { formatDateTime, formatNumber } from '@/lib/format';
 
 export const CRON_PAGE_SIZE = 15;
 
+/** A cron past its `endDate` keeps its row but the broker clamps `nextRun` to 0. */
+export function cronEnded(cron: CronFull, now = Date.now()): boolean {
+  return cron.nextRun <= 0 && typeof cron.endDate === 'number' && cron.endDate <= now;
+}
+
+export function cronWindow(cron: CronFull): string | null {
+  const from = typeof cron.startDate === 'number' ? `from ${formatDateTime(cron.startDate)}` : '';
+  const until = typeof cron.endDate === 'number' ? `until ${formatDateTime(cron.endDate)}` : '';
+  return from || until ? [from, until].filter(Boolean).join(' ') : null;
+}
+
 function CronQueueLink({ queue }: { queue: string }) {
   const inRouter = useInRouterContext();
   const href = `/queues/${encodeURIComponent(queue)}`;
@@ -83,13 +94,27 @@ export function CronTable({
                   <td className="px-4 py-2.5 text-muted">{cron.jobName ?? 'default'}</td>
                   <td className="px-4 py-2.5 text-warning">
                     {cron.schedule || (cron.repeatEvery ? `every ${cron.repeatEvery}ms` : '—')}
+                    {cronWindow(cron) && (
+                      <span className="block text-[0.714rem] text-faint">{cronWindow(cron)}</span>
+                    )}
+                    {cron.schedulerKey && (
+                      <span className="block text-[0.714rem] text-faint">
+                        key {cron.schedulerKey}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-2.5 text-muted">{cron.timezone || '—'}</td>
                   <td className="px-4 py-2.5 text-right tnum text-muted">
                     {cron.priority != null ? formatNumber(cron.priority) : '—'}
                   </td>
                   <td className="px-4 py-2.5 text-faint tnum">
-                    {cron.nextRun > 0 ? formatDateTime(cron.nextRun) : '—'}
+                    {cron.nextRun > 0 ? (
+                      formatDateTime(cron.nextRun)
+                    ) : cronEnded(cron) ? (
+                      <span className="text-muted">Ended</span>
+                    ) : (
+                      '—'
+                    )}
                   </td>
                   <td className="px-4 py-2.5 text-right tnum text-success">
                     {cron.maxLimit != null

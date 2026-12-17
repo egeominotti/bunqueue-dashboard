@@ -7,6 +7,7 @@ import { DbReadBusyError, DbReadUnavailableError } from '../db/types';
 import { ManagedProcessStuckError } from '../manager';
 import { safeErrorMessage } from '../errorMessage';
 import { QueueOperationsUnavailableError } from '../queue/types';
+import { RelayBrokerError, RelayInspectorUnavailableError } from '../relay/types';
 import { WorkflowRuntimeUnavailableError } from '../workflow/runtime';
 import { AgentLifecycleClosedError } from './lifecycle';
 
@@ -37,6 +38,10 @@ export function errorStatus(error: unknown): number {
     if (error instanceof QueueOperationsUnavailableError) {
       return error.message.includes('runtime is closed') ? 503 : 409;
     }
+    if (error instanceof RelayInspectorUnavailableError) {
+      return error.message.includes('runtime is closed') ? 503 : 409;
+    }
+    if (error instanceof RelayBrokerError) return 502;
     if (error instanceof WorkflowRuntimeUnavailableError) {
       // Configuration shape is actionable by the caller; a missing/unreadable
       // configured module is an unavailable server-side dependency.

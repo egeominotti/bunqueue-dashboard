@@ -221,7 +221,13 @@ export function QueueControl() {
             busy={busy}
             run={run}
           />
-          <LimitsCards key={`${activeQueue}:limits`} queue={activeQueue} busy={busy} run={run} />
+          <LimitsCards
+            key={`${activeQueue}:limits`}
+            queue={activeQueue}
+            busy={busy}
+            run={run}
+            context="queue-control"
+          />
           <QueueOperationsPanel
             key={`${actionGuard.scopeKey}:${activeQueue}:sdk-operations`}
             queue={activeQueue}

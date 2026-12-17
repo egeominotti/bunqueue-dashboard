@@ -35,6 +35,7 @@ Press `⌘K` or `Ctrl+K` in the dashboard to open a screen, a queue, a job by id
 <DocCards :columns="2" :items="[
   { title: 'Metrics', description: 'Throughput, backlog, error rate, and latency percentiles.', link: '/guide/metrics' },
   { title: 'Workers', description: 'Connected workers, their slots, and active jobs.', link: '/guide/workers' },
+  { title: 'Relay', description: 'Relay namespaces, node leases, subscriptions, and retained messages.', link: '/guide/relay' },
   { title: 'Live Logs', description: 'The live stream of job events, with filters.', link: '/guide/logs' },
   { title: 'Alerts', description: 'Threshold rules that notify you in the browser.', link: '/guide/alerts' }
 ]" />

@@ -1,7 +1,13 @@
 import { Queue, type QueueMetricType, type QueueMetrics } from 'bunqueue/client';
 import { managedConnection } from '../managedConnection';
 import type { ServerConfig } from '../manager';
-import type { QueueGroupSnapshot, QueueLimitSnapshot, QueueOperationsPort } from './types';
+import type {
+  QueueGroupList,
+  QueueGroupSnapshot,
+  QueueGroupStatus,
+  QueueLimitSnapshot,
+  QueueOperationsPort,
+} from './types';
 import { QueueOperationsUnavailableError } from './types';
 
 export type QueueOperationsClient = Pick<
@@ -24,6 +30,12 @@ export type QueueOperationsClient = Pick<
   | 'pauseGroup'
   | 'resumeGroup'
   | 'isGroupPaused'
+  | 'getGroups'
+  | 'getGroupsByStatus'
+  | 'getGroupsCount'
+  | 'getGroupsCountByStatus'
+  | 'getGroupStatus'
+  | 'getGroupMeta'
   | 'getGroupJobs'
   | 'getCountsPerPriorityForGroup'
   | 'getDeduplicationJobId'
@@ -77,6 +89,8 @@ export class QueueOperationsRuntime implements QueueOperationsPort {
         paused,
         groupJobs,
         priorityCounts,
+        status,
+        meta,
       ] = await Promise.all([
         client.getGroupJobsCount(groupId),
         client.getGroupActiveCount(groupId),
@@ -87,8 +101,17 @@ export class QueueOperationsRuntime implements QueueOperationsPort {
         client.isGroupPaused(groupId),
         client.getGroupJobs(groupId, start, end),
         client.getCountsPerPriorityForGroup(groupId),
+        client.getGroupStatus(groupId),
+        client.getGroupMeta(groupId),
       ]);
       return {
+        status,
+        meta: {
+          ...(meta.concurrency !== undefined && { concurrency: meta.concurrency }),
+          ...(meta.limit !== undefined && {
+            limit: { max: meta.limit.max, duration: meta.limit.duration },
+          }),
+        },
         jobs,
         active,
         totalGrouped,
@@ -106,6 +129,36 @@ export class QueueOperationsRuntime implements QueueOperationsPort {
         priorityCounts: Object.fromEntries(
           Object.entries(priorityCounts).map(([priority, count]) => [String(priority), count])
         ),
+      };
+    });
+  }
+
+  groups(
+    config: ServerConfig,
+    queue: string,
+    status: QueueGroupStatus | undefined,
+    start: number,
+    end: number
+  ): Promise<QueueGroupList> {
+    return this.withQueue(config, queue, async (client) => {
+      const [total, counts, groups] = await Promise.all([
+        client.getGroupsCount(),
+        client.getGroupsCountByStatus(),
+        status === undefined
+          ? client.getGroups(start, end)
+          : client
+              .getGroupsByStatus(status, start, end)
+              .then((entries) => entries.map(({ id, count }) => ({ id, status, count }))),
+      ]);
+      return {
+        total,
+        counts: {
+          waiting: counts.waiting,
+          limited: counts.limited,
+          maxed: counts.maxed,
+          paused: counts.paused,
+        },
+        groups: groups.map((group) => ({ ...group })),
       };
     });
   }
@@ -138,10 +191,13 @@ export class QueueOperationsRuntime implements QueueOperationsPort {
     config: ServerConfig,
     queue: string,
     groupId: string,
-    concurrency: number
+    concurrency: number,
+    ttlSeconds?: number
   ): Promise<void> {
     return this.withQueue(config, queue, (client) =>
-      client.setGroupConcurrency(groupId, concurrency)
+      ttlSeconds === undefined
+        ? client.setGroupConcurrency(groupId, concurrency)
+        : client.setGroupConcurrency(groupId, concurrency, { ttlSeconds })
     );
   }
 

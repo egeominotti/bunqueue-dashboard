@@ -4,6 +4,7 @@ import { controlApi, dbApi, workflowApi } from './bq/agentApi';
 import { getDbExportAtTarget, getDbRowsAtTarget } from './bq/database';
 import { queueApi } from './bq/queueApi';
 import { queueOperationsApi } from './bq/queueOperationsApi';
+import { relayApi } from './bq/relayApi';
 import { resourceApi } from './bq/resourceApi';
 import { jobsApi, serverInfoApi } from './bq/serverApi';
 import { createServerTargetClient } from './bq/targetClient';
@@ -76,6 +77,7 @@ export const bq = {
   ...jobsApi,
   ...queueApi,
   queueOperations: queueOperationsApi,
+  relay: relayApi,
   ...resourceApi,
   db: dbApi,
   get agentBase() {

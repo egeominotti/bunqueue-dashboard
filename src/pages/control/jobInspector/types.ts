@@ -15,6 +15,8 @@ export interface JobLookupOptions {
 export interface InspectorResult {
   fetched: boolean;
   value: unknown;
+  /** The value is the latest durable checkpoint of a job that has not completed yet. */
+  checkpoint?: boolean;
 }
 
 export interface InspectorMessage {

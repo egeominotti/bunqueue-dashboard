@@ -171,6 +171,8 @@ function fakeQueue(calls: string[]): QueueOperationsPort {
       maxed: false,
     }),
     group: async () => ({
+      status: null,
+      meta: {},
       jobs: 0,
       active: 0,
       totalGrouped: 0,

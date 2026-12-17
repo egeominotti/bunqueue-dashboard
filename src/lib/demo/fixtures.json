@@ -226,6 +226,23 @@
         "executions": 0,
         "maxLimit": null,
         "timezone": null
+      },
+      {
+        "name": "spring-campaign",
+        "jobName": "send-campaign-email",
+        "queue": "emails",
+        "data": { "campaign": "spring" },
+        "schedule": "0 9 * * 1",
+        "repeatEvery": null,
+        "nextRun": 0,
+        "executions": 12,
+        "maxLimit": null,
+        "timezone": "Europe/Rome",
+        "priority": 0,
+        "jobOptions": null,
+        "startDate": 1774944000000,
+        "endDate": 1782777600000,
+        "schedulerKey": "campaign:spring"
       }
     ]
   },

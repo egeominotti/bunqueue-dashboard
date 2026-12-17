@@ -41,6 +41,7 @@ const SCREENS: readonly (readonly [string, string])[] = [
   ['workflows', '/workflows'],
   ['metrics', '/metrics'],
   ['workers', '/workers'],
+  ['relay', '/relay'],
   ['logs', '/logs'],
   ['alerts', '/alerts'],
   ['audit', '/audit'],

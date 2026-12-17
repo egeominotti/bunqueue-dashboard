@@ -58,7 +58,7 @@ Operational capabilities live in `src/features/<capability>/` as ports and adapt
 
 | Layout | Slices |
 | --- | --- |
-| All four folders | `workflows` (Workflow Engine), `flows` (Job Flow), `backups` (S3 Backup) |
+| All four folders | `workflows` (Workflow Engine), `flows` (Job Flow), `backups` (S3 Backup), `relay` (Relay inspector) |
 | Three folders | `queue-operations` (Queue SDK, no `domain/`), `audit` (Audit log, no `application/`) |
 | Flat modules | `discovery` (Global Search and Failures), `fleet`, `metric-history`, `monitoring` |
 

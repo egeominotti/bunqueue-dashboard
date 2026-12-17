@@ -1,11 +1,17 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Field, Input } from '@/components/ui/form';
 import type {
   QueueGroupSnapshot,
   QueueOperationsRepository,
 } from '../application/QueueOperationsRepository';
-import { groupValidationErrors, MAX_GROUP_LIMIT, parseGroupInputs } from './queueGroupModel';
+import { QueueGroupBrowser } from './QueueGroupBrowser';
+import { QueueGroupInputs } from './QueueGroupInputs';
+import {
+  DEFAULT_GROUP_INPUTS,
+  type GroupInputs,
+  groupValidationErrors,
+  parseGroupInputs,
+} from './queueGroupModel';
 import { QueueGroupReadback } from './QueueGroupReadback';
 import type { QueueOperationRunner } from './QueueOperationsPanel';
 
@@ -27,14 +33,8 @@ export function QueueGroupConsole({
   busy: string;
   run: QueueOperationRunner;
 }) {
-  const [groupId, setGroupId] = useState('default');
-  const [maxJobs, setMaxJobs] = useState('');
-  const [maxCount, setMaxCount] = useState('100');
-  const [start, setStart] = useState('0');
-  const [end, setEnd] = useState('24');
-  const [rateMax, setRateMax] = useState('100');
-  const [duration, setDuration] = useState('60000');
-  const [concurrency, setConcurrency] = useState('1');
+  const [inputs, setInputs] = useState<GroupInputs>(DEFAULT_GROUP_INPUTS);
+  const groupId = inputs.groupId;
   // The readback is tagged with the group it was read for: a stale (or late)
   // snapshot of another group must never drive this group's Pause/Resume state.
   const [readback, setReadback] = useState<{
@@ -43,16 +43,7 @@ export function QueueGroupConsole({
   } | null>(null);
   const [notice, setNotice] = useState('');
 
-  const parsed = parseGroupInputs({
-    groupId,
-    maxJobs,
-    maxCount,
-    start,
-    end,
-    rateMax,
-    duration,
-    concurrency,
-  });
+  const parsed = parseGroupInputs(inputs);
   const { id } = parsed;
   const validationErrors = groupValidationErrors(parsed);
   const snapshot = readback?.groupId === groupId ? readback.snapshot : null;
@@ -100,16 +91,26 @@ export function QueueGroupConsole({
       true
     );
 
-  const read = () => {
-    if (!id || !parsed.readValid) return;
+  const readGroup = (targetId: string) => {
+    if (!parsed.readValid) return;
     run(
       'Reading group',
-      (_isCurrent, signal) => readGroupSnapshot(id, signal),
+      (_isCurrent, signal) => readGroupSnapshot(targetId, signal),
       (value) => {
-        setReadback({ groupId: id, snapshot: value });
+        setReadback({ groupId: targetId, snapshot: value });
         setNotice('');
       }
     );
+  };
+  const changeGroupId = (next: string) => {
+    setInputs((current) => ({ ...current, groupId: next }));
+    setReadback(null);
+    setNotice('');
+  };
+  const inspect = (targetId: string) => {
+    changeGroupId(targetId);
+    if (parsed.readValid) readGroup(targetId);
+    else setNotice('Fix the group read parameters to inspect this group.');
   };
   const setRate = () => {
     if (!id || parsed.rateMaxValue === null || parsed.durationValue === null) return;
@@ -118,9 +119,14 @@ export function QueueGroupConsole({
     );
   };
   const setConcurrencyLimit = () => {
-    if (!id || parsed.concurrencyValue === null) return;
+    if (!id || parsed.concurrencyValue === null || parsed.concurrencyTtlValue === null) return;
     mutateAndRead('Setting group concurrency', id, () =>
-      repository.setGroupConcurrency(queue, id, parsed.concurrencyValue!)
+      repository.setGroupConcurrency(
+        queue,
+        id,
+        parsed.concurrencyValue!,
+        parsed.concurrencyTtlValue ?? undefined
+      )
     );
   };
   const setPaused = (paused: boolean) => {
@@ -130,98 +136,31 @@ export function QueueGroupConsole({
     );
   };
 
-  const fields = [
-    {
-      label: 'TTL maxJobs',
-      hint: 'Optional',
-      min: 0,
-      max: MAX_GROUP_LIMIT,
-      invalid: parsed.thresholdValue === null,
-      value: maxJobs,
-      set: setMaxJobs,
-    },
-    {
-      label: 'Groups maxCount',
-      min: 1,
-      max: MAX_GROUP_LIMIT,
-      invalid: parsed.maxCountValue === null,
-      value: maxCount,
-      set: setMaxCount,
-    },
-    {
-      label: 'Jobs start',
-      min: 0,
-      max: MAX_GROUP_LIMIT,
-      invalid: !parsed.pageRange,
-      value: start,
-      set: setStart,
-    },
-    {
-      label: 'Jobs end',
-      hint: 'Inclusive; max 100',
-      min: 0,
-      max: MAX_GROUP_LIMIT,
-      invalid: !parsed.pageRange,
-      value: end,
-      set: setEnd,
-    },
-    {
-      label: 'Rate max',
-      min: 1,
-      invalid: parsed.rateMaxValue === null,
-      value: rateMax,
-      set: setRateMax,
-    },
-    {
-      label: 'Duration (ms)',
-      min: 1,
-      invalid: parsed.durationValue === null,
-      value: duration,
-      set: setDuration,
-    },
-    {
-      label: 'Concurrency',
-      min: 1,
-      invalid: parsed.concurrencyValue === null,
-      value: concurrency,
-      set: setConcurrency,
-    },
-  ];
-
   return (
     <section className="xl:col-span-2" aria-labelledby="queue-groups-title">
       <h3 id="queue-groups-title" className="mb-3 text-sm font-medium text-fg">
         Groups
       </h3>
-      <div className="grid gap-3 sm:grid-cols-4 xl:grid-cols-8">
-        <Field label="Group ID">
-          <Input
-            value={groupId}
-            maxLength={256}
-            aria-invalid={!id}
-            onChange={(event) => {
-              setGroupId(event.target.value);
-              setReadback(null);
-              setNotice('');
-            }}
-          />
-        </Field>
-        {fields.map((field) => (
-          <Field key={field.label} label={field.label} hint={field.hint}>
-            <Input
-              type="number"
-              min={field.min}
-              max={field.max}
-              step={1}
-              aria-invalid={field.invalid}
-              value={field.value}
-              onChange={(event) => field.set(event.target.value)}
-            />
-          </Field>
-        ))}
-      </div>
+      <QueueGroupBrowser
+        queue={queue}
+        repository={repository}
+        busy={busy}
+        run={run}
+        selectedGroupId={groupId}
+        onInspect={inspect}
+      />
+      <QueueGroupInputs
+        inputs={inputs}
+        parsed={parsed}
+        onGroupIdChange={changeGroupId}
+        onChange={(key, value) => setInputs((current) => ({ ...current, [key]: value }))}
+      />
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button size="sm" disabled={Boolean(busy) || !parsed.readValid} onClick={read}>
+        <Button
+          size="sm"
+          disabled={Boolean(busy) || !parsed.readValid}
+          onClick={() => id && readGroup(id)}
+        >
           Read group
         </Button>
         <Button size="sm" disabled={Boolean(busy) || !id || !parsed.rateValid} onClick={setRate}>
@@ -241,7 +180,7 @@ export function QueueGroupConsole({
         </Button>
         <Button
           size="sm"
-          disabled={Boolean(busy) || !id || parsed.concurrencyValue === null}
+          disabled={Boolean(busy) || !id || !parsed.concurrencyValid}
           onClick={setConcurrencyLimit}
         >
           Set concurrency
