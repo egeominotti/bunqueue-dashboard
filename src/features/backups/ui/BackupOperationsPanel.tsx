@@ -214,6 +214,9 @@ export function BackupOperationsPanel({
         busy={Boolean(busy)}
         onRestore={restore}
         scopeKey={connectionIdentity}
+        state={
+          !data ? (snapshot.loading ? 'loading' : 'failed') : data.listFailed ? 'failed' : 'ready'
+        }
       />
     </section>
   );

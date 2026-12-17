@@ -41,7 +41,8 @@ export const WORKFLOW_SECTIONS: Readonly<Record<string, WorkflowSection>> = {
   '/workflows/compensation': {
     id: 'compensation',
     label: 'Compensation',
-    description: 'See running, completed, skipped, failed, and parked saga compensation outcomes.',
+    description:
+      'Sagas whose compensation is running or stuck. Finished rollbacks stay in Executions.',
     kind: 'active',
     state: 'compensation',
     lockKind: true,

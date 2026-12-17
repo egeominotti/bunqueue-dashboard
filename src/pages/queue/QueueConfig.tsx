@@ -7,6 +7,7 @@ import { bq } from '@/lib/bq';
 import { confirmAction } from '@/lib/governance';
 import { useScopedState } from '@/lib/useScopedState';
 import { assertSuccessfulMutationResponse, useServerActionGuard } from '@/lib/useServerActionGuard';
+import { DEFAULT_RATE_WINDOW_MS } from '../control/queue/queueActionModel';
 
 /** Rate-limit + concurrency desired-state controls for one verified queue. */
 export const QueueConfig = memo(function QueueConfig({ queue }: { queue: string }) {
@@ -70,7 +71,7 @@ function useAction(queue: string, kind: string) {
 
 function RateLimitCard({ queue }: { queue: string }) {
   const [limitRaw, setLimitRaw] = useState('');
-  const [durationRaw, setDurationRaw] = useState('');
+  const [durationRaw, setDurationRaw] = useState(DEFAULT_RATE_WINDOW_MS);
   const [ttlMode, setTtlMode] = useState<'permanent' | 'expires'>('permanent');
   const [ttlRaw, setTtlRaw] = useState('');
   const [clearQueue, setClearQueue] = useState('');
@@ -112,7 +113,6 @@ function RateLimitCard({ queue }: { queue: string }) {
             value={durationRaw}
             aria-invalid={durationRaw.trim() !== '' && duration === null}
             onChange={(event) => setDurationRaw(event.target.value)}
-            placeholder="60000"
           />
         </Field>
         <Field label="TTL">

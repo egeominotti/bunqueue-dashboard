@@ -7,6 +7,8 @@ export interface BackupSnapshot {
   backups: Awaited<ReturnType<BackupRepository['list']>>['data'];
   context?: BackupRestoreContext;
   errors: string[];
+  /** The object listing failed: an empty `backups` then means unknown, not empty. */
+  listFailed: boolean;
 }
 
 export function captureBackupRepository(repository: BackupRepository): BackupRepository {
@@ -49,6 +51,7 @@ export async function loadBackupSnapshot(
     backups: list.status === 'fulfilled' ? list.value : [],
     context: context.status === 'fulfilled' ? context.value : undefined,
     errors,
+    listFailed: list.status === 'rejected',
   };
 }
 

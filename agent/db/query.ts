@@ -1,13 +1,26 @@
 import type { Database } from 'bun:sqlite';
-import { ident, jsonCell, openDb, safeIntegers, translateDbError } from './core';
+import {
+  ident,
+  jsonCell,
+  openDb,
+  READ_ONLY_REFUSAL,
+  safeIntegers,
+  translateDbError,
+} from './core';
 import { MAX_ROWS, type DbQueryResult } from './types';
 
 const READ_ONLY_LEAD = /^(?:SELECT|WITH|EXPLAIN|VALUES|PRAGMA)\b/;
+// `PRAGMA name = value` always sets something. SQLite would refuse it on the
+// read-only connection, but with misleading errors such as "disk I/O error".
+const PRAGMA_ASSIGNMENT = /^PRAGMA\s+[\w.]+\s*=/i;
 const DUP_VIEW = '__bq_query_columns';
 
+function withoutLeadingComments(sql: string): string {
+  return sql.replace(/^(?:\s|--[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*/, '');
+}
+
 function leadingKeyword(sql: string): string {
-  const head = sql.replace(/^(?:\s|--[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*/, '');
-  return head.slice(0, 12).toUpperCase();
+  return withoutLeadingComments(sql).slice(0, 12).toUpperCase();
 }
 
 /** Let SQLite disambiguate colliding output names through a private TEMP view. */
@@ -37,6 +50,7 @@ export function dbQuery(path: string, sql: string): DbQueryResult {
       'Only read-only SELECT / WITH / EXPLAIN / VALUES / PRAGMA queries are allowed here.'
     );
   }
+  if (PRAGMA_ASSIGNMENT.test(withoutLeadingComments(trimmed))) throw new Error(READ_ONLY_REFUSAL);
   const db = openDb(path);
   try {
     const started = performance.now();

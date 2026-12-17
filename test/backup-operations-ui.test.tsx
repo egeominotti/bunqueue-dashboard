@@ -92,7 +92,9 @@ describe('S3 backup operations', () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(
       'invalid Bunqueue backup contract'
     );
-    expect(host.textContent).toContain('No backup objects returned');
+    // A malformed listing is unknown, not an empty bucket.
+    expect(host.textContent).toContain('Backup objects could not be listed');
+    expect(host.textContent).not.toContain('No backup objects returned');
   });
 
   test('serializes status and list against the single-operation backup runner', async () => {

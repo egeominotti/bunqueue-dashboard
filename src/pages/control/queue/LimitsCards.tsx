@@ -4,7 +4,12 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { Field, Input, Select } from '@/components/ui/form';
 import { bq } from '@/lib/bq';
 import { ConcurrencyPolicyCard } from './ConcurrencyPolicyCard';
-import { isPositiveWhole, type RunAction, rateLimitArgs } from './queueActionModel';
+import {
+  DEFAULT_RATE_WINDOW_MS,
+  isPositiveWhole,
+  type RunAction,
+  rateLimitArgs,
+} from './queueActionModel';
 
 const READBACK_HINTS = {
   'queue-control': 'Live SDK readback is in Queue SDK operations below.',
@@ -25,7 +30,7 @@ export function LimitsCards({
 }) {
   const readbackHint = READBACK_HINTS[context];
   const [rateLimit, setRateLimit] = useState('');
-  const [rateDuration, setRateDuration] = useState('');
+  const [rateDuration, setRateDuration] = useState(DEFAULT_RATE_WINDOW_MS);
   const [rateTtlMode, setRateTtlMode] = useState<'permanent' | 'expires'>('permanent');
   const [rateTtl, setRateTtl] = useState('');
   const [rateClearQueue, setRateClearQueue] = useState('');
@@ -70,7 +75,6 @@ export function LimitsCards({
                 aria-invalid={rateDuration.trim() !== '' && !isPositiveWhole(rateDuration)}
                 value={rateDuration}
                 onChange={(event) => setRateDuration(event.target.value)}
-                placeholder="60000"
               />
             </Field>
           </div>

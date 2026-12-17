@@ -10,8 +10,11 @@ export const BackupList = memo(function BackupList({
   busy,
   onRestore,
   scopeKey = '',
+  state = 'ready',
 }: {
   rows: BackupItem[];
+  /** `loading` before the first listing, `failed` when it errored: neither is an empty bucket. */
+  state?: 'loading' | 'failed' | 'ready';
   canRestore: boolean;
   busy: boolean;
   onRestore: (key: string) => void;
@@ -27,7 +30,13 @@ export const BackupList = memo(function BackupList({
   );
 
   if (!rows.length) {
-    return <p className="px-4 py-8 text-center text-sm text-muted">No backup objects returned.</p>;
+    const message =
+      state === 'loading'
+        ? 'Loading backup objects…'
+        : state === 'failed'
+          ? 'Backup objects could not be listed; see the error above.'
+          : 'No backup objects returned.';
+    return <p className="px-4 py-8 text-center text-sm text-muted">{message}</p>;
   }
 
   const start = clampedPage * BACKUP_PAGE_SIZE;

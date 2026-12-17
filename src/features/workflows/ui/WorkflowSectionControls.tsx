@@ -25,6 +25,7 @@ export function WorkflowSectionControls(props: ComponentProps<typeof WorkflowFil
             <option value="">All outcomes</option>
             <option value="completed">Completed</option>
             <option value="failed">Failed</option>
+            <option value="cancelled">Cancelled</option>
           </select>
         </label>
       )}

@@ -34,6 +34,9 @@ export function promoteConfirmation(queue: string, count?: number): string {
 }
 
 /** `ttlRequired`: the "Expires after" mode — a blank TTL must not be sent as permanent. */
+/** Window the rate-limit forms start with: a real value, not a look-alike placeholder. */
+export const DEFAULT_RATE_WINDOW_MS = '60000';
+
 export function rateLimitArgs(
   limitRaw: string,
   durationRaw: string,
