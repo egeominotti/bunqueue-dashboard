@@ -15,6 +15,12 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.6.7] - 2026-12-17
+
+### Fixed
+
+- **S3 Backup without S3 settings:** opening the page no longer logs a failed request in the browser console. When the only problem is missing required `S3_*` settings, the agent answers `GET /backup/status` and `GET /backup/list` with HTTP `200` and `{ ok: false, error }` instead of HTTP `400`. The page shows the same setup notice, and **Backup now** still fails with HTTP `400`. Attach mode keeps HTTP `409`.
+
 ## [1.6.6] - 2026-12-17
 
 ### Fixed
@@ -2033,7 +2039,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.6...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.7...HEAD
+[1.6.7]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.6...v1.6.7
 [1.6.6]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.5...v1.6.6
 [1.6.5]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.4...v1.6.5
 [1.6.4]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.3...v1.6.4

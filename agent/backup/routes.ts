@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '../errorMessage';
 import { assertManagedTarget, type ManagedTargetPolicy } from '../managedTarget';
 import type { DbStats, ServerConfig } from '../manager';
 import { readLimitedJsonBody } from '../server/jsonBody';
@@ -60,7 +61,31 @@ export async function executePreparedBackupRequest(
     assertDatabaseSnapshot(prepared.database, database);
     return success(await runner.execute(config, prepared.operation, prepared.key));
   }
-  return success(await runner.execute(config, prepared.operation));
+  if (prepared.operation === 'now') return success(await runner.execute(config, 'now'));
+  try {
+    return success(await runner.execute(config, prepared.operation));
+  } catch (error) {
+    // A server without S3 settings is a state the status page reports, not a bad
+    // request: answer 200 with the strict { ok: false } envelope so the browser
+    // does not log a failed request on every visit. Backup now still fails.
+    const message = safeErrorMessage(error);
+    if (isS3NotConfigured(message)) return { status: 200, body: { ok: false, error: message } };
+    throw error;
+  }
+}
+
+const S3_NOT_CONFIGURED = /^S3 configuration invalid:\s*/;
+const S3_REQUIRED_LINE = /^-\s*S3_[A-Z0-9_]+ is required$/;
+
+/** True only when every reported problem is a missing required S3 variable. */
+function isS3NotConfigured(message: string): boolean {
+  if (!S3_NOT_CONFIGURED.test(message)) return false;
+  const lines = message
+    .replace(S3_NOT_CONFIGURED, '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return lines.length > 0 && lines.every((line) => S3_REQUIRED_LINE.test(line));
 }
 
 export async function routeBackupRequest(
