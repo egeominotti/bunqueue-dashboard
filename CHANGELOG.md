@@ -15,6 +15,17 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-17
+
+### Fixed
+
+- **Alerts "Since":** a triggered alert kept showing `0s ago` while its breach stayed unchanged, because the page re-rendered only when the breach list changed. The cell now keeps counting, with the exact time on hover.
+- **Rate-limit window:** Queue Control and the classic queue page showed `60000` as a placeholder in **Window (ms)**, so a policy with only a limit was refused with "Limit and window are required". The field now starts with a real `60000`.
+- **Workflow Archive:** the **Outcome** filter offers **Cancelled**, so archived cancelled runs can be isolated.
+- **Workflow Compensation:** the subtitle names what the page lists, sagas whose compensation is running or stuck, instead of promising completed and skipped outcomes it never shows.
+- **S3 backups:** when the object listing fails (for example without S3 credentials), the list says it could not be listed instead of `No backup objects returned`, which read as an empty bucket.
+- **Database query runner:** a `PRAGMA name = value` assignment is refused up front as a write. SQLite already refused it on the read-only connection, but reported `disk I/O error` or `database is locked`.
+
 ## [1.6.1] - 2026-12-17
 
 ### Fixed
@@ -1981,7 +1992,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.2...HEAD
+[1.6.2]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.4.4...v1.5.0

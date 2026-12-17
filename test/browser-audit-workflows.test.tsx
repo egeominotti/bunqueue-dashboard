@@ -11,9 +11,11 @@ import {
   countLabel,
   openExecutionCount,
   workflowEmptyCopy,
+  workflowSectionFor,
 } from '../src/features/workflows/domain/workflowSections';
 import { ExecutionSummary } from '../src/features/workflows/ui/ExecutionSummary';
 import { ageClause, listPhrase } from '../src/features/workflows/ui/WorkflowMaintenancePanel';
+import { WorkflowSectionControls } from '../src/features/workflows/ui/WorkflowSectionControls';
 import type { WorkflowExecutionDetail } from '../src/lib/bqTypes';
 import { EnvVarsEditor } from '../src/pages/control/server/EnvVarsEditor';
 import { ensureDom } from './domSetup';
@@ -81,6 +83,36 @@ describe('workflow copy', () => {
     expect(workflowEmptyCopy('executions', { workflowName: '', state: '' }).hint).toContain(
       'store'
     );
+  });
+
+  test('the compensation subtitle promises only the states its list shows', () => {
+    const section = workflowSectionFor('/workflows/compensation');
+    expect(section.state).toBe('compensation');
+    expect(section.description).not.toMatch(/completed|skipped/);
+    expect(section.description).toContain('running or stuck');
+  });
+
+  test('the archive outcome filter offers every terminal outcome', async () => {
+    ensureDom();
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(
+        createElement(WorkflowSectionControls, {
+          section: workflowSectionFor('/workflows/archive'),
+          kind: 'archive',
+          workflowName: '',
+          state: '',
+          total: 4,
+          onKind: () => {},
+          onWorkflowName: () => {},
+          onState: () => {},
+        })
+      );
+    });
+    const outcomes = Array.from(host.querySelectorAll('option')).map((option) => option.value);
+    expect(outcomes).toEqual(expect.arrayContaining(['completed', 'failed', 'cancelled']));
+    await act(async () => root.unmount());
   });
 
   test('maintenance confirmations list states and ages naturally', () => {

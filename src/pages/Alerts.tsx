@@ -7,13 +7,13 @@ import { EmptyState, OfflineBanner } from '@/components/ui/feedback';
 import { IconCheck } from '@/components/ui/icons';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
-import { formatRelativeTime } from '@/lib/format';
 import {
   alertConnectionIdentity,
   enableNotifications,
   useAlertRuntimeStore,
 } from '@/lib/useAlertEngine';
 import { AlertRulesTable } from './alerts/AlertRulesTable';
+import { BreachSince } from './alerts/BreachSince';
 import { RuleForm } from './alerts/RuleForm';
 
 export type { AlertRuleDraft } from './alerts/model';
@@ -160,7 +160,7 @@ export function Alerts() {
                         {Math.round(b.value * 100) / 100}
                       </td>
                       <td className="px-5 py-3 text-right text-faint">
-                        {formatRelativeTime(b.at)}
+                        <BreachSince at={b.at} />
                       </td>
                     </tr>
                   ))}

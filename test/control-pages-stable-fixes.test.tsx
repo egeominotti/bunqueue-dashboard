@@ -241,6 +241,29 @@ describe('rate limit "Expires after" mode', () => {
     expect(rateLimitArgs('10', '1000', '').valid).toBe(true);
   });
 
+  test('the rate window starts with a real 60000 ms value, not a placeholder', () => {
+    const prompts: string[] = [];
+    const view = render(
+      createElement(LimitsCards, {
+        queue: 'orders',
+        busy: false,
+        run: (_label: string, _fn: () => Promise<unknown>, confirmMsg?: string) => {
+          prompts.push(confirmMsg ?? '');
+        },
+      })
+    );
+    const window = byName(view.host, 'rate-duration') as HTMLInputElement;
+    expect(window.value).toBe('60000');
+    expect(window.placeholder).toBe('');
+    change(byName(view.host, 'rate-limit'), '50');
+    const replace = button(view.host, 'Replace policy');
+    expect(replace.disabled).toBe(false);
+    click(replace);
+    expect(prompts).toEqual([
+      'Replace the current rate-limit policy for "orders" with limit 50, window 60000ms, permanent?',
+    ]);
+  });
+
   test('a blank TTL is not sent as a permanent policy', () => {
     const runs: string[] = [];
     const view = render(

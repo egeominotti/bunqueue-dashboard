@@ -89,6 +89,18 @@ describe('agent db — audited fixes', () => {
     rmSync(written, { force: true });
   });
 
+  test('a PRAGMA assignment is refused as a write, not reported as a disk error', () => {
+    for (const sql of [
+      'PRAGMA journal_mode = DELETE',
+      '  /* x */ pragma user_version=7',
+      'PRAGMA main.journal_mode = MEMORY',
+    ]) {
+      expect(() => dbQuery(PATH, sql)).toThrow('Connection is read-only');
+    }
+    expect(dbQuery(PATH, 'PRAGMA journal_mode').rows.length).toBe(1);
+    expect(dbQuery(PATH, 'PRAGMA table_info(jobs)').rows.length).toBeGreaterThan(0);
+  });
+
   test("'contains' filter treats % and _ as literals, not LIKE wildcards", () => {
     const pct = dbRows(PATH, 'jobs', 50, 0, undefined, 'asc', {
       column: 'queue',

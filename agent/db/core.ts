@@ -134,12 +134,13 @@ export function validateWorkerBounds(rows: number, bytes: number): boolean {
   return rows >= 0 && rows <= DB_EXPORT_MAX_ROWS && bytes >= 1 && bytes <= DB_EXPORT_MAX_BYTES;
 }
 
+export const READ_ONLY_REFUSAL =
+  'Connection is read-only — INSERT / UPDATE / DELETE / DDL are not permitted here.';
+
 export function translateDbError(error: unknown): Error {
   const message = String((error as Error)?.message ?? error);
   if (/readonly|read-only|SQLITE_READONLY/i.test(message)) {
-    return new Error(
-      'Connection is read-only — INSERT / UPDATE / DELETE / DDL are not permitted here.'
-    );
+    return new Error(READ_ONLY_REFUSAL);
   }
   return error instanceof Error ? error : new Error(message);
 }
