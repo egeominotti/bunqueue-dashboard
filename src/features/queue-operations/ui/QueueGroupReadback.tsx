@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { formatNumber } from '@/lib/format';
 import type { QueueGroupMeta, QueueGroupSnapshot } from '../application/QueueOperationsRepository';
 
 export function QueueGroupReadback({ snapshot }: { snapshot: QueueGroupSnapshot }) {
@@ -64,7 +65,9 @@ export function QueueGroupReadback({ snapshot }: { snapshot: QueueGroupSnapshot 
                   </td>
                   <td className="px-3 py-2 text-fg">{job.name}</td>
                   <td className="px-3 py-2 text-right font-mono">{job.priority}</td>
-                  <td className="px-3 py-2 text-right font-mono">{job.delay} ms</td>
+                  <td className="px-3 py-2 text-right font-mono">
+                    {formatNumber(Math.round(job.delay))} ms
+                  </td>
                 </tr>
               ))
             )}

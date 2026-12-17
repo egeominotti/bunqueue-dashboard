@@ -210,7 +210,7 @@ function PriorityAction({
         name="job-priority"
         value={v}
         onChange={(e) => setV(e.target.value)}
-        placeholder={grouped ? `Set group priority (0–${MAX_GROUP_PRIORITY})` : 'Set priority'}
+        placeholder={grouped ? 'Group priority' : 'Set priority'}
         aria-label="Set priority"
         className="h-8 min-w-28 flex-1 text-xs"
       />

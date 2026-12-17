@@ -126,7 +126,7 @@ export function WaitForJobAction({
       } else if (result.error) {
         setFeedback({ ok: false, text: result.error });
       } else {
-        setFeedback({ ok: true, text: 'Still in progress after 15s wait.' });
+        setFeedback({ ok: true, text: 'Not finished within the 15s wait.' });
       }
       onRefresh?.();
     } catch (caught) {

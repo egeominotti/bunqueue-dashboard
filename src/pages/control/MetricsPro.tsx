@@ -30,14 +30,12 @@ export function MetricsPro() {
     () => details.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE),
     [details, safePage]
   );
-  const failedTotal = useMemo(
-    () => (data ? details.reduce((total, queue) => total + (queue.counts?.failed ?? 0), 0) : null),
-    [data, details]
-  );
   const stats = series.latest?.stats;
   const throughput = series.latest?.throughput;
   const latency = series.latest?.latency;
-  const rate = stats && failedTotal != null ? errorRate(stats.completed, failedTotal) : null;
+  // Processed outcomes since the broker started. Retained counts are not a rate
+  // base: removeOnComplete drops finished jobs while failures stay stored.
+  const rate = stats ? errorRate(stats.totalCompleted, stats.totalFailed) : null;
   const summaryLoading = loading && !data && !error;
   const live = !!series.latest && !series.error && !!data && !error;
   const empty =
@@ -84,20 +82,23 @@ export function MetricsPro() {
       <div className="mb-4 grid grid-cols-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface md:grid-cols-4 md:divide-x md:divide-y-0">
         <div className="flex items-baseline justify-between px-3.5 py-2.5">
           <div className="text-[0.714rem] font-semibold uppercase tracking-wider text-faint">
-            Total Completed
+            Completed <span className="normal-case tracking-normal">since restart</span>
           </div>
           <div className="text-base font-bold text-success tnum">
-            {stats ? formatCompact(stats.completed) : '—'}
+            {stats ? formatCompact(stats.totalCompleted) : '—'}
           </div>
         </div>
         <div className="flex items-baseline justify-between px-3.5 py-2.5">
           <div className="text-[0.714rem] font-semibold uppercase tracking-wider text-faint">
-            Total Failed
+            Failed <span className="normal-case tracking-normal">since restart</span>
           </div>
           <div
-            className={cn('text-base font-bold tnum', failedTotal ? 'text-danger' : 'text-faint')}
+            className={cn(
+              'text-base font-bold tnum',
+              stats?.totalFailed ? 'text-danger' : 'text-faint'
+            )}
           >
-            {failedTotal == null ? '—' : formatNumber(failedTotal)}
+            {stats ? formatNumber(stats.totalFailed) : '—'}
           </div>
         </div>
         <div className="flex items-baseline justify-between px-3.5 py-2.5">

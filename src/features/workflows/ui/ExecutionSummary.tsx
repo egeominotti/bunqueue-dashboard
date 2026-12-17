@@ -1,6 +1,6 @@
-import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { WorkflowExecutionDetail } from '@/lib/bqTypes';
 import { formatDateTime, formatDuration } from '@/lib/format';
+import { awaitedSignal, userStepProgress } from '../domain/stepNames';
 import { StepTimeline } from './StepTimeline';
 import { Fact } from './WorkflowValue';
 
@@ -11,13 +11,14 @@ export function ExecutionSummary({
   execution: WorkflowExecutionDetail;
   onSelect: (id: string) => void;
 }) {
-  const steps = Object.values(execution.steps);
-  const complete = steps.filter((step) => step.status === 'completed').length;
+  const progress = userStepProgress(execution.steps);
+  const signal = awaitedSignal(execution);
+  const cancelled = execution.state === 'cancelled' || execution.cancelled === true;
   return (
     <div className="space-y-5">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-b border-line pb-5 text-xs sm:grid-cols-3">
         <Fact label="Current node" value={String(execution.currentNodeIndex)} />
-        <Fact label="Step progress" value={`${complete}/${steps.length} completed`} />
+        <Fact label="Step progress" value={`${progress.completed}/${progress.total} completed`} />
         <Fact label="Duration" value={formatDuration(execution.updatedAt - execution.createdAt)} />
         <Fact label="Started" value={formatDateTime(execution.createdAt)} />
         <Fact label="Last transition" value={formatDateTime(execution.updatedAt)} />
@@ -28,7 +29,7 @@ export function ExecutionSummary({
         {execution.deadlineAt !== undefined && (
           <Fact label="Deadline" value={formatDateTime(execution.deadlineAt)} />
         )}
-        {execution.waitEvent && <Fact label="Waiting for event" value={execution.waitEvent} />}
+        {signal && <Fact label="Waiting for signal" value={signal} />}
         {execution.sleepWakeAt !== undefined && (
           <Fact label="Sleep wake" value={formatDateTime(execution.sleepWakeAt)} />
         )}
@@ -36,10 +37,14 @@ export function ExecutionSummary({
       </dl>
       {execution.failureReason && (
         <div
-          role="alert"
-          className="border-l-2 border-danger bg-danger/[0.06] px-3 py-2 text-xs text-danger"
+          role={cancelled ? undefined : 'alert'}
+          className={
+            cancelled
+              ? 'border-l-2 border-line bg-surface-2 px-3 py-2 text-xs text-muted'
+              : 'border-l-2 border-danger bg-danger/[0.06] px-3 py-2 text-xs text-danger'
+          }
         >
-          <div className="mb-1 font-medium">Failure</div>
+          <div className="mb-1 font-medium">{cancelled ? 'Cancel reason' : 'Failure'}</div>
           <p className="whitespace-pre-wrap">{execution.failureReason}</p>
         </div>
       )}
@@ -87,9 +92,6 @@ function Relationships({
       {execution.committedAt !== undefined && (
         <Fact label="Compensation pivot" value={`Node ${execution.committedAt}`} />
       )}
-      <div className="flex items-end">
-        <StatusBadge status={execution.state} />
-      </div>
     </div>
   );
 }

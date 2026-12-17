@@ -70,7 +70,7 @@ describe('Bunqueue 2.10 queue concurrency TTL', () => {
       'Replace the current concurrency policy for "orders" with a limit of 3 in-flight jobs that expires after 120s?'
     );
     expect(concurrencyReceipt(3, 120, Date.UTC(2026, 0, 1))).toBe(
-      'Applied a limit of 3 in-flight jobs that expires after 120s at 2026-01-01T00:00:00.000Z. It reverts at 2026-01-01T00:02:00.000Z.'
+      'Applied a 120s limit of 3 in-flight jobs at 2026-01-01T00:00:00.000Z; it reverts at 2026-01-01T00:02:00.000Z.'
     );
     expect(concurrencyReceipt(1, undefined, Date.UTC(2026, 0, 1))).toBe(
       'Applied a permanent limit of 1 in-flight job at 2026-01-01T00:00:00.000Z.'

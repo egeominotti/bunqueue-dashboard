@@ -134,7 +134,8 @@ export function DiscoveryResults({ report }: { report: ScanReport }) {
               const inspectKey = inspectRowKey(row);
               return (
                 <tr className="border-t border-line" key={key}>
-                  <td className="p-3">
+                  {/* A job ID is read and copied whole: keep it on one line; the table scrolls. */}
+                  <td className="whitespace-nowrap p-3">
                     <div className="inline-flex items-center gap-1">
                       <InspectJob
                         row={row}
@@ -145,12 +146,18 @@ export function DiscoveryResults({ report }: { report: ScanReport }) {
                       <CopyButton value={row.job.id} />
                     </div>
                   </td>
-                  <td className="p-3">{row.source.name}</td>
-                  <td className="p-3">{row.queue}</td>
+                  <td className="p-3">
+                    <Clipped value={row.source.name} />
+                  </td>
+                  <td className="p-3">
+                    <Clipped value={row.queue} />
+                  </td>
                   <td className="p-3">
                     <StatusBadge status={row.state} />
                   </td>
-                  <td className="p-3">{row.job.name ?? '—'}</td>
+                  <td className="p-3">
+                    <Clipped value={row.job.name ?? '—'} />
+                  </td>
                   <td className="p-3">{row.job.priority ?? '—'}</td>
                   <td className="p-3">{formatObservedTimestamp(row.job.createdAt)}</td>
                 </tr>
@@ -170,5 +177,14 @@ export function DiscoveryResults({ report }: { report: ScanReport }) {
         label="matches"
       />
     </>
+  );
+}
+
+/** One line per name: long queue or job names end in an ellipsis, full text on hover. */
+function Clipped({ value }: { value: string }) {
+  return (
+    <span title={value} className="block max-w-[14rem] truncate">
+      {value}
+    </span>
   );
 }

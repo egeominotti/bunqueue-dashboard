@@ -40,10 +40,11 @@ export function WorkflowMaintenancePanel({
   const valid = Number.isFinite(parsedHours) && parsedHours >= 0 && states.length > 0;
   const run = (operation: 'archive' | 'cleanup') => {
     if (!valid) return;
+    const scope = `${listPhrase(states)} workflows ${ageClause(parsedHours)}`;
     const prompt =
       operation === 'archive'
-        ? `Archive ${states.join(' and ')} workflows at least ${parsedHours} hours old?`
-        : `Permanently delete ${states.join(' and ')} workflows at least ${parsedHours} hours old from the active execution store? Archive records are not deleted.`;
+        ? `Archive ${scope}?`
+        : `Permanently delete ${scope} from the active execution store? Archive records are not deleted.`;
     if (!confirmAction(prompt)) return;
     const age = Math.round(parsedHours * HOUR);
     void command.run(operation, async () => ({
@@ -133,4 +134,16 @@ export function WorkflowMaintenancePanel({
       )}
     </section>
   );
+}
+
+/** "completed", "completed and failed", "completed, failed and cancelled". */
+export function listPhrase(items: readonly string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+}
+
+/** "of any age" for 0, otherwise "at least 1 hour old" / "at least 6 hours old". */
+export function ageClause(hours: number): string {
+  if (hours === 0) return 'of any age';
+  return `at least ${hours} ${hours === 1 ? 'hour' : 'hours'} old`;
 }

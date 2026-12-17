@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import type { WorkflowStateFilter } from '@/lib/bqTypes';
+import { countLabel } from '../domain/workflowSections';
 import { WorkflowFilters } from './WorkflowFilters';
 import { WorkflowNameFilter } from './WorkflowNameFilter';
 
@@ -28,7 +29,7 @@ export function WorkflowSectionControls(props: ComponentProps<typeof WorkflowFil
         </label>
       )}
       <span className="ml-auto pb-2 text-xs text-faint">
-        {props.total ?? 0} {props.section.id === 'archive' ? 'records' : 'executions'}
+        {countLabel(props.total ?? 0, props.section.id === 'archive' ? 'record' : 'execution')}
       </span>
     </div>
   );

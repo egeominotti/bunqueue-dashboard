@@ -118,11 +118,17 @@ export function useBenchmarkOperations({
       } else {
         try {
           const remaining = benchmarkQueueJobs(response.counts);
+          const verifiedEmpty = !lastError && remaining === 0;
           setCleanResult(
-            lastError || remaining > 0
-              ? { error: lastError ?? `${formatNumber(remaining)} job(s) still present` }
-              : { remaining: 0 }
+            verifiedEmpty
+              ? { remaining: 0 }
+              : { error: lastError ?? `${formatNumber(remaining)} job(s) still present` }
           );
+          // A refused preflight ("queue is not empty") has no run result to keep;
+          // once the queue is verified empty its banner would only mislead.
+          if (verifiedEmpty && benchmark.phase === 'error' && benchmark.summary === null) {
+            benchmark.reset();
+          }
         } catch {
           setCleanResult({ error: 'server returned malformed queue counts' });
         }
@@ -169,6 +175,8 @@ export function useBenchmarkOperations({
     }
 
     setRunTarget(pinned);
+    // The previous clean receipt describes a queue this run is about to refill.
+    setCleanResult(null);
     void benchmark.run(config, pinned.client, pinned.target).finally(releaseRun);
   };
 

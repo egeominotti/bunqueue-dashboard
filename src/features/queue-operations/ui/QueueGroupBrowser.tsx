@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Pagination } from '@/components/ui/Pagination';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -23,6 +23,7 @@ export function QueueGroupBrowser({
   run,
   selectedGroupId,
   onInspect,
+  refreshToken = 0,
 }: {
   queue: string;
   repository: QueueOperationsRepository;
@@ -30,6 +31,8 @@ export function QueueGroupBrowser({
   run: QueueOperationRunner;
   selectedGroupId: string;
   onInspect: (groupId: string) => void;
+  /** Bumped after every group mutation so a listed page never shows a stale status. */
+  refreshToken?: number;
 }) {
   const [listing, setListing] = useState<{
     filter: StatusFilter;
@@ -52,6 +55,20 @@ export function QueueGroupBrowser({
       (list) => setListing({ filter, page, list })
     );
   };
+
+  // The runner refuses work while busy, so a reload requested by a mutation waits
+  // for it to release; only an already listed page is re-read.
+  const seenToken = useRef(refreshToken);
+  const reloadPending = useRef(false);
+  useEffect(() => {
+    if (refreshToken !== seenToken.current) {
+      seenToken.current = refreshToken;
+      reloadPending.current = true;
+    }
+    if (!reloadPending.current || busy || !listing) return;
+    reloadPending.current = false;
+    load(listing.filter, listing.page);
+  });
 
   const filter = listing?.filter ?? 'all';
   const list = listing?.list;

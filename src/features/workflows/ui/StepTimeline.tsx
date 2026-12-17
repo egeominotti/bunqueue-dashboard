@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { WorkflowStepRecord } from '@/lib/bqTypes';
 import { formatDateTime, formatDuration } from '@/lib/format';
+import { stepLabel } from '../domain/stepNames';
 import { JsonBlock } from './WorkflowValue';
 
 export function StepTimeline({
@@ -43,6 +44,7 @@ function StepItem({
     step.startedAt !== undefined && step.completedAt !== undefined
       ? step.completedAt - step.startedAt
       : undefined;
+  const { label, internal } = stepLabel(name);
   return (
     <li className="relative grid grid-cols-[18px_1fr] gap-3">
       <div className="flex flex-col items-center" aria-hidden="true">
@@ -51,9 +53,15 @@ function StepItem({
       </div>
       <div className="min-w-0 rounded-lg border border-line bg-surface-2 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span translate="no" className="break-all font-mono text-sm font-medium text-fg">
-            {name}
-          </span>
+          {internal ? (
+            <span title={name} className="break-all text-sm font-medium text-muted">
+              {label}
+            </span>
+          ) : (
+            <span translate="no" className="break-all font-mono text-sm font-medium text-fg">
+              {name}
+            </span>
+          )}
           <StatusBadge status={step.status} />
         </div>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-faint">

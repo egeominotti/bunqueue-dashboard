@@ -16,10 +16,16 @@ import {
 // confirmation state honest.
 
 describe('AddJob', () => {
-  test('a backoff strategy without a base delay is rejected, not dropped', () => {
-    const r = resolveBackoff(undefined, 'exponential');
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.msg).toContain('Backoff (ms)');
+  test('a backoff strategy without a base delay keeps the strategy with the server default delay', () => {
+    // Never dropped to a flat retry, and never sent without a delay (2.9.10 lost such jobs).
+    expect(resolveBackoff(undefined, 'exponential')).toEqual({
+      ok: true,
+      backoff: { type: 'exponential', delay: 1000 },
+    });
+    expect(resolveBackoff(undefined, 'fixed', 30_000, 0.2)).toEqual({
+      ok: true,
+      backoff: { type: 'fixed', delay: 1000, maxDelay: 30_000, jitter: 0.2 },
+    });
   });
 
   test('a blank backoff with no strategy still means "server default"', () => {

@@ -37,7 +37,7 @@ export const MetricsStatusPanels = memo(function MetricsStatusPanels({
       <Card>
         <CardHeader title="Error Rate" />
         <p className="-mt-2 mb-4 font-mono text-[0.786rem] text-faint">
-          Failed as percentage of total processed
+          Failed share of jobs processed since the server started
         </p>
         <div className="flex items-center justify-around">
           <Rate

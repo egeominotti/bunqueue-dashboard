@@ -60,9 +60,12 @@ describe('Bunqueue 2.9.23 CronManager parity & UX', () => {
       expect(fixed.body.jobOptions?.backoff).toEqual({ type: 'fixed', delay: 2500 });
     }
 
-    expect(buildCronBody(cronValues({ jobBackoff: '', jobBackoffType: 'exponential' })).ok).toBe(
-      false
-    );
+    // A strategy with a blank delay uses the server default delay, like bunqueue does.
+    const defaulted = buildCronBody(cronValues({ jobBackoff: '', jobBackoffType: 'exponential' }));
+    expect(defaulted.ok).toBe(true);
+    if (defaulted.ok) {
+      expect(defaulted.body.jobOptions?.backoff).toEqual({ type: 'exponential', delay: 1000 });
+    }
     expect(
       buildCronBody(
         cronValues({ jobBackoff: '1000', jobBackoffType: '', jobBackoffMaxDelay: '5000' })

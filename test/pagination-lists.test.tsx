@@ -98,6 +98,34 @@ describe('lists that used to render everything now page', () => {
     expect(host.querySelector('tbody tr')?.textContent).toContain('job-51');
   });
 
+  test('long queue and job names stay on one line with the full name on hover', () => {
+    const queue = 'audit-layout-check-very-long-queue-name-for-overview-truncation-0001';
+    const report: ScanReport = {
+      rows: [
+        {
+          source: { id: 'p', name: 'Local', baseUrl: 'http://srv', token: '' },
+          queue,
+          state: 'waiting',
+          job: { id: 'job-1', name: 'layout-probe' },
+        } as DiscoveryRow,
+      ],
+      coverage: [],
+      inspectedJobs: 1,
+      scannedQueues: 1,
+      requests: 1,
+      matches: 1,
+      partial: false,
+      cancelled: false,
+      limitsHit: [],
+      elapsedMs: 1,
+    };
+    const host = mount(createElement(DiscoveryResults, { report }));
+    const clipped = host.querySelector<HTMLElement>(`tbody [title="${queue}"]`);
+    expect(clipped?.className).toContain('truncate');
+    expect(host.querySelector('tbody [title="layout-probe"]')?.className).toContain('truncate');
+    expect(host.querySelector('tbody td')?.className).toContain('whitespace-nowrap');
+  });
+
   test('triggered alerts page 25 at a time', () => {
     const { baseUrl, token } = useConnectionStore.getState();
     useAlertRuntimeStore.setState({

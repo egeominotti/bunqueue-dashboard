@@ -29,6 +29,8 @@ export interface CloneJobState {
         | 'ttl'
         | 'tags'
         | 'groupId'
+        | 'lifo'
+        | 'durable'
       > &
         Pick<BulkJobBody, 'stallTimeout' | 'stackTraceLimit' | 'dedup'>
     > & {
@@ -89,10 +91,21 @@ export function buildCloneState(job: JobFull): CloneJobState {
   }
   if (typeof job.maxAttempts === 'number') options.maxAttempts = job.maxAttempts;
   if (typeof job.backoff === 'number') options.backoff = job.backoff;
-  if (job.backoffConfig && typeof job.backoffConfig.delay === 'number') {
+  // A strategy stored without its own delay runs on the job's numeric base.
+  const strategyDelay =
+    typeof job.backoffConfig?.delay === 'number'
+      ? job.backoffConfig.delay
+      : typeof job.backoff === 'number'
+        ? job.backoff
+        : undefined;
+  if (
+    job.backoffConfig &&
+    typeof job.backoffConfig.type === 'string' &&
+    strategyDelay !== undefined
+  ) {
     options.backoffConfig = {
       type: job.backoffConfig.type,
-      delay: job.backoffConfig.delay,
+      delay: strategyDelay,
       ...(typeof job.backoffConfig.maxDelay === 'number'
         ? { maxDelay: job.backoffConfig.maxDelay }
         : {}),
@@ -101,7 +114,7 @@ export function buildCloneState(job: JobFull): CloneJobState {
         : {}),
     };
     // The strategy's own delay is the authoritative one for the form.
-    if (typeof options.backoff !== 'number') options.backoff = job.backoffConfig.delay;
+    if (typeof options.backoff !== 'number') options.backoff = strategyDelay;
   }
   if (typeof job.timeout === 'number') options.timeout = job.timeout;
   const keepComplete = validateKeepJobsPolicy(job.removeOnComplete);
@@ -115,6 +128,8 @@ export function buildCloneState(job: JobFull): CloneJobState {
   if (typeof job.ttl === 'number') options.ttl = job.ttl;
   if (Array.isArray(job.tags) && job.tags.length) options.tags = [...job.tags];
   if (typeof job.groupId === 'string' && job.groupId) options.groupId = job.groupId;
+  if (job.lifo === true) options.lifo = true;
+  if (job.durable === true) options.durable = true;
   if (typeof job.stallTimeout === 'number') options.stallTimeout = job.stallTimeout;
   if (typeof job.stackTraceLimit === 'number') options.stackTraceLimit = job.stackTraceLimit;
   const dedup = extractCloneDedup(job);

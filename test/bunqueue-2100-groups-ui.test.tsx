@@ -82,6 +82,26 @@ describe('Bunqueue 2.10 group browser UI', () => {
     expect(host.textContent).toContain('concurrency 2');
   });
 
+  test('a group mutation re-reads the listed page so its status is never stale', async () => {
+    const calls: string[] = [];
+    const { host } = render(calls);
+    await settle(10);
+
+    click(host, 'List groups');
+    await settle(5);
+    click(host, 'paused1');
+    await settle(5);
+    act(() => labelled(host, 'Inspect group tenant-c').click());
+    await settle(5);
+    const listed = () => calls.filter((call) => call === 'groups:orders:paused:0:24').length;
+    expect(listed()).toBe(1);
+
+    click(host, 'Pause group');
+    await settle(10);
+    expect(calls).toContain('group-pause:orders:tenant-c');
+    expect(listed()).toBe(2);
+  });
+
   test('applies a permanent or expiring group concurrency override', async () => {
     const calls: string[] = [];
     const { host } = render(calls);

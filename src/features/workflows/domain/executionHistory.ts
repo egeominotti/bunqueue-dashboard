@@ -1,4 +1,5 @@
 import type { WorkflowExecutionDetail, WorkflowStepRecord } from '@/lib/bqTypes';
+import { stepLabel } from './stepNames';
 
 export interface ExecutionHistoryItem {
   id: string;
@@ -46,11 +47,14 @@ export function buildExecutionHistory(execution: WorkflowExecutionDetail): Execu
 
 function stepHistory(name: string, step: WorkflowStepRecord): ExecutionHistoryItem[] {
   const items: ExecutionHistoryItem[] = [];
+  const { label, internal } = stepLabel(name);
+  // Engine bookkeeping reads by meaning: "Wait for signal "approved" started".
+  const titled = (verb: string) => (internal ? `${label} ${verb}` : `Step ${verb}: ${name}`);
   if (step.startedAt !== undefined) {
     items.push({
       id: `step:${name}:started`,
       at: step.startedAt,
-      title: `Step started: ${name}`,
+      title: titled('started'),
       detail: step.attempts ? `Attempt ${step.attempts}` : undefined,
       status: 'running',
       category: 'step',
@@ -60,7 +64,7 @@ function stepHistory(name: string, step: WorkflowStepRecord): ExecutionHistoryIt
     items.push({
       id: `step:${name}:settled`,
       at: step.completedAt,
-      title: `Step ${step.status}: ${name}`,
+      title: titled(step.status),
       detail: step.error,
       status: step.status,
       category: 'step',
@@ -69,7 +73,7 @@ function stepHistory(name: string, step: WorkflowStepRecord): ExecutionHistoryIt
     items.push({
       id: `step:${name}:${step.status}`,
       at: undefined,
-      title: `Step ${step.status}: ${name}`,
+      title: titled(step.status),
       detail: step.error ?? (step.attempts ? `Attempt ${step.attempts}` : undefined),
       status: step.status,
       category: 'step',
@@ -88,9 +92,14 @@ function stepHistory(name: string, step: WorkflowStepRecord): ExecutionHistoryIt
   return items;
 }
 
+/**
+ * Chronological, undated entries last. Equal timestamps keep build order (sort is
+ * stable): a step's start precedes its outcome and compensation, and steps follow
+ * the engine's record order. Sorting ties by id put "settled" before "started".
+ */
 function compareHistory(left: ExecutionHistoryItem, right: ExecutionHistoryItem): number {
-  if (left.at === undefined && right.at === undefined) return left.id.localeCompare(right.id);
-  if (left.at === undefined) return 1;
-  if (right.at === undefined) return -1;
-  return left.at - right.at || left.id.localeCompare(right.id);
+  if (left.at === undefined || right.at === undefined) {
+    return Number(left.at === undefined) - Number(right.at === undefined);
+  }
+  return left.at - right.at;
 }

@@ -42,6 +42,7 @@ export function QueueGroupConsole({
     snapshot: QueueGroupSnapshot;
   } | null>(null);
   const [notice, setNotice] = useState('');
+  const [groupsVersion, setGroupsVersion] = useState(0);
 
   const parsed = parseGroupInputs(inputs);
   const { id } = parsed;
@@ -80,6 +81,7 @@ export function QueueGroupConsole({
       },
       (outcome) => {
         if (outcome.kind === 'stale') return;
+        setGroupsVersion((version) => version + 1);
         if (outcome.kind === 'ok') {
           setReadback({ groupId: outcome.groupId, snapshot: outcome.snapshot });
           setNotice('');
@@ -148,6 +150,7 @@ export function QueueGroupConsole({
         run={run}
         selectedGroupId={groupId}
         onInspect={inspect}
+        refreshToken={groupsVersion}
       />
       <QueueGroupInputs
         inputs={inputs}

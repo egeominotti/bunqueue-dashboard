@@ -13,6 +13,7 @@ import {
 import {
   reconcileWorkflowSelection,
   type WorkflowSelection,
+  workflowEmptyCopy,
   workflowSectionFor,
 } from '../domain/workflowSections';
 import { WORKFLOW_PAGE_SIZE } from '../domain/workflowUrlState';
@@ -144,6 +145,7 @@ export function WorkflowPage({
         error={error}
         loading={loading}
         dataPresent={Boolean(data)}
+        emptyCopy={workflowEmptyCopy(section.id, { workflowName, state })}
         selected={selected}
         offset={offset}
         onRetry={refetch}
@@ -164,6 +166,7 @@ function WorkflowContent({
   error,
   loading,
   dataPresent,
+  emptyCopy,
   selected,
   offset,
   onRetry,
@@ -179,6 +182,7 @@ function WorkflowContent({
   error: Error | null;
   loading: boolean;
   dataPresent: boolean;
+  emptyCopy: { title: string; hint: string };
   selected: WorkflowSelection | null;
   offset: number;
   onRetry: () => Promise<void>;
@@ -198,12 +202,7 @@ function WorkflowContent({
     return <LoadingState label="Loading workflow page…" />;
   }
   if (section.id !== 'overview' && page.executions.length === 0)
-    return (
-      <EmptyState
-        title="No executions match these filters"
-        hint="Change the store, workflow, or state filter."
-      />
-    );
+    return <EmptyState title={emptyCopy.title} hint={emptyCopy.hint} />;
   if (!stats) return null;
   return (
     <WorkflowWorkspace

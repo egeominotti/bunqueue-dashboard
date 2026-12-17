@@ -109,7 +109,8 @@ export function OverviewQueueTable({
                       )}
                     >
                       <td className="px-2.5 py-1.5 sm:px-3.5">
-                        <div className="flex items-center gap-1.5">
+                        {/* A capped name cell keeps long queue names from pushing the counts off-screen. */}
+                        <div className="flex max-w-[11rem] items-center gap-1.5 sm:max-w-[16rem] lg:max-w-[22rem]">
                           <span
                             aria-hidden="true"
                             className={cn(
@@ -121,8 +122,9 @@ export function OverviewQueueTable({
                           </span>
                           <Link
                             to={`/queues/${encodeURIComponent(qd.name)}`}
+                            title={qd.name}
                             className={cn(
-                              'truncate rounded-sm font-semibold transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                              'min-w-0 truncate rounded-sm font-semibold transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                               isSelected ? 'text-cyan' : 'text-fg hover:text-cyan'
                             )}
                           >

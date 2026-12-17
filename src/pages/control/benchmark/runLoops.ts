@@ -1,6 +1,7 @@
 import type { ServerTargetClient } from '@/lib/bq';
 import type { BenchmarkCompensationQueue } from './compensationQueue';
-import { errMsg, makeJobs, type RunConfig, sleepWhile } from './engine';
+import { makeJobs, type RunConfig, sleepWhile } from './engine';
+import { recordLoopError } from './loopErrors';
 import { assertBenchmarkSuccess } from './queueValidation';
 import { type BenchmarkStats, recordPushLatency } from './runtimeState';
 
@@ -96,7 +97,7 @@ export function createProducer(context: BenchmarkLoopContext): () => Promise<voi
         .catch((error) => {
           if (!context.isCurrent()) return;
           stats.pushFailed += size;
-          stats.error ??= errMsg(error);
+          recordLoopError(stats, error, context.stop);
         });
       context.pendingPushes.add(request);
       try {
@@ -191,7 +192,7 @@ async function pullJobs(context: BenchmarkLoopContext): Promise<PulledBenchmarkJ
     }
     return jobs;
   } catch (error) {
-    if (context.isCurrent()) context.stats.error ??= errMsg(error);
+    if (context.isCurrent()) recordLoopError(context.stats, error, context.stop);
     return [];
   }
 }
@@ -241,7 +242,7 @@ async function processJobs(context: BenchmarkLoopContext, jobs: PulledBenchmarkJ
   } catch (error) {
     if (context.isCurrent()) {
       context.stats.ackFailed += own.length;
-      context.stats.error ??= errMsg(error);
+      recordLoopError(context.stats, error, context.stop);
     }
     // Before ACK there is no ambiguous completion: best-effort release every
     // reservation, including when Stop/unmount coincides with a rejected or
