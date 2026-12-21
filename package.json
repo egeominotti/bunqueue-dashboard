@@ -126,7 +126,7 @@
     "bun-types": "1.4.5",
     "bunqueue-v2-9-2": "npm:bunqueue@2.9.2",
     "happy-dom": "^21.0.4",
-    "mermaid": "^12.4.1",
+    "mermaid": "^13.0.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
     "react": "^19.3.1",
