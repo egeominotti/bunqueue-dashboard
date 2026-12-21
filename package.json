@@ -117,7 +117,7 @@
     "@axe-core/playwright": "4.14.1",
     "@fontsource-variable/inter": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@playwright/test": "1.66.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
