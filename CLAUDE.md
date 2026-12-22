@@ -23,7 +23,7 @@ bun run test:e2e:docs    # Playwright docs verification (desktop + mobile + Merm
 
 ## Critical reminders
 
-- Always use native `bun fmt` and `bun check --no-script` (via `bun run check` / `bun run agent:check`).
+- Always use native `bun fmt`, `bun lint --no-script` and `bun check --no-script` (via `bun run check` / `bun run agent:check`).
 - Never raise bundle size over the `230 KB` gzip initial budget (`bun run size`), and never lower coverage floors in `scripts/check-coverage.ts` or `scripts/criticalCoveragePolicy.ts`.
 - Keep `bq.ts` / `src/lib/bq/*` strict on HTTP 200 `{ ok: false }` (only `health()` and `storage()` opt out where `ok` is a status flag).
 - Before merging to `main`, bump `package.json` `version` and add the matching dated section plus comparison links in `CHANGELOG.md` (used directly by `.github/workflows/release.yml`).

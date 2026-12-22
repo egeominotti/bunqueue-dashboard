@@ -28,10 +28,10 @@ Web UI and local control plane for **Bunqueue**. Standard views talk to Bunqueue
 
 ## Fast inner loop (run after every change)
 
-Always use native **`bun fmt`** and **`bun check`**:
+Always use native **`bun fmt`**, **`bun lint`** and **`bun check`**:
 
 ```bash
-bun run agent:check      # bun fmt + 300-line cap + typecheck + Oxlint + harness (~1s)
+bun run agent:check      # bun fmt + 300-line cap + typecheck + bun lint + harness (~1s)
 bun test <file>          # targeted unit tests
 ```
 
@@ -49,7 +49,7 @@ Runtime and browser suites (`bun run test:e2e`, `bun run test:e2e:browser`, `bun
 
 1. **Additive architecture:** build new pages under `src/pages/control/` or `src/features/` using `bq`, not `api.ts`. Do not break retained `*-classic` pages.
 2. **300-line cap:** every `.ts` and `.tsx` file must stay at or below 300 lines after `bun fmt` (`bun run architecture`).
-3. **Zero lint warnings:** Oxlint (including type-aware rules and React Compiler diagnostics) must report 0 warnings and 0 errors. Never silence a rule to dodge a real fix.
+3. **Zero lint warnings:** `bun lint` (including type-aware rules and React Compiler diagnostics) must report 0 warnings and 0 errors. Never silence a rule to dodge a real fix.
 4. **Fail-closed safety:** never enable job/queue mutations that lack upstream atomic preconditions (DLQ retry/remove/purge, completed-job requeue, Cancel, Discard, Drain, Clean except session-owned Benchmark, Obliterate). Central policy lives in `shared/flowOperationPolicy.ts` / `src/lib/jobActions.ts`.
 5. **Memory-only secrets:** never persist server tokens, agent tokens, S3 keys, or alert channel URLs to `localStorage`, and never embed secrets in `VITE_*` build variables.
 6. **Loopback and remote auth:** direct agent binds `127.0.0.1` with locked CORS, Origin allowlist, and Host allowlist. Remote or proxied access requires both `AGENT_TOKEN` (`/agent/*`) and `BUNQUEUE_TOKEN` (`/api/*`).

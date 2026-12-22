@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { act, createElement, createRef, type ReactElement } from 'react';
+import { act, createElement, createRef, type ReactElement, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
 import {
@@ -219,9 +219,11 @@ describe('Batch H — Database fixes and performance', () => {
     let controllerRef!: ReturnType<typeof useDatabaseController>;
     let controllerRenders = 0;
     function Harness() {
-      controllerRenders += 1;
       const db = useDatabaseController();
-      controllerRef = db;
+      useLayoutEffect(() => {
+        controllerRenders += 1;
+        controllerRef = db;
+      });
       return createElement(DatabaseShell, { db });
     }
 

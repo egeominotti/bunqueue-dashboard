@@ -30,6 +30,8 @@ the GitHub Release body.
 - **Webhook secret:** the form refuses a secret longer than 1024 characters, the limit Bunqueue now enforces.
 - **Server Control presets:** added `TRUST_PROXY_HOPS`, `TCP_MAX_CONNECTIONS` and `TCP_AUTH_TIMEOUT_MS`.
 - **MCP over HTTP:** the command builder can add `BUNQUEUE_MCP_ALLOW_PRIVATE_URLS=true`. Bunqueue now blocks HTTP handlers from calling loopback and private addresses by default.
+- **Linting with Bun:** `bun run lint` uses the native `bun lint` with the same rules. `oxlint` and `oxlint-tsgolint` are removed.
+- **Dependencies updated:** Vite `8.4.5`, React Router `8.5.5`, Zustand `5.1.1`, Playwright `1.66.1`, the MCP SDK `1.32.3` and Mermaid `13` for the documentation diagrams.
 
 ### Tests
 

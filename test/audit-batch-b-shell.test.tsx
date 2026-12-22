@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { act, createElement, type ReactElement } from 'react';
+import { act, createElement, type ReactElement, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { AlertEngine } from '../src/components/AlertEngine';
@@ -101,7 +101,10 @@ describe('CommandPalette focus trap, shortcut modifiers & IME guard', () => {
   test('ignores Shift/Alt Cmd-K, traps Tab/Shift+Tab on input, ignores composing Enter', async () => {
     let currentPath = '/';
     const PathSpy = () => {
-      currentPath = useLocation().pathname;
+      const { pathname } = useLocation();
+      useLayoutEffect(() => {
+        currentPath = pathname;
+      });
       return null;
     };
     const { host } = mount(
@@ -163,7 +166,10 @@ describe('AuthGate queueing, challenge target, auto-dismiss & /settings suppress
   test('auto-dismisses on connection changes, suppresses on /settings, avoids bq import', () => {
     let navTo: ((to: string) => void) | null = null;
     const NavHarness = () => {
-      navTo = useNavigate();
+      const navigate = useNavigate();
+      useLayoutEffect(() => {
+        navTo = navigate;
+      });
       return null;
     };
     const { host } = mount(

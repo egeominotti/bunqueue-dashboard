@@ -19,7 +19,7 @@ const agentRequest = (path: string, method = 'GET', body?: unknown) =>
   new Request(`http://127.0.0.1:6800${path}`, {
     method,
     headers: { Origin: ORIGIN, 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 
 describe('audit trail paging', () => {

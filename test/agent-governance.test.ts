@@ -173,7 +173,7 @@ const agentRequest = (path: string, method = 'GET', body?: unknown, token?: stri
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 
 describe('control agent governance', () => {

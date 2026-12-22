@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { act, createElement, type ReactElement } from 'react';
+import { act, createElement, type ReactElement, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
@@ -218,7 +218,9 @@ describe('Issue #134 — newest-first default and sort toggle on jobs/list', () 
     let currentSearch = '';
     function Probe() {
       const location = useLocation();
-      currentSearch = location.search;
+      useLayoutEffect(() => {
+        currentSearch = location.search;
+      });
       return createElement(JobsPro);
     }
 

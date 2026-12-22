@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { act, createElement, Fragment, type ReactElement, useRef } from 'react';
+import { act, createElement, Fragment, type ReactElement, useLayoutEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { CommandPalette } from '../src/components/CommandPalette';
@@ -138,7 +138,9 @@ describe('Wave 3 U1 shell polish', () => {
     let loc = '/';
     const Spy = () => {
       const l = useLocation();
-      loc = `${l.pathname}${l.search}`;
+      useLayoutEffect(() => {
+        loc = `${l.pathname}${l.search}`;
+      });
       return null;
     };
     stub(navigator, 'platform', 'Linux x86_64');

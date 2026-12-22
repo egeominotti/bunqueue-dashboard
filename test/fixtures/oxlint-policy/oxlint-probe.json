@@ -1,5 +1,9 @@
 {
-  "$schema": "../../../node_modules/oxlint/configuration_schema.json",
+  "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
   "extends": ["../../../.oxlintrc.json"],
-  "ignorePatterns": []
+  "ignorePatterns": [],
+  "options": {
+    "reportUnusedDisableDirectives": "error",
+    "typeAware": true
+  }
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { act, createElement, type ReactElement, useState } from 'react';
+import { act, createElement, type ReactElement, useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router';
 import {
@@ -115,7 +115,10 @@ describe('Batch F — Discovery', () => {
 
     let search = '';
     function Screen() {
-      search = useLocation().search;
+      const location = useLocation();
+      useLayoutEffect(() => {
+        search = location.search;
+      });
       return createElement(GlobalSearch);
     }
     const { host } = renderAt('/?state=failed&includeDlq=true', createElement(Screen));

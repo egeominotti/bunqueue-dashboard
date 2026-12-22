@@ -2,14 +2,14 @@ import { describe, expect, test } from 'bun:test';
 import { resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dir, '..');
-const OXLINT = [process.execPath, 'x', '--bun', '--no-install', 'oxlint'] as const;
+const LINT = [process.execPath, 'lint', '--no-script'] as const;
 const FIXTURES = 'test/fixtures/oxlint-policy';
 const PROBE_CONFIG = `${FIXTURES}/oxlint-probe.json`;
 const TSCONFIG = `${FIXTURES}/tsconfig.json`;
 
-describe('Oxc policy parity', () => {
+describe('lint policy', () => {
   test('promotes the complete recommended correctness category to blocking errors', async () => {
-    const result = await run([...OXLINT, '--print-config']);
+    const result = await run([...LINT, '--print-config=src/main.tsx']);
     const config = JSON.parse(result.output) as {
       categories: Record<string, string>;
       rules: Record<string, string | unknown[]>;
@@ -27,7 +27,7 @@ describe('Oxc policy parity', () => {
 
   test('rejects the former Biome error rules, including type-aware rules', async () => {
     const result = await run([
-      ...OXLINT,
+      ...LINT,
       `--config=${PROBE_CONFIG}`,
       `--tsconfig=${TSCONFIG}`,
       `${FIXTURES}/errors.ts`,
@@ -49,7 +49,7 @@ describe('Oxc policy parity', () => {
 
   test('keeps warnings non-blocking and policy fixtures ignored by the project lint', async () => {
     const warning = await run([
-      ...OXLINT,
+      ...LINT,
       `--config=${PROBE_CONFIG}`,
       `--tsconfig=${TSCONFIG}`,
       `${FIXTURES}/warning.tsx`,
@@ -58,7 +58,7 @@ describe('Oxc policy parity', () => {
     expect(warning.output).toContain('no-array-index-key');
 
     const ignored = await run([
-      ...OXLINT,
+      ...LINT,
       '--no-error-on-unmatched-pattern',
       `${FIXTURES}/errors.ts`,
     ]);
@@ -66,9 +66,16 @@ describe('Oxc policy parity', () => {
     expect(ignored.output).not.toContain('no-debugger');
   });
 
+  test('probes the fixtures with the options of the project config', async () => {
+    // `extends` inherits rules but not options, so the probe repeats them.
+    const project = await Bun.file(resolve(ROOT, '.oxlintrc.json')).json();
+    const probe = await Bun.file(resolve(ROOT, PROBE_CONFIG)).json();
+    expect(probe.options).toEqual(project.options);
+  });
+
   test('rejects stale disable directives', async () => {
     const result = await run([
-      ...OXLINT,
+      ...LINT,
       `--config=${PROBE_CONFIG}`,
       `--tsconfig=${TSCONFIG}`,
       `${FIXTURES}/unused-disable.ts`,
@@ -80,7 +87,7 @@ describe('Oxc policy parity', () => {
 
   test('reports compiler adoption advice without blocking the lint gate', async () => {
     const result = await run([
-      ...OXLINT,
+      ...LINT,
       `--config=${PROBE_CONFIG}`,
       `--tsconfig=${TSCONFIG}`,
       '--format=json',
@@ -102,7 +109,7 @@ describe('Oxc policy parity', () => {
 
   test('continues to reject conditional React hooks', async () => {
     const result = await run([
-      ...OXLINT,
+      ...LINT,
       `--config=${PROBE_CONFIG}`,
       `--tsconfig=${TSCONFIG}`,
       `${FIXTURES}/invalid-hook.tsx`,
@@ -111,15 +118,15 @@ describe('Oxc policy parity', () => {
     expect(result.output).toContain('rules-of-hooks');
   });
 
-  test('retains noImplicitAnyLet coverage in the Oxlint policy', async () => {
+  test('retains noImplicitAnyLet coverage in the lint policy', async () => {
     const invalid = await run([
-      ...OXLINT,
+      ...LINT,
       `--config=${PROBE_CONFIG}`,
       `--tsconfig=${TSCONFIG}`,
       `${FIXTURES}/implicit-any.ts`,
     ]);
     const valid = await run([
-      ...OXLINT,
+      ...LINT,
       `--config=${PROBE_CONFIG}`,
       `--tsconfig=${TSCONFIG}`,
       `${FIXTURES}/valid.ts`,
@@ -133,7 +140,7 @@ describe('Oxc policy parity', () => {
 
   test('rejects untyped var, nested, ambient, multiple and classic-for declarations', async () => {
     const result = await run([
-      ...OXLINT,
+      ...LINT,
       `--config=${PROBE_CONFIG}`,
       `--tsconfig=${TSCONFIG}`,
       `${FIXTURES}/implicit-any-cases.ts`,
@@ -147,7 +154,7 @@ describe('Oxc policy parity', () => {
 
   test('keeps the custom declaration rule inside the project ignore boundaries', async () => {
     const result = await run([
-      ...OXLINT,
+      ...LINT,
       '--no-error-on-unmatched-pattern',
       `${FIXTURES}/implicit-any.ts`,
     ]);
