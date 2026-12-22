@@ -1,7 +1,7 @@
 import { isCompiledModule } from '../compiledRuntime';
 
-/** Execute the pinned Bunqueue CLI inside an isolated `--bq-backup` child process. */
-export async function runStandaloneBackupCli(args: readonly string[]): Promise<void> {
+/** Execute the pinned Bunqueue CLI inside a `--bq-cli` child process: a backup command or the managed server. */
+export async function runBundledBunqueueCli(args: readonly string[]): Promise<void> {
   process.argv = [process.argv[0] ?? 'bun', 'bunqueue', ...args];
   const cli = isCompiledModule(import.meta.url)
     ? await import('../../node_modules/bunqueue/dist/cli/index.js')

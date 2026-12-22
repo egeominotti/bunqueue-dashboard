@@ -64,14 +64,12 @@ titleTemplate: false
 ::: code-group
 
 ```bash [macOS / Linux]
-# Downloads the native binary and verifies SHA256SUMS. Needs no Bun.
+# Bunqueue included. Verifies SHA256SUMS, then opens the dashboard.
 curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh
-bunqueue-dashboard --open
 ```
 
 ```powershell [Windows]
 irm https://egeominotti.github.io/bunqueue-dashboard/install.ps1 | iex
-bunqueue-dashboard --open
 ```
 
 ```bash [Bun]

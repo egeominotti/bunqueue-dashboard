@@ -80,7 +80,7 @@ describe('demo control contract', () => {
       'stdout',
       'stdout',
     ]);
-    expect(logs.lines[0].line).toContain(`bunqueue@${manifest.dependencies.bunqueue}`);
+    expect(logs.lines[0].line).toBe('starting: builtin');
   });
 });
 

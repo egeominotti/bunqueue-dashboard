@@ -261,9 +261,11 @@ jobs:
         run: |
           set -euo pipefail
           bun scripts/gen-embed.ts
-          bun build scripts/serve.ts agent/dbReadWorker.ts agent/backup/standaloneWorker.ts --compile --minify --target=bun-${{ matrix.platform }} --outfile bunqueue-dashboard-${{ matrix.platform }}${{ matrix.suffix }}
+          bun build scripts/serve.ts agent/dbReadWorker.ts agent/backup/standaloneWorker.ts --compile --minify --aot --aot-allow-code-from-disk --target=bun-${{ matrix.platform }} --outfile bunqueue-dashboard-${{ matrix.platform }}${{ matrix.suffix }}
       - name: Execute the exact artifact with no Bun on PATH
         run: bun scripts/validate-standalone-runtime.ts ./bunqueue-dashboard-${{ matrix.platform }}${{ matrix.suffix }}
+      - name: Install, update and uninstall the exact artifact
+        run: bun scripts/validate-installer.ts ./bunqueue-dashboard-${{ matrix.platform }}${{ matrix.suffix }}
       - name: Upload tested executable
         if: inputs.release_artifacts
         uses: actions/upload-artifact@v7

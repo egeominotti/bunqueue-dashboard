@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
 import { useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { toast } from '@/components/dashboard/stores/toastStore';
 import { EmptyState, ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
@@ -10,6 +9,7 @@ import type { DlqEntryFull } from '@/lib/bqTypes';
 import { downloadCsv } from '@/lib/exportFile';
 import { FLOW_BULK_RETRY_UNAVAILABLE } from '@/lib/flowMutationSafety';
 import type { QueueSummary } from '@/lib/types';
+import { usePageSearchParams } from '@/lib/usePageSearchParams';
 import { usePolledData } from '@/lib/usePolledData';
 import { DlqFilters, DlqQueueGrid, DlqSummary } from './dlq/DlqProControls';
 import { DlqProTable } from './dlq/DlqProTable';
@@ -25,7 +25,7 @@ export function DlqPro() {
   const connKey = useConnectionStore(
     (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
   );
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = usePageSearchParams();
   const {
     queue,
     page,

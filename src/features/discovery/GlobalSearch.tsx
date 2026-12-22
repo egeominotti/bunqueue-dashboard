@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { LoadingState } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { usePageSearchParams } from '@/lib/usePageSearchParams';
 import { DiscoveryFilters } from './DiscoveryFilters';
 import { DiscoveryResults } from './DiscoveryResults';
 import { SavedViews } from './SavedViewControls';
@@ -10,7 +10,7 @@ import { queryFromSearch, queryToSearch } from './savedViews';
 import { useDiscovery } from './useDiscovery';
 
 export function GlobalSearch() {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = usePageSearchParams();
   const searchKey = params.toString();
   const query = useMemo(() => queryFromSearch(searchKey), [searchKey]);
   const { report, loading, reload } = useDiscovery(query);

@@ -1,8 +1,5 @@
-import { Unpackr } from 'msgpackr';
 import { WORKFLOW_LIMITS } from './types';
-import { decodeV1WorkflowBlob, isV1WorkflowBlob } from './v1Codec';
-
-const unpackr = new Unpackr({ structuredClone: true });
+import { decodeLegacyWorkflowBlob, decodeV1WorkflowBlob, isV1WorkflowBlob } from './v1Codec';
 
 export function decodeWorkflowValue(
   blob: Uint8Array | null | undefined,
@@ -15,7 +12,7 @@ export function decodeWorkflowValue(
     throw new Error(`Workflow ${label} exceeds the ${cap}-byte inspection limit`);
   }
   try {
-    return isV1WorkflowBlob(blob) ? decodeV1WorkflowBlob(blob) : unpackr.unpack(blob);
+    return isV1WorkflowBlob(blob) ? decodeV1WorkflowBlob(blob) : decodeLegacyWorkflowBlob(blob);
   } catch (error) {
     throw new Error(`Could not decode workflow ${label}: ${(error as Error).message}`);
   }

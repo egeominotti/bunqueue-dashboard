@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { Packr } from 'msgpackr';
 import { act, createElement, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ServerConfig } from '../agent/manager';
@@ -20,6 +19,7 @@ import {
   WorkflowStartOptionsFields,
 } from '../src/features/workflows/ui/WorkflowCancelControl';
 import { ensureDom, settle } from './domSetup';
+import { Packr } from './legacy-msgpack.helpers';
 
 const packr = new Packr({ structuredClone: true });
 const realConfirm = window.confirm;

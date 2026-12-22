@@ -20,7 +20,10 @@ import { installAgentShutdown } from '../agent/shutdown';
 import { WorkflowRuntime } from '../agent/workflow/runtime';
 import { assertSupportedBunVersion } from './bunVersion';
 import { parseServeCli, type ServeCliConfig } from './serveCli';
+import { formatInteractiveBanner } from './serveBanner';
+import { ensureLocalBroker } from './serveBroker';
 import { createServeHandler } from './serveHandler';
+import { dashboardHomeDefaults } from './serveHome';
 import { type ServeOperations, serveOperationsFromEnv } from './serveOps';
 import {
   isLoopbackBind,
@@ -36,9 +39,7 @@ import {
   buildServeRuntimeEnv,
   formatBindError,
   formatBindUrl,
-  formatInteractiveBanner,
   openBrowserUrl,
-  probeBrokerHealth,
   selectAvailablePort,
 } from './serveRuntime';
 
@@ -134,6 +135,7 @@ async function main(config: ServeCliConfig): Promise<void> {
 
   // Keep ProcessManager out of policy-only test imports.
   const { ProcessManager } = await import('../agent/manager');
+  if (controlTarget.mode === 'managed') Object.assign(process.env, dashboardHomeDefaults(process.env));
   const mgr = new ProcessManager(undefined, agentConfigStore());
   const workflowRuntime = new WorkflowRuntime();
   const backupRunner = new BunqueueBackupRunner();
@@ -141,50 +143,36 @@ async function main(config: ServeCliConfig): Promise<void> {
   const relayRuntime = new RelayInspectorRuntime();
   const lifecycle = new AgentLifecycleGate();
   const proxyShutdown = new AbortController();
-  const localAgentHandle = createFetchHandler(
-    mgr,
-    {
-      allowedOrigins,
-      allowedHosts,
-      token,
-      controlTarget,
-      managedProxyPath,
-      managedProxyUrl: api,
-      shutdownSignal: proxyShutdown.signal,
-      governance,
-    },
-    workflowRuntime,
-    backupRunner,
-    queueRuntime,
-    lifecycle,
-    relayRuntime
-  );
-  const remoteAgentHandle = createFetchHandler(
-    mgr,
-    {
-      allowedOrigins,
-      allowedHosts,
-      token,
-      requireTokenForAll: true,
-      controlTarget,
-      managedProxyPath,
-      managedProxyUrl: api,
-      shutdownSignal: proxyShutdown.signal,
-      governance,
-    },
-    workflowRuntime,
-    backupRunner,
-    queueRuntime,
-    lifecycle,
-    relayRuntime
-  );
+  const agentHandle = (requireTokenForAll: boolean) =>
+    createFetchHandler(
+      mgr,
+      {
+        allowedOrigins,
+        allowedHosts,
+        token,
+        requireTokenForAll,
+        controlTarget,
+        managedProxyPath,
+        managedProxyUrl: api,
+        shutdownSignal: proxyShutdown.signal,
+        governance,
+      },
+      workflowRuntime,
+      backupRunner,
+      queueRuntime,
+      lifecycle,
+      relayRuntime
+    );
+  const localAgentHandle = agentHandle(false);
+  const remoteAgentHandle = agentHandle(true);
   const stopAccepting: Array<() => unknown | Promise<unknown>> = [
     () => (operations.state.draining = true),
     () => proxyShutdown.abort(new Error('Dashboard is shutting down')),
     () => remoteAgentHandle.beginShutdown(),
   ];
   // Register before opening listeners so no startup window uses default signal handling.
-  installAgentShutdown(localAgentHandle, { stopAccepting });
+  const announce = interactive ? () => console.log('\n  Stopping...') : undefined;
+  installAgentShutdown(localAgentHandle, { stopAccepting, announce });
   const onError = () => withSecurityHeaders(new Response('Internal error', { status: 500 }));
 
   let boundLabel: 'Agent' | 'Dashboard' = 'Agent';
@@ -240,19 +228,26 @@ async function main(config: ServeCliConfig): Promise<void> {
   }
 
   const dashboardUrl = formatBindUrl(host, port, basePath);
+  const broker = await ensureLocalBroker({
+    api,
+    enabled:
+      controlTarget.mode === 'managed' &&
+      !governance.readOnly &&
+      (config.start || (interactive && !config.apiExplicit)),
+    manager: mgr,
+  });
   if (interactive) {
-    const brokerState = await probeBrokerHealth(api, 300);
     console.log(
       formatInteractiveBanner({
         version: pkg.version,
         dashboardUrl,
         apiUrl: api,
-        brokerState,
-        agentUrl: `http://127.0.0.1:${agentPort}`,
-        managementMode: controlTarget.mode,
+        broker,
+        managed: controlTarget.mode === 'managed',
         portFallbackFrom: portSelection.fallbackFrom,
-        agentPortFallbackFrom: agentPortSelection.fallbackFrom,
         warnings,
+        color: !env.NO_COLOR,
+        home: env.HOME,
       })
     );
   } else {
@@ -260,6 +255,7 @@ async function main(config: ServeCliConfig): Promise<void> {
       {
         dashboard: dashboardUrl,
         apiProxy: api,
+        broker,
         agent: `http://127.0.0.1:${agentPort}/control`,
         agentBridge,
         remoteBridgePolicy,
@@ -284,9 +280,11 @@ if (import.meta.main) {
   if (action.mode === 'db-read') {
     const { runDatabaseReadProcess } = await import('../agent/db/readProcessMain');
     await runDatabaseReadProcess();
-  } else if (action.mode === 'backup-cli') {
-    const { runStandaloneBackupCli } = await import('../agent/backup/standaloneCli');
-    await runStandaloneBackupCli(action.args);
+  } else if (action.mode === 'bunqueue-cli') {
+    const { runBundledBunqueueCli } = await import('../agent/backup/standaloneCli');
+    await runBundledBunqueueCli(action.args);
+  } else if (action.mode === 'update') {
+    await (await import('./selfUpdate')).runSelfUpdate();
   } else if (action.mode === 'help' || action.mode === 'version') {
     console.log(action.text);
     process.exit(action.exitCode);

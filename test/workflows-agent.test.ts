@@ -1,11 +1,11 @@
 import { Database } from 'bun:sqlite';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
-import { Packr } from 'msgpackr';
 import { MissingDbError } from '../agent/db';
 import { ProcessManager } from '../agent/manager';
 import { createFetchHandler } from '../agent/server';
 import { workflowExecution, workflowExecutions, workflowStats } from '../agent/workflows';
+import { Packr } from './legacy-msgpack.helpers';
 
 const paths: string[] = [];
 const packr = new Packr({ structuredClone: true });

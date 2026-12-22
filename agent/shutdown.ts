@@ -9,6 +9,8 @@ export interface AgentShutdownOptions {
   /** Stop listeners synchronously; returned promises drain in-flight HTTP requests. */
   stopAccepting?: Array<() => unknown | Promise<unknown>>;
   graceMs?: number;
+  /** Say that the shutdown began; defaults to a log line. */
+  announce?: (signal: string) => void;
   /** Test seam; production uses process.exit. */
   exit?: (code: number) => void;
 }
@@ -41,7 +43,8 @@ export function createAgentShutdown(
       return;
     }
     shuttingDown = true;
-    logger.info({ signal }, 'signal received, draining agent and managed server');
+    if (options.announce) options.announce(signal);
+    else logger.info({ signal }, 'signal received, draining agent and managed server');
 
     const drains = (options.stopAccepting ?? []).map(invoke);
     const beginning = invoke(() => handle.beginShutdown());

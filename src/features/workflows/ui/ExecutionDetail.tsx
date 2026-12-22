@@ -1,9 +1,9 @@
 import { memo } from 'react';
-import { useSearchParams } from 'react-router';
 import { ErrorState, LoadingState, OfflineBanner } from '@/components/ui/feedback';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { WorkflowStoreKind } from '@/lib/bqTypes';
 import { cn } from '@/lib/cn';
+import { usePageSearchParams } from '@/lib/usePageSearchParams';
 import { usePolledData } from '@/lib/usePolledData';
 import type { WorkflowControlRepository } from '../application/WorkflowControlRepository';
 import type { WorkflowRepository } from '../application/WorkflowRepository';
@@ -63,7 +63,7 @@ function ExecutionDetailContent({
   onSelect: (id: string) => void;
   onApplied?: () => void | Promise<void>;
 }) {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = usePageSearchParams();
   const rawTab = params.get('tab');
   const tab = isWorkflowDetailTab(rawTab) ? rawTab : 'summary';
   const { data, error, loading, refetch } = usePolledData(

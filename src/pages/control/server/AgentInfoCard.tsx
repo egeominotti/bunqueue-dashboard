@@ -34,10 +34,11 @@ export function AgentInfoCard({ agentBase }: { agentBase: string }) {
               <Code>HTTP_PORT</Code> and <Code>TCP_PORT</Code>, plus <Code>BUNQUEUE_DATA_PATH</Code>{' '}
               only for SQLite. Memory and PostgreSQL modes remove every SQLite path alias before
               launch. Any <span className="text-fg">Environment variables</span> you add are
-              included too. The default{' '}
-              <Code>{`bunx bunqueue@${dependencies.bunqueue} start`}</Code> resolves the verified
-              release; pointing the command at a local entry (e.g.{' '}
-              <Code>bun run /path/to/bunqueue/src/main.ts</Code>) works without one.
+              included too. The default <Code>builtin</Code> runs the Bunqueue{' '}
+              {dependencies.bunqueue} that ships with the dashboard, with nothing to download. It
+              listens on this computer only: add <Code>HOST=0.0.0.0</Code> to accept workers from
+              other machines. Any other command (e.g.{' '}
+              <Code>bun run /path/to/bunqueue/src/main.ts</Code>) runs exactly as written.
             </p>
           </div>
 

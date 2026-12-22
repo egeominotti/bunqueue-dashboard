@@ -16,7 +16,7 @@ Pick the option that matches where Bunqueue runs and what you need from the dash
 | Replicas behind an Ingress | Docker image with the Helm chart | [Kubernetes](/deploy/kubernetes) |
 | A static site on a CDN | Static build (`dist/`) | [Hosting Platforms](/deploy/platforms) |
 
-<CopyCommand command="curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh && bunqueue-dashboard --open" label="Copy native install command" />
+<CopyCommand command="curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh" label="Copy native install command" />
 
 ## What each option includes
 

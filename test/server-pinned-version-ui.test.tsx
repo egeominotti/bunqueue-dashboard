@@ -9,9 +9,10 @@ import { render, installStableFixHooks } from './control-pages-stable-fixes.help
 
 installStableFixHooks();
 test('server instructions and configuration placeholder use the pinned managed release', () => {
-  const command = `bunx bunqueue@${manifest.dependencies.bunqueue} start`;
+  const release = `Bunqueue ${manifest.dependencies.bunqueue} that ships with`;
   const info = render(createElement(AgentInfoCard, { agentBase: 'http://127.0.0.1:6800' }));
-  expect(info.host.textContent).toContain(command);
+  expect(info.host.textContent).toContain(release);
+  expect(info.host.textContent).toContain('HOST=0.0.0.0');
   const config = render(
     createElement(ConfigCard, {
       status: demoStatus() as unknown as ServerStatus,
@@ -21,7 +22,7 @@ test('server instructions and configuration placeholder use the pinned managed r
     })
   );
   expect(config.host.querySelector<HTMLInputElement>('[name="server-command"]')?.placeholder).toBe(
-    command
+    'builtin'
   );
-  expect(config.host.textContent).toContain(`Bunqueue ${manifest.dependencies.bunqueue} with bunx`);
+  expect(config.host.textContent).toContain(release);
 });

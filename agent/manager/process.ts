@@ -1,6 +1,6 @@
 import { copyConfig, defaultConfig, validateConfigPatch, validateServerConfig } from './config';
 import { ProcessLogs } from './logs';
-import { splitCommandLine } from './commandLine';
+import { keepBuiltinLocal, launchArgv } from '../bunqueueCli';
 import { ManagedProcessStuckError } from './errors';
 import type { ConfigStore } from './configStore';
 import { databaseStats } from './storage';
@@ -114,7 +114,7 @@ export class ProcessManager {
 
     const launchConfig = validateServerConfig(this.config);
     const storageMode = validateManagedStorage(launchConfig);
-    const [command, ...args] = splitCommandLine(launchConfig.command);
+    const [command, ...args] = launchArgv(launchConfig.command);
     this.status = 'starting';
     this.exitCode = null;
     const token = ++this.procToken;
@@ -125,6 +125,7 @@ export class ProcessManager {
       TCP_PORT: String(launchConfig.tcpPort),
       BUNQUEUE_DATA_PATH: launchConfig.dataPath,
     };
+    keepBuiltinLocal(launchConfig.command, env);
     if (storageMode !== 'sqlite') removeSqlitePaths(env);
 
     try {

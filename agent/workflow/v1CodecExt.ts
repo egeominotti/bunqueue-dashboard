@@ -1,5 +1,5 @@
 /**
- * Extension decoders and cyclic/shared reference resolution for Bunqueue native v1 workflow blobs.
+ * Extension decoders and cyclic/shared reference resolution for Bunqueue workflow blobs.
  */
 
 const MAX_EXT_BIGINT_BYTES = 64;
@@ -33,10 +33,18 @@ export interface RefEntry {
   used: boolean;
 }
 
+/** Field names of one record shape. `highByte` tells one byte ids from two byte ids. */
+export interface RecordShape {
+  readonly keys: readonly string[];
+  readonly highByte: number;
+}
+
 export interface DecoderState {
   readonly buf: Uint8Array;
   readonly view: DataView;
   readonly end: number;
+  /** Record shapes seen so far in a pre-2.9.28 blob; null for a native v1 blob. */
+  readonly shapes: Map<number, RecordShape> | null;
   refs: Map<number, RefEntry> | null;
   pos: number;
 }
@@ -58,7 +66,10 @@ function allocateRefPlaceholder(s: DecoderState): unknown {
   if (s.pos >= s.end) return {};
   const next = s.buf[s.pos]!;
   if ((next >= 0x90 && next <= 0x9f) || next === 0xdc || next === 0xdd) return [];
-  if (next === 0xd4 && s.pos + 1 < s.end) {
+  if (s.shapes && ((next >= 0x80 && next <= 0x8f) || next === 0xde || next === 0xdf)) {
+    return new Map();
+  }
+  if (next >= 0xd4 && next <= 0xd8 && s.pos + 1 < s.end) {
     const ext = s.buf[s.pos + 1]!;
     if (ext === 0x6d) return new Map();
     if (ext === 0x73) return new Set();

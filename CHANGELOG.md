@@ -15,6 +15,37 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-22
+
+### Added
+
+- **One command and it works:** `bunqueue-dashboard` now starts the Bunqueue it contains when none is running, waits until it answers, and prints the dashboard address, the worker address and the data file. It does so in a terminal without `--url`; services and scripts opt in with `--start`, and `--attach` turns it off. It never starts a second server when a port is taken.
+- **New first screen:** when Bunqueue is not running, pages offer **Start Bunqueue** and **Connect to a server** instead of a red error.
+- **`bunqueue-dashboard update`:** downloads the latest release, checks its SHA-256 and replaces the program in one step. If anything fails, the installed program stays as it was.
+- **New installer:** progress bar, compressed and verified download, automatic `PATH` setup, and the dashboard opens at the end. It skips the download when the program is current. New options `--no-modify-path` and `--no-start`; `--uninstall` also removes the `PATH` line and keeps your data. The Windows installer does the same.
+
+### Changed
+
+- **The default launch command is `builtin`:** it runs the Bunqueue that ships with the dashboard instead of `bunx bunqueue`, so nothing is downloaded and the native program no longer needs Bun. **It accepts connections from this computer only.** If workers on other machines connect to a Bunqueue started by the dashboard, add `HOST=0.0.0.0` to its extra environment variables. Saved launch commands keep working as written.
+- **Settings and data live in `~/.bunqueue-dashboard`** whatever folder you start from. Files an earlier version created in the launch folder stay in use.
+- **Smaller and faster native program:** it is compiled ahead of time. On an Apple silicon Mac the dashboard answers in 11 ms instead of 37, Bunqueue in 14 ms instead of 44, and the program takes 78 MB on disk instead of 143. The download is about 24 MB, or 35 MB on Windows and on Linux without `xz`. CPU-bound steps in your own workflow module run slower there; see the Workflows guide.
+- **Faster pages over a network:** the native program and `bunx` now send the web files compressed and let browsers keep them, as the Docker image already did. The first visit downloads 246 KB instead of 594, and later visits 8 KB. An update is still picked up at once.
+- **Shorter README and quickstart.**
+
+### Fixed
+
+- **Workflow modules in the native program:** a module that imports a package, such as `bunqueue/workflow`, failed with `Cannot find package`. It now loads.
+- **Pulled back to the previous page:** leaving Workflows, Flows, Jobs, Failures, Search, DLQ or the Job Inspector while the next page was still loading could return you to the page you had just left.
+- **Connection dot after a start:** it turns green within 2 seconds instead of up to 15.
+
+### Removed
+
+- **`msgpackr`:** `bunqueue` is the only runtime dependency. Workflow data written before Bunqueue 2.9.28 is still readable. The npm package no longer contains the build manifest and the social image.
+
+### Tests
+
+- Every native program is installed, updated, uninstalled and started from an empty home folder, and runs a user workflow, on Linux, macOS and Windows before a release.
+
 ## [1.6.9] - 2026-12-22
 
 ### Fixed
@@ -2067,7 +2098,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.9...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.9...v1.7.0
 [1.6.9]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.8...v1.6.9
 [1.6.8]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.7...v1.6.8
 [1.6.7]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.6...v1.6.7

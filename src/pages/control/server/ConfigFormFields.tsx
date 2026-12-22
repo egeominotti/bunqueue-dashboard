@@ -24,7 +24,7 @@ export function ConfigFormFields({
     <>
       <Field
         label="Command"
-        hint={`The exact command the agent runs to launch bunqueue. It receives HTTP_PORT and TCP_PORT; BUNQUEUE_DATA_PATH is injected only for SQLite and removed in non-SQLite modes. The default resolves Bunqueue ${dependencies.bunqueue} with bunx; offline installs can point at a local entry.`}
+        hint={`The exact command the agent runs to launch bunqueue. It receives HTTP_PORT and TCP_PORT; BUNQUEUE_DATA_PATH is injected only for SQLite and removed in non-SQLite modes. builtin runs the Bunqueue ${dependencies.bunqueue} that ships with the dashboard, reachable only from this computer unless you add HOST=0.0.0.0 below.`}
       >
         <Input
           name="server-command"
@@ -33,7 +33,7 @@ export function ConfigFormFields({
           value={value.command}
           disabled={busy}
           onChange={(e) => onPatch({ command: e.target.value })}
-          placeholder={`bunx bunqueue@${dependencies.bunqueue} start`}
+          placeholder="builtin"
         />
       </Field>
       <div className="grid grid-cols-2 gap-3">

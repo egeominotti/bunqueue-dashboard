@@ -1,4 +1,4 @@
-import { fileURLToPath } from 'node:url';
+import { bunqueueCliArgv } from '../bunqueueCli';
 import { isCompiledModule } from '../compiledRuntime';
 import type { BackupOperation } from './runner';
 
@@ -24,11 +24,11 @@ export function backupProcessSpawnArgs(selection: BackupSpawnSelection): string[
     if (!selection.execPath) {
       throw new Error('Compiled executable path is required to run Bunqueue backup commands');
     }
-    return [selection.execPath, '--bq-backup', ...tail];
+    return bunqueueCliArgv(tail, { compiled: true, execPath: selection.execPath });
   }
   const bun = selection.bunPath ?? selection.execPath;
   if (!bun) throw new Error('The Bun executable is required to run Bunqueue backup commands');
-  return [bun, selection.cliPath ?? bunqueueCliPath(), ...tail];
+  return bunqueueCliArgv(tail, { compiled: false, execPath: bun, cliPath: selection.cliPath });
 }
 
 export async function executeBackupProcess(
@@ -80,11 +80,6 @@ export async function executeBackupProcess(
   } finally {
     signal.removeEventListener('abort', abort);
   }
-}
-
-function bunqueueCliPath(): string {
-  const main = import.meta.resolve('bunqueue');
-  return fileURLToPath(new URL('./cli/index.js', main));
 }
 
 async function readBounded(stream: ReadableStream<Uint8Array>): Promise<string> {

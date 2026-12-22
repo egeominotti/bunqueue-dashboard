@@ -6,15 +6,15 @@ import { backupProcessSpawnArgs } from '../agent/backup/processExecutor';
 import { parseServeCli } from '../scripts/serveCli';
 
 describe('standalone backup CLI submode', () => {
-  test('parseServeCli routes --bq-backup to backup-cli with forwarded arguments', () => {
-    const action = parseServeCli(['--bq-backup', '--json', 'backup', 'status']);
+  test('parseServeCli routes --bq-cli to bunqueue-cli with forwarded arguments', () => {
+    const action = parseServeCli(['--bq-cli', '--json', 'backup', 'status']);
     expect(action).toEqual({
-      mode: 'backup-cli',
+      mode: 'bunqueue-cli',
       args: ['--json', 'backup', 'status'],
     });
   });
 
-  test('backupProcessSpawnArgs selects self --bq-backup when compiled and bun CLI in source mode', () => {
+  test('backupProcessSpawnArgs selects self --bq-cli when compiled and bun CLI in source mode', () => {
     expect(
       backupProcessSpawnArgs({
         compiled: true,
@@ -26,7 +26,7 @@ describe('standalone backup CLI submode', () => {
       })
     ).toEqual([
       '/opt/bunqueue-dashboard',
-      '--bq-backup',
+      '--bq-cli',
       '--json',
       'backup',
       'restore',
@@ -52,14 +52,14 @@ describe('standalone backup CLI submode', () => {
     ]);
   });
 
-  test('serve.ts --bq-backup executes the pinned bunqueue backup CLI in an isolated subprocess', async () => {
+  test('serve.ts --bq-cli executes the pinned bunqueue backup CLI in an isolated subprocess', async () => {
     const scratch = await mkdtemp(join(tmpdir(), 'bq-standalone-backup-cli-'));
     try {
       const child = Bun.spawn(
         [
           process.execPath,
           resolve(import.meta.dir, '../scripts/serve.ts'),
-          '--bq-backup',
+          '--bq-cli',
           '--json',
           'backup',
           'status',

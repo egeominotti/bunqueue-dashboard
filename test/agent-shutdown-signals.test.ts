@@ -18,6 +18,7 @@ describe('agent signal shutdown', () => {
     const signal = createAgentShutdown(handle, {
       graceMs: 10_000,
       exit: (code) => exits.push(code),
+      announce: (name) => events.push(`announce:${name}`),
       stopAccepting: [
         () => {
           events.push('listener:stop');
@@ -29,7 +30,12 @@ describe('agent signal shutdown', () => {
     signal('SIGTERM');
     await eventually(() => exits.length === 1);
 
-    expect(events).toEqual(['listener:stop', 'handler:begin', 'handler:shutdown']);
+    expect(events).toEqual([
+      'announce:SIGTERM',
+      'listener:stop',
+      'handler:begin',
+      'handler:shutdown',
+    ]);
     expect(exits).toEqual([0]);
   });
 

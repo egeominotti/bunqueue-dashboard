@@ -1,10 +1,10 @@
 import { type Dispatch, type SetStateAction, useLayoutEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
 import type { QueueSummaryFull } from '@/lib/bqTypes';
 import {
   currentControlConnectionEpoch,
   useControlConnectionEpoch,
 } from '@/lib/controlConnectionEpoch';
+import { usePageSearchParams } from '@/lib/usePageSearchParams';
 import { JOB_SORT_ORDERS, JOB_STATUSES, type JobSortOrder, type JobStatusFilter } from './model';
 
 const EMPTY_SELECTION = new Set<string>();
@@ -15,7 +15,7 @@ const EMPTY_SELECTION = new Set<string>();
  * selected IDs cannot briefly become actionable under a different target.
  */
 export function useJobsView(summary: QueueSummaryFull[] | null) {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = usePageSearchParams();
   const requestedQueue = params.get('queue') ?? '';
   const requestedStatus = params.get('status') as JobStatusFilter | null;
   const requestedSort = params.get('sort') as JobSortOrder | null;

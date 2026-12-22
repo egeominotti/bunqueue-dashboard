@@ -1,117 +1,25 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { createHash } from 'node:crypto';
-import {
-  closeSync,
-  existsSync,
-  fstatSync,
-  mkdtempSync,
-  openSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import {
+  cleanUpInstallers,
+  currentPlatformSuffix,
+  INSTALL_SH,
+  makeTempDir,
+  pathWithoutXz,
+  readInstalledBinary,
+  ROOT,
+  runInstaller,
+  sha256,
+  startMockReleaseServer,
+  tarXz,
+} from './install-scripts.helpers';
 
-const ROOT = join(import.meta.dir, '..');
-const INSTALL_SH = join(ROOT, 'install.sh');
 const INSTALL_PS1 = join(ROOT, 'install.ps1');
 const PAGES_YML = join(ROOT, '.github', 'workflows', 'pages.yml');
 
-const servers: Array<ReturnType<typeof Bun.serve>> = [];
-const tempDirs: string[] = [];
-
-afterEach(() => {
-  for (const server of servers.splice(0)) server.stop(true);
-  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
-
-function sha256(content: string): string {
-  return createHash('sha256').update(content).digest('hex');
-}
-
-function currentPlatformSuffix(): string {
-  const os = process.platform === 'darwin' ? 'darwin' : 'linux';
-  const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
-  return `${os}-${arch}`;
-}
-
-function makeTempDir(prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
-
-async function runInstaller(args: string[], env: Record<string, string>) {
-  const proc = Bun.spawn(['/bin/sh', INSTALL_SH, ...args], {
-    cwd: ROOT,
-    env: {
-      PATH: process.env.PATH ?? '/usr/bin:/bin',
-      HOME: env.HOME ?? tmpdir(),
-      ...env,
-    },
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { stdout, stderr, exitCode };
-}
-
-function startMockReleaseServer(options: {
-  latestLocation?: string;
-  v190Payload: string;
-  v191Payload: string;
-  v190Checksums?: string;
-  v191Checksums?: string;
-}) {
-  const suffix = currentPlatformSuffix();
-  const asset190 = `bunqueue-dashboard-v1.9.0-${suffix}`;
-  const asset191 = `bunqueue-dashboard-v1.9.1-${suffix}`;
-  const sums190 = options.v190Checksums ?? `${sha256(options.v190Payload)}  ${asset190}\n`;
-  const sums191 = options.v191Checksums ?? `${sha256(options.v191Payload)}  ${asset191}\n`;
-
-  const server = Bun.serve({
-    port: 0,
-    hostname: '127.0.0.1',
-    fetch(req) {
-      const { pathname } = new URL(req.url);
-      if (pathname === '/releases/latest') {
-        return new Response(null, {
-          status: 302,
-          headers: { location: options.latestLocation ?? '/releases/tag/v1.9.0' },
-        });
-      }
-      if (pathname.startsWith('/releases/tag/')) return new Response('ok');
-      if (pathname === `/releases/download/v1.9.0/${asset190}`) {
-        return new Response(options.v190Payload);
-      }
-      if (pathname === '/releases/download/v1.9.0/SHA256SUMS') return new Response(sums190);
-      if (pathname === `/releases/download/v1.9.1/${asset191}`) {
-        return new Response(options.v191Payload);
-      }
-      if (pathname === '/releases/download/v1.9.1/SHA256SUMS') return new Response(sums191);
-      return new Response('not found', { status: 404 });
-    },
-  });
-  servers.push(server);
-  return `http://127.0.0.1:${server.port}/releases`;
-}
-
-function readInstalledBinary(path: string): { content: string; mode: number } {
-  const fd = openSync(path, 'r');
-  try {
-    return {
-      content: readFileSync(fd, 'utf8'),
-      mode: fstatSync(fd).mode,
-    };
-  } finally {
-    closeSync(fd);
-  }
-}
+afterEach(cleanUpInstallers);
 
 describe('production native installers', () => {
   test('install.sh passes POSIX sh syntax check and avoids non-portable mawk regex intervals', async () => {
@@ -133,7 +41,7 @@ describe('production native installers', () => {
     });
     expect(fresh.exitCode).toBe(0);
     expect(fresh.stdout).toContain('v1.9.0');
-    expect(fresh.stdout).toContain('export PATH=');
+    expect(fresh.stdout).toContain('bunqueue-dashboard --open');
 
     const binPath = join(installDir, 'bunqueue-dashboard');
     const installed = readInstalledBinary(binPath);
@@ -155,6 +63,121 @@ describe('production native installers', () => {
 
     const uninstallAgain = await runInstaller(['--dir', installDir, '--uninstall'], {});
     expect(uninstallAgain.exitCode).toBe(0);
+  });
+
+  test.each([
+    ['the smallest download', '.tar.xz', () => process.env.PATH ?? '/usr/bin:/bin'],
+    ['gzip on a system that cannot open xz', '.gz', pathWithoutXz],
+  ])('picks %s and skips it when already up to date', async (_, extension, path) => {
+    const installDir = makeTempDir('bq-install-packed-');
+    const payload = `#!/bin/sh\n${'# padding\n'.repeat(500)}echo v1.9.0\n`;
+    const requests: string[] = [];
+    const env = {
+      PATH: path(),
+      BUNQUEUE_DASHBOARD_RELEASE_BASE_URL: startMockReleaseServer({
+        v190Payload: payload,
+        v191Payload: 'unused',
+        packed190: { '.gz': gzipSync(payload), '.tar.xz': tarXz(payload) },
+        requests,
+      }),
+    };
+    const asset = `bunqueue-dashboard-v1.9.0-${currentPlatformSuffix()}`;
+    const first = await runInstaller(['--dir', installDir], env);
+    expect(first.stderr).toBe('');
+    expect(first.exitCode).toBe(0);
+    const installed = readInstalledBinary(join(installDir, 'bunqueue-dashboard'));
+    expect(installed.content).toBe(payload);
+    expect(installed.mode & 0o777).toBe(0o755);
+    expect(readdirSync(installDir)).toEqual(['bunqueue-dashboard']);
+    expect(requests).toEqual(['latest', 'SHA256SUMS', `${asset}${extension}`]);
+
+    requests.length = 0;
+    const again = await runInstaller(['--dir', installDir], env);
+    expect(again.exitCode).toBe(0);
+    expect(again.stdout).toContain('already up to date');
+    expect(requests).toEqual(['latest', 'SHA256SUMS']);
+  });
+
+  test('rejects a compressed download that does not match its checksum', async () => {
+    const installDir = makeTempDir('bq-install-gzip-bad-');
+    const asset = `bunqueue-dashboard-v1.9.0-${currentPlatformSuffix()}`;
+    const res = await runInstaller(['--dir', installDir], {
+      BUNQUEUE_DASHBOARD_RELEASE_BASE_URL: startMockReleaseServer({
+        v190Payload: 'good',
+        v191Payload: 'unused',
+        packed190: { '.gz': gzipSync('tampered') },
+        v190Checksums: `${sha256('good')}  ${asset}\n${'0'.repeat(64)}  ${asset}.gz\n`,
+      }),
+    });
+    expect(res.exitCode).toBe(1);
+    expect(res.stderr.toLowerCase()).toContain('checksum');
+    expect(readdirSync(installDir)).toEqual([]);
+  });
+
+  test.each([
+    ['/bin/zsh', '.zshrc', 'export PATH='],
+    ['/usr/bin/fish', '.config/fish/conf.d/bunqueue-dashboard.fish', 'fish_add_path'],
+    ['/bin/dash', '.profile', 'export PATH='],
+  ])('%s: puts the command on PATH once and uninstall takes it back', async (shell, file, line) => {
+    const home = makeTempDir('bq-install-home-');
+    const installDir = join(home, 'my bin');
+    const profile = join(home, file);
+    const own = 'alias mine=1';
+    if (!shell.endsWith('fish')) writeFileSync(profile, own);
+    const env = {
+      HOME: home,
+      SHELL: shell,
+      BUNQUEUE_DASHBOARD_RELEASE_BASE_URL: startMockReleaseServer({
+        v190Payload: 'one',
+        v191Payload: 'two',
+      }),
+    };
+    expect((await runInstaller(['--dir', installDir], env)).stdout).toContain(file);
+    await runInstaller(['--dir', installDir, '--version', '1.9.1'], env);
+    const written = readFileSync(profile, 'utf8');
+    expect(written.split(line)).toHaveLength(2);
+    expect(written).toContain(installDir);
+
+    expect((await runInstaller(['--dir', installDir, '--uninstall'], env)).exitCode).toBe(0);
+    if (shell.endsWith('fish')) expect(existsSync(profile)).toBe(false);
+    else expect(readFileSync(profile, 'utf8').trim()).toBe(own);
+  });
+
+  test('never writes a relative folder or shell syntax to the profile', async () => {
+    const home = makeTempDir('bq-install-home-');
+    const env = {
+      HOME: home,
+      BUNQUEUE_DASHBOARD_RELEASE_BASE_URL: startMockReleaseServer({
+        v190Payload: 'one',
+        v191Payload: 'two',
+      }),
+    };
+    const odd = join(home, 'a$(touch pwned)b');
+    expect((await runInstaller(['--dir', odd], env)).exitCode).toBe(0);
+    expect(existsSync(join(odd, 'bunqueue-dashboard'))).toBe(true);
+    expect(existsSync(join(home, '.zshrc'))).toBe(false);
+
+    expect((await runInstaller(['--dir', './bin'], env, home)).exitCode).toBe(0);
+    expect(readFileSync(join(home, '.zshrc'), 'utf8')).toMatch(/PATH="\/.*\/bin:/);
+  });
+
+  test('leaves the shell profile alone when asked, or when PATH already has the folder', async () => {
+    const home = makeTempDir('bq-install-home-');
+    const installDir = join(home, 'bin');
+    const env = {
+      HOME: home,
+      BUNQUEUE_DASHBOARD_RELEASE_BASE_URL: startMockReleaseServer({
+        v190Payload: 'one',
+        v191Payload: 'two',
+      }),
+    };
+    const manual = await runInstaller(['--dir', installDir, '--no-modify-path'], env);
+    expect(manual.stdout).toContain(`export PATH="${installDir}:$PATH"`);
+    const present = { ...env, PATH: `${installDir}:${process.env.PATH}` };
+    expect(
+      (await runInstaller(['--dir', installDir, '--version', 'v1.9.1'], present)).exitCode
+    ).toBe(0);
+    expect(readdirSync(home)).toEqual(['bin']);
   });
 
   test('fails closed on SHA-256 mismatch and preserves existing binary', async () => {
@@ -246,6 +269,8 @@ describe('production native installers', () => {
     expect(ps1).toContain('Uninstall');
     expect(ps1).toContain('(?:[?#].*)?$');
     expect(ps1).toContain('Release base URL must use https://');
+    expect(ps1).toContain('GZipStream');
+    expect(ps1).toContain('NoStart');
     expect(ps1).not.toContain('api.github.com');
   });
 

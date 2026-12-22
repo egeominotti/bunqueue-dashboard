@@ -48,7 +48,7 @@ The status dot and top bar show the process state. Green: running and healthy. A
 | **Storage** | A proportional bar for the SQLite file and its `-wal` and `-shm` sidecars, total size on disk, copyable path, and last write time. |
 | **Process logs** | A rolling tail of the last ~800 lines, colored by stream (`stdout`, `stderr`, `sys`). |
 
-The default command is `bunx bunqueue start`, pinned to the Bunqueue version in `package.json`. Before each SQLite start the agent creates the data path's parent folder (for example `./data`), so a fresh install starts on the first click.
+The default command, `builtin`, runs the Bunqueue that ships with the dashboard: nothing to download, and no Bun needed with the native program. It accepts connections from this computer only. To accept workers from other machines, add `HOST=0.0.0.0` to the extra environment variables and protect the server with `AUTH_TOKENS`. Any other command runs exactly as written.
 
 Preset chips cover `AUTH_TOKENS`, `LOG_LEVEL`, `LOG_FORMAT`, `TRUST_PROXY`, `TRUST_PROXY_HOPS`, `TLS_CERT_FILE`, `TLS_KEY_FILE`, `METRICS_AUTH`, `METRICS_MAX_QUEUES`, `CORS_ALLOW_ORIGIN`, `TCP_MAX_CONNECTIONS`, `TCP_AUTH_TIMEOUT_MS`, the PostgreSQL keys, retention settings, timeouts, `WEBHOOK_MAX_RETRIES`, `S3_BACKUP_ENABLED`, and `S3_BUCKET`.
 
@@ -66,7 +66,7 @@ Set `BUNQUEUE_MANAGED=0` when systemd, Docker, Kubernetes, or another supervisor
 - **PostgreSQL.** Set `BUNQUEUE_STORAGE_DRIVER=postgres`, `BUNQUEUE_POSTGRES_URL`, and the same `BUNQUEUE_POSTGRES_NAMESPACE` on every broker. Upgrade every broker in a shared namespace together across schema migrations.
 - **Workflow Engine with PostgreSQL.** Keep **Data path** on a durable folder. The agent strips SQLite path aliases from the broker environment and keeps Workflow state local.
 - **Completed jobs.** `BUNQUEUE_MAX_COMPLETED_JOBS` caps the hot in-memory and recovery snapshot without deleting durable rows. Set `BUNQUEUE_COMPLETED_RETENTION_MS` only when durable completed jobs should expire by age.
-- **Saved settings.** They persist in `.bunqueue-dashboard/config.json`, or in the file named by `AGENT_CONFIG_PATH`. On agent restart they override the initial environment defaults and do not start Bunqueue.
+- **Saved settings.** They persist in `~/.bunqueue-dashboard/config.json`, or in the file named by `AGENT_CONFIG_PATH`. On agent restart they override the initial environment defaults and do not start Bunqueue.
 
 ## API calls
 

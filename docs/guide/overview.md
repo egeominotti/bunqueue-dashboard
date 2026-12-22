@@ -69,7 +69,7 @@ The event stream keeps a 250-event buffer and updates the list about every 150 m
 - **Read-only screen.** Overview has no mutating controls. Pause, resume, promote, and server lifecycle actions live on their own screens.
 - **Six queues at most.** The table is a summary of the busiest queues. Open `/queues` for the rest.
 - **No event history.** **Recent Activity** starts empty when you load `/` and shows only events streamed in this session.
-- **Server down.** When Bunqueue is unreachable, the error panel says so and links to **Control › Server** to start it.
+- **Server down.** When Bunqueue is not running, the page offers **Start Bunqueue** or a link to connect to another server.
 - **A dash is not zero.** It means a metric has no sample yet or has a zero denominator, such as `% OK` before any job finishes.
 
 ## Related

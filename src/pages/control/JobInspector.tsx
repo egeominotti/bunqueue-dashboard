@@ -1,8 +1,9 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
+import { useLocation } from 'react-router';
 import { getBaseUrl, useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { BqError } from '@/lib/bq';
 import { confirmAction } from '@/lib/governance';
+import { usePageSearchParams } from '@/lib/usePageSearchParams';
 import { createJobLookup, type JobLookup } from './jobInspector/createJobLookup';
 import { JobInspectorContent } from './jobInspector/JobInspectorContent';
 import { JobInspectorHeader } from './jobInspector/JobInspectorHeader';
@@ -17,7 +18,7 @@ export type { JobLookupOptions, JobLookupTarget, LookupMode } from './jobInspect
 
 export function JobInspector() {
   const location = useLocation();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = usePageSearchParams();
   const connectionBaseUrl = useConnectionStore((value) => value.baseUrl);
   const connectionToken = useConnectionStore((value) => value.token);
   const idParam = params.get('id')?.trim() || null;

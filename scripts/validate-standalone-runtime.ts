@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { serialize } from 'node:v8';
 import { freePort } from './flowRuntimeSupport';
+import { verifyFirstRun } from './standaloneFirstRun';
 import { waitForPackageResponse } from './validate-package-targets';
 
 const argument = process.argv[2];
@@ -152,13 +153,13 @@ try {
     const response = await request(url, `/agent${path}`);
     assert(response.ok, `${path} failed: ${await response.text()}`);
   }
-  const backupCli = Bun.spawn([...command, '--bq-backup', 'backup', '--help'], {
+  const backupCli = Bun.spawn([...command, '--bq-cli', 'backup', '--help'], {
     cwd: scratch,
     env: { PATH: join(scratch, 'empty-bin'), SystemRoot: process.env.SystemRoot, TEMP: scratch, TMPDIR: scratch },
     stdout: 'pipe', stderr: 'pipe',
   });
   const backupCliOut = await new Response(backupCli.stdout).text();
-  assert((await backupCli.exited) === 0 && backupCliOut.toLowerCase().includes('backup'), 'Compiled --bq-backup CLI submode failed');
+  assert((await backupCli.exited) === 0 && backupCliOut.toLowerCase().includes('backup'), 'Compiled --bq-cli CLI submode failed');
   const query = await request(url, '/agent/db/query', { method: 'POST', body: JSON.stringify({ sql: 'SELECT 42 AS answer' }) });
   assert(query.ok && ((await query.json()) as DbQueryResult).rows[0]?.[0] === 42, 'Compiled SQLite query process failed');
   const csv = await request(url, '/agent/db/tables/jobs/export');
@@ -176,6 +177,7 @@ try {
   assert(restarted.configRevision !== status.configRevision, 'Revision reused across restart');
   assert(restarted.status === 'stopped', 'Restart auto-started managed server');
   await stop();
+  await verifyFirstRun(command, scratch, assert);
   console.log(JSON.stringify({ status: 'ok', platform: process.platform, arch: process.arch, bun: Bun.version, checks, source: argument === '--source' }));
 } catch (error) {
   if (runtime && runtime.exitCode === null && runtime.signalCode === null) {

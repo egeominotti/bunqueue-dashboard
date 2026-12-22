@@ -15,7 +15,7 @@ export function createLlmsPlugin() {
     details: [
       '## Facts to get right',
       '',
-      '- **Install and run:** `bunx bunqueue-dashboard`, or the native installer `curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh` then `bunqueue-dashboard`. A Docker image (`ghcr.io/egeominotti/bunqueue-dashboard`) and a Helm chart (`oci://ghcr.io/egeominotti/charts/bunqueue-dashboard`) also exist.',
+      '- **Install and run:** `bunx bunqueue-dashboard`, or the native installer `curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh`. Both include Bunqueue and start it when none is running. A Docker image (`ghcr.io/egeominotti/bunqueue-dashboard`) and a Helm chart (`oci://ghcr.io/egeominotti/charts/bunqueue-dashboard`) also exist.',
       '- **Defaults:** the dashboard serves `http://127.0.0.1:8080`, proxies `/api/*` to Bunqueue at `http://localhost:6790` (`BUNQUEUE_URL`), and runs a control agent on `127.0.0.1:6800`.',
       '- **Attach mode:** `bunqueue-dashboard --attach --url <bunqueue-url>` connects to a Bunqueue that Docker, Kubernetes, or systemd already runs, and hides the start and stop buttons.',
       '- **Remote access fails closed:** behind a proxy or on a LAN, `/api/*` and `/agent/*` answer `403` until `BUNQUEUE_TOKEN` and `AGENT_TOKEN` are set. Tokens stay in browser memory and must never go into `VITE_*` build variables.',

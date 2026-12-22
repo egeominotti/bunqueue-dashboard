@@ -6,24 +6,32 @@ export interface ServeCliConfig {
   portExplicit: boolean;
   host: string;
   api: string;
+  /** The address came from --url or BUNQUEUE_URL, so it names a server the user runs. */
+  apiExplicit: boolean;
   agentPort: number;
   agentPortExplicit: boolean;
   basePath: string;
   attach: boolean;
+  start: boolean;
   openBrowser: boolean;
 }
 
 export type ServeCliAction =
   | { mode: 'db-read' }
-  | { mode: 'backup-cli'; args: string[] }
+  | { mode: 'bunqueue-cli'; args: string[] }
+  | { mode: 'update' }
   | { mode: 'help'; exitCode: 0; text: string }
   | { mode: 'version'; exitCode: 0; text: string }
   | { mode: 'error'; exitCode: 2; message: string }
   | { mode: 'serve'; config: ServeCliConfig };
 
 export const SERVE_HELP_TEXT = `Usage: bunqueue-dashboard [options]
+       bunqueue-dashboard update
 
-Serve the Bunqueue web dashboard, same-origin /api proxy, and local control agent.
+Open the Bunqueue web dashboard. In a terminal it also starts Bunqueue when none is running.
+
+Commands:
+  update                   Replace this program with the latest verified release
 
 Options:
   -p, --port <port>        HTTP port to listen on (env: PORT, default: 8080)
@@ -31,7 +39,8 @@ Options:
   -u, --url <url>          Upstream Bunqueue HTTP URL (env: BUNQUEUE_URL, default: http://localhost:6790)
       --agent-port <port>  Loopback control agent port (env: AGENT_PORT, default: 6800)
       --base-path <path>   Mount sub-path, e.g. /internal/queue (env: BASE_PATH)
-      --attach             Attach-only mode for an external broker (env: BUNQUEUE_MANAGED=0)
+      --start              Start Bunqueue when none answers (default in a terminal without --url)
+      --attach             Never start or stop Bunqueue: it runs elsewhere (env: BUNQUEUE_MANAGED=0)
   -o, --open               Open the dashboard in your default browser
   -v, --version            Print the version and exit
   -h, --help               Show this help message and exit
@@ -152,16 +161,22 @@ export function parseServeCli(
   env: Record<string, string | undefined> = process.env
 ): ServeCliAction {
   if (argv.includes('--bq-db-read')) return { mode: 'db-read' };
-  if (argv[0] === '--bq-backup') return { mode: 'backup-cli', args: argv.slice(1) };
+  if (argv[0] === '--bq-cli') return { mode: 'bunqueue-cli', args: argv.slice(1) };
+  if (argv[0] === 'update') {
+    return argv.length === 1
+      ? { mode: 'update' }
+      : { mode: 'error', exitCode: 2, message: 'update takes no options' };
+  }
 
   let portRaw = env.PORT?.trim() || undefined;
   let portExplicit = Boolean(portRaw);
   let hostRaw = env.BIND_ADDR?.trim() || '127.0.0.1';
-  let apiRaw = env.BUNQUEUE_URL?.trim() || 'http://localhost:6790';
+  let apiRaw = env.BUNQUEUE_URL?.trim() || undefined;
   let agentPortRaw = env.AGENT_PORT?.trim() || undefined;
   let agentPortExplicit = Boolean(agentPortRaw);
   let basePathRaw = env.BASE_PATH;
   let attach = env.BUNQUEUE_MANAGED?.trim() === '0';
+  let start = false;
   let openBrowser = false;
 
   try {
@@ -226,6 +241,10 @@ export function parseServeCli(
           if (inlineValue !== undefined) throw new Error(`Option ${flag} does not accept a value`);
           attach = true;
           break;
+        case '--start':
+          if (inlineValue !== undefined) throw new Error(`Option ${flag} does not accept a value`);
+          start = true;
+          break;
         case '-o':
         case '--open':
           if (inlineValue !== undefined) throw new Error(`Option ${flag} does not accept a value`);
@@ -239,8 +258,9 @@ export function parseServeCli(
     const port = portRaw ? parsePort(portRaw, 'PORT') : 8080;
     const agentPort = agentPortRaw ? parsePort(agentPortRaw, 'AGENT_PORT') : 6800;
     const host = validateBindHost(hostRaw);
-    const api = normalizeApiOrigin(apiRaw);
+    const api = normalizeApiOrigin(apiRaw ?? 'http://localhost:6790');
     const basePath = resolveBasePath(basePathRaw);
+    if (start && attach) throw new Error('--start and --attach cannot be used together');
 
     return {
       mode: 'serve',
@@ -249,10 +269,12 @@ export function parseServeCli(
         portExplicit,
         host,
         api,
+        apiExplicit: apiRaw !== undefined,
         agentPort,
         agentPortExplicit,
         basePath,
         attach,
+        start,
         openBrowser,
       },
     };
