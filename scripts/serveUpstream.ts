@@ -37,6 +37,13 @@ export function upstreamHeaders(incoming: Headers): Headers {
     if (option) headers.delete(option);
   }
   for (const name of NON_FORWARDED_API_HEADERS) headers.delete(name);
+  // proxyUpstream already vetted this Origin. Host is rewritten, so Bunqueue
+  // would take it for a cross-origin page and refuse every change with 403.
+  // Without an Origin the fetch-site hint stays, and Bunqueue judges it.
+  if (headers.has('origin')) {
+    headers.delete('origin');
+    headers.delete('sec-fetch-site');
+  }
   return headers;
 }
 

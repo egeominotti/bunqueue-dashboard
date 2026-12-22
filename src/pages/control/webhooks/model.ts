@@ -1,6 +1,9 @@
 import type { AddWebhookBody } from '@/lib/bq';
 import { queueHttpPathError } from '@/lib/upstreamPaths';
 
+/** Bunqueue refuses a longer signing secret. */
+const MAX_WEBHOOK_SECRET_LENGTH = 1_024;
+
 export function isDeliverableUrl(value: string): boolean {
   try {
     const parsed = new URL(value);
@@ -48,13 +51,17 @@ export function buildWebhookBody(
     const queueError = queueHttpPathError(normalizedQueue);
     if (queueError) return { ok: false, msg: queueError };
   }
+  const normalizedSecret = secret.trim();
+  if (normalizedSecret.length > MAX_WEBHOOK_SECRET_LENGTH) {
+    return { ok: false, msg: `Secret must be at most ${MAX_WEBHOOK_SECRET_LENGTH} characters` };
+  }
   return {
     ok: true,
     body: {
       url: normalizedUrl,
       events,
       queue: normalizedQueue || undefined,
-      secret: secret.trim() || undefined,
+      secret: normalizedSecret || undefined,
     },
   };
 }

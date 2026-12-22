@@ -18,6 +18,7 @@ import {
   markReadOnlyFromServer,
   READ_ONLY_ERROR,
 } from '../governance';
+import { explainOriginRefusal } from '../originRefusal';
 import { opaqueHttpPathSegment } from '../upstreamPaths';
 
 export class BqError extends Error {
@@ -81,7 +82,9 @@ export async function call<T>(
     let message = `HTTP ${response.status}`;
     try {
       const errorBody = (await response.json()) as { error?: unknown; readOnly?: unknown };
-      if (typeof errorBody?.error === 'string' && errorBody.error) message = errorBody.error;
+      if (typeof errorBody?.error === 'string' && errorBody.error) {
+        message = explainOriginRefusal(errorBody.error);
+      }
       if (response.status === 403 && errorBody?.readOnly === true) markReadOnlyFromServer(base);
     } catch {
       // Preserve the HTTP status for non-JSON errors.

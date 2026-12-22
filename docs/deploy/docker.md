@@ -38,6 +38,7 @@ docker run --rm -p 127.0.0.1:8080:80 ghcr.io/egeominotti/bunqueue-dashboard:late
 :::
 
 - With `BUNQUEUE_URL`, the container proxies `/api/*` to Bunqueue on the same origin, so you need no CORS setup.
+- If an ingress in front of the container rewrites `Host`, Bunqueue refuses every change with `403`. Keep the original `Host`, or add the public dashboard origin to `CORS_ALLOW_ORIGIN` on Bunqueue.
 - Without it, the container serves the static dashboard and you enter each broker URL in [Settings](/guide/settings).
 - On Linux, add `--add-host=host.docker.internal:host-gateway` to reach a Bunqueue on the host.
 

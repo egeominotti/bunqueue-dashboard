@@ -50,7 +50,7 @@ The status dot and top bar show the process state. Green: running and healthy. A
 
 The default command is `bunx bunqueue start`, pinned to the Bunqueue version in `package.json`. Before each SQLite start the agent creates the data path's parent folder (for example `./data`), so a fresh install starts on the first click.
 
-Preset chips cover `AUTH_TOKENS`, `LOG_LEVEL`, `LOG_FORMAT`, `TRUST_PROXY`, `TLS_CERT_FILE`, `TLS_KEY_FILE`, `METRICS_AUTH`, `METRICS_MAX_QUEUES`, `CORS_ALLOW_ORIGIN`, the PostgreSQL keys, retention settings, timeouts, `WEBHOOK_MAX_RETRIES`, `S3_BACKUP_ENABLED`, and `S3_BUCKET`.
+Preset chips cover `AUTH_TOKENS`, `LOG_LEVEL`, `LOG_FORMAT`, `TRUST_PROXY`, `TRUST_PROXY_HOPS`, `TLS_CERT_FILE`, `TLS_KEY_FILE`, `METRICS_AUTH`, `METRICS_MAX_QUEUES`, `CORS_ALLOW_ORIGIN`, `TCP_MAX_CONNECTIONS`, `TCP_AUTH_TIMEOUT_MS`, the PostgreSQL keys, retention settings, timeouts, `WEBHOOK_MAX_RETRIES`, `S3_BACKUP_ENABLED`, and `S3_BUCKET`.
 
 ### Attach-only mode (`BUNQUEUE_MANAGED=0`)
 

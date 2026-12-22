@@ -1,4 +1,4 @@
-export const REQUIRED_BUN_VERSION = '1.4.5';
+export const REQUIRED_BUN_VERSION = '1.5.0';
 export const MIN_BUN_VERSION = '1.4.0';
 
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:\+[0-9A-Za-z.-]+)?$/;

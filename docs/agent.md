@@ -229,7 +229,7 @@ On a POSIX host, `POST /control/reload-tls` sends `SIGHUP` to the managed child 
 
 | Field | Content |
 | --- | --- |
-| `db` | `{ path, exists, size, walSize, shmSize, totalSize, mtimeMs }` |
+| `db` | `{ path, exists, size, walSize, shmSize, totalSize, mtimeMs, lastWriteMs }`. `mtimeMs` is the main file; `lastWriteMs` includes the WAL |
 | External mode additions | `reachable`, `externalUrl`, `healthStatus`, `healthError` |
 
 :::

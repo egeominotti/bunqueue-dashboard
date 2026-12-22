@@ -15,6 +15,26 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.6.9] - 2026-12-22
+
+### Fixed
+
+- **Every change refused by Bunqueue 2.10.1 and later:** since that release Bunqueue answers `403 Forbidden: origin not allowed` to a change whose browser `Origin` is neither its own host nor in `CORS_ALLOW_ORIGIN`. The dashboard proxies rewrite `Host` but forwarded `Origin`, so pages kept loading while adding jobs, pausing queues, saving crons, registering webhooks and running benchmarks all failed. The all-in-one server now drops the `Origin` it has already checked. The Docker image and `bun start` drop it only when it equals the requested host, so a page on another site is still refused.
+- **Storage card showed the last checkpoint as the last write:** on a busy server SQLite writes go to the WAL, so Server Control could report `written 1m ago` while jobs were being saved every second. It now shows the latest write to the database or its WAL. The restore check still compares the main file.
+
+### Changed
+
+- **Bunqueue 2.10.2:** the managed server, the SDK bridges and the MCP install command use Bunqueue `2.10.2`.
+- **Bun 1.5.0:** development, CI and the Docker build use Bun `1.5.0`, the version Bunqueue is built with. The package still runs on Bun `1.4.0` or later.
+- **Refused origin explained:** when another proxy causes the same refusal, the error names the origin to add to `CORS_ALLOW_ORIGIN`. **Test connection** mentions the same setting when the broker is on another origin.
+- **Webhook secret:** the form refuses a secret longer than 1024 characters, the limit Bunqueue now enforces.
+- **Server Control presets:** added `TRUST_PROXY_HOPS`, `TCP_MAX_CONNECTIONS` and `TCP_AUTH_TIMEOUT_MS`.
+- **MCP over HTTP:** the command builder can add `BUNQUEUE_MCP_ALLOW_PRIVATE_URLS=true`. Bunqueue now blocks HTTP handlers from calling loopback and private addresses by default.
+
+### Tests
+
+- The proxy is tested against the installed Bunqueue with browser headers, and the Docker workflow sends real changes through the image to the pinned Bunqueue container.
+
 ## [1.6.8] - 2026-12-17
 
 ### Fixed
@@ -2045,7 +2065,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.8...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.9...HEAD
+[1.6.9]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.8...v1.6.9
 [1.6.8]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.7...v1.6.8
 [1.6.7]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.6...v1.6.7
 [1.6.6]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.5...v1.6.6

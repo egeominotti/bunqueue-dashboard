@@ -1,9 +1,9 @@
 {
   "name": "bunqueue-dashboard",
-  "version": "1.6.8",
+  "version": "1.6.9",
   "type": "module",
   "description": "Web dashboard and local control plane for Bunqueue (queues, jobs, DLQ, flows, workflows, cron, metrics, SQLite, S3 backups). Run with bunx bunqueue-dashboard.",
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "bin": {
     "bunqueue-dashboard": "scripts/serve.ts"
   },
@@ -123,7 +123,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "bun-types": "1.4.5",
+    "bun-types": "1.5.0",
     "bunqueue-v2-9-2": "npm:bunqueue@2.9.2",
     "happy-dom": "^21.0.4",
     "mermaid": "^12.4.1",
@@ -139,7 +139,7 @@
     "zustand": "^5.1.0"
   },
   "dependencies": {
-    "bunqueue": "2.10.0",
+    "bunqueue": "2.10.2",
     "msgpackr": "^2.1.4"
   }
 }

@@ -23,7 +23,10 @@ export interface DbStats {
   walSize: number;
   shmSize: number;
   totalSize: number;
+  /** Main file only: it moves at a checkpoint, and authorizes a restore. */
   mtimeMs: number | null;
+  /** Latest write to the main file or to a non-empty WAL. */
+  lastWriteMs: number | null;
 }
 
 export interface StatusSnapshot {

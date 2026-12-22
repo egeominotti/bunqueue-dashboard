@@ -165,6 +165,15 @@ export function McpTransportSetup() {
               />
               <InlineChip>BUNQUEUE_MCP_PROFILE=agent</InlineChip>
             </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={httpOpts.allowPrivateUrls}
+                onChange={(event) => patch({ allowPrivateUrls: event.target.checked })}
+              />
+              <InlineChip>BUNQUEUE_MCP_ALLOW_PRIVATE_URLS=true</InlineChip>
+              lets HTTP handlers call loopback and private addresses
+            </label>
           </div>
           <McpCodeBlock code={buildStreamableHttpCommand(httpOpts)} />
         </Card>

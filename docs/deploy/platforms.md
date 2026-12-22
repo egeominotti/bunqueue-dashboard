@@ -9,7 +9,7 @@ Deploy the static build (`dist/`) to a static host, or the [Docker image](/deplo
 
 ## Before you start
 
-- A static host serves only the UI. The browser calls Bunqueue directly, so Bunqueue must allow the dashboard origin through CORS.
+- A static host serves only the UI. The browser calls Bunqueue directly, so Bunqueue must allow the dashboard origin through CORS. Start it with `CORS_ALLOW_ORIGIN=https://your-dashboard.example.com` (comma-separated for several origins).
 - There is no control agent on any platform here, so [Server Control](/guide/server) is unavailable. For that, run the [all-in-one server](/deploy/pm2) on a VM.
 - Never put secrets in `VITE_*` variables. They are compiled into public JavaScript.
 

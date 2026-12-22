@@ -168,7 +168,7 @@ export function BackupOperationsPanel({
   const data = snapshot.data;
   const backups = useMemo(() => data?.backups ?? [], [data?.backups]);
   const availability = useMemo(() => classifyBackupErrors(data?.errors ?? []), [data?.errors]);
-  useEffect(() => setSetupState(availability !== null), [availability]);
+  if (setupState !== (availability !== null)) setSetupState(availability !== null);
   return (
     <section className="mt-6 overflow-hidden rounded-lg border border-line bg-surface">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">

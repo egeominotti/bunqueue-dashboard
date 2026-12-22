@@ -301,4 +301,5 @@ Every route is `GET`, pinned by `target=`, and needs the managed server running.
 | Header | `bq`, `api`, and the fetch-based SSE reader attach `Authorization: Bearer <token>`. |
 | `VITE_*` variables | Never place a token in one. They compile into the public client bundle. |
 | Remote or reverse-proxied all-in-one server | The server proxy requires `BUNQUEUE_TOKEN` on every `/api/*` request and forwards `Authorization` unchanged upstream. |
+| Browser `Origin` through a dashboard proxy | Bunqueue refuses a change whose `Origin` is neither its own host nor in `CORS_ALLOW_ORIGIN`. The all-in-one server checks the `Origin` itself and drops it upstream. The Docker image and `bun start` drop it only when it equals the requested host. |
 | Broker with `AUTH_TOKENS` behind that proxy | The broker must accept the same token. |

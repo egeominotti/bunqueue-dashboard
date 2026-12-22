@@ -131,6 +131,34 @@ jobs:
             exit 1
           fi
 
+      # Bunqueue refuses changes from an Origin it does not know, and this proxy
+      # rewrites Host: reads alone would not notice that every change fails.
+      - name: Smoke-test browser changes against the pinned Bunqueue
+        shell: bash
+        run: |
+          set -euo pipefail
+          broker="ghcr.io/egeominotti/bunqueue:$(jq -r .dependencies.bunqueue package.json)"
+          cleanup() {
+            docker rm -f smoke-dashboard smoke-broker >/dev/null 2>&1 || true
+            docker network rm smoke >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker network create smoke
+          docker run -d --name smoke-broker --network smoke "$broker"
+          docker run -d --name smoke-dashboard --network smoke --read-only -p 127.0.0.1:18084:80 \
+            -e BUNQUEUE_URL=http://smoke-broker:6790 bunqueue-dashboard:ci-smoke
+          url=http://127.0.0.1:18084
+          for _ in $(seq 1 60); do
+            if curl -fsS "$url/api/ready" >/dev/null 2>&1; then break; fi
+            sleep 0.5
+          done
+          pause() {
+            curl -s -o /dev/null -w '%{http_code}' -X POST "$url/api/queues/smoke/pause" -H "Origin: $1"
+          }
+          test "$(pause "$url")" = 200
+          test "$(pause https://evil.example)" = 403
+          test "$(pause null)" = 403
+
   build-push:
     name: Build & push image
     needs: [gate, smoke]

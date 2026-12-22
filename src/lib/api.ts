@@ -4,6 +4,7 @@
  * changing the connection in Settings takes effect immediately.
  */
 import { getAuthHeaders, getBaseUrl } from '@/components/dashboard/stores/connectionStore';
+import { explainOriginRefusal } from './originRefusal';
 import type {
   DlqEntry,
   DlqStats,
@@ -87,7 +88,7 @@ async function request<T>(
     let message = `HTTP ${res.status}`;
     try {
       const body = (await res.json()) as { error?: unknown };
-      if (typeof body?.error === 'string' && body.error) message = body.error;
+      if (typeof body?.error === 'string' && body.error) message = explainOriginRefusal(body.error);
     } catch {
       /* non-JSON error body */
     }

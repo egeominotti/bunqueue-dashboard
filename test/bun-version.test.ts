@@ -9,12 +9,12 @@ import {
 
 describe('Bun runtime version policy', () => {
   test('accepts the exact repository CI pin', () => {
-    expect(REQUIRED_BUN_VERSION).toBe('1.4.5');
+    expect(REQUIRED_BUN_VERSION).toBe('1.5.0');
     expect(Bun.version).toBe(REQUIRED_BUN_VERSION);
     expect(() => assertRequiredBunVersion()).not.toThrow();
   });
 
-  test.each(['1.3.10', '1.4.0', '1.4.1', '1.4.4', '1.5.0', '2.0.0'])(
+  test.each(['1.3.10', '1.4.0', '1.4.1', '1.4.5', '1.5.1', '2.0.0'])(
     'rejects unpinned Bun %s under exact pin check',
     (version) => {
       expect(() => assertRequiredBunVersion(version)).toThrow(
@@ -23,7 +23,7 @@ describe('Bun runtime version policy', () => {
     }
   );
 
-  test.each(['1.4.0', '1.4.5', '1.4.6', '1.10.0', '1.4.5+abc123', '2.0.0'])(
+  test.each(['1.4.0', '1.4.5', '1.5.0', '1.10.0', '1.5.0+abc123', '2.0.0'])(
     'accepts supported runtime Bun %s (>= minimum floor)',
     (version) => {
       expect(MIN_BUN_VERSION).toBe('1.4.0');

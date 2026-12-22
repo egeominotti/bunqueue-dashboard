@@ -24,5 +24,9 @@ export async function databaseStats(path: string): Promise<DbStats> {
     shmSize: shm.size,
     totalSize: main.size + wal.size + shm.size,
     mtimeMs: main.mtimeMs,
+    lastWriteMs:
+      main.mtimeMs !== null && wal.mtimeMs !== null && wal.size > 0
+        ? Math.max(main.mtimeMs, wal.mtimeMs)
+        : main.mtimeMs,
   };
 }

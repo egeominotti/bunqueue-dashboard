@@ -215,8 +215,8 @@ function assertDatabaseSnapshot(value: unknown, current: DbStats): void {
     throw new Error('A database snapshot is required to authorize restore');
   }
   const expected = value as Record<string, unknown>;
-  const allowed = ['path', 'exists', 'size', 'walSize', 'shmSize', 'totalSize', 'mtimeMs'] as const;
-  const unknown = Object.keys(expected).find((key) => !(allowed as readonly string[]).includes(key));
+  const allowed = ['path', 'exists', 'size', 'walSize', 'shmSize', 'totalSize', 'mtimeMs', 'lastWriteMs'];
+  const unknown = Object.keys(expected).find((key) => !allowed.includes(key));
   if (unknown) throw new Error(`Unknown database snapshot option: ${unknown}`);
   // Compare what reflects the data. The -shm file is SQLite's shared-memory WAL
   // index: it appears and disappears as connections open and close (the last one

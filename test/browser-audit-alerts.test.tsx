@@ -33,8 +33,6 @@ describe('triggered alert "Since"', () => {
   test('the Alerts page advances "Since" with no new engine publish', async () => {
     ensureDom();
     const start = 1_800_000_000_000;
-    let clock = start;
-    const now = spyOn(Date, 'now').mockImplementation(() => clock);
     const { baseUrl, token } = useConnectionStore.getState();
     useAlertsStore.setState({
       rules: [
@@ -73,17 +71,17 @@ describe('triggered alert "Since"', () => {
       Array.from(host.querySelectorAll('tbody tr'))
         .find((row) => row.textContent?.includes('DLQ size'))
         ?.querySelector('td:last-child')?.textContent;
-    jest.useFakeTimers();
+    // The fake clock owns Date.now too, so a separate Date.now spy would be ignored.
+    jest.useFakeTimers({ now: start });
     try {
       await act(async () => root.render(createElement(MemoryRouter, null, createElement(Alerts))));
       expect(since()).toBe('0s ago');
-      clock = start + 125_000;
+      jest.setSystemTime(start + 120_000);
       act(() => jest.advanceTimersByTime(5_000));
       expect(since()).toBe('2m ago');
     } finally {
       await act(async () => root.unmount());
       jest.useRealTimers();
-      now.mockRestore();
       useAlertRuntimeStore.setState({ breaching: [] });
     }
   });

@@ -151,6 +151,17 @@ describe('Docker entrypoint and proxy configuration', () => {
     expect(res.caddyLog).toBeNull();
   });
 
+  test('the proxy Caddyfile drops only an Origin equal to the requested host', () => {
+    // Bunqueue refuses a change with an unknown Origin. Dropping every Origin
+    // would also switch off its protection against cross-site pages.
+    const caddyfile = readFileSync(CADDYFILE_PROXY, 'utf8');
+    expect(caddyfile).toContain(
+      '@same-origin expression `{http.request.header.Origin} in ["http://" + {http.request.hostport}, "https://" + {http.request.hostport}]`'
+    );
+    expect(caddyfile.match(/\s-Origin$/gm)).toHaveLength(1);
+    expect(caddyfile).toContain('request_header @same-origin -Origin');
+  });
+
   test('Caddyfiles, Dockerfile, and docker-compose.yml enforce production invariants', () => {
     const baseCaddy = readFileSync(CADDYFILE, 'utf8');
     const proxyCaddy = readFileSync(CADDYFILE_PROXY, 'utf8');

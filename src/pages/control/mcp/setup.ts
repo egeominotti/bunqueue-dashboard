@@ -40,6 +40,8 @@ export interface StreamableHttpOptions {
   allowedOrigins: string;
   confirmDestructive: boolean;
   agentProfile: boolean;
+  /** Let register_handler call loopback and private addresses. */
+  allowPrivateUrls: boolean;
   workflowDb: string;
   workflowPostgresUrl: string;
   workflowPostgresNamespace: string;
@@ -53,6 +55,7 @@ export const DEFAULT_HTTP_OPTIONS: StreamableHttpOptions = {
   allowedOrigins: 'https://app.example.com',
   confirmDestructive: true,
   agentProfile: false,
+  allowPrivateUrls: false,
   workflowDb: '',
   workflowPostgresUrl: '',
   workflowPostgresNamespace: '',
@@ -73,6 +76,7 @@ export function buildStreamableHttpCommand(opts: StreamableHttpOptions): string 
       : []),
     ...(opts.confirmDestructive ? ['BUNQUEUE_MCP_CONFIRM=destructive'] : []),
     ...(opts.agentProfile ? ['BUNQUEUE_MCP_PROFILE=agent'] : []),
+    ...(opts.allowPrivateUrls ? ['BUNQUEUE_MCP_ALLOW_PRIVATE_URLS=true'] : []),
     ...(wfDb ? [`BUNQUEUE_MCP_WORKFLOW_DB=${wfDb}`] : []),
     ...(wfPgUrl && !wfDb ? [`BUNQUEUE_MCP_WORKFLOW_POSTGRES_URL=${wfPgUrl}`] : []),
     ...(wfPgUrl && !wfDb && wfPgNs ? [`BUNQUEUE_MCP_WORKFLOW_POSTGRES_NAMESPACE=${wfPgNs}`] : []),

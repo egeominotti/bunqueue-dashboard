@@ -61,7 +61,7 @@ Every request goes to the Bunqueue HTTP API, never to the control agent. Polling
 
 ## Limits
 
-- **The secret is write-only.** The server never returns the HMAC secret and the UI never shows it again.
+- **The secret is write-only.** The server never returns the HMAC secret and the UI never shows it again. Bunqueue accepts at most 1024 characters.
 - **Loopback and private URLs are refused.** Bunqueue rejects `localhost`, `127.0.0.1`, `[::1]`, and private network addresses to prevent SSRF. It also checks DNS at delivery and does not follow 3xx redirects.
 - **Retries are automatic.** By default Bunqueue makes up to 3 delivery attempts (`WEBHOOK_MAX_RETRIES`) with a `1000 ms` base delay (`WEBHOOK_RETRY_DELAY_MS`). There is no manual resend.
 - **Webhooks are broker-local in PostgreSQL mode.** They live in each broker process, not in shared PostgreSQL storage. Register the hook on every broker that must send callbacks.
