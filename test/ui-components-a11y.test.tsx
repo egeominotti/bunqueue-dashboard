@@ -117,18 +117,13 @@ describe('async feedback semantics', () => {
     failed.unmount();
   });
 
-  test('points to Server control when the upstream server is unreachable', () => {
+  test('keeps connection failures apart from other errors', () => {
     expect(isUnreachableError(new Error('HTTP 502'))).toBe(true);
     expect(isUnreachableError(new Error('Failed to fetch'))).toBe(true);
     expect(isUnreachableError(new Error('Queue not found'))).toBe(false);
 
-    const down = render(createElement(ErrorState, { error: new Error('HTTP 502') }));
-    expect(down.host.textContent).toContain('Bunqueue server is not reachable');
-    expect(down.host.querySelector('a')?.getAttribute('href')).toBe('/server');
-    down.unmount();
-
     const generic = render(createElement(ErrorState, { error: new Error('Bad input') }));
-    expect(generic.host.textContent).not.toContain('not reachable');
+    expect(generic.host.textContent).toContain('Something went wrong');
     generic.unmount();
   });
 });

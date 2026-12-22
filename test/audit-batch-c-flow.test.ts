@@ -2,10 +2,10 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { JobNode } from 'bunqueue/client';
-import { Packr, Unpackr } from 'msgpackr';
 import { mutateFlowJob, readFlow, waitForFlowJob } from '../agent/flow/service';
 import { assertFlowBodySize, validateMutationPayload } from '../agent/flow/validation';
 import type { ServerConfig } from '../agent/manager';
+import { Packr, Unpackr } from './legacy-msgpack.helpers';
 
 const packr = new Packr({ useRecords: false });
 const unpackr = new Unpackr({ useRecords: false });

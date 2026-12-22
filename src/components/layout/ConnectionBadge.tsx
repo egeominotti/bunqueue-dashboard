@@ -9,12 +9,16 @@ import {
   useConnectionHealthStore,
 } from './connectionHealth';
 
+const POLL_MS = 15_000;
+const OFFLINE_POLL_MS = 2_000;
+
 /** Passive, honest health indicator and node selector pinned at the bottom of the rail. */
 export const ConnectionBadge = memo(function ConnectionBadge() {
   const baseUrl = useConnectionStore((s) => s.baseUrl);
   const profiles = useConnectionStore((s) => s.profiles);
   const activeProfileId = useConnectionStore((s) => s.activeProfileId);
   const activateProfile = useConnectionStore((s) => s.activateProfile);
+  const offline = useConnectionHealthStore((s) => s.state === 'offline');
   const { data, error, loading } = usePolledData(
     async (signal) => {
       const health = await serverInfoApi.health(signal);
@@ -22,7 +26,8 @@ export const ConnectionBadge = memo(function ConnectionBadge() {
       return { healthy: health.ok };
     },
     [],
-    { intervalMs: 15000 }
+    // Someone is probably starting Bunqueue right now: notice it quickly.
+    { intervalMs: offline ? OFFLINE_POLL_MS : POLL_MS }
   );
   const state = connectionStateFrom({ loading, error, data });
   const report = useConnectionHealthStore((s) => s.report);

@@ -11,6 +11,12 @@ Rules for editing the local Bun control agent under `agent/`.
 - `agent/server/lifecycle.ts` owns the shared lifecycle gate so stop/restart and workflow/flow commands cannot race.
 - `agent/manager/configStore.ts` writes saved config atomically (`fsync` + rename, `0600` file / `0700` dir). Never break startup failure on corrupt config.
 
+## Native program
+
+- Build with `--aot --aot-allow-code-from-disk` (`build:bin` and `validation.yml`). Never add `--trim`, and never drop the second flag: users' workflow modules are loaded from disk and would stop working. `scripts/standaloneFirstRun.ts` proves it on the exact artifact.
+- `scripts/embedAssets.ts` stores the web files as `.gz`. Never embed them as `.js`: the compiler would turn them into machine code and add about 8 MB.
+- `agent/bunqueueCli.ts` is the only place that knows how to run the included Bunqueue. The `builtin` command must stay on `127.0.0.1` unless `HOST` is set.
+
 ## Verification and coverage floors
 
 - Typecheck with `bun run typecheck:agent` (`tsconfig.agent.json`).

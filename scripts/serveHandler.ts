@@ -1,5 +1,6 @@
 import { isHostAllowed, isOriginAllowed } from '../agent/server';
 import { attributeAuditClient, clientAddress } from '../agent/governance/governance';
+import { createAssetServer } from './serveAssets';
 import { brokerRoute } from './serveBrokers';
 import type { MetricsRoute } from './serveMetrics';
 import { handleOps } from './serveOps';
@@ -8,29 +9,12 @@ import {
   documentCsp,
   isRemoteBridgeRequest,
   isSameOriginRequest,
-  prefixCssAssetUrls,
   stripBasePath,
   type ServeHandlerOptions,
   type ServeRequestServer,
   withSecurityHeaders,
 } from './servePolicy';
 import { proxyUpstream, type UpstreamTarget } from './serveUpstream';
-
-const ASSET_CONTENT_TYPES: Record<string, string> = {
-  '.css': 'text/css; charset=utf-8',
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.webp': 'image/webp',
-  '.woff2': 'font/woff2',
-};
-
-function assetContentType(pathname: string): string | undefined {
-  const dot = pathname.lastIndexOf('.');
-  return dot === -1 ? undefined : ASSET_CONTENT_TYPES[pathname.slice(dot).toLowerCase()];
-}
 
 /** Static assets, the admin proxy, server-managed brokers and the same-origin agent bridge. */
 export function createServeHandler(opts: ServeHandlerOptions) {
@@ -55,9 +39,11 @@ export function createServeHandler(opts: ServeHandlerOptions) {
   const secure = (response: Response) => withSecurityHeaders(response, csp);
   const brokers = new Map(operations?.brokers.map((broker) => [broker.id, broker.url]));
   const upstreamOptions = { ...opts, metrics: operations?.metrics, secure };
-  const rewrittenCss = new Map<string, Promise<string>>();
+  const serveFile = createAssetServer(assets, basePath);
   const indexResponse = () =>
-    new Response(indexHtml, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    new Response(indexHtml, {
+      headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' },
+    });
 
   return async function handle(req: Request, server?: ServeRequestServer): Promise<Response> {
     const url = new URL(req.url);
@@ -151,30 +137,13 @@ export function createServeHandler(opts: ServeHandlerOptions) {
     async function serveAsset(pathname: string): Promise<Response> {
     const key = pathname === '/' ? '/index.html' : pathname;
     if (key === '/index.html') return secure(indexResponse());
-    const asset = assets[key];
-    if (asset) {
-      if (basePath && key.endsWith('.css')) {
-        let css = rewrittenCss.get(asset);
-        if (!css) {
-          css = Bun.file(asset)
-            .text()
-            .then((contents) => prefixCssAssetUrls(contents, basePath))
-            .catch((error) => {
-              if (rewrittenCss.get(asset) === css) rewrittenCss.delete(asset);
-              throw error;
-            });
-          rewrittenCss.set(asset, css);
-        }
-        return secure(
-          new Response(await css, { headers: { 'content-type': 'text/css; charset=utf-8' } })
-        );
-      }
-      const contentType = assetContentType(key);
-      return secure(
-        new Response(Bun.file(asset), { headers: contentType ? { 'content-type': contentType } : undefined })
-      );
+    const file = await serveFile(req, key);
+    if (file) return secure(file);
+    if (pathname.startsWith('/assets/')) {
+      // A tab left open across an update asks for files that are gone.
+      const headers = { 'cache-control': 'no-store' };
+      return secure(new Response('Not found', { status: 404, headers }));
     }
-    if (pathname.startsWith('/assets/')) return secure(new Response('Not found', { status: 404 }));
     return secure(indexResponse());
     }
   };

@@ -29,143 +29,55 @@
 
 </div>
 
----
-
 ## Quick start
+
+**macOS and Linux**
+
+```bash
+curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh
+```
+
+**Windows PowerShell**
+
+```powershell
+irm https://egeominotti.github.io/bunqueue-dashboard/install.ps1 | iex
+```
+
+**With [Bun](https://bun.sh)**, nothing to install
 
 ```bash
 bunx bunqueue-dashboard --open
 ```
 
-The dashboard opens on `http://127.0.0.1:8080`. No Bunqueue yet? Open **Control › Server** and press **Start**.
+The dashboard opens on `http://127.0.0.1:8080` with Bunqueue already running. Bunqueue is included: point your workers at `127.0.0.1:6789`. Your data stays in `~/.bunqueue-dashboard`.
 
-<details>
-<summary><strong>Other ways to run it</strong>: native binary, Windows, Docker</summary>
+Next time run `bunqueue-dashboard --open`. To get a new version, run `bunqueue-dashboard update`.
 
-**macOS / Linux** (single binary, no Bun needed)
+## Already have a Bunqueue?
 
-```bash
-curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh && bunqueue-dashboard --open
-```
-
-**Windows PowerShell** (single binary)
-
-```powershell
-irm https://egeominotti.github.io/bunqueue-dashboard/install.ps1 | iex; bunqueue-dashboard --open
-```
-
-**Docker Compose** (Bunqueue and the dashboard, already connected)
+On the same machine and the default port, the dashboard finds it by itself. Otherwise give its address:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/egeominotti/bunqueue-dashboard/main/docker-compose.yml
-docker compose up -d
+bunqueue-dashboard --url http://queue.internal:6790 --attach --open
 ```
 
-**Docker** (dashboard only, next to a Bunqueue you already run)
-
-```bash
-docker run --rm -p 127.0.0.1:8080:80 \
-  -e BUNQUEUE_URL=http://host.docker.internal:6790 \
-  ghcr.io/egeominotti/bunqueue-dashboard:latest
-```
-
-- The installers verify `SHA256SUMS` before installing. To pin a release or uninstall, see [Quickstart](https://egeominotti.github.io/bunqueue-dashboard/docs/quickstart).
-- On Linux, add `--add-host=host.docker.internal:host-gateway` to `docker run`.
-- Docker images ship without the control agent, so they cannot start or stop Bunqueue. Use the binary or `bunx` for [Server control](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/server).
-
-</details>
-
-## Connect it to Bunqueue
-
-| Your situation | What to do |
-| --- | --- |
-| Bunqueue already runs | `bunqueue-dashboard --attach --url http://127.0.0.1:6790 --open` |
-| You have no Bunqueue yet | Open **Control › Server** and press **Start**. It runs `bunx bunqueue start`, so it needs [Bun](https://bun.sh). |
-| Bunqueue asks for a token (`AUTH_TOKENS`) | Paste it in **Settings**. It stays in browser memory only. |
-| You used Docker Compose | Nothing to do. It is already connected. |
-
-`--attach` hides Start and Stop, because Docker, Kubernetes, or systemd runs Bunqueue. When that Bunqueue uses other ports, also set `HTTP_PORT` and `TCP_PORT` to them, so Workflow, Flow, and queue operations reach it.
-
-Press <kbd>Cmd</kbd>+<kbd>K</kbd> (or <kbd>Ctrl</kbd>+<kbd>K</kbd>) to jump to any screen, queue, or job id. <kbd>1</kbd> to <kbd>8</kbd> switch views, <kbd>/</kbd> filters, <kbd>r</kbd> refreshes.
+If it asks for a token, paste it in **Settings**. Prefer containers? See [Docker](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/docker) and [Kubernetes](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/kubernetes).
 
 ## What you can do
 
-| Area | Highlights |
-| --- | --- |
-| **[Queues](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/queues) and [jobs](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/job-inspector)** | Pause and resume, rate limits and concurrency, bulk add up to 10,000 jobs, and a Job Inspector with payload, logs, children, and Clone. |
-| **[Flows](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/flows) and [workflows](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/workflows)** | Dependency graphs, all `FlowProducer` modes, workflow executions, signals, and saga compensation. |
-| **[Monitoring](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/metrics)** | Live throughput and `p50`/`p95`/`p99` latency, metric history, failure grouping, [alerts](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/alerts), and Prometheus exports. |
-| **[Fleet](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/fleet)** | Up to 32 brokers side by side, with cluster health in the header and a Kubernetes HA and KEDA toolkit. |
-| **[Server control](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/server)** | Start, stop, and restart Bunqueue, edit its configuration, tail its logs, and reload TLS certificates. |
-| **[Data and backups](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/database)** | Read-only SQL with CSV and JSON export, [S3 backups](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/s3), and ready-to-copy `bunqueue-mcp` configs. |
+- **Watch** [queues](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/queues), [jobs](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/job-inspector), throughput, and latency live, with [alerts](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/alerts) and Prometheus exports.
+- **Fix** failures: read payloads, logs, and errors, then clone, pause, limit, or reschedule.
+- **Build** [flows](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/flows), [workflows](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/workflows), crons, and bulk jobs from the browser.
+- **Run** the [server](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/server), its [backups](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/s3), and [several brokers](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/fleet) from one place.
 
-The [User Guide](https://egeominotti.github.io/bunqueue-dashboard/docs/user-guide) walks through every screen.
-
-## Run it for a team
-
-**View-only dashboard.** Every change gets `403`, and the UI shows a read-only banner.
-
-```bash
-DASHBOARD_READ_ONLY=1 bunqueue-dashboard --attach --url http://queue.internal:6790
-```
-
-**Several brokers.** Switch between them from the sidebar or the command palette. **Fleet** shows them side by side.
-
-```bash
-DASHBOARD_BROKERS='eu=http://queue-eu:6790,us=http://queue-us:6790' \
-  bunqueue-dashboard --attach --url http://queue-main:6790
-```
-
-**Behind a reverse proxy or on your LAN.** Remote requests get `403` until you set both tokens. Enter them in **Settings** once per browser session.
-
-```bash
-export AGENT_TOKEN=$(openssl rand -hex 32)       # keep both values:
-export BUNQUEUE_TOKEN=$(openssl rand -hex 32)    # you enter them in Settings
-export AGENT_ALLOWED_ORIGINS=https://dashboard.example.com
-bunqueue-dashboard --attach --url http://127.0.0.1:6790
-```
-
-**Kubernetes.** The chart runs non-root under the `restricted` Pod Security profile, with probes wired.
-
-```bash
-helm install bunqueue-dashboard oci://ghcr.io/egeominotti/charts/bunqueue-dashboard \
-  --set bunqueue.url=http://bunqueue:6790
-```
-
-Health checks answer on `/-/healthz` and `/-/readyz`. Prometheus metrics answer on `/-/metrics`, to local requests or with `DASHBOARD_METRICS_TOKEN`. Every change made through the dashboard is listed on the **Audit log** page.
-
-Next: [Configuration](https://egeominotti.github.io/bunqueue-dashboard/docs/configuration) for every flag and variable, and [Deployment](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/) for nginx, PM2, systemd, and cloud platforms.
+Press <kbd>Cmd</kbd>+<kbd>K</kbd> or <kbd>Ctrl</kbd>+<kbd>K</kbd> to jump to any screen, queue, or job.
 
 ## Safe by default
 
-- **Local only.** The server binds `127.0.0.1` and rejects unknown `Host` and `Origin` headers.
-- **Secrets stay in memory.** Tokens, S3 credentials, and alert channel URLs are never written to `localStorage` or baked into the build.
-- **Wrong tokens lock out.** After `10` wrong tokens in a minute, that address gets `429` for `300` seconds.
-- **Risky actions stay off.** Operations Bunqueue cannot yet run safely in one step (DLQ retry, remove, and purge, completed-job requeue, Cancel, Discard, Drain, Clean, Obliterate) are disabled. See [Known Issues](https://egeominotti.github.io/bunqueue-dashboard/docs/known-issues).
+The dashboard and the included Bunqueue answer only to your computer. Tokens stay in memory, and actions Bunqueue cannot yet run safely are [turned off](https://egeominotti.github.io/bunqueue-dashboard/docs/known-issues). To share the dashboard with a team, see [remote access](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/pm2#remote-access) and [read-only mode](https://egeominotti.github.io/bunqueue-dashboard/docs/guide/audit).
 
-## Troubleshooting
+## Learn more
 
-| You see | Fix |
-| --- | --- |
-| **Can't reach Bunqueue** (`502 bunqueue unreachable at ...`) | Start Bunqueue from **Control › Server**, or fix `--url`. |
-| `403 Host not allowed` | Add the address you opened to `AGENT_ALLOWED_ORIGINS`. |
-| `401` or `403` that asks for `BUNQUEUE_TOKEN` | Set `BUNQUEUE_TOKEN` and `AGENT_TOKEN` on the server, then enter them in **Settings**. |
-| `does not match the agent-managed Bunqueue server` | With `--attach`, set `HTTP_PORT` and `TCP_PORT` to the ports of your Bunqueue. |
-| A button is greyed out | Read-only mode or a safety gate. See [Known Issues](https://egeominotti.github.io/bunqueue-dashboard/docs/known-issues). |
-
-More answers: [Troubleshooting](https://egeominotti.github.io/bunqueue-dashboard/docs/troubleshooting).
-
-## Contributing
-
-```bash
-git clone https://github.com/egeominotti/bunqueue-dashboard.git && cd bunqueue-dashboard
-bun install
-bun start                # control agent (:6800) and Vite dev server (:5273)
-bun run agent:check      # format, typecheck, lint, and harness checks before a pull request
-```
-
-See [Development](https://egeominotti.github.io/bunqueue-dashboard/docs/development) and [CONTRIBUTING.md](./CONTRIBUTING.md).
-
-## License
+[Quickstart](https://egeominotti.github.io/bunqueue-dashboard/docs/quickstart) · [User guide](https://egeominotti.github.io/bunqueue-dashboard/docs/user-guide) · [Configuration](https://egeominotti.github.io/bunqueue-dashboard/docs/configuration) · [Deployment](https://egeominotti.github.io/bunqueue-dashboard/docs/deploy/) · [Troubleshooting](https://egeominotti.github.io/bunqueue-dashboard/docs/troubleshooting) · [Contributing](./CONTRIBUTING.md)
 
 [MIT](./LICENSE) © Egeo Minotti

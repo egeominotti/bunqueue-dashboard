@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { LoadingState } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { formatNumber } from '@/lib/format';
+import { usePageSearchParams } from '@/lib/usePageSearchParams';
 import { DiscoveryFilters } from './DiscoveryFilters';
 import {
   discoveryRowKey,
@@ -23,7 +23,7 @@ import { useDiscovery } from './useDiscovery';
 const GROUPS_PAGE_SIZE = 10;
 
 export function FailureDiagnostics() {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = usePageSearchParams();
   const searchKey = params.toString();
   const query = useMemo(
     () => ({ ...queryFromSearch(searchKey), state: 'failed', includeDlq: true }),

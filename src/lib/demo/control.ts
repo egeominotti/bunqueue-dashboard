@@ -2,7 +2,7 @@ import { dependencies } from '../../../package.json';
 import type { Json } from './shared';
 
 export const DEMO_CONFIG = {
-  command: `bunx bunqueue@${dependencies.bunqueue} start`,
+  command: 'builtin',
   httpPort: 6790,
   tcpPort: 6791,
   dataPath: './data/bunqueue.db',

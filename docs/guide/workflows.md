@@ -88,6 +88,7 @@ Every Workflow Engine command is pinned to the local Control agent's managed TCP
 - **Cleanup deletes active-store rows only.** **Delete eligible** permanently deletes eligible terminal rows from the active execution store. It never deletes archive records, and the confirmation says so.
 - **Maintenance is terminal-only.** Archive and cleanup take only `completed`, `failed`, and `cancelled` runs at least **Minimum age (hours)** old (`720` by default). A request for any other state fails closed.
 - **Reads are bounded.** A list request returns at most 100 summaries. The selected execution is decoded separately under explicit blob, depth, node, and string limits.
+- **Heavy computation is slower in the native program.** It interprets your module instead of compiling it while it runs. Steps that wait on the network, a database, or an API are not affected. For CPU-bound steps, start the dashboard with `bunx bunqueue-dashboard`.
 - **A missing table is not an error.** An absent `workflow_executions` table renders as an uninitialized store.
 - **Fleet storage is per agent.** With the SQLite store, each profile uses its local agent's `dataPath`. It is not merged with PostgreSQL queue storage.
 

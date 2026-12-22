@@ -20,7 +20,8 @@ Applies to `bunqueue-dashboard`: the native binary, `bunx bunqueue-dashboard`, o
 | `-p, --port` | `PORT` | Port to listen on. Default `8080`. |
 | `--host` | `BIND_ADDR` | Address to bind. Default `127.0.0.1`. |
 | `-u, --url` | `BUNQUEUE_URL` | Bunqueue HTTP API, proxied at `/api/*`. Default `http://localhost:6790`. |
-| `--attach` | `BUNQUEUE_MANAGED=0` | Something else runs Bunqueue, so the dashboard hides Start and Stop. |
+| `--start` | | Start Bunqueue when none answers. This is the default in a terminal without `--url`. |
+| `--attach` | `BUNQUEUE_MANAGED=0` | Something else runs Bunqueue: never start it, and hide Start and Stop. |
 | `--agent-port` | `AGENT_PORT` | Loopback port of the control agent. Default `6800`. |
 | `--base-path` | `BASE_PATH` | Serve under a sub-path, such as `/internal/queue`. Default `/`. |
 | `-o, --open` | | Open the dashboard in your browser. |
@@ -28,6 +29,8 @@ Applies to `bunqueue-dashboard`: the native binary, `bunx bunqueue-dashboard`, o
 | `-h, --help` | | Print the help text and exit. |
 
 </div>
+
+`bunqueue-dashboard update` replaces the native program with the latest release, after checking its SHA-256.
 
 In an interactive terminal, if port `8080` is busy and you set neither `--port` nor `PORT`, the server picks the next free loopback port and prints the URL.
 
@@ -64,15 +67,15 @@ These apply to the Bunqueue process the dashboard starts from [Server Control](/
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `BUNQUEUE_START_CMD` | `bunx bunqueue start` | Launch command. The default pins the Bunqueue version from `package.json`. |
+| `BUNQUEUE_START_CMD` | `builtin` | Launch command. `builtin` runs the Bunqueue that ships with the dashboard, reachable only from this computer unless `HOST` says otherwise. |
 | `HTTP_PORT` | `6790` | HTTP port of the managed Bunqueue |
 | `TCP_PORT` | `6789` | TCP port of the managed Bunqueue |
-| `BUNQUEUE_DATA_PATH` | `./data/bunq.db` | SQLite file. The agent creates the parent folder on start. |
+| `BUNQUEUE_DATA_PATH` | `~/.bunqueue-dashboard/bunqueue.db` | SQLite file. The agent creates the parent folder on start. An existing `./data/bunq.db` in the launch directory stays in use. |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | unset | TLS certificate and key. Setting both enables SDK TCP TLS and the TLS reload action. |
 | `BUNQUEUE_AGENT_TCP_TLS` | auto | Set `true` when the launch command passes `--tls-cert` and `--tls-key` as flags instead of the two variables |
 | `BUNQUEUE_AGENT_TCP_CA_FILE` | unset | Absolute path to a private CA PEM for SDK TCP bridges and HTTPS health probes |
 | `BUNQUEUE_WORKFLOW_MODULE` | unset | Absolute path to the module that registers your Workflow Engine handlers |
-| `AGENT_CONFIG_PATH` | `.bunqueue-dashboard/config.json` | Where the agent saves the launch configuration (`0600`). Use one path per agent. |
+| `AGENT_CONFIG_PATH` | `~/.bunqueue-dashboard/config.json` | Where the agent saves the launch configuration (`0600`). Use one path per agent. An existing `.bunqueue-dashboard/config.json` in the launch directory stays in use. |
 
 ### Logging
 

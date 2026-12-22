@@ -15,6 +15,7 @@ import {
   E2E_SEED_QUEUE,
   E2E_SERVER_TOKEN,
   E2E_TCP_PORT,
+  dashboardCommand,
 } from './config';
 import { acceptsTcpConnection, assertUpstreamIsLoopbackOnly } from './networkPolicy';
 
@@ -174,7 +175,7 @@ async function controlRequest(request: Request): Promise<Response> {
 }
 
 function spawnDashboard(): Child {
-  return Bun.spawn(['bun', 'scripts/serve.ts'], {
+  return Bun.spawn(dashboardCommand(), {
     cwd: repository,
     env: {
       ...process.env,

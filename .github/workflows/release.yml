@@ -200,6 +200,17 @@ jobs:
             suffix="${suffix#bunqueue-dashboard-}"
             mv "$file" "bunqueue-dashboard-${RELEASE_TAG}-${suffix}"
           done
+          # `bunqueue-dashboard update`, install.ps1 and Linux without xz download the .gz,
+          # install.sh the smaller .tar.xz. Four at a time: xz -9e needs about 700 MB each.
+          pack() {
+            gzip -9 -n -k "$1"
+            case "$1" in *.exe) return ;; esac
+            tar -c --owner=0 --group=0 --numeric-owner --mode=0755 --mtime=@0 \
+              --transform='s/.*/bunqueue-dashboard/' "$1" | xz -9e -T1 > "$1.tar.xz"
+          }
+          export -f pack
+          printf '%s\0' "bunqueue-dashboard-${RELEASE_TAG}"-* |
+            xargs -0 -n1 -P4 bash -euo pipefail -c 'pack "$1"' _
 
       # SHA256SUMS lets anyone verify a downloaded artifact's integrity
       # (`sha256sum -c SHA256SUMS`). The two patterns MUST stay disjoint — the zip
@@ -215,7 +226,7 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum "bunqueue-dashboard-${RELEASE_TAG}.zip" "bunqueue-dashboard-${RELEASE_TAG}"-* > SHA256SUMS
-          test "$(wc -l < SHA256SUMS)" -eq 6
+          test "$(wc -l < SHA256SUMS)" -eq 15
 
       # Signed, verifiable build provenance (SLSA) for every published artifact,
       # so downloads can be checked with `gh attestation verify <file> --repo …`.

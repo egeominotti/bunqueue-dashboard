@@ -37,13 +37,13 @@ Browsers cannot supervise OS processes, read local SQLite files, or speak Bunque
 | `agent/flow` | Creates (`add`, `addBulk`, `addChain`, `addBulkThen`, `addTree`), `getFlow`, parent results, and cursor-paginated `getDependencies`. `waitUntilFinished` is wired to `request.signal` and the agent's `shutdownSignal`. |
 | `agent/workflow` Engine | `initialize`, `reload`, `start`, `signal`, `cancel`, `recover`, saga compensation, terminal archive and cleanup. Reads both native `v1` workflow blobs (`0xd4 0x76 0x01`) and legacy MessagePack records. |
 | `agent/queue` | Live rate, concurrency, and saturation readback, group controls, deduplication lookup and removal, bucketed metrics, and event-journal trimming |
-| `agent/backup` | Source mode spawns the pinned Bunqueue CLI directly without a shell (`processExecutor.ts`). Compiled binaries execute the same pinned CLI inside an isolated `--bq-backup` subprocess (`standaloneCli.ts`) without executable recursion. |
+| `agent/backup` | Source mode spawns the pinned Bunqueue CLI directly without a shell (`processExecutor.ts`). Compiled binaries execute the same pinned CLI inside an isolated `--bq-cli` subprocess (`standaloneCli.ts`) without executable recursion. |
 
 :::
 
 ## Saved server configuration
 
-The source agent and the standalone binary both persist `ServerConfig` to `AGENT_CONFIG_PATH`. The default is `.bunqueue-dashboard/config.json`, relative to the launch directory.
+The source agent and the standalone binary both persist `ServerConfig` to `AGENT_CONFIG_PATH`. The source agent defaults to `.bunqueue-dashboard/config.json` in the launch directory. The all-in-one server defaults to the same file in the home folder of the user, unless the launch directory already has one.
 
 | Rule | Detail |
 | --- | --- |
@@ -136,7 +136,7 @@ For a service, set `AGENT_CONFIG_PATH` to a stable absolute path, and give each 
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `BUNQUEUE_START_CMD` | `bunx bunqueue@<version> start` | Default broker launch command, with the version pinned in `package.json`. In development, for example `bun run ../src/main.ts`. |
+| `BUNQUEUE_START_CMD` | `builtin` | Default broker launch command. `builtin` runs the Bunqueue version pinned in `package.json` without a download, with `HOST` set to `127.0.0.1` unless you set it. In development, for example `bun run ../src/main.ts`. |
 | `BUNQUEUE_MANAGED` | `1` | `0` selects external attach-only mode: the agent probes `BUNQUEUE_URL` and disables lifecycle and config mutations and backup restore. |
 | `BUNQUEUE_URL` | `http://localhost:6790` | Upstream broker URL for external mode and for the all-in-one `/api` proxy |
 | `BUNQUEUE_TOKEN` | _(unset)_ | Bearer token for external health probes and for remote or proxied `/api/*` access |

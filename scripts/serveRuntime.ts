@@ -17,18 +17,6 @@ export function buildServeRuntimeEnv(
   };
 }
 
-export interface InteractiveBannerInfo {
-  version: string;
-  dashboardUrl: string;
-  apiUrl: string;
-  brokerState: 'connected' | 'unreachable';
-  agentUrl: string;
-  managementMode: string;
-  portFallbackFrom?: number;
-  agentPortFallbackFrom?: number;
-  warnings: string[];
-}
-
 function formatHostForUrl(host: string): string {
   const trimmed = host.trim();
   if (trimmed.startsWith('[') && trimmed.endsWith(']')) return trimmed;
@@ -105,33 +93,6 @@ export async function probeBrokerHealth(
   } catch {
     return 'unreachable';
   }
-}
-
-export function formatInteractiveBanner(info: InteractiveBannerInfo): string {
-  const portNote = info.portFallbackFrom ? ` (port ${info.portFallbackFrom} was busy)` : '';
-  const agentNote = info.agentPortFallbackFrom
-    ? ` (port ${info.agentPortFallbackFrom} was busy)`
-    : '';
-  const brokerHint =
-    info.brokerState === 'connected'
-      ? 'connected'
-      : 'not reachable (open /server to start, or pass --url)';
-  const modeLabel = info.managementMode === 'external' ? 'attach-only' : info.managementMode;
-
-  const lines = [
-    '',
-    `bunqueue dashboard v${info.version}`,
-    '',
-    `  Dashboard   ${info.dashboardUrl}${portNote}`,
-    `  Bunqueue    ${info.apiUrl} (${brokerHint})`,
-    `  Agent       ${info.agentUrl} (${modeLabel})${agentNote}`,
-  ];
-  if (info.warnings.length > 0) {
-    lines.push('');
-    for (const warning of info.warnings) lines.push(`  Warning     ${warning}`);
-  }
-  lines.push('', '  Press Ctrl+C to stop.', '');
-  return lines.join('\n');
 }
 
 export function formatBindError(

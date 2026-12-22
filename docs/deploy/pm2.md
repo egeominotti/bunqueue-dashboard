@@ -10,7 +10,7 @@ Run one process on the Bunqueue host that serves the dashboard, proxies `/api/*`
 ## Before you start
 
 - A host that runs, or will run, Bunqueue.
-- [Bun](https://bun.sh) only if you use `bunx`, or if the dashboard starts Bunqueue for you (the default launch command is `bunx bunqueue start`).
+- [Bun](https://bun.sh) only if you run the package instead of the native program. Bunqueue is included in both.
 
 ## Steps
 
@@ -45,7 +45,7 @@ Run one process on the Bunqueue host that serves the dashboard, proxies `/api/*`
 
 3. Run it as a service with [PM2](#run-under-pm2) or [systemd](#run-under-systemd).
 
-The native installer verifies `SHA256SUMS` before it installs and supports `--version <tag>`, `--dir <path>`, and `--uninstall`. Checksums and provenance attestations are attached to every release on [GitHub Releases](https://github.com/egeominotti/bunqueue-dashboard/releases).
+The native installer verifies `SHA256SUMS` before it installs and supports `--version <tag>`, `--dir <path>`, `--no-modify-path`, `--no-start`, and `--uninstall`. A service does not start Bunqueue by itself: add `--start`, or start it from [Server Control](/guide/server). Checksums and provenance attestations are attached to every release on [GitHub Releases](https://github.com/egeominotti/bunqueue-dashboard/releases).
 
 To run a source checkout without building a binary: `bun install && bun run build && bun scripts/gen-embed.ts`, then `bun run scripts/serve.ts`.
 
@@ -64,7 +64,7 @@ The settings most services need. The complete list is in [Configuration](/config
 | `PORT`, `BIND_ADDR` | `8080`, `127.0.0.1` | Port and address to listen on |
 | `BUNQUEUE_URL` | `http://localhost:6790` | Bunqueue HTTP API, proxied at `/api/*` |
 | `BUNQUEUE_MANAGED` | `1` | `0` (or `--attach`) when something else runs Bunqueue |
-| `AGENT_CONFIG_PATH` | `.bunqueue-dashboard/config.json` | Saved launch configuration. Use an absolute path under PM2 or systemd, one per agent. |
+| `AGENT_CONFIG_PATH` | `~/.bunqueue-dashboard/config.json` | Saved launch configuration. Use an absolute path under PM2 or systemd, one per agent. |
 | `AGENT_TOKEN`, `BUNQUEUE_TOKEN` | unset | Required for any access that is not loopback |
 | `AGENT_ALLOWED_ORIGINS` | loopback | Origins people use to open the dashboard |
 | `LOG_FORMAT` | auto | `json` forces NDJSON logs |

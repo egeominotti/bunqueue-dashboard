@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { resolveServerControlTarget } from '../agent/server';
 import pkg from '../package.json';
+import { formatInteractiveBanner } from '../scripts/serveBanner';
 import { parseServeCli } from '../scripts/serveCli';
 import {
   buildBrowserOpenUrl,
@@ -9,7 +10,6 @@ import {
   buildServeRuntimeEnv,
   formatBindError,
   formatBindUrl,
-  formatInteractiveBanner,
   probeBrokerHealth,
   selectAvailablePort,
 } from '../scripts/serveRuntime';
@@ -99,34 +99,57 @@ describe('serveRuntime', () => {
   });
 
   test('formatInteractiveBanner renders URL, fallback note, broker status, mode, and warnings', () => {
-    const unreachableBanner = formatInteractiveBanner({
+    const base = {
       version: '1.1.3',
       dashboardUrl: 'http://127.0.0.1:8081/',
       apiUrl: 'http://localhost:6790',
-      brokerState: 'unreachable',
-      agentUrl: 'http://127.0.0.1:6800',
-      managementMode: 'managed',
+      managed: true,
+      warnings: [],
+      color: false,
+      home: '/home/ada',
+    };
+    const offline = formatInteractiveBanner({
+      ...base,
+      broker: { state: 'unreachable', reason: 'port 6789 is already in use' },
       portFallbackFrom: 8080,
       warnings: ['AGENT_TOKEN is unset; /agent returns 403 remotely'],
     });
-    expect(unreachableBanner).toContain('v1.1.3');
-    expect(unreachableBanner).toContain('http://127.0.0.1:8081/');
-    expect(unreachableBanner).toContain('8080 was busy');
-    expect(unreachableBanner).toContain('not reachable');
-    expect(unreachableBanner).toContain('managed');
-    expect(unreachableBanner).toContain('AGENT_TOKEN');
+    expect(offline).toContain('v1.1.3');
+    expect(offline).toContain('http://127.0.0.1:8081/');
+    expect(offline).toContain('8080 was busy');
+    expect(offline).toContain('not running: port 6789 is already in use');
+    expect(offline).toContain('AGENT_TOKEN');
+    expect(offline).toContain('Start it from the dashboard');
 
-    const connectedBanner = formatInteractiveBanner({
-      version: '1.1.3',
-      dashboardUrl: 'http://127.0.0.1:8080/',
-      apiUrl: 'http://localhost:6790',
-      brokerState: 'connected',
-      agentUrl: 'http://127.0.0.1:6800',
-      managementMode: 'external',
-      warnings: [],
+    const started = formatInteractiveBanner({
+      ...base,
+      broker: {
+        state: 'started',
+        dataPath: '/home/ada/.bunqueue-dashboard/bunqueue.db',
+        tcpPort: 6789,
+      },
     });
-    expect(connectedBanner).toContain('connected');
-    expect(connectedBanner).toContain('attach-only');
+    expect(started).toContain('Workers     127.0.0.1:6789');
+    expect(started).toContain('~/.bunqueue-dashboard/bunqueue.db');
+    expect(started).toContain('Ctrl+C stops the dashboard and Bunqueue');
+    expect(started).not.toContain('\u001b[');
+
+    const attached = formatInteractiveBanner({
+      ...base,
+      managed: false,
+      broker: { state: 'connected' },
+      color: true,
+    });
+    expect(attached).toContain('connected');
+    expect(attached).toContain('\u001b[');
+    expect(attached).not.toContain('and Bunqueue');
+    const remote = formatInteractiveBanner({
+      ...base,
+      managed: false,
+      broker: { state: 'unreachable' },
+    });
+    expect(remote).toContain('not reachable');
+    expect(remote).not.toContain('Start it from');
   });
 
   test('formatBindError turns EADDRINUSE into an actionable message and ignores other errors', () => {

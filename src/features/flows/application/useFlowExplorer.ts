@@ -1,8 +1,8 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
 import { getBaseUrl, useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { BqError, captureServerRequestTarget } from '@/lib/bq';
 import { isDemo } from '@/lib/demo/isDemo';
+import { usePageSearchParams } from '@/lib/usePageSearchParams';
 import { useScopedState } from '@/lib/useScopedState';
 import { DEMO_FLOW_ROOT } from '../domain/flowConstants';
 import type { Graph } from '../domain/flowSnapshot';
@@ -28,7 +28,7 @@ interface LoadedFlow {
 }
 
 export function useFlowExplorer() {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = usePageSearchParams();
   const fallbackRoot = isDemo() ? DEMO_FLOW_ROOT : '';
   const serializedParams = params.toString();
   const urlState = useMemo(

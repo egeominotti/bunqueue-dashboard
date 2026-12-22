@@ -1,4 +1,4 @@
-import manifest from '../../package.json';
+import { BUILTIN_COMMAND } from '../bunqueueCli';
 import type { ServerConfig } from './types';
 
 const CONFIG_KEYS = new Set<keyof ServerConfig>([
@@ -11,7 +11,7 @@ const CONFIG_KEYS = new Set<keyof ServerConfig>([
 
 export function defaultConfig(): ServerConfig {
   return {
-    command: process.env.BUNQUEUE_START_CMD || `bunx bunqueue@${manifest.dependencies.bunqueue} start`,
+    command: process.env.BUNQUEUE_START_CMD || BUILTIN_COMMAND,
     httpPort: Number(process.env.HTTP_PORT) || 6790,
     tcpPort: Number(process.env.TCP_PORT) || 6789,
     dataPath: process.env.BUNQUEUE_DATA_PATH || './data/bunq.db',

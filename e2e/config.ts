@@ -18,6 +18,11 @@ export const E2E_SERVER_TOKEN = 'browser-e2e-server-token';
 export const E2E_CONTROL_TOKEN = 'browser-e2e-control-token';
 export const E2E_SEED_QUEUE = 'browser-e2e-seed';
 
+/** The dashboard under test: this checkout, or the executable named by E2E_DASHBOARD_BIN. */
+export function dashboardCommand(binary = process.env.E2E_DASHBOARD_BIN): string[] {
+  return binary ? [binary] : ['bun', 'scripts/serve.ts'];
+}
+
 export function createE2EUpstreamEnvironment(
   database: string,
   inherited: NodeJS.ProcessEnv = process.env

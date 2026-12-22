@@ -1,6 +1,5 @@
-import type { ReactNode } from 'react';
+import { lazy, type ReactNode, Suspense } from 'react';
 import { cn } from '@/lib/cn';
-import { SafeLink } from './SafeLink';
 
 export function Spinner({
   className,
@@ -118,11 +117,18 @@ export function isUnreachableError(error: Error): boolean {
   );
 }
 
-const HELP_LINK =
-  'whitespace-nowrap rounded-sm font-semibold text-cyan hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+const BrokerOffline = lazy(() =>
+  import('./BrokerOffline').then((module) => ({ default: module.BrokerOffline }))
+);
 
 export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => void }) {
-  const unreachable = isUnreachableError(error);
+  if (isUnreachableError(error)) {
+    return (
+      <Suspense fallback={<LoadingState label="Checking Bunqueue…" />}>
+        <BrokerOffline message={error.message} onRetry={onRetry} />
+      </Suspense>
+    );
+  }
   return (
     <div
       role="alert"
@@ -130,22 +136,9 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => v
       className="flex flex-col items-center justify-center gap-2.5 rounded-xl border border-danger/40 bg-danger/10 py-12 text-center"
     >
       <div className="text-xs font-bold uppercase tracking-wider text-danger">
-        {unreachable ? "Can't reach Bunqueue" : 'Something went wrong'}
+        Something went wrong
       </div>
       <div className="max-w-md text-xs text-muted">{error.message}</div>
-      {unreachable && (
-        <p className="max-w-md text-xs text-muted">
-          The Bunqueue server is not reachable. Start it from{' '}
-          <SafeLink to="/server" className={HELP_LINK}>
-            Control › Server
-          </SafeLink>
-          , or check its address in{' '}
-          <SafeLink to="/settings" className={HELP_LINK}>
-            Settings
-          </SafeLink>
-          .
-        </p>
-      )}
       {onRetry && (
         <button
           type="button"

@@ -10,6 +10,7 @@ import {
   E2E_HTTP_PORT,
   E2E_SERVER_TOKEN,
   E2E_TCP_PORT,
+  dashboardCommand,
 } from '../config';
 
 let stopping = false;
@@ -33,7 +34,7 @@ try {
     port: E2E_CONTROL_PORT,
     fetch: () => Response.json({ ready }, { status: ready ? 200 : 503 }),
   });
-  dashboard = Bun.spawn(['bun', 'scripts/serve.ts'], {
+  dashboard = Bun.spawn(dashboardCommand(), {
     env: {
       PATH: process.env.PATH,
       NODE_ENV: 'test',
@@ -47,7 +48,6 @@ try {
       BASE_PATH: E2E_BASE_PATH,
       BUNQUEUE_URL: `http://127.0.0.1:${E2E_HTTP_PORT}`,
       BUNQUEUE_DATA_PATH: join(scratch, 'bunqueue.db'),
-      BUNQUEUE_START_CMD: 'bun node_modules/bunqueue/dist/cli/index.js start',
       BUNQUEUE_MANAGED: '1',
       BUNQUEUE_TOKEN: E2E_SERVER_TOKEN,
       AGENT_TOKEN: '',

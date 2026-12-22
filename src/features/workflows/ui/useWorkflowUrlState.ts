@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { usePageSearchParams } from '@/lib/usePageSearchParams';
 import type { WorkflowSection, WorkflowSelection } from '../domain/workflowSections';
 import {
   patchWorkflowSearchParams,
@@ -9,7 +9,7 @@ import {
 } from '../domain/workflowUrlState';
 
 export function useWorkflowUrlState(section: WorkflowSection) {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = usePageSearchParams();
   const serialized = params.toString();
   const value = useMemo(
     () => readWorkflowUrlState(new URLSearchParams(serialized), section),

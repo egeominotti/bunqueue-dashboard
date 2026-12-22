@@ -1,6 +1,6 @@
 {
   "name": "bunqueue-dashboard",
-  "version": "1.6.9",
+  "version": "1.7.0",
   "type": "module",
   "description": "Web dashboard and local control plane for Bunqueue (queues, jobs, DLQ, flows, workflows, cron, metrics, SQLite, S3 backups). Run with bunx bunqueue-dashboard.",
   "packageManager": "bun@1.5.0",
@@ -8,11 +8,16 @@
     "bunqueue-dashboard": "scripts/serve.ts"
   },
   "files": [
-    "dist",
+    "scripts/embedded",
     "scripts/serve.ts",
+    "scripts/selfUpdate.ts",
+    "scripts/serveAssets.ts",
+    "scripts/serveBanner.ts",
+    "scripts/serveBroker.ts",
     "scripts/serveBrokers.ts",
     "scripts/serveCli.ts",
     "scripts/serveHandler.ts",
+    "scripts/serveHome.ts",
     "scripts/serveMetrics.ts",
     "scripts/serveOps.ts",
     "scripts/servePolicy.ts",
@@ -76,7 +81,7 @@
     "docs:build": "bun run scripts/build-docs.ts",
     "docs:preview": "vitepress preview docs",
     "docs:screenshots": "bun run scripts/docs-screenshots.ts && bun run scripts/docs-og.ts",
-    "build:bin": "bun run build && bun run scripts/gen-embed.ts && bun build scripts/serve.ts agent/dbReadWorker.ts agent/backup/standaloneWorker.ts --compile --minify --outfile bunqueue-dashboard",
+    "build:bin": "bun run build && bun run scripts/gen-embed.ts && bun build scripts/serve.ts agent/dbReadWorker.ts agent/backup/standaloneWorker.ts --compile --minify --aot --aot-allow-code-from-disk --outfile bunqueue-dashboard",
     "preview": "vite preview",
     "test": "bun test",
     "test:e2e:flow": "bun run scripts/validate-flow-runtime.ts",
@@ -137,7 +142,6 @@
     "zustand": "^5.1.1"
   },
   "dependencies": {
-    "bunqueue": "2.10.2",
-    "msgpackr": "^2.1.4"
+    "bunqueue": "2.10.2"
   }
 }

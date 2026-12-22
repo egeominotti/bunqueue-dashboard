@@ -85,6 +85,26 @@ describe('mobile top bar node status', () => {
     expect(healthCalls).toBe(1);
   });
 
+  test('turns green soon after the broker starts, not at the next slow poll', async () => {
+    let up = false;
+    stub(globalThis, 'fetch', () =>
+      Promise.resolve(
+        up ? Response.json({ ok: true, status: 'healthy' }) : new Response('down', { status: 502 })
+      )
+    );
+    const host = mount(
+      <>
+        <Topbar />
+        <ConnectionBadge />
+      </>
+    );
+    await settle(30);
+    expect(pillDot(host).dot.className).toContain('bg-danger');
+    up = true;
+    await settle(2_300);
+    expect(pillDot(host).dot.className).toContain('bg-success');
+  });
+
   test('is green only once the broker answers healthy', async () => {
     stub(globalThis, 'fetch', () =>
       Promise.resolve(Response.json({ ok: true, status: 'healthy' }))

@@ -182,6 +182,10 @@ function spawnRuntime(
     cwd,
     env: {
       ...process.env,
+      // Settings are saved in the home folder: never use the one of whoever runs this.
+      HOME: scratch,
+      USERPROFILE: scratch,
+      AGENT_CONFIG_PATH: '',
       AGENT_ALLOWED_HOSTS: '',
       AGENT_ALLOWED_ORIGINS: '',
       AGENT_PORT: String(agentPort),

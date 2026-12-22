@@ -1,26 +1,22 @@
 ---
 title: Quickstart
-description: Install bunqueue dashboard with one command, connect it to Bunqueue, and learn the shortcuts you need on day one.
+description: Install bunqueue dashboard with one command, Bunqueue included, connect your workers, and learn the shortcuts you need on day one.
 ---
 
 # Quickstart
 
-From nothing to a working dashboard in three steps. To look before you install, open the [live demo](https://egeominotti.github.io/bunqueue-dashboard/): it runs in your browser.
+One command installs the dashboard, starts Bunqueue, and opens your browser. To look before you install, open the [live demo](https://egeominotti.github.io/bunqueue-dashboard/).
 
 ## 1. Run it
-
-Pick one. Each serves the dashboard on `http://127.0.0.1:8080`.
 
 ::: code-group
 
 ```bash [macOS / Linux]
 curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh | sh
-bunqueue-dashboard --open
 ```
 
 ```powershell [Windows]
 irm https://egeominotti.github.io/bunqueue-dashboard/install.ps1 | iex
-bunqueue-dashboard --open
 ```
 
 ```bash [Bun]
@@ -34,18 +30,42 @@ docker compose up -d
 
 :::
 
-- The native installer needs no Bun. It downloads the binary for your platform from GitHub Releases, verifies `SHA256SUMS`, and installs it.
-- Docker Compose starts Bunqueue and the dashboard together, already connected.
+The terminal shows what is running:
+
+```text
+  Open        http://127.0.0.1:8080/
+  Bunqueue    running at http://localhost:6790
+  Workers     127.0.0.1:6789
+  Data        ~/.bunqueue-dashboard/bunqueue.db
+```
+
+- Bunqueue is included. The native program needs neither Bun nor Node.js.
+- The installer verifies `SHA256SUMS` and adds the program to your `PATH`.
+- `Ctrl+C` stops the dashboard and the Bunqueue it started. Your data stays.
 - If port `8080` is busy, the server picks the next free port and prints the URL.
 
-## 2. Connect it to Bunqueue
+Next time run `bunqueue-dashboard --open`.
 
-| Your situation | What to do |
+## 2. Connect your workers
+
+Point them at the **Workers** address:
+
+```ts
+import { Worker } from 'bunqueue/client';
+
+new Worker('emails', async (job) => send(job.data), {
+  connection: { host: '127.0.0.1', port: 6789 },
+});
+```
+
+If you already run Bunqueue, the dashboard uses it instead of starting another:
+
+| Your Bunqueue | What to do |
 | --- | --- |
-| Bunqueue is already running | `bunqueue-dashboard --attach --url http://127.0.0.1:6790 --open` |
-| You have no Bunqueue yet | Open [Server Control](/guide/server) and press **Start**. It runs `bunx bunqueue start`, so it needs [Bun](https://bun.sh). |
-| Bunqueue asks for a token (`AUTH_TOKENS`) | Paste it in [Settings](/guide/settings). It stays in browser memory only. |
-| You have several brokers | Add one node per broker in [Settings](/guide/settings), up to 32 |
+| Same machine, default ports | Nothing. The dashboard finds it. |
+| Another machine or port | `bunqueue-dashboard --url http://queue.internal:6790 --attach --open` |
+| Asks for a token (`AUTH_TOKENS`) | Paste it in [Settings](/guide/settings). It stays in browser memory only. |
+| Several brokers | Add one node per broker in [Settings](/guide/settings), up to 32 |
 
 `--attach` tells the dashboard that Docker, Kubernetes, or systemd runs Bunqueue. It hides Start and Stop and rejects backup restore.
 
@@ -60,13 +80,15 @@ Press `⌘K` or `Ctrl+K` and type what you are looking for: a screen, a queue, a
 | `/` | Focus the filter |
 | `r` | Refresh now |
 
-## Other ways to install
+## Update, pin, or uninstall
 
 | Goal | Command |
 | --- | --- |
-| Install globally with Bun | `bun add -g bunqueue-dashboard` |
+| Update | `bunqueue-dashboard update` |
 | Pin a release | `curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh \| sh -s -- --version <tag>` |
-| Uninstall | `curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh \| sh -s -- --uninstall` |
+| Install without changing the shell profile | `curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh \| sh -s -- --no-modify-path` |
+| Uninstall, keeping your data | `curl -fsSL https://egeominotti.github.io/bunqueue-dashboard/install.sh \| sh -s -- --uninstall` |
+| Install globally with Bun | `bun add -g bunqueue-dashboard` |
 | Run from source | `git clone https://github.com/egeominotti/bunqueue-dashboard.git && cd bunqueue-dashboard && bun install && bun start` |
 
 From source, `bun start` runs two processes and stops both on `Ctrl+C`: the dashboard on `http://localhost:5273` (Vite, with `/api/*` proxied to `:6790`) and the control agent on `http://127.0.0.1:6800`.
@@ -74,7 +96,7 @@ From source, `bun start` runs two processes and stops both on `Ctrl+C`: the dash
 ## Limits
 
 ::: warning Loopback only until you configure tokens
-The server binds `127.0.0.1`. Any LAN or reverse-proxy access answers `403` until you set `AGENT_TOKEN`, `BUNQUEUE_TOKEN`, and `AGENT_ALLOWED_ORIGINS`. See [PM2 & All-in-One](/deploy/pm2#remote-access).
+The dashboard and the Bunqueue it starts bind `127.0.0.1`. Any LAN or reverse-proxy access answers `403` until you set `AGENT_TOKEN`, `BUNQUEUE_TOKEN`, and `AGENT_ALLOWED_ORIGINS`. See [PM2 & All-in-One](/deploy/pm2#remote-access).
 :::
 
 ## Next
