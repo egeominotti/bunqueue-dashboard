@@ -1,5 +1,12 @@
-import { E2E_APP_URL, E2E_BASE_PATH, E2E_SERVER_TOKEN } from './config';
-import { control, expect, expectNoBrowserErrors, test, unlockDashboard } from './fixtures';
+import { E2E_APP_URL, E2E_SERVER_TOKEN } from './config';
+import {
+  control,
+  expect,
+  expectNoBrowserErrors,
+  followMenu,
+  test,
+  unlockDashboard,
+} from './fixtures';
 
 test('paginates and searches more than 300 real broker registry records', async ({
   page,
@@ -34,7 +41,7 @@ test('paginates and searches more than 300 real broker registry records', async 
     expect(workers).toHaveLength(301);
     const workerOnSecondPage = workers[150].name;
     await unlockDashboard(page);
-    await page.locator(`#app-nav a[href="${E2E_BASE_PATH}/workers"]`).click();
+    await followMenu(page, '/workers');
     await expect(page.locator('tbody tr')).toHaveCount(100);
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(page.getByRole('row').filter({ hasText: workerOnSecondPage })).toBeVisible();

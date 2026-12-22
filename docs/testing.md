@@ -104,7 +104,7 @@ bunx playwright show-trace test-results/<path-to-trace.zip>
 | Suite | Scope |
 | --- | --- |
 | Cross-browser matrix | 63 tests: 21 scenarios on Chromium, Firefox, and WebKit, against an authenticated Bunqueue process served under `/e2e/dashboard`. |
-| Cross-browser navigation | Visits all 35 sidebar destinations, all 11 Classic pages, `/cron-manager`, and the 404 page. |
+| Cross-browser navigation | Visits all 36 sidebar destinations, all 11 Classic pages, `/cron-manager`, and the 404 page. |
 | Cross-browser scenarios | WCAG A and AA checks, SSE restart recovery, jobs, DLQ, cron, webhook, and benchmark flows, and native discovery, history, and monitoring scenarios. |
 | Managed Chromium | Launches the pinned Bunqueue CLI through the control agent. Uses a disposable local MinIO container (`pgsty/minio`) with synthetic local credentials only. |
 | Managed scenarios | Managed Start, Stop, and Restart, Workflow Engine handlers, FlowProducer, Queue SDK metrics, SQLite inspection, MCP stdio discovery, and local S3 backup and restore. |
@@ -169,7 +169,7 @@ Validation compiles and runs the standalone release binary on five native platfo
 
 ## Section coverage matrix
 
-All 35 sidebar destinations, all 11 Classic routes, `/cron-manager`, and the 404 fallback are visited on Chromium, Firefox, and WebKit. This matrix lists the behavior verified beyond navigation.
+All 36 sidebar destinations, all 11 Classic routes, `/cron-manager`, and the 404 fallback are visited on Chromium, Firefox, and WebKit. This matrix lists the behavior verified beyond navigation.
 
 | Section | Real verification | Suite or prerequisite |
 | --- | --- | --- |

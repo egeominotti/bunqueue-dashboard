@@ -1,5 +1,6 @@
 import type { QueueSummaryFull } from '@/lib/bqTypes';
 import type { OverviewResponse } from '@/lib/types';
+import { type AttentionItem, findAttention } from './attention';
 
 export interface LatencyBand {
   p50: number;
@@ -65,6 +66,7 @@ export interface OverviewSnapshot {
   details: QueueHealth[];
   failedTotal: number;
   readyTotal: number;
+  attention: AttentionItem[];
 }
 
 export const EMPTY_OVERVIEW: OverviewSnapshot = {
@@ -89,6 +91,7 @@ export const EMPTY_OVERVIEW: OverviewSnapshot = {
   details: [],
   failedTotal: 0,
   readyTotal: 0,
+  attention: [],
 };
 
 /** Floor positive uptime ms to whole minutes so steady polls skip re-renders. */
@@ -206,6 +209,7 @@ export function projectOverviewSnapshot(
     details,
     failedTotal,
     readyTotal,
+    attention: findAttention(overview, summary),
   };
 }
 

@@ -190,7 +190,7 @@ async function runScenario(page: Page, options: DashboardFleetScenarioOptions): 
   await refreshUntilVisible(
     page,
     page.getByRole('button', { name: 'Refresh limits' }),
-    fact(page, 'Global concurrency', '2'),
+    stat(page, 'Global concurrency', '2'),
     'concurrency readback'
   );
   await activate(page, options.nodes[2].name);
@@ -200,7 +200,7 @@ async function runScenario(page: Page, options: DashboardFleetScenarioOptions): 
     page.getByText('5 / 60000 ms', { exact: true }),
     'shared rate limit'
   );
-  await visible(fact(page, 'Global concurrency', '2'), 'shared concurrency');
+  await visible(stat(page, 'Global concurrency', '2'), 'shared concurrency');
   console.log('PASS limits: rate and concurrency shared B -> C');
 
   await activate(page, options.nodes[0].name);
@@ -228,6 +228,9 @@ async function runScenario(page: Page, options: DashboardFleetScenarioOptions): 
 const sidebar = (page: Page) => page.locator('#app-nav nav');
 
 async function nav(page: Page, link: string, title: string): Promise<void> {
+  // Related pages are listed under their main entry only while it is open.
+  const closed = sidebar(page).locator('button[aria-expanded="false"]');
+  while ((await closed.count()) > 0) await closed.first().click();
   await sidebar(page).getByRole('link', { name: link, exact: true }).click();
   await heading(page, title);
 }
@@ -244,10 +247,6 @@ async function activate(page: Page, name: string): Promise<void> {
 }
 
 function stat(page: Page, label: string, value: string): Locator {
-  return page.getByText(label, { exact: true }).locator('..').getByText(value, { exact: true });
-}
-
-function fact(page: Page, label: string, value: string): Locator {
   return page.getByText(label, { exact: true }).locator('..').getByText(value, { exact: true });
 }
 

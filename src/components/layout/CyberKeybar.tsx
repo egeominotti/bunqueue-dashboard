@@ -80,7 +80,7 @@ export const CyberKeybar = memo(function CyberKeybar() {
           onFocus={() => prefetchRoute(tab.to)}
           className={({ isActive }) =>
             cn(
-              'inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-sm border px-2 py-0.5 text-[0.786rem] transition-colors sm:text-xs',
+              'inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-sm border px-2 py-0.5 text-xs transition-colors',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
               isActive
                 ? 'border-line-cyan bg-surface-active font-bold text-cyan'

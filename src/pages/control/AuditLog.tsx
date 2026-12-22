@@ -32,7 +32,7 @@ const OUTCOMES: ReadonlyArray<[AuditOutcomeFilter, string]> = [
 function Fact({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="flex items-baseline gap-1.5">
-      <span className="text-[0.714rem] uppercase tracking-wider text-faint">{label}</span>
+      <span className="text-2xs uppercase tracking-wider text-faint">{label}</span>
       <span className={tone ?? 'text-fg'}>{value}</span>
     </div>
   );
@@ -123,7 +123,7 @@ export function AuditLog() {
             />
           </div>
           {!data.persistent && (
-            <p className="text-[0.786rem] text-faint">
+            <p className="text-xs text-faint">
               Entries live in memory and reset when the dashboard restarts. Set{' '}
               <code className="text-cyan">DASHBOARD_AUDIT_LOG</code> to keep a durable JSON Lines
               record.
@@ -150,7 +150,7 @@ export function AuditLog() {
                 </option>
               ))}
             </Select>
-            <span className="ml-auto text-[0.786rem] text-faint tnum">
+            <span className="ml-auto text-xs text-faint tnum">
               {filtered
                 ? `${formatNumber(matching)} of ${formatNumber(counts.total)} match`
                 : `${formatNumber(counts.total)} retained`}

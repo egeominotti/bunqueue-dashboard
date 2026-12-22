@@ -94,7 +94,7 @@ export function QueueGroupBrowser({
             disabled={Boolean(busy)}
             onClick={() => load(chip.value, 0)}
             className={cn(
-              'rounded-md border px-2 py-1 font-mono text-[0.714rem] uppercase tracking-wide transition-colors disabled:opacity-50',
+              'rounded-md border px-2 py-1 font-mono text-2xs uppercase tracking-wide transition-colors disabled:opacity-50',
               listing !== null && filter === chip.value
                 ? 'border-accent text-accent'
                 : 'border-line text-muted hover:text-fg'

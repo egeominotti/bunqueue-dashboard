@@ -37,7 +37,7 @@ export function RelayNamespaceDetail({
           >
             Namespace <span className="font-mono normal-case text-cyan">{namespace}</span>
           </h2>
-          <p className="mt-0.5 text-[0.786rem] text-faint tnum">
+          <p className="mt-0.5 text-xs text-faint tnum">
             {formatNumber(counts.nodes)} nodes · {formatNumber(counts.subscriptions)} subscriptions
             · {formatNumber(counts.patterns)} patterns · {formatNumber(counts.retained)} retained
           </p>

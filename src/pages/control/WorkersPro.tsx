@@ -167,7 +167,7 @@ export function WorkersPro() {
           compact
         />
         <StatCard label="Active" value={formatNumber(activeWorkers)} tone="green" compact />
-        <div title={STALE_EXPLAINER}>
+        <div title={STALE_EXPLAINER} className="grid">
           <StatCard
             label="Stale"
             value={formatNumber(staleWorkers)}

@@ -15,7 +15,7 @@ Two server-side controls for teams that share one dashboard. The audit trail rec
 
 | Task | How |
 | --- | --- |
-| Open the log | Click **Management › Audit log** in the sidebar. |
+| Open the log | Open **Logs** in the sidebar, then click **Audit log**. |
 | Find a change | Type in the filter box. It matches action, target, client, request line, and status. |
 | Show one result type | Pick **Succeeded**, **Failed**, or **Blocked (read-only)**. |
 | Export | Click **Export CSV**. It downloads every retained entry that matches the filters, with ISO-8601 UTC timestamps. |

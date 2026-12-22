@@ -21,7 +21,7 @@ export function DlqProTable({
       <div className="overflow-x-auto">
         <table className="w-full font-mono text-xs">
           <thead>
-            <tr className="border-b border-line bg-bg/50 text-left text-[0.714rem] uppercase tracking-wider text-faint">
+            <tr className="border-b border-line bg-bg/50 text-left text-2xs uppercase tracking-wider text-faint">
               <th className="px-4 py-2.5 font-medium">Job ID</th>
               <th className="px-4 py-2.5 font-medium">Name</th>
               <th className="px-4 py-2.5 font-medium">Reason</th>
@@ -58,7 +58,7 @@ export function DlqProTable({
                     </span>
                   </td>
                   <td className="px-4 py-2.5">
-                    <span className="rounded border border-danger/35 bg-danger/10 px-2 py-0.5 text-[0.786rem] text-danger">
+                    <span className="rounded border border-danger/35 bg-danger/10 px-2 py-0.5 text-xs text-danger">
                       {entry.reason}
                     </span>
                   </td>
@@ -81,7 +81,7 @@ export function DlqProTable({
                           {expanded.has(key) && <CopyButton value={entry.error} />}
                         </div>
                         {expanded.has(key) && entry.job.processedBy?.trim() && (
-                          <div className="mt-1 text-[0.714rem] text-faint">
+                          <div className="mt-1 text-2xs text-faint">
                             processed by{' '}
                             <span className="text-fg">{entry.job.processedBy.trim()}</span>
                           </div>

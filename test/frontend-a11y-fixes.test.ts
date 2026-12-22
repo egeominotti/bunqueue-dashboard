@@ -79,7 +79,7 @@ describe('route titles and navigation semantics', () => {
   });
 
   test('only the exact sidebar destination is aria-current', async () => {
-    const items = NAV.flatMap((group) => group.items);
+    const items = NAV.flatMap((entry) => [entry, ...(entry.pages ?? [])]);
     const jobsItem = items.find((item) => item.to === '/jobs');
     const bulkItem = items.find((item) => item.to === '/jobs/bulk-add');
     const { host, unmount } = render(

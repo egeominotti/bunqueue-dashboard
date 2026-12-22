@@ -8,7 +8,7 @@ export function WorkflowSectionControls(props: ComponentProps<typeof WorkflowFil
   if (props.section.id === 'overview') return null;
   if (props.section.id === 'executions') return <WorkflowFilters {...props} />;
   return (
-    <div className="mb-5 flex items-end gap-4 rounded-lg border border-line bg-surface px-4 py-3">
+    <div className="mb-5 flex flex-wrap items-end gap-4 rounded-lg border border-line bg-surface px-4 py-3">
       <WorkflowNameFilter
         value={props.workflowName}
         stats={props.stats}

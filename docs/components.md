@@ -16,7 +16,8 @@ Every route in `src/App.tsx` renders inside `AppLayout.tsx`.
 | File | Role |
 | --- | --- |
 | `AppLayout.tsx` | Root shell (`flex h-screen`) that arranges `Sidebar`, `Topbar`, and a scrollable `<main>` with `<Outlet/>`. Mounts `CommandPalette`, `AuthGate`, `Toaster`, and `AlertEngine`. |
-| `Sidebar.tsx` | Exports `NAV` (35 destinations in six groups), shared with `CommandPalette`. Renders desktop navigation and an off-canvas mobile drawer with focus trapping. |
+| `Sidebar.tsx` | Renders the main menu on desktop and in an off-canvas mobile drawer with focus trapping. An entry with related pages opens on those pages or with its arrow. |
+| `navigation.ts` | `NAV`, the 36 destinations under 12 main entries, and `locateInNav()`. The sidebar, `CommandPalette`, and the breadcrumbs read it. |
 | `Topbar.tsx` | Sticky header with nested breadcrumbs or `titleFor(pathname)`. Holds the mobile drawer toggle, `ActiveNodePill` (below `lg`), the live-demo badge, the Command Palette button, and the Settings link. |
 | `pageTitle.ts` | `TITLES` for all 45 static routes, plus dynamic `/queues/:name` and `/queues-classic/:name` titles. `useDocumentTitle()` syncs `document.title`. |
 | `CyberKeybar.tsx` | Quick-view tab bar for eight routes. Keys `1` to `8` switch views and `:` opens the Command Palette. |

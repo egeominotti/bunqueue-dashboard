@@ -6,6 +6,7 @@ import {
   expectAccessible,
   expectNoBrowserErrors,
   openAuthentication,
+  openMenuSections,
   test,
   unlockDashboard,
 } from './fixtures';
@@ -40,12 +41,13 @@ test('authenticates, keeps every route under BASE_PATH, and navigates the full s
     assetUrls.every((url) => new URL(url).pathname.startsWith(`${E2E_BASE_PATH}/assets/`))
   ).toBe(true);
 
+  await openMenuSections(page);
   const hrefs = await page
     .locator('#app-nav nav a')
     .evaluateAll((links) =>
       links.map((link) => link.getAttribute('href')).filter((href): href is string => href !== null)
     );
-  expect(hrefs.length).toBeGreaterThan(20);
+  expect(hrefs.length).toBeGreaterThan(30);
   expect(hrefs.every((href) => href.startsWith(E2E_BASE_PATH))).toBe(true);
 
   for (const href of [...new Set(hrefs)]) {

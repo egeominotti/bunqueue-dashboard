@@ -36,9 +36,9 @@ The table shows 25 jobs per page:
 | Column | Content |
 | --- | --- |
 | Checkbox | Selects a row. The header checkbox selects the page and shows an indeterminate state. |
-| **Job ID** | Link to `/job?id=`, with a copy button |
-| **Name** | Job name, `default` if unset |
+| **Job ID** | Link to `/job?id=`, with a copy button (not on phones) |
 | **Status** | Badge for the current state |
+| **Name** | Job name, `default` if unset |
 | **Priority** | **HIGH** at 10 or more, **MEDIUM** from 1 to 9, **LOW** below 1 |
 | **Created** | Local time the job was enqueued |
 | **Duration** | Run time once the job has started and completed, otherwise a dash |

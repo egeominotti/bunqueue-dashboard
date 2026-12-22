@@ -20,7 +20,7 @@ export function RelayTable({
       <div className="overflow-x-auto">
         <table className="w-full text-xs" aria-label={label}>
           <thead>
-            <tr className="whitespace-nowrap border-b border-line text-left text-[0.714rem] uppercase tracking-wider text-faint">
+            <tr className="whitespace-nowrap border-b border-line text-left text-2xs uppercase tracking-wider text-faint">
               {headers.map((header) => {
                 const text = typeof header === 'string' ? header : header.label;
                 return (

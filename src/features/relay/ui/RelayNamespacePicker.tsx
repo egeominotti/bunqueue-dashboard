@@ -35,9 +35,7 @@ export function RelayNamespacePicker({
         >
           Namespaces
         </h2>
-        <span className="text-[0.786rem] text-faint tnum">
-          {formatNumber(overview.total)} active
-        </span>
+        <span className="text-xs text-faint tnum">{formatNumber(overview.total)} active</span>
       </div>
       <RelayTable label="Relay namespaces" headers={['Namespace', ...COUNT_HEADERS]}>
         {overview.namespaces.map(({ namespace, counts }) => {

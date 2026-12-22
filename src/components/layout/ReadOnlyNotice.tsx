@@ -24,7 +24,7 @@ export const ReadOnlyChip = memo(function ReadOnlyChip() {
   return (
     <span
       title="Read-only mode: changes are blocked by the dashboard server"
-      className="rounded-sm border border-warning/50 px-1.5 py-0.5 font-mono text-[0.714rem] font-bold uppercase tracking-wider text-warning"
+      className="rounded-sm border border-warning/50 px-1.5 py-0.5 font-mono text-2xs font-bold uppercase tracking-wider text-warning"
     >
       read-only
     </span>

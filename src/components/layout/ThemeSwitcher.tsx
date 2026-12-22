@@ -30,7 +30,7 @@ export const ThemeSwitcher = memo(function ThemeSwitcher() {
             title={`${option.label} theme: ${option.description}`}
             onClick={() => setTheme(option.id)}
             className={cn(
-              'flex min-h-[28px] min-w-0 flex-1 items-center justify-center gap-1 rounded-sm border px-1 text-[0.786rem] transition-colors',
+              'flex min-h-[28px] min-w-0 flex-1 items-center justify-center gap-1 rounded-sm border px-1 text-xs transition-colors',
               'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent',
               active
                 ? 'border-line-cyan bg-surface-active font-semibold text-cyan'

@@ -5,6 +5,7 @@ import {
   expect,
   expectAccessible,
   expectNoBrowserErrors,
+  followMenu,
   test,
   unlockDashboard,
 } from './fixtures';
@@ -23,7 +24,7 @@ test('exports monitoring configuration for a real native Prometheus endpoint wit
   const exposition = await metrics.text();
   expect(exposition).toContain('# TYPE bunqueue_jobs_failed_total counter');
   expect(exposition).toContain('bunqueue_jobs_waiting');
-  await page.locator(`#app-nav nav a[href="${E2E_BASE_PATH}/monitoring"]`).click();
+  await followMenu(page, '/monitoring');
   await expect(page.getByRole('heading', { name: 'Monitoring setup', exact: true })).toBeVisible();
   const url = page.getByLabel('Prometheus scrape URL', { exact: true });
   await expect(url).toHaveValue(`${E2E_APP_URL}/api/prometheus`);

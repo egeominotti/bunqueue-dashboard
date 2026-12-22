@@ -22,13 +22,8 @@ export function PageHeader({
           <div className="flex flex-wrap items-baseline gap-2.5">
             <h1 className="text-base font-bold tracking-tight text-fg sm:text-lg">{title}</h1>
             {live && <StatusDot label="Live" tone="green" />}
-            {description && (
-              <p className="hidden truncate text-[0.786rem] text-faint xl:block">{description}</p>
-            )}
           </div>
-          {description && (
-            <p className="mt-0.5 text-[0.786rem] text-faint xl:hidden">{description}</p>
-          )}
+          {description && <p className="mt-0.5 text-xs text-muted">{description}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-1.5">{actions}</div>}

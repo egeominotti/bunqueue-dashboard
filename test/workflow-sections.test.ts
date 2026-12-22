@@ -1,18 +1,19 @@
 import { describe, expect, test } from 'bun:test';
+import { NAV } from '../src/components/layout/navigation';
 import { titleFor } from '../src/components/layout/pageTitle';
-import { NAV } from '../src/components/layout/Sidebar';
 import { WORKFLOW_SECTIONS, workflowSectionFor } from '../src/pages/control/Workflows';
 
 describe('dedicated Workflow navigation', () => {
   test('exposes every section as an exact sidebar destination', () => {
-    const group = NAV.find((entry) => entry.section === 'Workflow');
-    expect(group?.items.map(({ to, label, end }) => ({ to, label, end }))).toEqual([
-      { to: '/workflows', label: 'Overview', end: true },
-      { to: '/flows', label: 'Job Flows', end: true },
+    const entry = NAV.find((item) => item.label === 'Workflows');
+    const items = [entry!, ...(entry?.pages ?? [])];
+    expect(items.map(({ to, label, end }) => ({ to, label, end }))).toEqual([
+      { to: '/workflows', label: 'Workflows', end: true },
       { to: '/workflows/executions', label: 'Executions', end: true },
       { to: '/workflows/waiting', label: 'Waiting & Signals', end: true },
       { to: '/workflows/compensation', label: 'Compensation', end: true },
       { to: '/workflows/archive', label: 'Archive', end: true },
+      { to: '/flows', label: 'Job Flows', end: true },
     ]);
   });
 

@@ -107,7 +107,7 @@ export const JobInspectorContent = memo(function JobInspectorContent({
         {error && (
           <div className="mb-3">
             <p className="text-sm text-danger">{error.message}</p>
-            <p className="mt-1 text-[0.786rem] text-faint">
+            <p className="mt-1 text-xs text-faint">
               {error.attempt != null ? `Attempt ${error.attempt} · ` : ''}
               {formatDateTime(error.timestamp)}
             </p>

@@ -92,7 +92,7 @@ One sentence that says what the reference covers, then tables and diagrams. No n
 
 - The theme lives in `theme/styles/`: `tokens.css` (palette and fonts), `base.css` (navigation, sidebar, outline), `doc.css` (reading surface), `components.css`, and `home.css`. Colors come from the dashboard's own themes: Cyber in dark mode, Light in light mode. Change a color in `tokens.css`, never in a page.
 - Text is Inter; code and anything that mirrors the app's terminal views is JetBrains Mono. Both are the dashboard's own fonts, self-hosted. Do not add a font package.
-- The sidebar lists the screens in the same groups and order as the app's sidebar (`src/components/layout/Sidebar.tsx`). Add a page to `themeConfig.ts` when you add its file.
+- The sidebar lists the screens in the same order as the app's menu (`src/components/layout/navigation.ts`). Add a page to `themeConfig.ts` when you add its file.
 - `markdown.ts` renders a guide's `**Route:** ... · **Needs:** ... · **Keys:** ...` line as a status bar and wraps every table in a scrolling frame. Keep that line a plain sentence in the source.
 - Every page shows a breadcrumb and a **Copy page** menu (`theme/PageHeader.vue`) that serves the page's Markdown copy to AI tools.
 - `seo.ts` adds the canonical URL, social tags, and the schema.org graph; the llms plugin adds each page's Markdown alternate link. The home page's `## Questions` section is also published as `FAQPage` data: keep each question a `###` heading followed by its answer.
