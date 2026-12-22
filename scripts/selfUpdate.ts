@@ -64,7 +64,9 @@ function trustedBase(value: string): string {
   const url = new URL(value);
   const local = url.protocol === 'http:' && LOOPBACK.has(url.hostname) && !url.username;
   if (url.protocol !== 'https:' && !local) throw new Error('The release address must use https');
-  return value.replace(/\/+$/, '');
+  let end = value.length;
+  while (value[end - 1] === '/') end -= 1;
+  return value.slice(0, end);
 }
 
 async function latestTag(base: string): Promise<string> {

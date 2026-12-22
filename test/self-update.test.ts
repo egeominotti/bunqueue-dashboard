@@ -18,7 +18,8 @@ const ASSET = 'bunqueue-dashboard-v2.0.0-linux-x64';
 /** An installed program plus a release server that offers v2.0.0. */
 async function setup(
   files: Record<string, Uint8Array | string>,
-  location = '/releases/tag/v2.0.0'
+  location = '/releases/tag/v2.0.0',
+  slashes = ''
 ) {
   const directory = await mkdtemp(join(tmpdir(), 'bq-update-'));
   cleanups.push(() => rm(directory, { recursive: true, force: true }));
@@ -46,7 +47,7 @@ async function setup(
       execPath,
       platform: 'linux',
       arch: 'x64',
-      releaseBase: `http://127.0.0.1:${server.port}/releases`,
+      releaseBase: `http://127.0.0.1:${server.port}/releases${slashes}`,
       print: (line) => lines.push(line),
     });
   return { directory, execPath, lines, requests, run };
@@ -72,6 +73,17 @@ describe('bunqueue-dashboard update', () => {
     expect(await readdir(directory)).toEqual(['bunqueue-dashboard']);
     expect(requests).toEqual(['latest', 'SHA256SUMS', `${ASSET}.gz`]);
     expect(lines.join('\n')).toContain('Updated from 1.0.0 to 2.0.0');
+  });
+
+  test('a release address may end with slashes, however many', async () => {
+    const { lines, run } = await setup({}, '/releases/tag/v1.0.0', '//');
+    await run();
+    expect(lines).toEqual(['bunqueue-dashboard 1.0.0 is up to date.']);
+
+    const odd = await setup({}, '/none', `${'/'.repeat(200_000)}x`);
+    const start = performance.now();
+    await expect(odd.run()).rejects.toThrow();
+    expect(performance.now() - start).toBeLessThan(1_000);
   });
 
   test('uses the plain file of a release without a compressed one', async () => {
