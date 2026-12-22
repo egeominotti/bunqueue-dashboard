@@ -207,4 +207,4 @@ In all-in-one deployments, the `/api/*` reverse proxy has its own gate, `BUNQUEU
 | Fonts | Inter and JetBrains Mono variable fonts ship through Fontsource |
 | Font roles | Inter carries prose, labels, and navigation. JetBrains Mono carries tables, inputs, code, JSON, logs, and the terminal chrome (quick-view keybar, status footer, brand). |
 | Numerals | `.tnum` tabular numerals on counters, durations, and charts |
-| Scale | The root size is fluid (`clamp(14px, 13.25px + 0.18vw, 16px)`) and every size is `rem`-based, so the whole interface scales together |
+| Scale | The root size is the browser's own text size (`16px` by default) and every size is `rem`-based, so the interface follows that setting. The smallest text is `0.75rem` |

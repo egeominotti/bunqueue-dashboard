@@ -77,9 +77,7 @@ export function CronAdvancedFields({
       </div>
 
       <div className="col-span-2">
-        <div className="mb-2 text-[0.786rem] uppercase tracking-wider text-faint">
-          Cron deduplication
-        </div>
+        <div className="mb-2 text-xs uppercase tracking-wider text-faint">Cron deduplication</div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           <Field label="Dedup TTL (ms)" hint="blank = no TTL">
             <Input
@@ -116,9 +114,7 @@ export function CronAdvancedFields({
       </div>
 
       <div className="col-span-2">
-        <div className="mb-2 text-[0.786rem] uppercase tracking-wider text-faint">
-          Spawned-job options
-        </div>
+        <div className="mb-2 text-xs uppercase tracking-wider text-faint">Spawned-job options</div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <NumberField
             label="Max attempts"

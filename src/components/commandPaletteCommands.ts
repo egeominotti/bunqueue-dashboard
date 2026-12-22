@@ -1,6 +1,6 @@
 import type { ConnectionProfile } from '@/components/dashboard/stores/connectionStore';
 import { type Theme, THEMES, useThemeStore } from '@/components/dashboard/stores/themeStore';
-import { NAV } from '@/components/layout/Sidebar';
+import { NAV, type NavItem } from '@/components/layout/navigation';
 
 export interface PaletteCommand {
   id: string;
@@ -72,15 +72,17 @@ export function buildPaletteCommands({
   activeProfileId: string;
   activateProfile: (id: string) => boolean;
 }): PaletteCommand[] {
-  const nav: PaletteCommand[] = NAV.flatMap((group) =>
-    group.items.map((item) => ({
-      id: `nav:${item.to}`,
-      label: item.label,
-      hint: group.section ?? 'Home',
-      keywords: ROUTE_KEYWORDS[item.to],
-      run: () => navigate(item.to),
-    }))
-  );
+  const page = (item: NavItem, hint: string): PaletteCommand => ({
+    id: `nav:${item.to}`,
+    label: item.label,
+    hint,
+    keywords: ROUTE_KEYWORDS[item.to],
+    run: () => navigate(item.to),
+  });
+  const nav = NAV.flatMap((entry) => [
+    page(entry, 'Page'),
+    ...(entry.pages ?? []).map((item) => page(item, entry.label)),
+  ]);
 
   const nodes: PaletteCommand[] =
     profiles.length > 1

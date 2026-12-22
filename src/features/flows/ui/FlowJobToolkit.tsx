@@ -112,7 +112,7 @@ export function FlowJobToolkit({
           Payload replacement, retry and removal are unavailable because they can damage flow
           dependencies or restart active work.
         </p>
-        <h3 className="mt-5 mb-2 text-[0.714rem] font-semibold uppercase tracking-wider text-faint">
+        <h3 className="mt-5 mb-2 text-2xs font-semibold uppercase tracking-wider text-faint">
           Inspect state and wire JSON
         </h3>
         <div className="flex flex-wrap gap-2">
@@ -125,7 +125,7 @@ export function FlowJobToolkit({
                 const pinnedTarget = clean(target);
                 void request.run(item, (signal) => repository.inspect(pinnedTarget, item, signal));
               }}
-              className="rounded-md border border-line px-2.5 py-1.5 font-mono text-[0.786rem] text-muted disabled:opacity-40"
+              className="rounded-md border border-line px-2.5 py-1.5 font-mono text-xs text-muted disabled:opacity-40"
             >
               {item}
             </button>
@@ -215,7 +215,7 @@ export function FlowJobToolkit({
             >
               waitUntilFinished
             </button>
-            <p className="mt-3 text-[0.786rem] leading-5 text-faint">
+            <p className="mt-3 text-xs leading-5 text-faint">
               Lease-only methods are not forged here: extendLock and worker state transitions
               require the active worker token; discard is process-local and non-awaitable.
             </p>

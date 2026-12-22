@@ -15,6 +15,7 @@ import {
   formatUptime,
 } from '@/lib/format';
 import { usePolledData } from '@/lib/usePolledData';
+import { plural } from './overview/attention';
 import { CyberTelemetryDeck } from './overview/CyberTelemetryDeck';
 import {
   assertRenderableOverview,
@@ -22,6 +23,7 @@ import {
   projectOverviewSnapshot,
 } from './overview/model';
 import { OverviewQueueTable, RecentActivity } from './overview/OverviewSections';
+import { OverviewStatus } from './overview/OverviewStatus';
 
 export { assertRenderableOverview } from './overview/model';
 
@@ -29,7 +31,6 @@ const MAX_SPARK_SAMPLES = 44;
 
 export function OverviewPro() {
   const baseUrl = useConnectionStore((s) => s.baseUrl);
-  const refreshMs = useConnectionStore((s) => s.refreshMs);
   const connKey = useConnectionStore(
     (s) => `${s.activeProfileId}\u0000${s.baseUrl}\u0000${s.token}`
   );
@@ -92,7 +93,7 @@ export function OverviewPro() {
   const d = data?.snapshot ?? EMPTY_OVERVIEW;
   const sparkPoints = data?.sparkPoints ?? [];
   const { overview, queuesTotal, details, failedTotal } = d;
-  const { stats, memory, crons } = overview;
+  const { stats, memory, crons, workers } = overview;
 
   const rate = errorRate(stats.completed, failedTotal);
   const host = connectionHostLabel(baseUrl);
@@ -107,6 +108,19 @@ export function OverviewPro() {
         <OfflineBanner
           message="Connection lost — showing the last successful overview snapshot."
           onRetry={refetch}
+        />
+      )}
+
+      {live && (
+        <OverviewStatus
+          items={d.attention}
+          summary={[
+            plural(queuesTotal, 'queue'),
+            workers.active != null && `${plural(workers.active, 'worker')} connected`,
+            `${plural(d.readyTotal, 'job')} waiting`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         />
       )}
 
@@ -140,7 +154,7 @@ export function OverviewPro() {
                   to="/fleet"
                   title={`PostgreSQL HA cluster (${overview.cluster.namespace}) — broker ${overview.cluster.brokerId}`}
                   className={cn(
-                    'rounded border px-1.5 py-0.5 text-[0.714rem] font-bold uppercase tracking-wider tnum transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                    'rounded border px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wider tnum transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                     overview.cluster.stale > 0
                       ? 'border-warning/50 bg-warning/15 text-warning light:border-amber-600/40 light:bg-amber-50 light:text-amber-900'
                       : 'border-success/40 bg-success/10 text-success hover:border-line-cyan hover:text-cyan light:border-emerald-600/40 light:bg-emerald-50 light:text-emerald-900'
@@ -159,20 +173,20 @@ export function OverviewPro() {
             ) : (
               <StatusDot label="Stale" tone="amber" />
             )}
-            <span className="hidden text-[0.786rem] text-muted sm:inline">
+            <span className="hidden text-xs text-muted sm:inline">
               {degraded ? 'Connection lost — showing last known data' : 'bunqueue server connected'}
             </span>
             <span className="sr-only sm:hidden">
               {degraded ? 'Connection lost — showing last known data' : 'bunqueue server connected'}
             </span>
             {degraded && (
-              <span className="text-[0.786rem] text-warning">
+              <span className="text-xs text-warning">
                 · last updated{' '}
                 {staleSince?.scope === connKey ? formatRelativeTime(staleSince.at) : 'never'}
               </span>
             )}
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2 text-[0.786rem] text-muted tnum">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 text-xs text-muted tnum">
             <span className="hidden text-faint xl:inline">
               Done <span className="text-success">{formatNumber(stats.completed)}</span>
             </span>
@@ -195,26 +209,11 @@ export function OverviewPro() {
             <span aria-hidden="true" className="hidden text-line-strong md:inline">
               │
             </span>
-            <span className="text-faint">{refreshMs}ms</span>
-            <span aria-hidden="true" className="text-line-strong">
-              │
-            </span>
             <span>up {uptime}</span>
             <span aria-hidden="true" className="text-line-strong">
               │
             </span>
             <span>RSS {ram}</span>
-            <span aria-hidden="true" className="hidden text-line-strong sm:inline">
-              │
-            </span>
-            <span
-              className={cn(
-                'hidden font-bold uppercase sm:inline',
-                degraded ? 'text-warning' : 'text-success'
-              )}
-            >
-              {degraded ? 'Stale' : 'Online'}
-            </span>
           </div>
         </div>
 

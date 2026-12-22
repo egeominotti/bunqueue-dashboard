@@ -118,7 +118,7 @@ function NodeRow({
         >
           {node.info.name ?? 'Unnamed node'}
         </div>
-        <div className="whitespace-nowrap font-mono text-[0.714rem] text-faint" title={node.id}>
+        <div className="whitespace-nowrap font-mono text-2xs text-faint" title={node.id}>
           {formatShortId(node.id)}
         </div>
       </td>
@@ -133,7 +133,7 @@ function NodeRow({
           label={lease === 'healthy' ? 'Healthy' : 'Expired'}
           tone={lease === 'healthy' ? 'green' : 'red'}
         />
-        <div className="text-[0.714rem] text-faint tnum">
+        <div className="text-2xs text-faint tnum">
           {lease === 'healthy' ? 'until' : 'ended'} {formatUntil(node.leaseUntil, now)}
         </div>
       </td>

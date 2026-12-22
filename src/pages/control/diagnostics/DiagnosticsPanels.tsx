@@ -137,9 +137,7 @@ export function HeapPanel({
             <Mini k="Global" v={formatNumber(heap.heap?.globalCount ?? 0)} />
           </div>
           <div>
-            <div className="mb-2 text-[0.786rem] uppercase tracking-wider text-faint">
-              Top object types
-            </div>
+            <div className="mb-2 text-xs uppercase tracking-wider text-faint">Top object types</div>
             <div className="max-h-52 overflow-y-auto rounded-lg border border-line">
               <table className="w-full text-xs">
                 <tbody>
@@ -221,7 +219,10 @@ export function CliDiagnosticsCard() {
       </p>
       <div className="grid gap-3 md:grid-cols-2">
         {CLI_TIPS.map((tip) => (
-          <div key={tip.cmd} className="rounded-lg border border-line bg-surface-2 px-3 py-2">
+          <div
+            key={tip.cmd}
+            className="min-w-0 rounded-lg border border-line bg-surface-2 px-3 py-2"
+          >
             <div className="flex items-center justify-between gap-2">
               <code className="truncate font-mono text-xs text-fg">{tip.cmd}</code>
               <CopyButton value={tip.cmd} />
@@ -237,7 +238,7 @@ export function CliDiagnosticsCard() {
 export function Mini({ k, v }: { k: string; v: string }) {
   return (
     <div>
-      <div className="text-[0.786rem] uppercase tracking-wider text-faint">{k}</div>
+      <div className="text-xs uppercase tracking-wider text-faint">{k}</div>
       <div className="mt-1 text-lg font-semibold tnum text-fg">{v}</div>
     </div>
   );

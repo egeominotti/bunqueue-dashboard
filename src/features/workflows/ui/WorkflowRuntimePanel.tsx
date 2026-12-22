@@ -100,7 +100,7 @@ export const WorkflowRuntimePanel = memo(function WorkflowRuntimePanel({
         />
       </header>
       {status.data?.configured && (
-        <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-line px-4 py-2 text-[0.786rem] text-faint">
+        <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-line px-4 py-2 text-xs text-faint">
           <span>
             Module{' '}
             <strong className="font-mono font-medium text-muted">

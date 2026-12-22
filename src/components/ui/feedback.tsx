@@ -75,7 +75,7 @@ export function EmptyState({
     <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-surface/50 py-12 text-center">
       {icon && <div className="text-faint [&>svg]:size-7">{icon}</div>}
       <div className="text-xs font-semibold text-fg">{title}</div>
-      {hint && <div className="max-w-sm text-[0.786rem] text-faint">{hint}</div>}
+      {hint && <div className="max-w-sm text-xs text-faint">{hint}</div>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   );
@@ -101,7 +101,7 @@ export function OfflineBanner({
         <button
           type="button"
           onClick={onRetry}
-          className="ml-auto shrink-0 rounded-sm border border-warning/45 bg-bg px-2 py-0.5 text-[0.786rem] font-semibold text-warning hover:border-warning focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="ml-auto shrink-0 rounded-sm border border-warning/45 bg-bg px-2 py-0.5 text-xs font-semibold text-warning hover:border-warning focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           Retry
         </button>

@@ -206,7 +206,7 @@ export function RelayRetainedView({ namespace, repository }: ListProps) {
           <tr key={row.topic} className={rowClass}>
             <td className={cellClass}>
               <div className="font-mono font-semibold text-cyan">{row.topic}</div>
-              <div className="font-mono text-[0.714rem] text-faint">{row.mid}</div>
+              <div className="font-mono text-2xs text-faint">{row.mid}</div>
             </td>
             <td className={cn(cellClass, 'whitespace-nowrap text-muted tnum')}>
               {formatDateTime(row.ts)}
@@ -219,11 +219,11 @@ export function RelayRetainedView({ namespace, repository }: ListProps) {
             </td>
             <td className={numericCellClass}>{formatBytes(row.bytes)}</td>
             <td className={cellClass}>
-              <pre className="max-h-24 max-w-[32rem] overflow-auto whitespace-pre-wrap break-all font-mono text-[0.714rem] text-muted">
+              <pre className="max-h-24 max-w-[32rem] overflow-auto whitespace-pre-wrap break-all font-mono text-2xs text-muted">
                 {row.preview}
               </pre>
               {row.truncated && (
-                <div className="mt-1 text-[0.714rem] text-warning">
+                <div className="mt-1 text-2xs text-warning">
                   Preview shows the first {formatNumber(data?.list.previewChars)} characters.
                 </div>
               )}

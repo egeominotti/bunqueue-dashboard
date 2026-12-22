@@ -51,6 +51,19 @@ export async function control(
   expect(response.ok(), `${route} failed: ${await response.text()}`).toBe(true);
 }
 
+/** Open every section of the main menu, so all its links are there. */
+export async function openMenuSections(page: Page): Promise<void> {
+  const closed = page.locator('#app-nav nav button[aria-expanded="false"]');
+  while ((await closed.count()) > 0) await closed.first().click();
+}
+
+/** Follow a link of the main menu, opening its section first when it is closed. */
+export async function followMenu(page: Page, path: string): Promise<void> {
+  const link = page.locator(`#app-nav nav a[href="${E2E_BASE_PATH}${path}"]`);
+  if ((await link.count()) === 0) await openMenuSections(page);
+  await link.click();
+}
+
 export async function openAuthentication(page: Page): Promise<void> {
   await page.goto(`${E2E_BASE_PATH}/`);
   const dialog = page.getByRole('dialog', { name: 'Authentication required' });

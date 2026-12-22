@@ -15,6 +15,24 @@ the GitHub Release body.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-22
+
+### Added
+
+- **Overview says first whether all is well.** It opens with **Everything is working**, or with the list of what needs attention: a full disk, a server that stopped answering, failed jobs, jobs waiting with no worker, paused queues with jobs in them, and alerts that are firing. Each line opens the page where you can act on it.
+
+### Changed
+
+- **Shorter menu:** 12 main entries instead of 36. Related pages are listed under the entry they belong to, for example Dead Letter Queue under Failures. No page was removed and every address still works. The command palette still finds them all.
+- **Larger text:** nothing is smaller than 12 px, where most text on a phone used to be 10 or 11 px. The interface now follows the text size set in your browser.
+- **Plain words in the Overview totals:** Waiting, Delayed, Failed and Workers instead of Wait, Delay, DLQ and W.
+- **Jobs on a phone:** the status of each job is visible without scrolling sideways.
+
+### Fixed
+
+- **Cut labels:** card titles and values in Queue Control, Queue detail, Benchmark and Server wrap instead of ending in dots.
+- **Sideways scrolling on phones** in Diagnostics and the workflow Archive.
+
 ## [1.7.0] - 2026-12-22
 
 ### Added
@@ -28,7 +46,7 @@ the GitHub Release body.
 
 - **The default launch command is `builtin`:** it runs the Bunqueue that ships with the dashboard instead of `bunx bunqueue`, so nothing is downloaded and the native program no longer needs Bun. **It accepts connections from this computer only.** If workers on other machines connect to a Bunqueue started by the dashboard, add `HOST=0.0.0.0` to its extra environment variables. Saved launch commands keep working as written.
 - **Settings and data live in `~/.bunqueue-dashboard`** whatever folder you start from. Files an earlier version created in the launch folder stay in use.
-- **Smaller and faster native program:** it is compiled ahead of time. On an Apple silicon Mac the dashboard answers in 11 ms instead of 37, Bunqueue in 14 ms instead of 44, and the program takes 78 MB on disk instead of 143. The download is about 24 MB, or 35 MB on Windows and on Linux without `xz`. CPU-bound steps in your own workflow module run slower there; see the Workflows guide.
+- **Smaller and faster native program:** it is compiled ahead of time. On an Apple silicon Mac the dashboard answers in 11 ms instead of 37, Bunqueue in 14 ms instead of 44, and the program takes 78 MB on disk instead of 143 (82 to 98 MB on other systems). The installer downloads 24 MB on Apple silicon, 28 MB on Intel Macs, 32 to 35 MB on Linux (about 46 MB without `xz`) and 49 MB on Windows. CPU-bound steps in your own workflow module run slower there; see the Workflows guide.
 - **Faster pages over a network:** the native program and `bunx` now send the web files compressed and let browsers keep them, as the Docker image already did. The first visit downloads 246 KB instead of 594, and later visits 8 KB. An update is still picked up at once.
 - **Shorter README and quickstart.**
 
@@ -2098,7 +2116,8 @@ documentation site.
 - **Custom brand:** a queue-badge logo and favicon, and hand-drawn monoline
   feature icons on the docs home.
 
-[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.9...v1.7.0
 [1.6.9]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.8...v1.6.9
 [1.6.8]: https://github.com/egeominotti/bunqueue-dashboard/compare/v1.6.7...v1.6.8

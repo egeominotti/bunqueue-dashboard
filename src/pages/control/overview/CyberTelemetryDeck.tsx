@@ -99,9 +99,9 @@ export const CyberTelemetryDeck = memo(function CyberTelemetryDeck({
         <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
           <div className="flex items-baseline gap-2">
             <span className="font-bold uppercase tracking-wider text-cyan">THROUGHPUT</span>
-            <span className="text-[0.786rem] text-faint tnum">peak {fmtRate(peak)}</span>
+            <span className="text-xs text-faint tnum">peak {fmtRate(peak)}</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[0.786rem] tnum">
+          <div className="flex flex-wrap items-center gap-2 text-xs tnum">
             <span className="text-cyan" title="Push rate">
               ▲{fmtRate(throughput.pushPerSec)}
             </span>
@@ -154,16 +154,16 @@ export const CyberTelemetryDeck = memo(function CyberTelemetryDeck({
       <div className="flex flex-col justify-start gap-1.5 px-3.5 py-2.5">
         <div className="flex items-baseline justify-between gap-2 text-xs">
           <span className="font-bold uppercase tracking-wider text-warning">TOTALS</span>
-          <span className="text-[0.786rem] text-faint tnum">
+          <span className="text-xs text-faint tnum">
             {workers.active != null && workers.total != null
-              ? `W:${workers.active}/${workers.total}`
+              ? `Workers ${workers.active}/${workers.total}`
               : `${crons.total} cron`}
           </span>
         </div>
 
         <div className="space-y-0.5">
           <TotalRow
-            label="Wait"
+            label="Waiting"
             value={formatNumber(readyTotal)}
             tone={readyTotal > WAITING_AMBER_THRESHOLD ? 'text-warning' : 'text-cyan'}
             to="/jobs?status=waiting"
@@ -175,12 +175,12 @@ export const CyberTelemetryDeck = memo(function CyberTelemetryDeck({
             to="/jobs?status=active"
           />
           <TotalRow
-            label="Delay"
+            label="Delayed"
             value={formatNumber(stats.delayed)}
             tone={stats.delayed > 0 ? 'text-warning' : 'text-faint'}
           />
           <TotalRow
-            label="DLQ"
+            label="Failed"
             value={formatNumber(stats.dlq)}
             tone={stats.dlq > 0 ? 'text-danger' : 'text-faint'}
             badge={stats.dlq > 0 ? '!' : undefined}

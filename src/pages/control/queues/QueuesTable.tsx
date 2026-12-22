@@ -78,7 +78,7 @@ export function QueuesTable({
 
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2/60 px-3.5 py-2 text-[0.786rem]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2/60 px-3.5 py-2 text-xs">
         <span className="font-bold text-fg">Registry</span>
         {rows.length > 0 && (
           <span className="text-faint tnum">
@@ -90,7 +90,7 @@ export function QueuesTable({
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
-            <tr className="border-b border-line text-left text-[0.714rem] uppercase tracking-wider text-faint">
+            <tr className="border-b border-line text-left text-2xs uppercase tracking-wider text-faint">
               <th className="px-3.5 py-2 font-medium">Queue</th>
               <th className="px-3 py-2 font-medium">State</th>
               {SORT_COLS.map(([key, label]) => (
@@ -152,10 +152,7 @@ export function QueuesTable({
                       <div className="flex items-center gap-1.5">
                         <span
                           aria-hidden="true"
-                          className={cn(
-                            'text-[0.714rem]',
-                            isSelected ? 'text-cyan' : 'text-transparent'
-                          )}
+                          className={cn('text-2xs', isSelected ? 'text-cyan' : 'text-transparent')}
                         >
                           ▸
                         </span>
@@ -173,7 +170,7 @@ export function QueuesTable({
                     <td className="px-3 py-1.5">
                       <span
                         className={cn(
-                          'text-[0.786rem] font-semibold uppercase tracking-wide',
+                          'text-xs font-semibold uppercase tracking-wide',
                           queue.paused ? 'text-orange-400 light:text-orange-700' : 'text-success'
                         )}
                       >
@@ -263,7 +260,7 @@ export function QueuesTable({
       </div>
 
       {selected && (
-        <div className="flex items-center justify-between gap-3 border-t border-line bg-surface-2/60 px-3.5 py-1.5 text-[0.786rem]">
+        <div className="flex items-center justify-between gap-3 border-t border-line bg-surface-2/60 px-3.5 py-1.5 text-xs">
           <div className="flex min-w-0 items-center gap-3 overflow-hidden">
             <span className="truncate font-bold text-cyan">{selected.name}</span>
             <SegmentedBar

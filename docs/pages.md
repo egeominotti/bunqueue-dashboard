@@ -81,16 +81,24 @@ Verified against `src/App.tsx`.
 
 ## Sidebar navigation {#sidebar-page-mapping}
 
-`NAV` in `src/components/layout/Sidebar.tsx` defines 36 destinations in six groups. `CommandPalette` reads the same list.
+`NAV` in `src/components/layout/navigation.ts` defines 36 destinations: 12 main entries, eight of them with related pages. The sidebar, `CommandPalette`, and the breadcrumbs read the same list.
 
-| Group | Items |
+An entry shows its pages while you are on one of them, or when you open it with its arrow.
+
+| Main entry | Pages under it |
 | --- | --- |
-| Root (2) | Overview (`/`) · Fleet (`/fleet`) |
-| Queues (6) | Queues (`/queues`) · Jobs (`/jobs`) · Global search (`/search`) · Failures (`/failures`) · Dead Letter Queue (`/dlq`) · Cron Jobs (`/cron`) |
-| Workflow (6) | Overview (`/workflows`) · Job Flows (`/flows`) · Executions (`/workflows/executions`) · Waiting & Signals (`/workflows/waiting`) · Compensation (`/workflows/compensation`) · Archive (`/workflows/archive`) |
-| Monitoring (7) | Metrics (`/metrics`) · Metric history (`/metrics/history`) · Monitoring setup (`/monitoring`) · Workers (`/workers`) · Relay (`/relay`) · Logs (`/logs`) · Alerts (`/alerts`) |
-| Control (9) | Server (`/server`) · Add Job (`/add-job`) · Bulk Add (`/jobs/bulk-add`) · Job Inspector (`/job`) · Queue Control (`/queue-control`) · DLQ Control (`/dlq-control`) · Webhooks (`/webhooks`) · Diagnostics (`/diagnostics`) · Benchmark (`/benchmark`) |
-| Management (6) | Database (`/database`) · MCP (`/mcp`) · Usage (`/usage`) · S3 Backup (`/s3`) · Audit log (`/audit`) · Settings (`/settings`) |
+| Overview (`/`) | None |
+| Queues (`/queues`) | Queue Control (`/queue-control`) |
+| Jobs (`/jobs`) | Global search (`/search`) · Job Inspector (`/job`) · Add Job (`/add-job`) · Bulk Add (`/jobs/bulk-add`) |
+| Failures (`/failures`) | Dead Letter Queue (`/dlq`) · DLQ Control (`/dlq-control`) |
+| Cron Jobs (`/cron`) | None |
+| Workflows (`/workflows`) | Executions (`/workflows/executions`) · Waiting & Signals (`/workflows/waiting`) · Compensation (`/workflows/compensation`) · Archive (`/workflows/archive`) · Job Flows (`/flows`) |
+| Workers (`/workers`) | None |
+| Metrics (`/metrics`) | Metric history (`/metrics/history`) · Usage (`/usage`) · Monitoring setup (`/monitoring`) · Benchmark (`/benchmark`) |
+| Logs (`/logs`) | Audit log (`/audit`) |
+| Alerts (`/alerts`) | Webhooks (`/webhooks`) |
+| Server (`/server`) | Fleet (`/fleet`) · Database (`/database`) · S3 Backup (`/s3`) · Relay (`/relay`) · MCP (`/mcp`) · Diagnostics (`/diagnostics`) |
+| Settings (`/settings`) | None |
 
 Three DLQ routes exist by design:
 
@@ -104,7 +112,7 @@ Three DLQ routes exist by design:
 
 | Route | Component | What it does | Guide |
 | --- | --- | --- | --- |
-| `/` | `OverviewPro` | Connection banner (host, uptime, memory) that turns amber and stale on a refresh error. Two stat-card rows, a Queue Health grid, and a live Recent Activity feed from `useActivityStream()`. | [Overview](/guide/overview) |
+| `/` | `OverviewPro` | Says first whether all is well or what needs attention, with a link to each item (`overview/attention.ts`). Then throughput, latency, totals, the six busiest queues, and a live Recent Activity feed from `useActivityStream()`. | [Overview](/guide/overview) |
 | `/fleet` | `Fleet` | Probes every configured Bunqueue API and paired control agent independently, and groups members with the same PostgreSQL target and namespace. Runs per-node Start, Stop, and Restart, and switches the active profile atomically. | [Fleet](/guide/fleet) |
 | `/search` | `GlobalSearch` | Bounded job and correlation-ID search across profiles and queues, over non-claiming `bq` reads. Keeps URL state, saved browser views, scan budget indicators, and a profile-aware drill-in to Job Inspector. | [Search, Failures & History](/guide/native-operations) |
 | `/failures` | `FailureDiagnostics` | Groups terminal failures and DLQ evidence across the selected profiles. Shows error signatures, attempt history, and a source drill-in. | [Search, Failures & History](/guide/native-operations) |

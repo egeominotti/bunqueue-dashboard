@@ -57,7 +57,7 @@ export function CronTable({
         <div className="overflow-x-auto">
           <table className="w-full font-mono text-xs">
             <thead>
-              <tr className="border-b border-line bg-bg/50 text-left text-[0.714rem] uppercase tracking-wider text-faint">
+              <tr className="border-b border-line bg-bg/50 text-left text-2xs uppercase tracking-wider text-faint">
                 <th scope="col" className="px-4 py-2.5 font-medium">
                   Name
                 </th>
@@ -99,12 +99,10 @@ export function CronTable({
                   <td className="px-4 py-2.5 text-warning">
                     {cron.schedule || (cron.repeatEvery ? `every ${cron.repeatEvery}ms` : '—')}
                     {cronWindow(cron) && (
-                      <span className="block text-[0.714rem] text-faint">{cronWindow(cron)}</span>
+                      <span className="block text-2xs text-faint">{cronWindow(cron)}</span>
                     )}
                     {cron.schedulerKey && (
-                      <span className="block text-[0.714rem] text-faint">
-                        key {cron.schedulerKey}
-                      </span>
+                      <span className="block text-2xs text-faint">key {cron.schedulerKey}</span>
                     )}
                   </td>
                   <td className="px-4 py-2.5 text-muted">{cron.timezone || '—'}</td>

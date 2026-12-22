@@ -20,7 +20,7 @@ export function AuditLogTable({ rows }: { rows: readonly AuditRow[] }) {
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
-            <tr className="whitespace-nowrap border-b border-line text-left text-[0.714rem] uppercase tracking-wider text-faint">
+            <tr className="whitespace-nowrap border-b border-line text-left text-2xs uppercase tracking-wider text-faint">
               <th className="px-3 py-2 font-medium">Time</th>
               <th className="px-3 py-2 font-medium">Action</th>
               <th className="px-3 py-2 font-medium">Target</th>
@@ -37,10 +37,7 @@ export function AuditLogTable({ rows }: { rows: readonly AuditRow[] }) {
                 </td>
                 <td className="px-3 py-2">
                   <div className="font-semibold text-fg">{row.action}</div>
-                  <div
-                    className="max-w-[22rem] truncate text-[0.714rem] text-faint"
-                    title={row.request}
-                  >
+                  <div className="max-w-[22rem] truncate text-2xs text-faint" title={row.request}>
                     {row.request}
                   </div>
                 </td>

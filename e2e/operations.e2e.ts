@@ -1,10 +1,17 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import packageJson from '../package.json' with { type: 'json' };
 import { E2E_APP_URL, E2E_SERVER_TOKEN } from './config';
-import { control, expect, expectNoBrowserErrors, test, unlockDashboard } from './fixtures';
+import {
+  control,
+  expect,
+  expectNoBrowserErrors,
+  followMenu,
+  test,
+  unlockDashboard,
+} from './fixtures';
 
 async function visit(page: Page, route: string): Promise<void> {
-  await page.locator(`#app-nav nav a[href="/e2e/dashboard${route}"]`).click();
+  await followMenu(page, route);
   await expect(page).toHaveURL(`${E2E_APP_URL}${route}`);
 }
 

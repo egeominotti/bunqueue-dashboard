@@ -38,15 +38,15 @@ export function WorkersTable({
       <div className="overflow-x-auto">
         <table className="w-full font-mono text-xs">
           <thead>
-            <tr className="whitespace-nowrap border-b border-line bg-bg/50 text-left text-[0.714rem] uppercase tracking-wider text-faint">
+            <tr className="whitespace-nowrap border-b border-line bg-bg/50 text-left text-2xs uppercase tracking-wider text-faint">
               <th className="py-2.5 pl-3 pr-2 font-medium">Worker</th>
-              <th className="px-2 py-2.5 font-medium">Host / PID</th>
-              <th className="px-2 py-2.5 font-medium">Queues</th>
-              <th className="px-2 py-2.5 font-medium">Status</th>
-              <th className="px-2 py-2.5 text-right font-medium">Slots</th>
-              <th className="px-2 py-2.5 font-medium">Current Job</th>
-              <th className="px-2 py-2.5 text-right font-medium">Active</th>
-              <th className="px-2 py-2.5 text-right font-medium">Processed</th>
+              <th className="px-1.5 py-2.5 font-medium">Host / PID</th>
+              <th className="px-1.5 py-2.5 font-medium">Queues</th>
+              <th className="px-1.5 py-2.5 font-medium">Status</th>
+              <th className="px-1.5 py-2.5 text-right font-medium">Slots</th>
+              <th className="px-1.5 py-2.5 font-medium">Current Job</th>
+              <th className="px-1.5 py-2.5 text-right font-medium">Active</th>
+              <th className="px-1.5 py-2.5 text-right font-medium">Processed</th>
               <th
                 aria-sort={
                   sort?.key === 'failed'
@@ -55,7 +55,7 @@ export function WorkersTable({
                       : 'descending'
                     : 'none'
                 }
-                className="px-2 py-2.5 text-right font-medium"
+                className="px-1.5 py-2.5 text-right font-medium"
               >
                 <SortButton
                   label="Failed"
@@ -63,7 +63,7 @@ export function WorkersTable({
                   onClick={() => onSort('failed')}
                 />
               </th>
-              <th className="px-2 py-2.5 text-right font-medium">Uptime</th>
+              <th className="px-1.5 py-2.5 text-right font-medium">Uptime</th>
               <th
                 aria-sort={
                   sort?.key === 'lastSeen'
@@ -72,7 +72,7 @@ export function WorkersTable({
                       : 'descending'
                     : 'none'
                 }
-                className="px-2 py-2.5 text-right font-medium"
+                className="px-1.5 py-2.5 text-right font-medium"
               >
                 <SortButton
                   label="Last Seen"
@@ -80,7 +80,9 @@ export function WorkersTable({
                   onClick={() => onSort('lastSeen')}
                 />
               </th>
-              <th className="w-10 px-2 py-2.5 text-right font-medium">Actions</th>
+              <th className="w-10 px-1.5 py-2.5 text-right font-medium">
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -91,20 +93,20 @@ export function WorkersTable({
               >
                 <td className="py-2.5 pl-3 pr-2">
                   <div className="font-semibold text-fg">{worker.name || 'worker'}</div>
-                  <div className="flex items-center gap-1 text-[0.786rem] text-faint">
+                  <div className="flex items-center gap-1 text-xs text-faint">
                     <span className="max-w-24 truncate" title={worker.id}>
                       {worker.id}
                     </span>
                     <CopyButton value={worker.id} />
                   </div>
                 </td>
-                <td className="px-2 py-2.5 text-muted">
+                <td className="px-1.5 py-2.5 text-muted">
                   <div className="max-w-32 truncate text-fg" title={worker.hostname || undefined}>
                     {worker.hostname || '—'}
                   </div>
-                  <div className="text-[0.786rem] text-faint">PID {worker.pid}</div>
+                  <div className="text-xs text-faint">PID {worker.pid}</div>
                 </td>
-                <td className="px-2 py-2.5">
+                <td className="px-1.5 py-2.5">
                   {worker.queues.length > 0 ? (
                     <div className="flex flex-wrap gap-1">
                       {worker.queues.map((q) => (
@@ -112,7 +114,7 @@ export function WorkersTable({
                           key={q}
                           to={`/queues/${encodeURIComponent(q)}`}
                           title={q}
-                          className="block max-w-28 truncate whitespace-nowrap rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[0.786rem] text-cyan transition-colors hover:border-line-cyan hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+                          className="block max-w-28 truncate whitespace-nowrap rounded border border-line bg-surface-2 px-1.5 py-0.5 text-xs text-cyan transition-colors hover:border-line-cyan hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
                         >
                           {q}
                         </SafeLink>
@@ -122,11 +124,11 @@ export function WorkersTable({
                     <span className="text-faint">—</span>
                   )}
                 </td>
-                <td className="px-2 py-2.5">
+                <td className="px-1.5 py-2.5">
                   <span
                     title={worker.status === 'active' ? undefined : STALE_EXPLAINER}
                     className={cn(
-                      'rounded border px-2 py-0.5 text-[0.714rem] font-semibold uppercase tracking-wide',
+                      'rounded border px-2 py-0.5 text-2xs font-semibold uppercase tracking-wide',
                       worker.status === 'active'
                         ? 'border-success/35 bg-success/10 text-success'
                         : 'border-warning/35 bg-warning/10 text-warning'
@@ -135,7 +137,7 @@ export function WorkersTable({
                     {worker.status}
                   </span>
                 </td>
-                <td className="whitespace-nowrap px-2 py-2.5 text-right tnum text-muted">
+                <td className="whitespace-nowrap px-1.5 py-2.5 text-right tnum text-muted">
                   <div>{formatNumber(worker.concurrency)}</div>
                   {worker.concurrency > 0 && (
                     <SegmentedBar
@@ -153,7 +155,7 @@ export function WorkersTable({
                     />
                   )}
                 </td>
-                <td className="px-2 py-2.5">
+                <td className="px-1.5 py-2.5">
                   {worker.currentJob ? (
                     <SafeLink
                       to={`/job?id=${encodeURIComponent(worker.currentJob)}`}
@@ -166,30 +168,30 @@ export function WorkersTable({
                     <span className="text-faint">—</span>
                   )}
                 </td>
-                <td className="px-2 py-2.5 text-right tnum text-blue-400 light:text-blue-700">
+                <td className="px-1.5 py-2.5 text-right tnum text-blue-400 light:text-blue-700">
                   {formatNumber(worker.activeJobs)}
                 </td>
-                <td className="px-2 py-2.5 text-right tnum text-success">
+                <td className="px-1.5 py-2.5 text-right tnum text-success">
                   {formatNumber(worker.processedJobs)}
                 </td>
                 <td
                   className={cn(
-                    'px-3 py-2.5 text-right tnum',
+                    'px-1.5 py-2.5 text-right tnum',
                     worker.failedJobs > 0 ? 'font-semibold text-danger' : 'text-faint'
                   )}
                 >
                   {formatNumber(worker.failedJobs)}
                 </td>
-                <td className="whitespace-nowrap px-2 py-2.5 text-right tnum text-muted">
+                <td className="whitespace-nowrap px-1.5 py-2.5 text-right tnum text-muted">
                   {formatUptime(worker.uptime / 1000)}
                 </td>
                 <td
-                  className="whitespace-nowrap px-2 py-2.5 text-right text-faint tnum"
+                  className="whitespace-nowrap px-1.5 py-2.5 text-right text-faint tnum"
                   title={formatDateTime(worker.lastSeen)}
                 >
                   {formatRelativeTime(worker.lastSeen)}
                 </td>
-                <td className="px-2 py-2.5">
+                <td className="px-1.5 py-2.5">
                   <div className="flex justify-end">
                     {worker.status === 'stale' && worker.activeJobs === 0 ? (
                       <IconButton

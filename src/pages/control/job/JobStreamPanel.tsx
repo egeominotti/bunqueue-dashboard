@@ -207,11 +207,9 @@ export function JobStreamPanel({
         action={
           open ? (
             <div className="flex items-center gap-2">
-              {state.streaming && (
-                <span className="font-mono text-[0.714rem] text-success">Live SSE</span>
-              )}
+              {state.streaming && <span className="font-mono text-2xs text-success">Live SSE</span>}
               {state.closed && state.chunks.length > 0 && (
-                <span className="font-mono text-[0.714rem] text-faint">
+                <span className="font-mono text-2xs text-faint">
                   Stream finished{state.doneState ? ` (${state.doneState})` : ''}
                 </span>
               )}
@@ -275,7 +273,7 @@ export function JobStreamPanel({
                   key={chunk.seq}
                   className="rounded-lg border border-line bg-surface-2 px-3 py-2 font-mono text-xs"
                 >
-                  <div className="mb-1 flex items-center justify-between text-[0.714rem] text-faint">
+                  <div className="mb-1 flex items-center justify-between text-2xs text-faint">
                     <span>
                       #{chunk.seq} · {chunk.event}
                     </span>

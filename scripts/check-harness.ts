@@ -2,7 +2,7 @@
 /**
  * Fast mechanical AI-agent harness checks (<500ms).
  * Guards repo invariants that static typechecking and linting do not cover:
- * 1. Sidebar NAV <-> App.tsx <-> pageTitle.ts <-> routePrefetch.ts parity
+ * 1. navigation.ts NAV <-> App.tsx <-> pageTitle.ts <-> routePrefetch.ts parity
  * 2. Zero em/en dashes across README, docs, VitePress config, and AGENTS guides
  * 3. Zero hardcoded product/runtime patch versions in README, published docs, and UI copy
  * 4. VitePress E2E contracts (Mermaid diagrams & required search/nav headings)
@@ -38,16 +38,16 @@ function walkFiles(dir: string, predicate: (rel: string) => boolean, root = dir)
 }
 
 function checkRouteParity(root: string, violations: HarnessViolation[]): void {
-  const sidebar = readFileSync(join(root, 'src/components/layout/Sidebar.tsx'), 'utf8');
+  const navigation = readFileSync(join(root, 'src/components/layout/navigation.ts'), 'utf8');
   const app = readFileSync(join(root, 'src/App.tsx'), 'utf8');
   const titles = readFileSync(join(root, 'src/components/layout/pageTitle.ts'), 'utf8');
   const prefetch = readFileSync(join(root, 'src/lib/routePrefetch.ts'), 'utf8');
 
-  const navRoutes = [...sidebar.matchAll(/\{\s*to:\s*'([^']+)'/g)].map((m) => m[1]!);
+  const navRoutes = [...navigation.matchAll(/\{\s*to:\s*'([^']+)'/g)].map((m) => m[1]!);
   if (navRoutes.length === 0) {
     violations.push({
       rule: 'route-parity',
-      file: 'src/components/layout/Sidebar.tsx',
+      file: 'src/components/layout/navigation.ts',
       detail: 'Could not extract any NAV routes',
     });
     return;
@@ -58,21 +58,21 @@ function checkRouteParity(root: string, violations: HarnessViolation[]): void {
       violations.push({
         rule: 'route-parity',
         file: 'src/App.tsx',
-        detail: `Sidebar route "${route}" is missing from <Routes>`,
+        detail: `Menu route "${route}" is missing from <Routes>`,
       });
     }
     if (!titles.includes(`'${route}':`)) {
       violations.push({
         rule: 'route-parity',
         file: 'src/components/layout/pageTitle.ts',
-        detail: `Sidebar route "${route}" is missing from TITLES`,
+        detail: `Menu route "${route}" is missing from TITLES`,
       });
     }
     if (route !== '/' && !prefetch.includes(`'${route}':`)) {
       violations.push({
         rule: 'route-parity',
         file: 'src/lib/routePrefetch.ts',
-        detail: `Sidebar route "${route}" is missing from PATH_TO_LOADER`,
+        detail: `Menu route "${route}" is missing from PATH_TO_LOADER`,
       });
     }
   }

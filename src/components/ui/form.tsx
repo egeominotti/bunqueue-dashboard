@@ -11,10 +11,7 @@ import { cn } from '@/lib/cn';
 
 export function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
   return (
-    <label
-      htmlFor={htmlFor}
-      className="text-[0.714rem] font-semibold uppercase tracking-wider text-faint"
-    >
+    <label htmlFor={htmlFor} className="text-2xs font-semibold uppercase tracking-wider text-faint">
       {children}
     </label>
   );
@@ -50,7 +47,7 @@ export function Field({
     <div className="flex flex-col gap-1">
       <Label htmlFor={htmlFor}>{label}</Label>
       {control}
-      {hint && <p className="text-[0.786rem] leading-relaxed text-faint">{hint}</p>}
+      {hint && <p className="text-xs leading-relaxed text-faint">{hint}</p>}
     </div>
   );
 }
@@ -156,7 +153,7 @@ export function SegmentedControl<T extends string>({
           disabled={disabled}
           onClick={() => onChange(opt)}
           className={cn(
-            'rounded-sm border px-2 py-0.5 text-[0.786rem] font-medium capitalize transition-colors',
+            'rounded-sm border px-2 py-0.5 text-xs font-medium capitalize transition-colors',
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
             value === opt
               ? 'border-line-cyan bg-surface-active font-semibold text-cyan'

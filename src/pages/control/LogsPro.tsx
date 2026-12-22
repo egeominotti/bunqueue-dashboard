@@ -177,7 +177,7 @@ export function LogsPro() {
         <div className="overflow-x-auto">
           <table className="w-full font-mono text-xs">
             <thead>
-              <tr className="border-b border-line bg-bg/50 text-left text-[0.714rem] uppercase tracking-wider text-faint">
+              <tr className="border-b border-line bg-bg/50 text-left text-2xs uppercase tracking-wider text-faint">
                 <th className="px-4 py-2.5 font-medium">Status</th>
                 <th className="px-4 py-2.5 font-medium">Event</th>
                 <th className="px-4 py-2.5 font-medium">Queue</th>
@@ -213,7 +213,7 @@ export function LogsPro() {
                       {e.event}
                       {e.status === 'failed' && e.error && (
                         <div
-                          className="mt-0.5 max-w-64 truncate text-[0.786rem] text-danger"
+                          className="mt-0.5 max-w-64 truncate text-xs text-danger"
                           title={e.error}
                         >
                           {e.error}

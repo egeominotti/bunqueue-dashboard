@@ -32,13 +32,13 @@ export function StatCard({
   const content = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[0.714rem] font-semibold uppercase tracking-wider text-faint">
+        <span className="min-w-0 wrap-anywhere text-2xs font-semibold uppercase tracking-wide text-faint">
           {label}
         </span>
         {to && (
           <span
             aria-hidden="true"
-            className="text-[0.714rem] text-faint transition-colors group-hover:text-cyan"
+            className="text-2xs text-faint transition-colors group-hover:text-cyan"
           >
             ▸
           </span>
@@ -53,7 +53,7 @@ export function StatCard({
       >
         {value}
       </div>
-      {hint != null && <div className="mt-0.5 truncate text-[0.714rem] text-faint">{hint}</div>}
+      {hint != null && <div className="mt-0.5 wrap-anywhere text-2xs text-faint">{hint}</div>}
     </>
   );
   const baseClass = cn(

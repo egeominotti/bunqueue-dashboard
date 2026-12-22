@@ -75,8 +75,8 @@ export function JobsTable({
       >
         <table className="w-full font-mono text-xs">
           <thead>
-            <tr className="border-b border-line bg-bg/50 text-left text-[0.714rem] uppercase tracking-wider text-faint">
-              <th className="w-10 px-3 py-3">
+            <tr className="border-b border-line bg-bg/50 text-left text-2xs uppercase tracking-wider text-faint">
+              <th className="w-8 px-2 py-3 md:w-10 md:px-3">
                 <input
                   type="checkbox"
                   checked={allSelected}
@@ -89,14 +89,14 @@ export function JobsTable({
                   className="accent-accent"
                 />
               </th>
-              <th className="px-3 py-3 font-medium">Job ID</th>
+              <th className="px-2 py-3 font-medium md:px-3">Job ID</th>
+              <th className="px-2 py-3 font-medium md:px-3">Status</th>
               <th className="px-3 py-3 font-medium">Name</th>
-              <th className="px-3 py-3 font-medium">Status</th>
               <th className="px-3 py-3 font-medium">Priority</th>
               <th className="px-3 py-3 text-right font-medium">Created</th>
               <th className="px-3 py-3 text-right font-medium">Duration</th>
-              <th className="sticky right-0 z-10 w-28 bg-surface px-2 py-3 text-right font-medium md:static md:px-3">
-                Actions
+              <th className="sticky right-0 z-10 bg-surface px-2 py-3 text-right font-medium md:static md:w-28 md:px-3">
+                <span className="sr-only md:not-sr-only">Actions</span>
               </th>
             </tr>
           </thead>
@@ -130,7 +130,7 @@ export function JobsTable({
                       selected.has(job.id) ? 'bg-surface-active/85' : 'hover:bg-surface-active/50'
                     )}
                   >
-                    <td className="px-3 py-2.5">
+                    <td className="px-2 py-2.5 md:px-3">
                       <input
                         type="checkbox"
                         checked={selected.has(job.id)}
@@ -139,26 +139,29 @@ export function JobsTable({
                         className="accent-cyan"
                       />
                     </td>
-                    <td className="px-3 py-2.5 font-mono text-xs text-cyan">
+                    <td className="px-2 py-1 font-mono text-xs text-cyan md:px-3">
                       <span className="inline-flex max-w-[18rem] items-center gap-1">
                         <SafeLink
                           to={`/job?id=${encodeURIComponent(job.id)}`}
                           title={job.id}
-                          className="max-w-[14rem] truncate whitespace-nowrap rounded hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                          className="max-w-[14rem] truncate whitespace-nowrap rounded py-2.5 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                         >
                           {formatShortId(job.id)}
                         </SafeLink>
-                        <CopyButton value={job.id} />
+                        {/* On a phone its place goes to the status: the ID opens a page that shows it. */}
+                        <span className="hidden md:inline-flex">
+                          <CopyButton value={job.id} />
+                        </span>
                       </span>
+                    </td>
+                    <td className="px-2 py-3 md:px-3">
+                      <StatusBadge status={String(job.state ?? 'waiting')} />
                     </td>
                     <td
                       className="max-w-[14rem] truncate whitespace-nowrap px-3 py-3 font-mono text-xs text-muted"
                       title={typeof job.name === 'string' ? job.name : 'default'}
                     >
                       {typeof job.name === 'string' ? job.name : 'default'}
-                    </td>
-                    <td className="px-3 py-3">
-                      <StatusBadge status={String(job.state ?? 'waiting')} />
                     </td>
                     <td className={cn('px-3 py-3 text-xs font-semibold', priority.className)}>
                       {priority.text}

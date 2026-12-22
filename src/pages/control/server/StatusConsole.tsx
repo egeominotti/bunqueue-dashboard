@@ -59,10 +59,8 @@ function Vital({
 }) {
   return (
     <div className="min-w-0" title={title}>
-      <div className="text-[0.714rem] font-semibold uppercase tracking-wider text-faint">
-        {label}
-      </div>
-      <div className="mt-0.5 truncate font-mono text-sm text-fg">{children}</div>
+      <div className="text-2xs font-semibold uppercase tracking-wider text-faint">{label}</div>
+      <div className="mt-0.5 wrap-anywhere font-mono text-sm text-fg">{children}</div>
     </div>
   );
 }
@@ -151,7 +149,7 @@ export function StatusConsole({
                 <span className="font-mono text-xs text-muted">bunqueue v{status.version}</span>
               )}
               {crashed && (
-                <span className="rounded-full bg-red-500/15 px-2 py-0.5 font-mono text-[0.786rem] font-medium text-danger">
+                <span className="rounded-full bg-red-500/15 px-2 py-0.5 font-mono text-xs font-medium text-danger">
                   crashed · exit {status?.exitCode}
                 </span>
               )}
@@ -237,18 +235,18 @@ export function StatusConsole({
         </Vital>
         <Vital label={external ? 'Health target' : 'API endpoint'} title={healthEndpoint}>
           {serverBase !== '—' ? (
-            <span className="flex items-center gap-1.5">
+            <span className="flex min-w-0 items-center gap-1.5">
               {healthHref ? (
                 <a
                   href={healthHref}
                   target="_blank"
                   rel="noreferrer"
-                  className="truncate text-accent hover:underline"
+                  className="text-accent hover:underline"
                 >
                   {serverBase}
                 </a>
               ) : (
-                <span className="truncate text-muted">{serverBase}</span>
+                <span className="text-muted">{serverBase}</span>
               )}
               <CopyButton value={serverBase} />
             </span>

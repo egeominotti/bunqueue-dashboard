@@ -34,7 +34,7 @@ export function StatusBadge({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 text-[0.786rem] font-semibold uppercase tracking-wide',
+        'inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide',
         cls
       )}
     >
@@ -63,7 +63,7 @@ export function StatusDot({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 text-[0.786rem] font-bold uppercase tracking-wider',
+        'inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider',
         cls
       )}
     >

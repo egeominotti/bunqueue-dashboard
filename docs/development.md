@@ -144,13 +144,13 @@ bun run test:e2e:docs
 1. Create `src/pages/control/MyPage.tsx`, or a slice under `src/features/<capability>/{domain,application,infrastructure,ui}` for a complex transport.
 2. Register the lazy loader in `src/lib/routePrefetch.ts` (`ROUTE_LOADERS` and `PATH_TO_LOADER`).
 3. Add the `<Route>` in `src/App.tsx` with `retryableLazy(ROUTE_LOADERS.<name>)`.
-4. Add the destination to `NAV` in `src/components/layout/Sidebar.tsx`. Reuse or add an icon in `src/components/ui/icons.tsx`.
-5. Add the title to `TITLES` in `src/components/layout/pageTitle.ts`, and a `NESTED_CRUMBS` entry in `src/components/layout/Topbar.tsx` for a nested route.
+4. Add the destination to `NAV` in `src/components/layout/navigation.ts`, under the main entry it is about. Reuse or add an icon in `src/components/ui/icons.tsx`.
+5. Add the title to `TITLES` in `src/components/layout/pageTitle.ts`.
 6. Add focused tests under `test/`.
 
 - Build the page with `bq`, `src/components/ui/*`, `usePolledData`, `useScopedState`, and `useServerActionGuard` or `useControlActionGuard`.
-- `NAV` also registers the destination in `CommandPalette`.
-- `bun run harness` and the route-completeness tests fail when `App.tsx`, `Sidebar.tsx`, `pageTitle.ts`, and `routePrefetch.ts` drift apart.
+- `NAV` also registers the destination in `CommandPalette` and in the breadcrumbs.
+- `bun run harness` and the route-completeness tests fail when `App.tsx`, `navigation.ts`, `pageTitle.ts`, and `routePrefetch.ts` drift apart.
 - Drive job-lifecycle controls from `src/lib/jobActions.ts::actionGates`. Never re-derive state permissions.
 
 ::: warning Keep Classic pages untouched

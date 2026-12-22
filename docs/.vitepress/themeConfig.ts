@@ -3,7 +3,7 @@ import { APP_URL, REPO_URL } from './site.ts';
 
 /**
  * Navigation. The sidebar starts with getting started and deploying, then lists the
- * dashboard's screens in the same groups and order as the app's own sidebar, then
+ * dashboard's screens in the same order as the app's own menu, then
  * the reference pages. Every group can fold; the appendix starts folded.
  */
 export function createThemeConfig(): DefaultTheme.Config {
@@ -73,22 +73,26 @@ export function createThemeConfig(): DefaultTheme.Config {
         collapsed: false,
         items: [
           { text: 'Overview', link: '/guide/overview' },
-          { text: 'Fleet', link: '/guide/fleet' },
         ],
       },
       {
-        text: 'Queues',
+        text: 'Queues and jobs',
         collapsed: false,
         items: [
           { text: 'Queues', link: '/guide/queues' },
+          { text: 'Queue Control', link: '/guide/queue-control' },
           { text: 'Jobs', link: '/guide/jobs' },
+          { text: 'Job Inspector', link: '/guide/job-inspector' },
+          { text: 'Add Job', link: '/guide/add-job' },
+          { text: 'Bulk Add', link: '/guide/bulk-add' },
           { text: 'Search and failures', link: '/guide/native-operations' },
           { text: 'Dead Letter Queue', link: '/guide/dlq' },
+          { text: 'DLQ Control', link: '/guide/dlq-control' },
           { text: 'Cron Jobs', link: '/guide/cron' },
         ],
       },
       {
-        text: 'Workflow',
+        text: 'Workflows',
         collapsed: false,
         items: [
           { text: 'Workflow Engine', link: '/guide/workflows' },
@@ -99,37 +103,27 @@ export function createThemeConfig(): DefaultTheme.Config {
         text: 'Monitoring',
         collapsed: false,
         items: [
-          { text: 'Metrics', link: '/guide/metrics' },
           { text: 'Workers', link: '/guide/workers' },
-          { text: 'Relay', link: '/guide/relay' },
+          { text: 'Metrics', link: '/guide/metrics' },
+          { text: 'Usage', link: '/guide/usage' },
+          { text: 'Benchmark', link: '/guide/benchmark' },
           { text: 'Logs', link: '/guide/logs' },
+          { text: 'Audit log and read-only', link: '/guide/audit' },
           { text: 'Alerts', link: '/guide/alerts' },
+          { text: 'Webhooks', link: '/guide/webhooks' },
         ],
       },
       {
-        text: 'Control',
+        text: 'Server',
         collapsed: false,
         items: [
           { text: 'Server', link: '/guide/server' },
-          { text: 'Add Job', link: '/guide/add-job' },
-          { text: 'Bulk Add', link: '/guide/bulk-add' },
-          { text: 'Job Inspector', link: '/guide/job-inspector' },
-          { text: 'Queue Control', link: '/guide/queue-control' },
-          { text: 'DLQ Control', link: '/guide/dlq-control' },
-          { text: 'Webhooks', link: '/guide/webhooks' },
-          { text: 'Diagnostics', link: '/guide/diagnostics' },
-          { text: 'Benchmark', link: '/guide/benchmark' },
-        ],
-      },
-      {
-        text: 'Management',
-        collapsed: false,
-        items: [
+          { text: 'Fleet', link: '/guide/fleet' },
           { text: 'Database', link: '/guide/database' },
-          { text: 'MCP', link: '/guide/mcp' },
-          { text: 'Usage', link: '/guide/usage' },
           { text: 'S3 Backup', link: '/guide/s3' },
-          { text: 'Audit log and read-only', link: '/guide/audit' },
+          { text: 'Relay', link: '/guide/relay' },
+          { text: 'MCP', link: '/guide/mcp' },
+          { text: 'Diagnostics', link: '/guide/diagnostics' },
           { text: 'Settings', link: '/guide/settings' },
         ],
       },

@@ -118,6 +118,13 @@
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
 
+  /* Nothing is smaller than 12px. `xs` (13px) is the size of tables, labels and
+     controls; `2xs` is for badges and column headings only. */
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1.4;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
+
   /* Crisp terminal frame corners across the entire app (no soft SaaS rounding). */
   --radius-sm: 3px;
   --radius-md: 4px;
@@ -136,10 +143,10 @@
     height: 100%;
   }
 
-  /* Fluid root size: every rem-based size and spacing scales from here. About
-     15.3px at 1125px wide, 16px from roughly 1540px, never below 14px. */
+  /* Every rem-based size follows the size set in the visitor's browser (16px by
+     default), on phones too. */
   html {
-    font-size: clamp(14px, 13.25px + 0.18vw, 16px);
+    font-size: 100%;
   }
 
   body {

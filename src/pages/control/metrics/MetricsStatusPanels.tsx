@@ -36,7 +36,7 @@ export const MetricsStatusPanels = memo(function MetricsStatusPanels({
     <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
       <Card>
         <CardHeader title="Error Rate" />
-        <p className="-mt-2 mb-4 font-mono text-[0.786rem] text-faint">
+        <p className="-mt-2 mb-4 font-mono text-xs text-faint">
           Failed share of jobs processed since the server started
         </p>
         <div className="flex items-center justify-around">
@@ -77,9 +77,7 @@ export const MetricsStatusPanels = memo(function MetricsStatusPanels({
       </Card>
       <Card>
         <CardHeader title="Server Overview" />
-        <p className="-mt-2 mb-3 font-mono text-[0.786rem] text-faint">
-          Current server-wide statistics
-        </p>
+        <p className="-mt-2 mb-3 font-mono text-xs text-faint">Current server-wide statistics</p>
         <dl className="divide-y divide-line/70 font-mono text-xs">
           <ServerRow
             color="bg-cyan"
@@ -143,7 +141,7 @@ function Rate({
       >
         {value}
       </div>
-      <div className="mt-0.5 text-[0.786rem] uppercase tracking-wider text-faint">{label}</div>
+      <div className="mt-0.5 text-xs uppercase tracking-wider text-faint">{label}</div>
     </div>
   );
 }

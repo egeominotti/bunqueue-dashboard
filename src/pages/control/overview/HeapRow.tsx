@@ -36,7 +36,7 @@ export const HeapRow = memo(function HeapRow({
         segments={[{ key: 'heap', value: shown, colorClass: 'bg-cyan', label: 'Heap' }]}
       />
       <span
-        className="text-right text-[0.786rem] text-faint tnum"
+        className="text-right text-xs text-faint tnum"
         title={heap != null ? `RSS ${Math.round(rss)} MB` : undefined}
       >
         {`${Math.round(shown)}M`}

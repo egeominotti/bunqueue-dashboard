@@ -1,5 +1,11 @@
-import { E2E_BASE_PATH } from './config';
-import { control, expect, expectNoBrowserErrors, test, unlockDashboard } from './fixtures';
+import {
+  control,
+  expect,
+  expectNoBrowserErrors,
+  followMenu,
+  test,
+  unlockDashboard,
+} from './fixtures';
 
 test('reports native history unavailable for a real broker without a paired managed agent', async ({
   page,
@@ -8,7 +14,7 @@ test('reports native history unavailable for a real broker without a paired mana
 }) => {
   await control(request, '/upstream/start');
   await unlockDashboard(page);
-  await page.locator(`#app-nav nav a[href="${E2E_BASE_PATH}/metrics/history"]`).click();
+  await followMenu(page, '/metrics/history');
   await expect(page.locator('#app-nav [aria-current="page"]')).toHaveCount(1);
   await page.getByLabel('Queue name', { exact: true }).fill('unmanaged-history');
   await page.getByRole('button', { name: 'Load history', exact: true }).click();
