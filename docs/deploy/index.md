@@ -42,7 +42,7 @@ The dashboard picks its Bunqueue URL in this order:
 | Strategy | Setup | Trade-off |
 | --- | --- | --- |
 | Same-origin proxy | Use the all-in-one server, or the Docker image with `BUNQUEUE_URL` | No CORS setup |
-| Direct | Set `VITE_BUNQUEUE_URL`, or enter the broker URL in Settings | Bunqueue must allow the dashboard origin through CORS |
+| Direct | Set `VITE_BUNQUEUE_URL`, or enter the broker URL in Settings | Bunqueue must list the dashboard origin in `CORS_ALLOW_ORIGIN` |
 
 ## Authentication
 

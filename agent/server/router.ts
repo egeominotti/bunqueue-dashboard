@@ -181,7 +181,7 @@ export async function routeAgentRequest(
           prepared,
           backupConfig,
           current.status === 'running',
-          { path: backupConfig.dataPath, exists: false, size: 0, walSize: 0, shmSize: 0, totalSize: 0, mtimeMs: null },
+          { path: backupConfig.dataPath, exists: false, size: 0, walSize: 0, shmSize: 0, totalSize: 0, mtimeMs: null, lastWriteMs: null },
           backupRunner,
           (extraEnv) => {
             manager.setConfig({ extraEnv });

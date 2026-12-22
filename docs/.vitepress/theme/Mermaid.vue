@@ -31,7 +31,7 @@ onBeforeUnmount(() => { revision++; });
 </script>
 
 <template>
-  <div class="mermaid" role="img" aria-label="Diagram">
+  <div class="doc-diagram" role="img" aria-label="Diagram">
     <div ref="container"></div>
     <p v-if="error" role="alert">{{ error }}</p>
   </div>

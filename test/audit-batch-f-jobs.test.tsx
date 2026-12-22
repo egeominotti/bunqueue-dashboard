@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { act, createElement, Fragment, type ReactElement } from 'react';
+import { act, createElement, Fragment, type ReactElement, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useNavigate } from 'react-router';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
@@ -185,7 +185,10 @@ describe('Batch F — JobsPro, AddJob & BulkAddJobs', () => {
     globalThis.fetch = emptyQ as typeof fetch;
     let nav!: ReturnType<typeof useNavigate>;
     function Screen() {
-      nav = useNavigate();
+      const navigate = useNavigate();
+      useLayoutEffect(() => {
+        nav = navigate;
+      });
       return createElement(Fragment, null, createElement(AddJob));
     }
     const clone = { queue: 'emails', name: 'c', dataText: '{}', options: {} };

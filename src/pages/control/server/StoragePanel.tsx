@@ -17,6 +17,7 @@ const SEGMENTS = [
  */
 export function StoragePanel({ db }: { db: DbStats }) {
   const total = db.totalSize || 0;
+  const lastWrite = db.lastWriteMs ?? db.mtimeMs;
 
   return (
     <Card>
@@ -57,8 +58,8 @@ export function StoragePanel({ db }: { db: DbStats }) {
                 {s.label} <span className="text-fg">{formatBytes(db[s.key])}</span>
               </span>
             ))}
-            {db.mtimeMs ? (
-              <span className="ml-auto">written {formatRelativeTime(db.mtimeMs)}</span>
+            {lastWrite ? (
+              <span className="ml-auto">written {formatRelativeTime(lastWrite)}</span>
             ) : null}
           </div>
         </>

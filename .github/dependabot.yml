@@ -12,7 +12,7 @@ updates:
       react:
         patterns: ["react", "react-dom", "react-router", "@types/react*"]
       dev-tooling:
-        patterns: ["vite", "@vitejs/*", "@tailwindcss/*", "tailwindcss", "oxlint", "oxlint-tsgolint", "@types/*"]
+        patterns: ["vite", "@vitejs/*", "@tailwindcss/*", "tailwindcss", "@types/*"]
     commit-message:
       prefix: "chore(deps)"
 

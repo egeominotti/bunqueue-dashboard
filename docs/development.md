@@ -116,8 +116,8 @@ bun run test:e2e:docs
 | Command | What it runs |
 | --- | --- |
 | `bun run typecheck` | Native `bun check --no-script` across four configs |
-| `bun run lint` | Oxlint with `.oxlintrc.json` |
-| `bun run lint:fix` | Oxlint with `--fix` |
+| `bun run lint` | Native `bun lint --no-script` with `.oxlintrc.json` |
+| `bun run lint:fix` | `bun lint --no-script --fix` |
 | `bun run format` | `bun fmt` |
 | `bun run format:check` | `bun fmt --check` |
 | `bun run check:fix` | `lint:fix`, then `format` |
@@ -131,7 +131,7 @@ bun run test:e2e:docs
 
 | Tool | Rules |
 | --- | --- |
-| Oxlint | `typeAware: true` (`oxlint-tsgolint`), plugins `eslint`, `typescript`, `unicorn`, `oxc`, `react`, `jsx-a11y`, and `reportUnusedDisableDirectives: "error"` |
+| `bun lint` | `typeAware: true`, plugins `eslint`, `typescript`, `unicorn`, `oxc`, `react`, `jsx-a11y`, and `reportUnusedDisableDirectives: "error"` |
 | Local rule | `dashboard-policy/no-implicit-any-let` |
 | Lint budget | 0 errors and 0 warnings |
 | Build-failing rules | Rules of Hooks, immutability, and unused disable directives |

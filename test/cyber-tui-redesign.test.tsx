@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { act, type ReactElement } from 'react';
+import { act, type ReactElement, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router';
 import { useConnectionStore } from '../src/components/dashboard/stores/connectionStore';
@@ -103,7 +103,10 @@ describe('Cyber TUI primitives & shell navigation', () => {
     undo.push(() => window.removeEventListener('command-palette:open', onOpen));
 
     function Harness() {
-      loc = useLocation().pathname;
+      const { pathname } = useLocation();
+      useLayoutEffect(() => {
+        loc = pathname;
+      });
       return (
         <div>
           <CyberKeybar />
@@ -245,7 +248,10 @@ describe('Cyber TUI primitives & shell navigation', () => {
 
     let loc = '/';
     function View() {
-      loc = `${useLocation().pathname}${useLocation().search}`;
+      const { pathname, search } = useLocation();
+      useLayoutEffect(() => {
+        loc = `${pathname}${search}`;
+      });
       return (
         <div>
           <CyberTelemetryDeck snapshot={snapshot} rate={0.001} sparkPoints={[800, 1900, 2400]} />

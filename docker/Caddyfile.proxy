@@ -4,6 +4,10 @@
 # - flush_interval -1 streams SSE (/api/events) immediately without buffering.
 # - header_up Host {upstream_hostport} preserves upstream TLS SNI / host routing.
 # - header_up -Cookie keeps dashboard cookies scoped to the dashboard origin.
+# - Host is rewritten, so Bunqueue would take the dashboard's own Origin for a
+#   cross-origin page and refuse every change. Only an Origin equal to the
+#   requested host is dropped; any other one reaches Bunqueue, which answers 403
+#   unless CORS_ALLOW_ORIGIN lists it.
 # - DASHBOARD_READ_ONLY (resolved to on/off by docker/entrypoint.sh) answers
 #   every state-changing /api request with 403 before it reaches Bunqueue.
 # - DASHBOARD_BROKERS adds one /brokers/<id>/* proxy per server-managed broker
@@ -36,6 +40,8 @@
 }
 
 (upstream) {
+	@same-origin expression `{http.request.header.Origin} in ["http://" + {http.request.hostport}, "https://" + {http.request.hostport}]`
+	request_header @same-origin -Origin
 	reverse_proxy {args[0]} {
 		flush_interval -1
 		header_up Host {upstream_hostport}

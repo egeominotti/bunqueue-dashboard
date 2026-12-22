@@ -1,5 +1,6 @@
 import { getBaseUrl, useConnectionStore } from '@/components/dashboard/stores/connectionStore';
 import { BqError } from '@/lib/bq';
+import { explainOriginRefusal } from '@/lib/originRefusal';
 
 export type LogLevel = 'info' | 'warn' | 'error';
 
@@ -84,7 +85,9 @@ export async function logRequest<T>(
       );
     }
     throw new BqError(
-      typeof serverMessage === 'string' ? serverMessage : `HTTP ${response.status}`,
+      typeof serverMessage === 'string'
+        ? explainOriginRefusal(serverMessage)
+        : `HTTP ${response.status}`,
       response.status
     );
   }

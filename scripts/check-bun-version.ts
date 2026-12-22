@@ -30,7 +30,7 @@ async function main(): Promise<void> {
   const dockerfile = await text('Dockerfile');
   assert(
     new RegExp(`^FROM (?:--platform=\\$BUILDPLATFORM )?oven/bun:${REQUIRED_BUN_VERSION.replaceAll('.', '\\.')}-alpine AS build$`, 'm').test(dockerfile),
-    'Docker build stage must pin Bun 1.4.5'
+    `Docker build stage must pin Bun ${REQUIRED_BUN_VERSION}`
   );
 
   for (const workflow of workflows) {

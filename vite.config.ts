@@ -2,6 +2,7 @@ import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { forwardDevProxyOrigin } from './scripts/devProxy.ts';
 
 const publicBase = process.env.VITE_BASE ?? './';
 
@@ -58,6 +59,7 @@ export default defineConfig({
         target: 'http://localhost:6790',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
+        configure: (proxy) => proxy.on('proxyReq', forwardDevProxyOrigin),
       },
     },
   },

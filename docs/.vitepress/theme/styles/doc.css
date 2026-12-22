@@ -345,7 +345,7 @@ kbd,
 }
 
 /* Mermaid diagrams */
-.vp-doc .mermaid {
+.vp-doc .doc-diagram {
   display: flex;
   justify-content: center;
   margin: 1.5rem 0;
@@ -356,19 +356,11 @@ kbd,
   background: var(--bq-panel);
 }
 /* The rendered SVG sizes itself against its wrapper, so the wrapper takes the full width. */
-.vp-doc .mermaid > div {
+.vp-doc .doc-diagram > div {
   flex: 1 1 100%;
   min-width: 0;
 }
-/* Labels keep the metrics Mermaid measured them with, not the article's line height. */
-.vp-doc .mermaid .nodeLabel,
-.vp-doc .mermaid .edgeLabel,
-.vp-doc .mermaid .nodeLabel p,
-.vp-doc .mermaid .edgeLabel p {
-  margin: 0;
-  line-height: 1.5;
-}
-.vp-doc .mermaid svg {
+.vp-doc .doc-diagram svg {
   display: block;
   max-width: 100%;
   height: auto;

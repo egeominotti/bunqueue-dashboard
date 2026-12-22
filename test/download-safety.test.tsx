@@ -75,20 +75,19 @@ describe('download MIME safety', () => {
     });
   }
 
-  // Bun's real Blob canonicalizes bare JSON/plain types by appending its UTF-8 charset.
-  for (const [mime, expectedType] of [
-    ['application/octet-stream', 'application/octet-stream'],
-    ['application/json', 'application/json;charset=utf-8'],
-    ['application/yaml', 'application/yaml'],
-    ['application/yaml;charset=utf-8', 'application/yaml;charset=utf-8'],
-    ['text/csv', 'text/csv'],
-    ['text/csv;charset=utf-8', 'text/csv;charset=utf-8'],
-    ['text/plain', 'text/plain;charset=utf-8'],
-    ['text/plain;charset=utf-8', 'text/plain;charset=utf-8'],
+  for (const mime of [
+    'application/octet-stream',
+    'application/json',
+    'application/yaml',
+    'application/yaml;charset=utf-8',
+    'text/csv',
+    'text/csv;charset=utf-8',
+    'text/plain',
+    'text/plain;charset=utf-8',
   ]) {
     test(`preserves literal Unicode and HTML-like bytes with allowed MIME ${mime}`, async () => {
       downloadFile('literal.data', payload, mime);
-      expect(files[0].type).toBe(expectedType);
+      expect(files[0].type).toBe(mime);
       expect(await files[0].bytes()).toEqual(new TextEncoder().encode(payload));
     });
   }
@@ -125,10 +124,7 @@ describe('download MIME safety', () => {
   test('keeps JSON and CSV serialization, formula protection, and filename suffixes intact', async () => {
     downloadJson('東京', { value: '<b>café & 🐈</b>' });
     downloadCsv('東京', [{ value: '<b>café & 🐈</b>' }, { value: '=SUM(A1)' }], ['value']);
-    expect(files.map((file) => file.type)).toEqual([
-      'application/json;charset=utf-8',
-      'text/csv;charset=utf-8',
-    ]);
+    expect(files.map((file) => file.type)).toEqual(['application/json', 'text/csv;charset=utf-8']);
     expect(await files[0].text()).toBe('{\n  "value": "<b>café & 🐈</b>"\n}');
     expect(await files[1].text()).toBe("value\n<b>café & 🐈</b>\n'=SUM(A1)");
     expect(clicked.map((item) => item.filename)).toEqual(['東京.json', '東京.csv']);

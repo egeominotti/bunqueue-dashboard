@@ -6,11 +6,11 @@ test('both Mermaid diagrams hydrate after SSR and render once after client navig
 }) => {
   for (const path of ['/architecture', '/guide/fleet']) {
     await page.goto(path, { waitUntil: 'networkidle' });
-    const diagram = page.locator('.vp-doc .mermaid');
+    const diagram = page.locator('.vp-doc .doc-diagram');
     await expect(diagram).toHaveCount(1);
     await expect(diagram.locator('svg')).toHaveCount(1);
     await expect(diagram.locator('svg')).toBeVisible();
-    await expect(diagram.locator('svg text, svg .nodeLabel').first()).toBeVisible();
+    await expect(diagram.locator('svg text').first()).toBeVisible();
     await expect(diagram.getByRole('alert')).toHaveCount(0);
     // Trigger actual VitePress navigation and then browser-history hydration.
     await page
@@ -20,8 +20,8 @@ test('both Mermaid diagrams hydrate after SSR and render once after client navig
     await expect(page).toHaveURL(/\/guide\/database$/);
     await page.goBack({ waitUntil: 'networkidle' });
     await expect(page).toHaveURL(new RegExp(`${path}$`));
-    await expect(page.locator('.vp-doc .mermaid svg')).toHaveCount(1);
-    await expect(page.locator('.vp-doc .mermaid svg')).toBeVisible();
+    await expect(page.locator('.vp-doc .doc-diagram svg')).toHaveCount(1);
+    await expect(page.locator('.vp-doc .doc-diagram svg')).toBeVisible();
   }
   expectNoBrowserErrors(browserErrors);
 });

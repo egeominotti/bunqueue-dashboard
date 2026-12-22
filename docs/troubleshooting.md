@@ -25,7 +25,8 @@ Find the message or symptom you see, then apply the fix. Start with [Diagnostics
 | `does not match the agent-managed Bunqueue server` | With `--attach`, the control agent looks for Bunqueue on `HTTP_PORT` and `TCP_PORT` (default `6790` and `6789`) | Set `HTTP_PORT` and `TCP_PORT` on the dashboard server to the ports of your Bunqueue |
 | The dashboard loads but every page shows an error | The active node points at the wrong URL | Open [Settings](/guide/settings) and press **Test connection** |
 | `401` from Bunqueue | Bunqueue has `AUTH_TOKENS` set | Enter the token in [Settings](/guide/settings) |
-| Requests fail only on a static host | The browser calls Bunqueue directly and CORS blocks it | Allow the dashboard origin in Bunqueue, or use a same-origin `/api` proxy |
+| Requests fail only on a static host | The browser calls Bunqueue directly and CORS blocks it | Set `CORS_ALLOW_ORIGIN` on Bunqueue to the dashboard origin, or use a same-origin `/api` proxy |
+| Pages load, but every change fails with `Bunqueue refuses changes from ...` | A proxy rewrites `Host` and forwards the browser's `Origin`, so Bunqueue sees a cross-origin page | Add the dashboard origin to `CORS_ALLOW_ORIGIN` on Bunqueue, or keep the original `Host` in your proxy |
 | `host.docker.internal` does not resolve | Docker on Linux does not define it | Add `--add-host=host.docker.internal:host-gateway` |
 | `Unknown broker` (`404`) | The id in `/brokers/<id>` is not in `DASHBOARD_BROKERS` | Fix the id, or add the broker and restart |
 

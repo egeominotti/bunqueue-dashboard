@@ -104,6 +104,7 @@ bun /absolute/path/bunqueue-mcp-runtime/node_modules/.bin/bunqueue-mcp --doctor 
 | `BUNQUEUE_MCP_CONFIRM` | `destructive` requires explicit confirmation for destructive tools. |
 | `BUNQUEUE_MCP_WORKFLOW_DB` | Workflow Engine SQLite store. Registers the workflow tools. |
 | `BUNQUEUE_MCP_WORKFLOW_POSTGRES_URL` | PostgreSQL Workflow Engine store, used instead of `BUNQUEUE_MCP_WORKFLOW_DB`. Pair it with `BUNQUEUE_MCP_WORKFLOW_POSTGRES_NAMESPACE`. |
+| `BUNQUEUE_MCP_ALLOW_PRIVATE_URLS` | `true` lets HTTP handlers call loopback and private addresses. They are blocked by default. |
 | `BUNQUEUE_MCP_PROFILE` | `agent` enables compact agent defaults, including `BUNQUEUE_MCP_TOOLSETS=dynamic`. |
 
 ## What it exposes

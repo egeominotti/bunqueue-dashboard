@@ -23,6 +23,8 @@ export interface DbStats {
   shmSize: number;
   totalSize: number;
   mtimeMs: number | null;
+  /** Latest write, WAL included; absent from agents older than 1.6.9. */
+  lastWriteMs?: number | null;
 }
 
 export interface ServerStatus {
